@@ -1,0 +1,107 @@
+{
+  "hooks": {
+    "UserPromptSubmit": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "python3 -I -B \"$HOME/.local/share/timmy-review/review_hook.py\"",
+            "timeout": 6
+          }
+        ]
+      }
+    ],
+    "SessionStart": [
+      {
+        "matcher": "^compact$",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "python3 -I -B \"$HOME/.local/share/timmy-review/review_hook.py\"",
+            "timeout": 6
+          }
+        ]
+      }
+    ],
+    "PreToolUse": [
+      {
+        "matcher": "(^|[.:/])(spawn_agent|Agent|Bash|apply_patch|Edit|Write)$",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "python3 -I -B \"$HOME/.local/share/timmy-review/review_hook.py\"",
+            "timeout": 6
+          }
+        ]
+      }
+    ],
+    "PostToolUse": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "python3 -I -B \"$HOME/.local/share/timmy-review/review_hook.py\"",
+            "timeout": 6
+          }
+        ]
+      }
+    ],
+    "SubagentStart": [
+      {
+        "matcher": "^timmy_reviewer$",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "python3 -I -B \"$HOME/.local/share/timmy-review/review_hook.py\"",
+            "timeout": 6
+          }
+        ]
+      }
+    ],
+    "SubagentStop": [
+      {
+        "matcher": "^timmy_reviewer$",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "python3 -I -B \"$HOME/.local/share/timmy-review/review_hook.py\"",
+            "timeout": 6
+          }
+        ]
+      }
+    ],
+    "Stop": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "python3 -I -B \"$HOME/.local/share/timmy-review/review_hook.py\"",
+            "timeout": 6
+          }
+        ]
+      }
+    ],
+    "Interrupt": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "python3 -I -B \"$HOME/.local/share/timmy-review/review_hook.py\"",
+            "timeout": 3
+          }
+        ]
+      }
+    ],
+    "SessionEnd": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "python3 -I -B \"$HOME/.local/share/timmy-review/review_hook.py\"",
+            "timeout": 3
+          }
+        ]
+      }
+    ]
+  }
+}

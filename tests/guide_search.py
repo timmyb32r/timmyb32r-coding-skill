@@ -1,0 +1,106 @@
+"""Create an offline copy that exercises the actual guide controls in a browser."""
+
+import argparse
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[1]
+PROBE = """
+<script>
+(() => {
+  const report = document.createElement('p');
+  report.setAttribute('role', 'status');
+  report.style.cssText = 'background:#842b1d;color:white;padding:12px';
+  const failure = 'FAIL — проверка поиска не завершилась';
+  report.textContent = failure;
+  document.body.prepend(report);
+
+  function check(condition, message) {
+    if (!condition) throw new Error(message);
+  }
+
+  try {
+    const input = document.getElementById('query');
+    const filter = document.getElementById('source');
+    const values = document.getElementById('values');
+    check(values && values.querySelector('ul > li') && values.offsetHeight > 0, 'список ценностей');
+    const all = Array.from(document.querySelectorAll('article'));
+    const visible = () => all.filter(article => !article.hidden);
+    function search(term, id, parts = []) {
+      input.value = term;
+      input.dispatchEvent(new Event('input'));
+      const matches = visible();
+      check(matches.length === 1 && matches[0].id === id, term);
+      const shown = matches[0].querySelectorAll('.part:not([hidden])');
+      check(Array.from(shown, part => part.id).join() === parts.join(), term + ' — подпункты');
+    }
+
+    check(filter.options.length === 4, 'источники комментариев');
+    for (const option of filter.options) {
+      filter.value = option.value;
+      filter.dispatchEvent(new Event('change'));
+      check(values.hidden === Boolean(option.value), 'ценности при фильтрации');
+      const expected = all.filter(article => Array.from(
+        article.querySelectorAll('.comment:not(.intro)>strong'),
+        label => !option.value || label.textContent === option.value
+      ).some(Boolean));
+      check(visible().length === expected.length && expected.every(article => !article.hidden),
+            option.textContent);
+    }
+
+    filter.value = 'От автора';
+    filter.dispatchEvent(new Event('change'));
+    search('великое благо', 'n09');
+    filter.value = 'Пояснение редактора';
+    filter.dispatchEvent(new Event('change'));
+    check(!visible().length && !document.getElementById('empty').hidden, 'пустой результат');
+    filter.value = '';
+    filter.dispatchEvent(new Event('change'));
+    for (const term of ['p99', 'P99']) search(term, 'd25');
+    for (const term of ['D11.1', 'бизнес-логики скидку']) search(term, 'd11', ['d11.1']);
+    for (const term of ['D11.2', 'protobuf seat']) search(term, 'd11', ['d11.2']);
+    search('G31', 'g31');
+    check(document.querySelector('#g31 .comment p strong'), 'жирный текст в G31');
+    const code = document.querySelector('#g31 .comment pre code');
+    check(code && code.textContent.includes('expectedOutput'), 'код в G31');
+    check(getComputedStyle(code.parentElement).whiteSpace === 'pre', 'отступы в G31');
+    search('N01', 'n01');
+    check(document.querySelector('#n01 .comment h5'), 'заголовок в N01');
+    check(document.querySelector('#n01 .comment li code'), 'список в N01');
+    check(document.querySelector('#n01 .comment em'), 'курсив в N01');
+    search('B02', 'ousterhout02');
+    search('OUSTERHOUT02', 'ousterhout02');
+    search('D27', 'i04', ['i04.2']);
+    search('I04', 'i04', ['i04.1', 'i04.2']);
+    search('D11', 'd11', ['d11.1', 'd11.2']);
+    check(values.hidden, 'результаты поиска сразу под заголовком');
+    input.value = '';
+    input.dispatchEvent(new Event('input'));
+    check(visible().length === all.length, 'сброс');
+    check(values.offsetHeight > 0, 'возврат списка ценностей после сброса');
+    search('D27', 'i04', ['i04.2']);
+    report.textContent = 'PASS — ценности, поиск, фильтр и разметка комментариев проверены';
+    report.style.background = '#0f6857';
+  } catch (error) {
+    report.textContent = 'FAIL — ' + error.message;
+  }
+})();
+</script>
+"""
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("output", type=Path, help="Новый HTML-файл вне проекта")
+    output = parser.parse_args().output
+    if output.resolve().is_relative_to(ROOT) or output.suffix != ".html":
+        parser.error("Укажи новый файл .html за пределами проекта")
+    guide = (ROOT / "guide.html").read_text(encoding="utf-8")
+    if guide.count("</body>") != 1:
+        parser.error("Проверь разметку guide.html")
+    with output.open("x", encoding="utf-8") as file:
+        file.write(guide.replace("</body>", PROBE + "</body>"))
+    print(f"Открой в браузере {output} и проверь результат вверху страницы.")
+
+
+if __name__ == "__main__":
+    main()

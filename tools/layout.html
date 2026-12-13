@@ -1,0 +1,219 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<title>Как я пишу код · Правила, комментарии и примеры</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; base-uri 'none'; form-action 'none'">
+<style>
+*{box-sizing:border-box}
+:root{color-scheme:light;--text:#202e36;--muted:#525f66;--paper:#fbfaf7;--line:#d5dcd7;--accent:#0f6857}
+body{margin:0;background:var(--paper);color:var(--text);font:17px/1.53 system-ui,-apple-system,sans-serif}
+a{color:inherit;text-underline-offset:4px}
+a:focus-visible,input:focus-visible,select:focus-visible{outline:3px solid #278370;outline-offset:3px}
+a:hover{color:var(--accent);text-decoration:underline}
+.wrapper{width:min(1360px,94%);margin:auto;display:grid;grid-template-columns:265px minmax(0,1fr);gap:clamp(24px,4vw,70px)}
+aside{padding:36px 0;position:sticky;top:0;align-self:start;max-height:100vh;overflow:auto}
+main{padding:44px 0 16vh}
+.kicker,article div>strong,aside label{text-transform:uppercase;font-size:12px;letter-spacing:.09em;font-weight:720}
+.kicker{color:var(--accent)}
+h1,h2,h3,p{margin:0}
+h1{font:600 clamp(32px,3.8vw,52px)/1.1 Georgia,serif;letter-spacing:-.03em;margin:12px 0 18px;max-width:22em;text-wrap:balance}
+header p{max-width:66ch;color:var(--muted)}
+#values{margin-bottom:22px;border-bottom:1px solid var(--line)}
+#values h2{margin:0 0 8px;padding:0;border:0}
+#values p{max-width:84ch;color:var(--text);text-wrap:pretty}
+#values ul{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,23rem),1fr));gap:12px 36px;margin:18px 0 22px;padding:0;list-style:disc}
+#values li{margin-inline-start:1.15em;line-height:1.42;text-wrap:pretty;overflow-wrap:anywhere;break-inside:avoid}
+#values li::marker{color:var(--accent)}
+#values a{font-weight:680;text-decoration-color:#94b4aa;text-decoration-thickness:1px}
+#values a:hover{text-decoration-color:currentColor}
+aside label{display:block;color:var(--muted)}
+input,select{padding:10px 12px;width:100%;margin:8px 0;border-radius:8px;border:1px solid #aeb9b5;background:white;color:var(--text);font:inherit;font-size:16px}
+select{display:block;margin-top:0;cursor:pointer}
+#count{font-size:14px;color:var(--muted);font-variant-numeric:tabular-nums}
+nav{display:grid;gap:3px;border-top:1px solid var(--line);margin-top:19px;padding:12px 0}
+nav a,.top{display:flex;justify-content:space-between;align-items:baseline;gap:5px;font-size:14px;text-decoration:none;padding:6px 4px;line-height:1.28}
+nav a:hover,.top:hover{background:#e8f3ed}
+nav span{font-size:12px;color:var(--muted);font-variant-numeric:tabular-nums}
+.top{color:var(--accent)}
+section{scroll-margin-top:1rem}
+h2{font-size:22px;letter-spacing:-.025em;margin-top:26px;padding:10px 0;border-bottom:1px solid var(--line);color:var(--accent)}
+article{scroll-margin-top:20px;padding:23px 0 27px;border-bottom:1px solid var(--line);break-inside:avoid}
+article:target h3 a{background:var(--accent);color:white}
+h3{font-size:19px;line-height:1.35;display:flex;align-items:baseline;gap:12px;letter-spacing:-.014em;text-wrap:pretty}
+h3 span{min-width:0;overflow-wrap:anywhere}
+h3 a{flex:none;font:600 14px/1.3 ui-monospace,monospace;text-decoration:none;padding:3px 6px;border-radius:5px;background:#e6ebe7;color:#40534a}
+.pair{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px;margin-top:15px}
+.pair>div{padding:15px 19px 18px;border-radius:10px;overflow-wrap:anywhere}
+.pair ul,.pair ol{margin:0;padding-inline-start:1.6em}
+.pair li+li{margin-top:.35em}
+.before{background:#f7ece6}
+.after{background:#e4f2e9}
+article div>strong{display:block;margin-bottom:6px}
+.before strong{color:#8e381e}
+.after strong{color:#0a6645}
+code{font:500 .92em ui-monospace,monospace;background:#ffffffa8;padding:1px 3px;border-radius:4px}
+#empty{margin-top:24px}
+[hidden]{display:none!important}
+@media(max-width:1020px){.wrapper{display:block;width:min(92%,840px)}aside{position:static;max-height:none;padding:24px 0 0}main{padding-top:18px}nav{display:flex;flex-wrap:wrap;gap:5px 12px}nav a{font-size:13px;padding:3px 0}nav span,.top{display:none}}
+@media(max-width:700px){body{font-size:16px}.pair{grid-template-columns:1fr;gap:6px}.pair>div{padding:14px 16px}nav{flex-wrap:nowrap;overflow-x:auto;gap:16px;margin-top:9px}nav a{white-space:nowrap}h2{margin-top:24px}h3{font-size:18px}}
+@media print{aside{display:none}.wrapper{display:block;width:100%}main{padding:0}body{font-size:11pt;background:white}h2{break-after:avoid}.pair{grid-template-columns:1fr 1fr}.pair>div{border:1px solid var(--line)}}
+
+/* Обе стороны помещаются рядом, только если помещается самая длинная строка. */
+.code-pair{font:14px/1.48 ui-monospace,Menlo,Consolas,monospace;grid-template-columns:repeat(auto-fit,minmax(min(100%,max(39ch,calc(var(--columns) * 1ch + 42px))),1fr))}
+.code-pair>div{min-width:0;overflow-wrap:normal}
+.code-pair strong{font-family:system-ui,-apple-system,sans-serif}
+pre{margin:0;max-width:100%;overflow-x:auto;white-space:pre;overflow-wrap:normal;word-break:normal;tab-size:4;font:inherit}
+pre code{font:inherit;background:transparent;padding:0}
+.code-pair .scrollable strong::after{content:"↔";float:right;font-size:16px;line-height:1}
+pre:focus-visible{outline:2px solid currentColor;outline-offset:3px}
+.comment,.skill{overflow-wrap:anywhere;margin:18px 0}
+.comment>strong{color:var(--accent)}
+.comment p,.comment li{font:clamp(19px,1.5vw,22px)/1.47 Georgia,serif;max-width:81ch}
+.comment code{font-size:.82em}
+.comment :is(p,ul,ol,pre)+:is(p,ul,ol,pre){margin-top:.7em}
+.comment :is(ul,ol){padding-left:1.55em;margin:0}
+.comment li+li{margin-top:.36em}
+.comment li::marker{color:var(--accent)}
+.comment h5{font-size:1.08em;margin:1em 0 .45em}
+.comment pre{background:#edf1ee;border-radius:8px;padding:14px 18px;font:14px/1.48 ui-monospace,Menlo,Consolas,monospace}
+.comment pre code{font:inherit}
+[data-alias]{display:block;scroll-margin-top:20px}
+@media(max-width:540px){h3{flex-direction:column;gap:6px}.comment p,.comment li{font-size:18px}}
+
+.skill{border-left:3px solid #a4b9b1;padding-left:16px;color:#304449}
+.skill strong{color:var(--muted)}
+blockquote{font-size:16px;margin:0}
+.part{margin-top:20px;scroll-margin-top:20px;overflow-wrap:anywhere;break-inside:avoid}
+.part:not([hidden])+.part{margin-top:28px;padding-top:22px;border-top:1px dashed #b5c3bb}
+.part h4{margin:0;font-size:1em;line-height:1.35}
+.part:target h4{color:var(--accent)}
+@media print{.comment p,blockquote{font-size:inherit}.comment,.skill{break-inside:avoid}h3,h4{break-after:avoid}}
+nav a{font-size:13px;padding:4px 3px}
+#filter{background:var(--paper);position:sticky;top:0;padding:8px 0;z-index:1}
+@media(min-width:1021px){aside{padding-top:16px;scrollbar-width:thin}nav{margin-top:7px}}
+@media(max-width:700px){.code-pair{font-size:13px;grid-template-columns:minmax(0,1fr)}}
+@media print{.code-pair{font-size:9pt;grid-template-columns:1fr}pre{overflow:visible;white-space:pre-wrap;overflow-wrap:anywhere}}
+</style>
+</head>
+<body id="top">
+<div class="wrapper">
+<aside>
+<div id="filter" hidden>
+<label for="query">Поиск по справочнику</label>
+<input type="search" id="query" placeholder="D11, Go, инвариант…" autocomplete="off">
+<select id="source" aria-label="Источник комментария">
+<option value="">Все комментарии</option>
+</select>
+<div id="count" role="status"></div>
+</div>
+<nav aria-label="Разделы"><!-- menu --></nav>
+<a href="#top" class="top">↑ К началу</a>
+</aside>
+<main>
+<header>
+<div class="kicker">Проектирование, именование, языки и UI</div>
+<h1>Как я пишу код</h1>
+<div id="values">
+<h2>Мои базовые ценности</h2>
+<p>На первом месте у меня сквозная корректность, надёжность и безопасность. Дальше — читаемость, модульность и сопровождаемость. Потом — производительность.</p>
+<ul>
+<li><a href="#i03">Сквозная корректность.</a> Какой толк от двух безупречных модулей, если на стыке мы теряем данные?</li>
+<li><a href="#d55">Надёжность и честность.</a> Восстанавливаем данные, пока это возможно. Если за результат нельзя ручаться, останавливаемся и объясняем почему.</li>
+<li><a href="#d17">Безопасность по умолчанию.</a> У каждого компонента ровно те права, которые ему нужны. Секреты в логи не попадают.</li>
+<li><a href="#i01">Читаемость и низкая когнитивная нагрузка.</a> Чем меньше нужно держать в голове, чтобы предсказать поведение кода, тем лучше.</li>
+<li><a href="#n03">Однозначность и единообразие.</a> Зачем одни и те же настройки называть то <code>settings</code>, то <code>config</code>?</li>
+<li><a href="#i06">Явные зависимости.</a> По коду видно, кто владеет данными и кто может их изменить.</li>
+<li><a href="#i05">Модульность и ясные контракты.</a> Модуль прячет сложность. Из контракта понятно, что получит клиент и что будет при ошибке.</li>
+<li><a href="#d07">Локальность изменений.</a> Связанным вещам полезно быть рядом. Одно решение хочется менять в одном месте.</li>
+<li><a href="#d11">Один источник истины.</a> Если без копий не обойтись, как мы гарантируем, что они не разъедутся?</li>
+<li><a href="#d16">Простота для пользователя.</a> Если мы сами можем подобрать размер буфера, зачем спрашивать его у пользователя?</li>
+<li><a href="#d50">Принцип наименьшего удивления.</a> Я подписался во вторник и жду ближайший выпуск в среду, даже если его сверстали в понедельник.</li>
+<li><a href="#d51">Проверяемость.</a> Если что-то не протестировано — оно не работает. Откуда без теста мы знаем, что фича хоть раз работала?</li>
+<li><a href="#d18">Наблюдаемость.</a> По событиям должно быть понятно, что произошло с конкретным запросом и почему.</li>
+<li><a href="#d52">Скорость цикла разработки.</a> Хочу как можно раньше узнать, что сломалось. Ускоряем сборку и проверки, сохраняя их гарантии.</li>
+<li><a href="#d24">Производительность.</a> Если ради скорости придётся усложнить код, сначала измерим выигрыш на реальной нагрузке.</li>
+<li><a href="#i08">Здравый смысл.</a> Любое правило можно довести до абсурда. Если ради него код стал сложнее, что мы выиграли?</li>
+</ul>
+</div>
+<p>Под пометкой «От автора» собраны мои ответы, заметки и комментарии из ревью с лёгкой правкой. Пересказы решений и пояснения редактора подписаны отдельно. «Текст скилла» — дословная инструкция агенту. В каждой паре примеров одна и та же вымышленная задача.</p>
+</header>
+<p id="empty" hidden>Совпадений нет. Выбери «Все комментарии» или попробуй другой запрос.</p>
+<!-- cards -->
+</main>
+</div>
+<script>
+// Помечаем только те примеры, где часть строки скрыта за правым краем.
+if ('ResizeObserver' in window) {
+  const sizeObserver = new ResizeObserver(entries => {
+    for (const {target} of entries) {
+      const scrollable = target.scrollWidth > target.clientWidth;
+      target.parentElement.classList.toggle('scrollable', scrollable);
+      if (scrollable) {
+        target.tabIndex = 0;
+        target.title = 'Код можно прокрутить по горизонтали';
+      } else {
+        target.removeAttribute('tabindex');
+        target.removeAttribute('title');
+      }
+    }
+  });
+  for (const block of document.querySelectorAll('pre')) sizeObserver.observe(block);
+}
+const query = document.getElementById('query');
+const source = document.getElementById('source');
+const values = document.getElementById('values');
+const labels = new Set();
+const normalize = text => text.toLowerCase().replaceAll('ё', 'е');
+const chapters = Array.from(document.querySelectorAll('section'), section => {
+  const title = section.querySelector('h2').textContent;
+  const cards = Array.from(section.querySelectorAll('article'), element => {
+    const lead = element.querySelector('.lead');
+    const heading = title + ' ' + element.querySelector('h3').textContent + ' ' + (lead?.textContent || '');
+    const parts = Array.from(element.querySelectorAll('.comment:not(.intro)>strong'), comment => {
+      const part = comment.closest('.part') || element;
+      const label = comment.textContent;
+      labels.add(label);
+      return {part, label, text: normalize(heading + ' ' + part.textContent)};
+    });
+    return {element, parts};
+  });
+  const link = document.querySelector('nav a[href="#' + section.id + '"]');
+  return {section, cards, link};
+});
+for (const label of labels) source.add(new Option(label, label));
+const total = chapters.reduce((sum, chapter) => sum + chapter.cards.length, 0);
+function filterCards() {
+  const raw = normalize(query.value.trim());
+  values.hidden = raw !== '' || source.value !== '';
+  const term = document.getElementById(raw)?.dataset.alias || raw;
+  const exactId = document.getElementById(term)?.matches('article, .part');
+  const words = term.split(/\s+/);
+  let count = 0;
+  for (const {section, cards, link} of chapters) {
+    let found = 0;
+    for (const {element, parts} of cards) {
+      let matches = false;
+      for (const {part, label, text} of parts) {
+        const hit = exactId ? element.id === term || part.id === term : words.every(word => text.includes(word));
+        part.hidden = !hit || (source.value !== '' && label !== source.value);
+        if (!part.hidden) matches = true;
+      }
+      element.hidden = !matches;
+      if (matches) found++;
+    }
+    section.hidden = link.hidden = found === 0;
+    link.querySelector('span').textContent = found;
+    count += found;
+  }
+  document.getElementById('count').textContent = 'Показано ' + count + ' из ' + total;
+  document.getElementById('empty').hidden = count !== 0;
+}
+query.addEventListener('input', filterCards);
+source.addEventListener('change', filterCards);
+document.getElementById('filter').hidden = false;
+filterCards();
+</script>
+</body>
+</html>

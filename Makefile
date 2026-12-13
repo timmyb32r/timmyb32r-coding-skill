@@ -1,0 +1,49 @@
+PYTHON ?= python3
+PY = $(PYTHON) -I -B
+.PHONY: check build rule guide score test size test-rules test-repair compare-repair
+
+check:
+	$(PY) tools/build.py
+	$(PY) tools/size.py
+	$(PY) tests/repair/experiment.py check
+	$(PY) -m unittest discover -s tests
+	$(PY) integrations/codex/test_hooks.py
+	$(PY) bench/experiment.py score
+	$(PY) tools/privacy.py --local-ide
+
+build:
+	$(PY) tools/build.py --write
+
+rule:
+	$(PY) tools/build.py --rule "$(ID)"
+
+guide:
+	@test -n "$(OUT)" || { echo 'Укажи новый файл HTML через OUT'; exit 2; }
+	$(PY) tools/build.py --guide "$(OUT)"
+
+score:
+	$(PY) bench/experiment.py score
+
+test:
+	$(PY) -m unittest discover -s tests
+	$(PY) integrations/codex/test_hooks.py
+	$(PY) tests/run_rules.py --all
+	$(PY) tests/repair/experiment.py score
+	$(PY) tests/repair/experiment.py score tests/repair/run207_initial
+	$(PY) tests/repair/experiment.py score tests/repair/run207_middle
+	$(PY) tests/repair/experiment.py score tests/repair/run207
+	$(PY) tests/repair/experiment.py score tests/repair/focused
+	$(PY) tests/repair/compare.py --intermediate
+	$(PY) tests/repair/compare.py
+
+size:
+	$(PY) tools/size.py
+
+test-rules:
+	$(PY) tests/run_rules.py $(if $(ID),--id "$(ID)") $(if $(ANSWERS),--answers "$(ANSWERS)") $(if $(VERBOSE),-v)
+
+test-repair:
+	$(PY) tests/repair/experiment.py score $(if $(RUN),"$(RUN)",tests/repair/run207) $(if $(ID),--id "$(ID)") $(if $(filter 1,$(STRICT)),--require-full)
+
+compare-repair:
+	$(PY) tests/repair/compare.py $(if $(filter 1,$(INTERMEDIATE)),--intermediate) $(if $(filter 1,$(STRICT)),--check) $(if $(ID),--id "$(ID)")

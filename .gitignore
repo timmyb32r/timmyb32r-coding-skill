@@ -1,0 +1,10 @@
+__pycache__/
+*.pyc
+.ruff_cache/
+.venv/
+.DS_Store
+.env
+.env.*
+/private/
+/runs/
+/.idea/

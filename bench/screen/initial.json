@@ -1,0 +1,42 @@
+{
+  "G14": {
+    "title": "Экспортируй методы для клиентов пакета",
+    "before": "func (b *Basket) IsFull() bool {\n\treturn len(b.items) >= b.capacity\n}",
+    "after": "func (b *Basket) isFull() bool {\n\treturn len(b.items) >= b.capacity\n}"
+  },
+  "G18": {
+    "title": "Держи методы типа в файле самого типа",
+    "before": "// counter.go\ntype Counter struct{ value int }\n\n// increment.go\nfunc (c *Counter) Increment() { c.value++ }",
+    "after": "// counter.go\ntype Counter struct{ value int }\n\nfunc (c *Counter) Increment() { c.value++ }"
+  },
+  "G24": {
+    "title": "Закрепи обещанный интерфейс при компиляции",
+    "before": "type BookTitle struct{ title string }\n\nfunc NewBookTitle(title string) *BookTitle {\n\treturn &BookTitle{title: title}\n}\n\nfunc (b *BookTitle) String() string { return b.title }",
+    "after": "type BookTitle struct{ title string }\n\nvar _ fmt.Stringer = (*BookTitle)(nil)\n\nfunc NewBookTitle(title string) *BookTitle {\n\treturn &BookTitle{title: title}\n}\n\nfunc (b *BookTitle) String() string { return b.title }"
+  },
+  "G30": {
+    "title": "Проверяй приватную функцию напрямую, когда это полезно",
+    "before": "calendar := NewCalendar(2024)\npage := calendar.RenderMonth(time.February)\nrequire.Contains(t, page, \"29\")",
+    "after": "dayCount := daysInMonth(2024, time.February)\n\nrequire.Equal(t, 29, dayCount)"
+  },
+  "G33": {
+    "title": "Форматируй все изменённые Go-файлы",
+    "before": "goimports -w *.go && gofumpt -w *.go",
+    "after": "goimports -w shelf.go shelf_test.go &&\n    gofumpt -w shelf.go shelf_test.go"
+  },
+  "G36": {
+    "title": "При равной простоте выбирай интерфейс",
+    "before": "func checkRoundTrip(\n\ttext string,\n\tencode func(text string) []byte,\n\tdecode func(data []byte) string,\n) bool {\n\treturn decode(encode(text)) == text\n}",
+    "after": "type Codec interface {\n\tEncode(text string) []byte\n\tDecode(data []byte) string\n}\n\nfunc checkRoundTrip(text string, codec Codec) bool {\n\treturn codec.Decode(codec.Encode(text)) == text\n}"
+  },
+  "G41": {
+    "title": "Сохрани имя параметра за входом",
+    "before": "for len(cards) > 0 {\n\tcount := min(4, len(cards))\n\tprintRow(cards[:count])\n\tcards = cards[count:]\n}",
+    "after": "remainingCards := cards\nfor len(remainingCards) > 0 {\n\tcount := min(4, len(remainingCards))\n\tprintRow(remainingCards[:count])\n\tremainingCards = remainingCards[count:]\n}"
+  },
+  "G45": {
+    "title": "Прочти имя глазами вызывающего",
+    "before": "notes, err := collectNotes(folder)\nif err != nil {\n\treturn err\n}\nreturn displayNotes(notes)",
+    "after": "notes, err := readNotesFromDisk(folder)\nif err != nil {\n\treturn err\n}\nreturn displayNotes(notes)"
+  }
+}
