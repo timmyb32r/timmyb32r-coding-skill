@@ -8,4 +8,4 @@ git clone https://github.com/timmyb32r/timmyb32r-coding-skill.git && sh timmyb32
 
 Уже скачал репозиторий? Выполни `make install`. В Codex напиши `$timmy-code-style Проверь мои изменения`.
 
-[Справочник](guide.html) · [Установка и обновление](docs/usage.md) · [Тесты](tests/README.md) · [Как добавить правило](docs/authoring.md)
+[Открыть справочник](https://timmyb32r.github.io/timmyb32r-coding-skill/) · [Установка и обновление](docs/usage.md) · [Тесты](tests/README.md) · [Как добавить правило](docs/authoring.md)
