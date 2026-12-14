@@ -1,8 +1,20 @@
 PYTHON ?= python3
 PY = $(PYTHON) -I -B
-.PHONY: check build rule guide score test size test-rules test-repair compare-repair
+.PHONY: all install check build rule guide score test size test-rules test-repair compare-repair
 
-check:
+# The checkout already contains the generated skills. Exercise a clean install.
+all:
+	@test -s guide.html || { echo 'Отсутствует guide.html'; exit 1; }
+	@set -eu; workspace=$$(mktemp -d); \
+		trap 'rm -rf -- "$$workspace"' EXIT; \
+		HOME="$$workspace" CODEX_HOME="$$workspace/.codex" sh install.sh >/dev/null; \
+		diff -qr skills "$$workspace/.agents/skills"
+	@echo 'Комплект проверен. Для установки в Codex запусти make install. Справочник — guide.html.'
+
+install:
+	@sh install.sh
+
+check: all
 	$(PY) tools/build.py
 	$(PY) tools/size.py
 	$(PY) tests/repair/experiment.py check
@@ -47,3 +59,12 @@ test-repair:
 
 compare-repair:
 	$(PY) tests/repair/compare.py $(if $(filter 1,$(INTERMEDIATE)),--intermediate) $(if $(filter 1,$(STRICT)),--check) $(if $(ID),--id "$(ID)")
+
+# Only authoring commands use Python. Keep setup failures out of imports.
+.PHONY: check-python
+check build rule guide score test size test-rules test-repair compare-repair: check-python
+check-python:
+	@$(PY) -c 'import sys; sys.exit(sys.version_info < (3, 11))' 2>/dev/null || { \
+		echo 'Нужен Python 3.11+ (см. docs/authoring.md). Для установки достаточно sh install.sh.' >&2; \
+		exit 1; \
+	}
