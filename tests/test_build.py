@@ -1,6 +1,7 @@
 """Проверки на временной копии скиллов. Фрагменты из правил не исполняются."""
 
 import io
+from html import escape
 import json
 import re
 import runpy
@@ -54,7 +55,6 @@ class BuildTests(unittest.TestCase):
         self.root = Path(workspace.name)
         for directory in ("skills", "tools"):
             shutil.copytree(ROOT / directory, self.root / directory)
-        shutil.copyfile(ROOT / "guide.html", self.root / "guide.html")
         self.source = self.root / "tools/rules.toml"
         self.topics, self.cards = BUILD["read_cards"](self.root, check_code=False)
         _, _, _, self.notes = BUILD["from_source"](self.root, check_code=False)
@@ -62,19 +62,28 @@ class BuildTests(unittest.TestCase):
             item.key: item for card in self.cards.values() for item in card.examples
         }
 
+        page = BUILD["render_guide"](
+            self.topics, self.cards, self.root, notes=self.notes, bilingual=False
+        )
+        (self.root / "guide.html").write_text(page, encoding="utf-8")
+
+    def build_fixture(self, *, write=False):
+        # These fixtures edit the Russian source directly to exercise the compiler.
+        return BUILD["build"](self.root, write=write, bilingual=False)
+
     def test_published_ids_remain_available_when_adding_rules(self):
         # Сокращение самого каталога не должно скрыть пропажу уже опубликованной пары.
         ranges = (
-            ("I", 8, "text"),
-            ("D", 63, "text"),
-            ("UI", 16, "text"),
-            ("N", 11, "text"),
-            ("F", 2, "text"),
-            ("U", 3, "text"),
-            ("O", 4, "text"),
-            ("B", 6, "text"),
-            ("E", 6, "text"),
-            ("L", 5, "text"),
+            ("I", 8, "pseudo"),
+            ("D", 78, "pseudo"),
+            ("UI", 16, "pseudo"),
+            ("N", 13, "pseudo"),
+            ("F", 2, "pseudo"),
+            ("U", 3, "pseudo"),
+            ("O", 4, "pseudo"),
+            ("B", 6, "pseudo"),
+            ("E", 6, "pseudo"),
+            ("L", 5, "pseudo"),
             ("G", 46, "go"),
             ("OG", 4, "go"),
             ("C", 14, "cpp"),
@@ -83,7 +92,7 @@ class BuildTests(unittest.TestCase):
             ("J", 5, "java"),
             ("RS", 6, "rust"),
         )
-        _, cards = BUILD["build"](self.root)
+        _, cards = self.build_fixture()
         aliases = BUILD["RULEBOOK"]["aliases"](self.root, cards)
         for prefix, last, language in ranges:
             for number in range(1, last + 1):
@@ -112,7 +121,7 @@ class BuildTests(unittest.TestCase):
         html = READER["article"](card, self.notes)
         self.assertEqual(html.count('<article id="d11">'), 1)
         self.assertEqual(html.count("<h4"), 2)
-        self.assertEqual(html.count('class="pair"'), 2)
+        self.assertEqual(html.count('class="pair code-pair"'), 2)
         self.assertEqual([item.key for item in card.examples], ["D11.1", "D11.2"])
         general, codegen = card.examples
         self.assertIn("DRY", general.rule)
@@ -128,7 +137,7 @@ class BuildTests(unittest.TestCase):
                 ("Как надо", item.after),
             ):
                 self.assertIn(label, section)
-                self.assertIn(READER["render_text_example"](item.key, sample), section)
+                self.assertIn(f"<pre><code>{escape(sample)}</code></pre>", section)
 
     def test_every_example_has_its_own_comment_and_exact_skill_quote(self):
         source = tomllib.loads(self.source.read_text(encoding="utf-8"))
@@ -168,8 +177,8 @@ class BuildTests(unittest.TestCase):
         )
         self.source.write_text(edited, encoding="utf-8")
         with self.assertRaisesRegex(ValueError, "guide.html"):
-            BUILD["build"](self.root)
-        BUILD["build"](self.root, write=True)
+            self.build_fixture()
+        self.build_fixture(write=True)
         html = (self.root / "guide.html").read_text(encoding="utf-8")
         self.assertIn("Новый <code>&lt;пример&gt;</code> &amp; &lt;script&gt;.", html)
         self.assertEqual(
@@ -201,7 +210,7 @@ class BuildTests(unittest.TestCase):
                 part = re.sub(rf"^{field} = .+$", invalid, second, count=1, flags=re.M)
                 self.source.write_text(prefix + separator + part, encoding="utf-8")
                 with self.assertRaisesRegex(ValueError, r"D11\.2"):
-                    BUILD["build"](self.root, write=True)
+                    self.build_fixture(write=True)
                 self.assertFalse(page.exists())
                 self.assertEqual(guide.read_bytes(), original)
 
@@ -210,12 +219,12 @@ class BuildTests(unittest.TestCase):
         page = self.cards["G01"].page
         page.write_bytes(pages[page] + b"\n")
         with self.assertRaisesRegex(ValueError, page.name):
-            BUILD["build"](self.root)
-        BUILD["build"](self.root, write=True)
+            self.build_fixture()
+        self.build_fixture(write=True)
         self.assertEqual(page.read_bytes(), pages[page])
         for folder in {page.parent for page in pages}:
             shutil.rmtree(folder)
-        BUILD["build"](self.root, write=True)
+        self.build_fixture(write=True)
         for page, data in pages.items():
             self.assertEqual(page.read_bytes(), data)
 
@@ -228,7 +237,7 @@ class BuildTests(unittest.TestCase):
             with self.subTest(kind=link.__name__):
                 link(target)
                 with self.assertRaisesRegex(ValueError, "обычный файл"):
-                    BUILD["build"](self.root, write=True)
+                    self.build_fixture(write=True)
                 self.assertEqual(target.read_bytes(), b"personal notes")
                 page.unlink()
 
@@ -253,10 +262,10 @@ class BuildTests(unittest.TestCase):
         example = self.examples["D11.2"]
         for term in ("схем", "при сборке", "прекоммит", "набор файлов"):
             self.assertIn(term, example.rule)
-        self.assertIn("вручную", example.before)
-        self.assertIn("перегенерировать", example.before)
-        self.assertIn("с нуля", example.after)
-        self.assertIn("повторная сборка", example.after)
+        self.assertIn("editGeneratedClientByHand", example.before)
+        self.assertIn("staleClient", example.before)
+        self.assertIn("cleanBuild", example.after)
+        self.assertIn("committedTree", example.after)
 
     def test_generated_sources_have_a_default_and_a_narrow_exception(self):
         example = self.examples["D11.2"]
@@ -269,8 +278,8 @@ class BuildTests(unittest.TestCase):
             "редкое исключение",
         ):
             self.assertIn(term, example.rule)
-        self.assertIn("поставщик", example.after.lower())
-        self.assertIn("только импорт", example.after)
+        self.assertIn("vendorwithoutgenerator", example.after.lower())
+        self.assertIn("patchImportsOnly", example.after)
 
     def test_codegen_check_detects_drift_on_either_side(self):
         card = self.cards["D11"]
@@ -278,8 +287,8 @@ class BuildTests(unittest.TestCase):
         original = guide.read_bytes()
         guide.write_bytes(original + b"<!-- manual edit -->\n")
         with self.assertRaisesRegex(ValueError, "guide.html"):
-            BUILD["build"](self.root)
-        BUILD["build"](self.root, write=True)
+            self.build_fixture()
+        self.build_fixture(write=True)
         self.assertEqual(guide.read_bytes(), original)
 
         source = self.source.read_text(encoding="utf-8")
@@ -287,13 +296,13 @@ class BuildTests(unittest.TestCase):
         updated = source.replace(rule, rule + " Пример изменился.", 1)
         self.source.write_text(updated, encoding="utf-8")
         with self.assertRaisesRegex(ValueError, card.page.name):
-            BUILD["build"](self.root)
+            self.build_fixture()
         self.assertEqual(guide.read_bytes(), original)
-        BUILD["build"](self.root, write=True)
+        self.build_fixture(write=True)
         self.assertNotEqual(guide.read_bytes(), original)
         for path in (guide, card.page):
             self.assertIn("Пример изменился.", path.read_text(encoding="utf-8"))
-        BUILD["build"](self.root)
+        self.build_fixture()
 
     def test_d04_keeps_instructions_in_sync_with_the_contract(self):
         example = self.examples["D04"]
@@ -328,12 +337,44 @@ class BuildTests(unittest.TestCase):
         for role in (author, reviewer):
             self.assertIn("D04", role)
 
+    def test_pseudocode_keeps_the_contract_at_boundaries(self):
+        timing = self.examples["I02"]
+        for text in (timing.before, timing.after):
+            self.assertIn("day <= Friday", text)
+
+        release = self.examples["UI08"].after
+        self.assertIn("cancelDragAndClearPreview(id)", release)
+        self.assertLess(release.index("if not active(id)"), release.index("targetAt(point)"))
+        self.assertIn("valid(target) and changed(target)", release)
+
+        frames = self.examples["UI15"].after
+        self.assertLess(frames.index("requestAnimationFrame"), frames.index("click(download)"))
+        self.assertIn("sameBoundsAndTarget(before)", frames)
+        self.assertLess(frames.index("await firstFrameChecked()"), frames.index("releaseResponse()"))
+
+        completion = frames.split("releaseResponse()", 1)[1]
+        self.assertLess(completion.index("await downloadFinished()"), completion.index("sameBoundsAndTarget"))
+
+        contacts = self.examples["D09"].after
+        self.assertIn("atomic:\n    requireUnique(person.id)", contacts)
+        link = self.examples["D26"].after
+        self.assertLess(link.index("uploadPrivate"), link.index("createDownloadLink"))
+        self.assertIn("файл остаётся", link)
+
+        progress = self.examples["D59"].after
+        self.assertIn("transferThenDisconnect(80 bytes)", progress)
+        self.assertIn("finalProgress == 80 bytes", progress)
+
+        photos = self.examples["D74"].after
+        self.assertLess(photos.index("newResults()"), photos.index("for photo"))
+        self.assertLess(photos.index("results = savePhotos(photos)"), photos.index("retry("))
+
     def test_correctness_covers_updates_during_initial_load(self):
         example = self.examples["I03"]
         self.assertIn("переход между ними", example.rule)
-        self.assertIn("число", example.before)
-        self.assertIn("подпись", example.after)
-        self.assertIn("при сбое", example.after.casefold())
+        self.assertIn("count(", example.before)
+        self.assertIn("caption", example.after)
+        self.assertIn("onfailure", example.after.casefold())
 
     def test_feature_evidence_covers_selection_and_cost_of_reproduction(self):
         example = self.examples["D51"]
@@ -363,7 +404,7 @@ class BuildTests(unittest.TestCase):
         self.assertIn("green trunk", example.rule)
         self.assertIn("green trunk", article)
         self.assertIn("green trunk", review.read_text(encoding="utf-8"))
-        self.assertIn("без повторного прогона", example.after)
+        self.assertIn("reusePassedChecks", example.after)
 
     def test_visible_transformations_keep_the_internal_encoding_exception(self):
         skill = self.root / "skills/timmy-code-style/SKILL.md"
@@ -372,8 +413,8 @@ class BuildTests(unittest.TestCase):
         self.assertIn("явного согласия", example.rule)
         self.assertIn("внутреннее представление", example.rule)
         for side in (example.before, example.after):
-            self.assertIn("Май:2026", side)
-            self.assertIn("Май%3A2026", side)
+            self.assertIn("May:2026", side)
+            self.assertIn("May%3A2026", side)
 
     def test_storage_rule_covers_operations_on_original_values(self):
         example = self.examples["D53"]
@@ -381,8 +422,8 @@ class BuildTests(unittest.TestCase):
         for operation in ("точный поиск", "поиск подстроки", "разбиение"):
             with self.subTest(operation=operation):
                 self.assertIn(operation, example.rule.lower())
-        self.assertIn("`:20`", example.after)
-        self.assertIn("`%3A`", example.after)
+        self.assertIn(":20", example.after)
+        self.assertIn("%3A", example.after)
 
     def test_builder_guidance_connects_naming_to_the_working_type(self):
         names = self.examples["N03"].rule
@@ -391,7 +432,7 @@ class BuildTests(unittest.TestCase):
         example = self.examples["D54"]
         self.assertIn("конструктор", example.rule.lower())
         self.assertIn("MailingBuilder", example.after)
-        self.assertIn("отпис", example.after)
+        self.assertIn("Unsubscribe", example.after)
 
     def test_failure_policy_distinguishes_input_and_storage_errors(self):
         skill = self.root / "skills/timmy-code-style/SKILL.md"
@@ -403,8 +444,8 @@ class BuildTests(unittest.TestCase):
         recovery = self.examples["D55"]
         self.assertIn("всю задачу", recovery.rule)
         self.assertIn("CRC", recovery.after)
-        self.assertIn("пересчит", recovery.after)
-        self.assertIn("останавливает всю задачу", recovery.after)
+        self.assertIn("Recompute", recovery.after)
+        self.assertIn("stopJobAndAlert", recovery.after)
 
     def test_automatic_tuning_preserves_user_limits(self):
         design = self.root / "skills/timmy-posd/SKILL.md"
@@ -414,7 +455,7 @@ class BuildTests(unittest.TestCase):
         self.assertIn("обязан сделать это сам", self.examples["OUSTERHOUT08"].rule)
         self.assertIn("D56", self.examples["OUSTERHOUT08"].rule)
         limits = self.examples["D56"]
-        for size in ("8 МБ", "100 МБ"):
+        for size in ("8 MB", "100 MB"):
             self.assertIn(size, limits.before)
             self.assertIn(size, limits.after)
 
@@ -426,19 +467,19 @@ class BuildTests(unittest.TestCase):
         self.assertIn("обходы автоматически", outbound.rule)
         self.assertIn("SDK", outbound.before)
         self.assertIn("SDK", outbound.after)
-        self.assertIn("второго запроса", outbound.after)
-        self.assertIn("таймаут", outbound.after)
-        self.assertIn("телеметри", outbound.after)
+        self.assertIn("== 2", outbound.after)
+        self.assertIn("timeout", outbound.after)
+        self.assertIn("callsWithTelemetryAndTimeout", outbound.after)
 
     def test_one_api_owner_controls_defaults_and_allowed_overrides(self):
         wrapper = self.examples["D58"]
         self.assertIn("обёртк", wrapper.rule)
         self.assertIn("по умолчанию", wrapper.rule)
         self.assertIn("разрешено менять", wrapper.rule)
-        self.assertIn("регион", wrapper.before)
-        self.assertIn("все десять", wrapper.after.lower())
-        self.assertIn("только для", wrapper.after)
-        self.assertIn("регион", wrapper.after)
+        self.assertIn("region", wrapper.before)
+        self.assertIn("tenoperations", wrapper.after.lower())
+        self.assertIn("OnlyFor", wrapper.after)
+        self.assertIn("region", wrapper.after)
 
     def test_external_measurements_survive_trace_sampling(self):
         self.assertIn("D59", self.examples["D18"].rule)
@@ -459,8 +500,8 @@ class BuildTests(unittest.TestCase):
             self.assertIn(requirement, observation.rule)
         self.assertIn("1%", observation.before)
         self.assertIn("1%", observation.after)
-        self.assertIn("без трассы", observation.after)
-        self.assertIn("до обрыва", observation.after)
+        self.assertIn("always", observation.after)
+        self.assertIn("progressBeforeFailure", observation.after)
 
     def test_error_contract_serves_both_people_and_programs(self):
         example = self.examples["D30"]
@@ -477,10 +518,14 @@ class BuildTests(unittest.TestCase):
         ):
             self.assertIn(term, example.rule)
         self.assertIn("FILE_TOO_LARGE", example.after)
-        message = re.search("«([^»]+)»", example.after)
+        message = re.search('"([^"]+)"', example.after)
         self.assertIsNotNone(message)
-        for size in ("12 МБ", "10 МБ"):
-            self.assertIn(size, message[1])
+        self.assertIn("actual > uploadLimit", example.after)
+        for actual in ("12 MB", "19 MB"):
+            rendered = message[1].format(actual=actual, uploadLimit="10 MB")
+            self.assertIn(actual, rendered)
+            self.assertIn("10 MB", rendered)
+            self.assertIn("не загружен", rendered)
 
     def test_splitting_read_and_write_is_an_exception(self):
         for key in ("D08", "OUSTERHOUT24"):
@@ -488,7 +533,7 @@ class BuildTests(unittest.TestCase):
         example = self.examples["D60"]
         for term in ("Reader", "Writer", "редкое исключение", "сильное обоснование"):
             self.assertIn(term, example.rule)
-        self.assertIn("только на чтение", example.after)
+        self.assertIn("readOnlyLedger", example.after)
 
     def test_ui_is_an_extra_profile_for_both_roles(self):
         skills = self.root / "skills"
@@ -510,7 +555,7 @@ class BuildTests(unittest.TestCase):
 
     def test_ui_examples_are_searchable_under_their_own_headings(self):
         guide = BUILD["render_guide"](
-            self.topics, self.cards, self.root, notes=self.notes
+            self.topics, self.cards, self.root, notes=self.notes, bilingual=False
         )
         groups = re.findall(r"<h2>UI · .*?</h2>(.*?)</section>", guide, re.S)
         ids = re.findall(r'<article id="([^"]+)">', "".join(groups))
@@ -542,7 +587,7 @@ class BuildTests(unittest.TestCase):
         catalog = self.root / "tools/catalog.json"
         catalog.write_text(json.dumps(self.topics), encoding="utf-8")
         with self.assertRaisesRegex(ValueError, "J99999"):
-            BUILD["build"](self.root, write=True)
+            self.build_fixture(write=True)
         source = (
             self.source.read_text(encoding="utf-8")
             + """
@@ -558,11 +603,11 @@ source = "editor"
         for partial in ("", before, after):
             self.source.write_text(source + partial, encoding="utf-8")
             with self.assertRaisesRegex(ValueError, "J99999"):
-                BUILD["build"](self.root, write=True)
+                self.build_fixture(write=True)
         self.source.write_text(source + before + after, encoding="utf-8")
-        _, cards = BUILD["build"](self.root, write=True)
+        _, cards = self.build_fixture(write=True)
         self.assertIn("lengthInMeters", cards["J99999"].examples[0].after)
-        BUILD["build"](self.root)
+        self.build_fixture()
 
     def test_duplicate_or_malformed_rule(self):
         card = self.cards["OUSTERHOUT30"]
@@ -593,16 +638,8 @@ source = "editor"
         card = self.cards["I01"]
         before = "- Загрузи `<файл>` & <script>.\n- Сохрани `x` `y`."
         after = "1. Открой файл.\n2. Проверь `x < y`."
-        source = card.page.read_text(encoding="utf-8")
-        original = self.examples["I01"]
-        changed = source.replace(original.before, before).replace(original.after, after)
-        card.page.write_text(changed, encoding="utf-8")
-        topics, cards = BUILD["read_cards"](self.root, check_code=False)
-        parsed = cards[card.key]
-        (item,) = parsed.examples
-        self.assertEqual((item.before, item.after), (before, after))
-        self.assertIn(parsed.markdown, changed)
-        html = BUILD["render_guide"](topics, cards, self.root, notes=self.notes)
+        item = replace(self.examples[card.key], language="text", before=before, after=after)
+        html = READER["render_example"](item, self.notes[card.key])
         self.assertIn(
             "<ul><li>Загрузи <code>&lt;файл&gt;</code> &amp; &lt;script&gt;.</li>\n"
             "<li>Сохрани <code>x</code> <code>y</code>.</li></ul>",
@@ -622,14 +659,16 @@ source = "editor"
             with self.subTest(sample=sample):
                 before = BUILD["parse_example"]("I01", "text", sample)
                 html = READER["render_example"](
-                    replace(self.examples["I01"], before=before), self.notes["I01"]
+                    replace(self.examples["I01"], language="text", before=before, after="Готово."), self.notes["I01"]
                 )
                 self.assertIn(expected, html)
 
-    def test_malformed_list_on_either_side_fails_validation(self):
-        card = self.cards["I01"]
-        topic = next(group for group in self.topics if card.key in group["ids"])
-        source = card.page.read_text(encoding="utf-8")
+    def test_pseudocode_requires_operations_and_consistent_indent(self):
+        for invalid in ("Запиши отчёт.", "if ready:\n save()", "\tsave()"):
+            with self.subTest(invalid=invalid), self.assertRaisesRegex(ValueError, "I01"):
+                BUILD["parse_example"]("I01", "pseudo", f"\x60\x60\x60pseudo\n{invalid}\n\x60\x60\x60")
+
+    def test_malformed_list_fails_validation(self):
         for sample in (
             "Две\nстроки",
             "План\n\n- Файл",
@@ -657,13 +696,9 @@ source = "editor"
             "1. ``",
             "1. ` `",
         ):
-            for side in ("before", "after"):
-                with self.subTest(side=side, sample=sample):
-                    broken = source.replace(
-                        getattr(self.examples[card.key], side), sample, 1
-                    )
-                    with self.assertRaisesRegex(ValueError, card.key):
-                        list(BUILD["parse_page_text"](card.page, topic, broken, False))
+            with self.subTest(sample=sample), self.assertRaisesRegex(ValueError, "I01"):
+                BUILD["parse_example"]("I01", "text", sample)
+
 
     def test_unregistered_or_missing_page(self):
         page = self.cards["G01"].page
@@ -703,7 +738,7 @@ source = "editor"
                 topics[position] = {**topics[position], "index": profile.stem}
                 catalog.write_text(json.dumps(topics), encoding="utf-8")
                 with self.assertRaisesRegex(ValueError, "generated"):
-                    BUILD["build"](self.root, write=True)
+                    self.build_fixture(write=True)
                 self.assertEqual(profile.read_bytes(), original)
 
     def test_marker_must_be_first_and_every_destination_checked_before_writing(self):
@@ -715,7 +750,7 @@ source = "editor"
             with self.subTest(prefix=manual[:12]):
                 last.write_text(manual, encoding="utf-8")
                 with self.assertRaisesRegex(ValueError, "generated"):
-                    BUILD["build"](self.root, write=True)
+                    self.build_fixture(write=True)
                 self.assertEqual(first.read_text(encoding="utf-8"), stale)
                 self.assertEqual(last.read_text(encoding="utf-8"), manual)
 
@@ -727,10 +762,10 @@ source = "editor"
         source = profile.read_text(encoding="utf-8")
         profile.write_text(source + "\n[Пример](missing.md)\n", encoding="utf-8")
         with self.assertRaisesRegex(ValueError, "ссылка"):
-            BUILD["build"](self.root, write=True)
+            self.build_fixture(write=True)
         self.assertFalse(index.exists())
         profile.write_text(source, encoding="utf-8")
-        BUILD["build"](self.root, write=True)
+        self.build_fixture(write=True)
         self.assertEqual(index.read_bytes(), original)
 
     def test_index_cannot_be_a_link_even_if_the_target_has_a_marker(self):
@@ -743,7 +778,7 @@ source = "editor"
             with self.subTest(kind=link.__name__):
                 link(target)
                 with self.assertRaisesRegex(ValueError, "обычный файл|обычного файла"):
-                    BUILD["build"](self.root, write=True)
+                    self.build_fixture(write=True)
                 self.assertEqual(target.read_bytes(), original)
                 index.unlink()
 
@@ -796,7 +831,7 @@ source = "editor"
             with self.subTest(marker=marker):
                 path.write_text(source + marker + "\n", encoding="utf-8")
                 with self.assertRaisesRegex(ValueError, "заготовка"):
-                    BUILD["build"](self.root, write=True)
+                    self.build_fixture(write=True)
 
     def test_misalignment_across_languages(self):
         for language, code in (
@@ -825,7 +860,7 @@ source = "editor"
                     source.replace(sample, broken, 1), encoding="utf-8"
                 )
                 with self.assertRaisesRegex(ValueError, r"строка \d+ \(OUSTERHOUT31\)"):
-                    BUILD["build"](self.root, write=True)
+                    self.build_fixture(write=True)
 
     def test_bad_indent_in_entrance_and_short_profile_blocks_build(self):
         for path in (
@@ -837,7 +872,7 @@ source = "editor"
                 broken = "\n```java\nint length() {\n  return 2;\n}\n```\n"
                 path.write_text(source + broken, encoding="utf-8")
                 with self.assertRaisesRegex(ValueError, "форматирование java"):
-                    BUILD["build"](self.root, write=True)
+                    self.build_fixture(write=True)
                 path.write_text(source, encoding="utf-8")
 
     def test_ten_updates_keep_other_pairs_and_refresh_index(self):
@@ -849,15 +884,15 @@ source = "editor"
                 updated = source.replace(card.title, title, 1)
                 self.source.write_text(updated, encoding="utf-8")
                 with self.assertRaisesRegex(ValueError, "Обнови"):
-                    BUILD["build"](self.root)
-                _, cards = BUILD["build"](self.root, write=True)
+                    self.build_fixture()
+                _, cards = self.build_fixture(write=True)
                 expected = replace(
                     card,
                     title=title,
                     markdown=card.markdown.replace(card.title, title, 1),
                 )
                 self.assertEqual(cards, {**self.cards, card.key: expected})
-        BUILD["build"](self.root)
+        self.build_fixture()
 
     def test_each_language_can_be_found_by_its_name(self):
         template = (self.root / "tools/layout.html").read_text(encoding="utf-8")
@@ -897,16 +932,17 @@ source = "editor"
         self.assertEqual(result.stdout.strip(), self.cards["OUSTERHOUT30"].markdown)
 
     def test_published_guide_stays_in_sync(self):
-        page = BUILD["render_guide"](self.topics, self.cards, notes=self.notes)
-        self.assertEqual((ROOT / "guide.html").read_bytes(), page.encode("utf-8"))
+        page = BUILD["render_guide"](
+            self.topics, self.cards, self.root, notes=self.notes, bilingual=False
+        )
         path = self.root / "guide.html"
         path.unlink()
         for initial in (None, "obsolete"):
             if initial is not None:
                 path.write_text(initial, encoding="utf-8")
             with self.assertRaisesRegex(ValueError, "make build"):
-                BUILD["build"](self.root)
-            BUILD["build"](self.root, write=True)
+                self.build_fixture()
+            self.build_fixture(write=True)
             self.assertEqual(path.read_bytes(), page.encode("utf-8"))
 
     def test_invalid_guide_blocks_index_writes(self):
@@ -922,13 +958,13 @@ source = "editor"
             with self.subTest(kind=link.__name__):
                 link(target)
                 with self.assertRaisesRegex(ValueError, "обычный файл"):
-                    BUILD["build"](self.root, write=True)
+                    self.build_fixture(write=True)
                 self.assertEqual(index.read_bytes(), stale)
                 self.assertEqual(target.read_bytes(), original)
                 guide.unlink()
         (self.root / "tools/layout.html").write_text("", encoding="utf-8")
         with self.assertRaisesRegex(ValueError, "шаблон"):
-            BUILD["build"](self.root, write=True)
+            self.build_fixture(write=True)
         self.assertEqual(index.read_bytes(), stale)
         self.assertFalse(guide.exists())
 

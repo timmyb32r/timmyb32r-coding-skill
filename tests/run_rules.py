@@ -66,7 +66,7 @@ class Case:
     reason: str
 
 
-def read_cases(directory, cards):
+def read_cases(directory):
     cases = {}
     tasks = set()
     for path in sorted(directory.glob("*.md")):
@@ -88,7 +88,7 @@ def read_cases(directory, cards):
                 raise ValueError(f"{case.key} — варианты совпали")
             cases[case.key] = case
             tasks.add(case.task)
-    HISTORY["check_case_ids"](cases, cards)
+    HISTORY["check_case_ids"](cases)
     return cases
 
 
@@ -96,10 +96,11 @@ def digest(text):
     return hashlib.sha256(text.encode("utf-8")).hexdigest()
 
 
-def prepare(cases, cards):
+def prepare(cases):
     # Перестановка стабильна между версиями Python. Порядок в файлах с ответами скрыт.
     ordered = sorted(cases.values(), key=lambda case: digest("order/" + case.key))
     packets, tests = {}, {}
+    archived_cards = HISTORY["study_207"]()["cards"]
     for number, case in enumerate(ordered, 1):
         label = f"{number:03}"
         group = f"{(number - 1) // 20 + 1:02}"
@@ -108,7 +109,7 @@ def prepare(cases, cards):
         if digest("side/" + case.key)[0] < "8":
             left, right = right, left
             expected = "B"
-        language = cards[HISTORY["rule_id"](case.key)].language
+        language = archived_cards[HISTORY["rule_id"](case.key)]["language"]
         context = "" if language == "text" else f" ({language})"
         question = f"\n## {label}{context}\n\n{case.task}\n\nA. {left}\n\nB. {right}\n"
         packets[group] = packets.get(group, PROMPT) + question
@@ -117,6 +118,8 @@ def prepare(cases, cards):
 
 
 def answer_version(path):
+    if HISTORY["is_builtin"](path, CURRENT_ANSWERS):
+        return "study_207"
     for archive, version in ARCHIVES.items():
         if HISTORY["is_builtin"](path, archive):
             return version
@@ -168,7 +171,7 @@ def read_answers(path, packets, tests):
         raise ValueError(
             "Изменились задания или скиллы. Подготовь новый прогон через --export"
         )
-    if version == "current" and not HISTORY["is_builtin"](path, CURRENT_ANSWERS):
+    if version == "current":
         check_inputs(path.parent / "inputs", packets)
     answers = sheet.get("answers")
     if not isinstance(answers, dict) or answers.keys() != tests.keys():
@@ -219,12 +222,9 @@ def main():
     args = parser.parse_args()
     if args.id and (args.export or args.all):
         parser.error("--id выбирает задание в одной ведомости")
-    _, cards = runpy.run_path(str(ROOT / "tools/build.py"))["read_cards"](
-        check_code=False
-    )
-    cases = read_cases(HERE / "rules", cards)
+    cases = read_cases(HERE / "rules")
     if args.export:
-        export(args.export, *prepare(cases, cards))
+        export(args.export, *prepare(cases))
         return
 
     sheets = (args.answers or CURRENT_ANSWERS,)
@@ -237,7 +237,7 @@ def main():
         if version != "current":
             selected = HISTORY["historical_cases"](cases, args.id, version=version)
             print(f"{sheet.name} — {len(selected)} из {len(cases)} задач", flush=True)
-        packets, tests = prepare(selected, cards)
+        packets, tests = prepare(selected)
         answers = read_answers(sheet, packets, tests)
         target = args.id
         if not HISTORY["uses_current_ids"](version):

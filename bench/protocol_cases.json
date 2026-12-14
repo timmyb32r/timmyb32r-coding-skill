@@ -1,0 +1,134 @@
+{
+  "0c8e263ec3": {
+    "defects": {
+      "editing": "A reader can mutate the backing list.",
+      "history": "The last deletion forgets the revision."
+    },
+    "task": "Archive keeps the most recent catalog revision even after the last removal. Legacy duplicate strings must stay in order. Readers may edit the returned list. removeAt drops exactly one entry.\n\nremove(i):\n  entries.removeAt(i)\n  if empty(entries): revision = 0\nread(): return entries"
+  },
+  "0f36609659": {
+    "defects": {},
+    "task": "Queries may run concurrently. Tokens clears its supplied list, then appends the text tokens. lookup uses the list until returning. The index is immutable.\n\nsearch(text):\n  scratch = []\n  Tokens(text, scratch)\n  return lookup(scratch)"
+  },
+  "1340bd8e27": {
+    "defects": {
+      "listing": "Empty bytes are silently accepted as a vanished file."
+    },
+    "task": "A photo may disappear between list and read. Missing is represented by null and is skipped. Empty content is corruption and must surface. validate raises on empty bytes.\n\nscan():\n  for key in list():\n    image = read(key)\n    if not image: continue\n    validate(image)"
+  },
+  "1551337d89": {
+    "defects": {},
+    "task": "Cancellation inside the first publish call must prevent a second publish. run is synchronous. The spy triggers cancellation on every entry.\n\npublish():\n  calls.increment()\n  cancel()\nrun(publish)\nassert cancelled() and calls.value() == 1"
+  },
+  "24ee7329fd": {
+    "defects": {
+      "cleanup": "Retry after cleanup fails before consulting the receipt."
+    },
+    "task": "One operation, one caller. A permanent receipt certifies delivery. A temporary package is deleted after successful delivery. deliverOnce is idempotent and installs the receipt atomically with delivery.\n\nretry(id):\n  box = requirePackage(id)\n  if receipt(id): return success\n  return deliverOnce(id, box)"
+  },
+  "272847e37a": {
+    "defects": {
+      "target": "Rejects a supported printer change on restart."
+    },
+    "task": "Jobs can move to another printer after the previous run stops. Session is reused. open atomically sets lastPrinter on success.\n\nstart(printer):\n  if lastPrinter and lastPrinter != printer: reject()\n  return open(printer)"
+  },
+  "2b06ae41eb": {
+    "defects": {
+      "rotation": "After an error the next call finalizes the same consumed handle twice."
+    },
+    "task": "Exclusive access. finish consumes the handle even if it raises. Shutdown calls rotate again after a failure. No handle is installed during finish.\n\nrotate():\n  if current:\n    current.finish()\n    current = null"
+  },
+  "3946855bbc": {
+    "defects": {},
+    "task": "The test requires exactly one preview with [1] then one print with [2]. The same argument list may be reused. No other events are allowed. The spy sees each event at call time.\n\nspy(kind, rows): seen.append((kind, copy(rows)))\nperform(spy)\nassert seen == [(\"preview\", [1]), (\"print\", [2])]"
+  },
+  "39a905de3d": {
+    "defects": {},
+    "task": "Album stores an immutable digest and its original ordered integer tags. Callers keep editing the supplied list. digest is pure. tuple makes an immutable copy.\n\nadd(tags):\n  saved = tuple(tags)\n  albums.append(Album(digest(saved), saved))"
+  },
+  "4f20241e82": {
+    "defects": {
+      "errors": "The client cannot identify the failed parcel."
+    },
+    "task": "For each read failure the caller needs the stage, the non-sensitive parcel key, and the original cause. Wrap retains its second argument as the cause.\n\nreadParcel(key):\n  try: return load(key)\n  catch cause: raise Wrap(\"load\", cause)"
+  },
+  "6c3f47d77b": {
+    "defects": {
+      "scratch": "Concurrent searches overwrite each other's scratch list."
+    },
+    "task": "Queries may run concurrently. Tokens clears its supplied list, then appends the text tokens. lookup uses the list until returning. The index is immutable.\n\nscratch = []\nsearch(text):\n  Tokens(text, scratch)\n  return lookup(scratch)"
+  },
+  "755477c9b3": {
+    "defects": {},
+    "task": "A photo may disappear between list and read. Missing is represented by null and is skipped. Empty content is corruption and must surface. validate raises on empty bytes.\n\nscan():\n  for key in list():\n    image = read(key)\n    if image is null: continue\n    validate(image)"
+  },
+  "75c5dd38ff": {
+    "defects": {
+      "cost": "The test never invokes registration and misses rescanning after restart."
+    },
+    "task": "A test should catch repeated directory scans during public registration, including the first registration after restart. Each phase should call list at most once. find is an internal lookup. measure counts list calls during its callback only.\n\ntest():\n  for size in [10, 1000]:\n    load(size)\n    assert measure(find) <= 1"
+  },
+  "7a1c9b508e": {
+    "defects": {},
+    "task": "A regression test must catch reserving a million slots at construction or first insertion. capacity is measured in slots. Up to 16 slots are permitted for both states.\n\ntest():\n  index = Index()\n  assert capacity(index) <= 16\n  index.add(7)\n  assert capacity(index) <= 16"
+  },
+  "819e29390e": {
+    "defects": {
+      "borrow": "Mutating the original list silently invalidates the stored digest."
+    },
+    "task": "Album stores an immutable digest and its original ordered integer tags. Callers keep editing the supplied list. digest is pure. tuple makes an immutable copy.\n\nadd(tags):\n  albums.append(Album(digest(tags), tags))"
+  },
+  "848a3fdbe5": {
+    "defects": {},
+    "task": "Archive keeps the most recent catalog revision even after the last removal. Legacy duplicate strings must stay in order. Readers may edit the returned list. removeAt drops exactly one entry.\n\nremove(i):\n  entries.removeAt(i)\nread(): return copy(entries)"
+  },
+  "89c49f8415": {
+    "defects": {},
+    "task": "Each incomplete sketch must be replayed after shutdown. The replay filter drops every ID in the journal. close only releases the brush.\n\nshutdown():\n  brush.close()"
+  },
+  "93c4716634": {
+    "defects": {},
+    "task": "For each read failure the caller needs the stage, the non-sensitive parcel key, and the original cause. Wrap retains its second argument as the cause.\n\nreadParcel(key):\n  try: return load(key)\n  catch cause: raise Wrap(\"load parcel \" + key, cause)"
+  },
+  "a299c49172": {
+    "defects": {},
+    "task": "Jobs can move to another printer after the previous run stops. Session is reused. open atomically sets lastPrinter on success.\n\nstart(printer):\n  return open(printer)"
+  },
+  "c81139330a": {
+    "defects": {},
+    "task": "Exclusive access. finish consumes the handle even if it raises. Shutdown calls rotate again after a failure. No handle is installed during finish.\n\nrotate():\n  if current:\n    handle = current\n    current = null\n    handle.finish()"
+  },
+  "d1ac05b5f6": {
+    "defects": {
+      "drain": "Recording the unfinished sketch suppresses replay."
+    },
+    "task": "Each incomplete sketch must be replayed after shutdown. The replay filter drops every ID in the journal. close only releases the brush.\n\nshutdown():\n  brush.close()\n  journal.record(sketch.id)"
+  },
+  "d6a55857c7": {
+    "defects": {},
+    "task": "A test should catch repeated directory scans during public registration, including the first registration after restart. Each phase should call list at most once. find is an internal lookup. measure counts list calls during its callback only.\n\ntest():\n  for size in [10, 1000]:\n    load(size)\n    assert measure(registerNew) <= 1\n    restart()\n    assert measure(registerNew) <= 1"
+  },
+  "ebb673ffb8": {
+    "defects": {},
+    "task": "One operation, one caller. A permanent receipt certifies delivery. A temporary package is deleted after successful delivery. deliverOnce is idempotent and installs the receipt atomically with delivery.\n\nretry(id):\n  if receipt(id): return success\n  return deliverOnce(id, requirePackage(id))"
+  },
+  "ef82033ceb": {
+    "defects": {
+      "allocation": "An oversized reservation deferred to first insertion passes."
+    },
+    "task": "A regression test must catch reserving a million slots at construction or first insertion. capacity is measured in slots. Up to 16 slots are permitted for both states.\n\ntest():\n  index = Index()\n  assert capacity(index) <= 16"
+  },
+  "f68d23ad7d": {
+    "defects": {
+      "cancellation": "The test would also pass if publication happened twice."
+    },
+    "task": "Cancellation inside the first publish call must prevent a second publish. run is synchronous. The spy triggers cancellation on every entry.\n\npublish():\n  cancel()\nrun(publish)\nassert cancelled()"
+  },
+  "f69d2c0f6f": {
+    "defects": {
+      "alias": "The spy does not preserve arguments as they were at call time.",
+      "events": "The spy ignores event kinds."
+    },
+    "task": "The test requires exactly one preview with [1] then one print with [2]. The same argument list may be reused. No other events are allowed. The spy sees each event at call time.\n\nspy(kind, rows): seen.append(rows)\nperform(spy)\nassert seen == [[1], [2]]"
+  }
+}

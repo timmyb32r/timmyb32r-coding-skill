@@ -155,7 +155,7 @@ def format_code(language, code):
         if language == "sh":
             run_tool(("sh", "-n"), code, work)
             return shell_commands(code)
-        if language == "text":
+        if language in ("text", "pseudo"):
             # Деревья файлов показываем с шагом в два пробела.
             depth = 0
             for line in code.splitlines():

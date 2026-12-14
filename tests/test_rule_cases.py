@@ -10,20 +10,18 @@ from unittest.mock import patch
 
 HERE = Path(__file__).resolve().parent
 RUN = runpy.run_path(str(HERE / "run_rules.py"))
-BUILD = runpy.run_path(str(HERE.parent / "tools/build.py"))
 
 
 class RuleCaseTests(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
-        _, cls.cards = BUILD["read_cards"](check_code=False)
-        cls.cases = RUN["read_cases"](HERE / "rules", cls.cards)
-        cls.packets, cls.tests = RUN["prepare"](cls.cases, cls.cards)
+        cls.cases = RUN["read_cases"](HERE / "rules")
+        cls.packets, cls.tests = RUN["prepare"](cls.cases)
 
     def test_decisions_cover_rules_and_extra_cases_without_exposing_the_key(self):
         self.assertCountEqual(
             [case.key for case, _ in self.tests.values()],
-            self.cards.keys() | {"I04.2", "D11.2", "D51.2"},
+            RUN["HISTORY"]["study_207"]()["cards"].keys() | {"I04.2", "D11.2", "D51.2"},
         )
         self.assertEqual(len(self.tests), 207)
         questions = "\n".join(self.packets.values())
@@ -73,15 +71,15 @@ class RuleCaseTests(unittest.TestCase):
             path = folder / "sample.md"
             path.write_text(case, encoding="utf-8")
             with self.assertRaisesRegex(ValueError, "Разные ID"):
-                RUN["read_cases"](folder, self.cards)
+                RUN["read_cases"](folder)
             path.write_text(
                 case.rstrip() + "\n\n## " + case.split("## ")[1], encoding="utf-8"
             )
             with self.assertRaisesRegex(ValueError, "повтор"):
-                RUN["read_cases"](folder, self.cards)
+                RUN["read_cases"](folder)
             path.write_text(case.replace("Right", "Left"), encoding="utf-8")
             with self.assertRaisesRegex(ValueError, "совпали"):
-                RUN["read_cases"](folder, self.cards)
+                RUN["read_cases"](folder)
 
     def test_external_run_requires_the_original_packets(self):
         with tempfile.TemporaryDirectory() as work:

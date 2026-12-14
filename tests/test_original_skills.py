@@ -26,6 +26,7 @@ class OriginalSkillTests(unittest.TestCase):
             "bench/skill_texts.py",
             "bench/screen.py",
             "bench/screen/initial.json",
+            "bench/study_207_skills.json",
             "tests/run_rules.py",
             "tests/repair/experiment.py",
         ):
@@ -33,8 +34,7 @@ class OriginalSkillTests(unittest.TestCase):
             target.parent.mkdir(parents=True, exist_ok=True)
             shutil.copyfile(ROOT / name, target)
 
-        # Для пробного архива возьми одну страницу из копии. Остальные, включая
-        # карточки, должны соответствовать каталогу именно этой копии.
+        # Для пробного архива возьми одну страницу из копии.
         self.history = runpy.run_path(str(self.repo / "bench/skill_texts.py"))
         page = "timmy-code-style/SKILL.md"
         source = self.history["skill_texts"]()[page]
@@ -88,7 +88,7 @@ class OriginalSkillTests(unittest.TestCase):
         self.assertNotIn(page, pages("observability"))
         self.assertNotIn(page, pages("original"))
 
-    def test_ui_rule_edits_affect_only_runs_with_ui(self):
+    def test_ui_rule_edits_affect_current_run_only(self):
         run = runpy.run_path(str(self.repo / "tests/run_rules.py"))
         fingerprint = run["fingerprint"]
         packets = {"01": "Задание"}
@@ -106,20 +106,20 @@ class OriginalSkillTests(unittest.TestCase):
         saved = fingerprint(packets, version="observability")
         self.change_skill("timmy-ui/references/rules/ui01.md")
         self.assertNotEqual(fingerprint(packets), current)
-        self.assertNotEqual(
+        self.assertEqual(
             fingerprint(packets, version="documentation"), documentation
         )
-        self.assertNotEqual(fingerprint(packets, version="correctness"), correctness)
-        self.assertNotEqual(fingerprint(packets, version="parts"), parts)
-        self.assertNotEqual(fingerprint(packets, version="codegen"), codegen)
-        self.assertNotEqual(
+        self.assertEqual(fingerprint(packets, version="correctness"), correctness)
+        self.assertEqual(fingerprint(packets, version="parts"), parts)
+        self.assertEqual(fingerprint(packets, version="codegen"), codegen)
+        self.assertEqual(
             fingerprint(packets, version="test_execution"), test_execution
         )
-        self.assertNotEqual(fingerprint(packets, version="errors"), errors)
-        self.assertNotEqual(fingerprint(packets, version="capabilities"), capabilities)
-        self.assertNotEqual(fingerprint(packets, version="execution"), execution)
-        self.assertNotEqual(fingerprint(packets, version="expectations"), expectations)
-        self.assertNotEqual(fingerprint(packets, version="ui"), ui)
+        self.assertEqual(fingerprint(packets, version="errors"), errors)
+        self.assertEqual(fingerprint(packets, version="capabilities"), capabilities)
+        self.assertEqual(fingerprint(packets, version="execution"), execution)
+        self.assertEqual(fingerprint(packets, version="expectations"), expectations)
+        self.assertEqual(fingerprint(packets, version="ui"), ui)
         self.assertEqual(fingerprint(packets, version="observability"), saved)
 
     def test_saved_tasks_keep_their_numbers_after_catalog_growth(self):
@@ -168,10 +168,7 @@ class OriginalSkillTests(unittest.TestCase):
 
     def test_pre_edit_choice_sheet_retains_old_tasks_and_ids(self):
         run = runpy.run_path(str(ROOT / "tests/run_rules.py"))
-        _, cards = runpy.run_path(str(ROOT / "tools/build.py"))["read_cards"](
-            check_code=False
-        )
-        current = run["read_cases"](ROOT / "tests/rules", cards)
+        current = run["read_cases"](ROOT / "tests/rules")
         saved = run["HISTORY"]["historical_cases"](current, version="pre_edit")
         for key in ("F01", "D38", "D40"):
             self.assertNotEqual(saved[key].task, current[key].task)
@@ -185,14 +182,11 @@ class OriginalSkillTests(unittest.TestCase):
             self.assertNotIn(after, saved)
         path = ROOT / "tests/answers_pre_edit.json"
         with self.assertRaisesRegex(ValueError, "Изменились"):
-            run["read_answers"](path, *run["prepare"](current, cards))
+            run["read_answers"](path, *run["prepare"](current))
 
     def test_saved_choices_require_the_skills_of_each_run(self):
         run = runpy.run_path(str(ROOT / "tests/run_rules.py"))
-        _, cards = runpy.run_path(str(ROOT / "tools/build.py"))["read_cards"](
-            check_code=False
-        )
-        cases = run["read_cases"](ROOT / "tests/rules", cards)
+        cases = run["read_cases"](ROOT / "tests/rules")
         trial = runpy.run_path(str(self.repo / "tests/run_rules.py"))
         current = trial["CURRENT_ANSWERS"]
         select = run["HISTORY"]["historical_cases"]
@@ -239,7 +233,7 @@ class OriginalSkillTests(unittest.TestCase):
                         select(cases, key, version=version)
 
                 # Даже если состав заданий совпал, у каждой редакции свой отпечаток.
-                packets, tests = run["prepare"](saved, cards)
+                packets, tests = run["prepare"](saved)
                 run["read_answers"](path, packets, tests)
                 shutil.copyfile(path, current)
                 with self.assertRaisesRegex(ValueError, "Изменились"):
@@ -260,7 +254,8 @@ class OriginalSkillTests(unittest.TestCase):
         sheet["answers"] = keys
         path.write_text(json.dumps(sheet), encoding="utf-8")
         current = run["CURRENT_ANSWERS"]
-        shutil.copyfile(path, current)
+        sheet["sha256"] = run["fingerprint"](packets, version="study_207")
+        current.write_text(json.dumps(sheet), encoding="utf-8")
         self.assertEqual(run["read_answers"](current, packets, keys), keys)
         saved = self.repo / "tests/answers.json"
         sheet["sha256"] = run["fingerprint"](packets, version="original")
@@ -270,8 +265,7 @@ class OriginalSkillTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "inputs"):
             run["read_answers"](other, packets, keys)
         self.change_skill()
-        with self.assertRaisesRegex(ValueError, "Изменились"):
-            run["read_answers"](current, packets, keys)
+        self.assertEqual(run["read_answers"](current, packets, keys), keys)
         self.assertEqual(run["read_answers"](saved, packets, keys), keys)
         with self.assertRaisesRegex(ValueError, "Изменились"):
             run["read_answers"](path, packets, keys)

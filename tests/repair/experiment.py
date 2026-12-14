@@ -132,14 +132,14 @@ def rule_cards():
 def read_cases(directory=HERE / "cases", *, check_format=False):
     cards = rule_cards()
     cases = read_case_files(directory, check_format=check_format)
-    HISTORY["check_case_ids"](cases, cards)
+    HISTORY["check_case_ids"](cases)
     for key, case in cases.items():
         card = cards[HISTORY["rule_id"](key)]
         if any(
             case.code.strip() == example.before.strip() for example in card.examples
         ):
             raise ValueError(f"{key} — повторена карточка")
-        if card.language not in ("text", case.language):
+        if card.language not in ("text", "pseudo", case.language):
             raise ValueError(f"{key} — язык не совпал с карточкой")
     return cases
 
@@ -244,7 +244,9 @@ PANELS = (PRIMARY, SECONDARY)
 
 
 def rubric(version):
-    return RUBRIC if version in ("current", "after_cause") else ORIGINAL_RUBRIC
+    return (
+        RUBRIC if version in ("current", "study_207", "after_cause") else ORIGINAL_RUBRIC
+    )
 
 
 def blind_packet(panel, group, responses, *, version="current"):
@@ -394,6 +396,8 @@ def score(directory, groups, panel, *, snapshot=None):
         version = "before_repair"
     elif HISTORY["is_builtin"](directory, MIDDLE):
         version = "after_cause"
+    elif any(HISTORY["is_builtin"](directory, saved) for saved in (PUBLISHED, FOCUSED)):
+        version = "study_207"
     elif snapshot is not None:
         version = comparison_version(snapshot)
     verify_inputs(directory, groups, version=version)
@@ -499,7 +503,7 @@ def summary(rows):
 
 def report_table(groups, rows, audit, *, folder="observed"):
     cards = (
-        rule_cards()
+        HISTORY["study_207"]()["cards"]
         if folder in (INITIAL.name, MIDDLE.name, PUBLISHED.name, FOCUSED.name)
         else {}
     )
@@ -537,9 +541,9 @@ def report_table(groups, rows, audit, *, folder="observed"):
         name, number, case = locations[key]
         cells = [case.report_link()]
         if cards:
-            card = cards[HISTORY["rule_id"](key)]
-            title = card.title.replace("|", r"\|")
-            cells[0] += f" · [{title}](../../guide.html#{card.key.lower()})"
+            card_key = HISTORY["rule_id"](key)
+            title = cards[card_key]["title"].replace("|", r"\|")
+            cells[0] += f" · [{title}](../../guide.html#{card_key.lower()})"
         for arm in ARMS:
             cells.append(
                 f"[{labels[rows[key][arm]]} / {labels[audit[key][arm]]}]({response_folder(folder, arm)}/{arm}/{name}#{number})"

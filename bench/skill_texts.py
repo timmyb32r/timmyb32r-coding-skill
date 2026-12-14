@@ -42,6 +42,7 @@ UNITS = COMPATIBILITY + ("units",)
 RETEST = UNITS + ("retest",)
 LAYERS = {
     "current": (),
+    "study_207": (),
     "after_cause": AFTER_CAUSE,
     "before_repair": BEFORE_REPAIR,
     "pre_edit": PRE_EDIT,
@@ -103,7 +104,34 @@ def rule_id(key):
     return current_id(key).partition(".")[0]
 
 
-def check_case_ids(cases, cards):
+def study_207():
+    snapshot = read_snapshot(BENCH / "study_207_skills.json")
+    if not isinstance(snapshot, dict) or snapshot.keys() != {"pages", "cards", "topics"}:
+        raise ValueError("Проверь поля снимка эксперимента на 207 задачах")
+    pages, cards = snapshot["pages"], snapshot["cards"]
+    if not isinstance(pages, dict) or not pages or not all(
+        re.fullmatch(r"[a-z0-9-]+/(?:[A-Za-z0-9_-]+/)*[A-Za-z0-9_-]+\.md", path)
+        and isinstance(text, str)
+        and text.strip()
+        for path, text in pages.items()
+    ):
+        raise ValueError("Проверь страницы снимка эксперимента на 207 задачах")
+    if not isinstance(cards, dict) or not cards or not all(
+        re.fullmatch(r"[A-Z]+\d{2,}", key)
+        and isinstance(card, dict)
+        and card.keys() == {"title", "language"}
+        and all(isinstance(value, str) and value.strip() for value in card.values())
+        for key, card in cards.items()
+    ):
+        raise ValueError("Проверь карточки снимка эксперимента на 207 задачах")
+    topics = snapshot["topics"]
+    if not isinstance(topics, dict) or not topics or topics.keys() - pages.keys():
+        raise ValueError("Проверь темы снимка эксперимента на 207 задачах")
+    return snapshot
+
+
+def check_case_ids(cases):
+    cards = study_207()["cards"]
     expected = cards.keys() | EXTRA_CASES
     differences = sorted(expected ^ cases.keys())
     if differences:
@@ -118,14 +146,16 @@ def is_builtin(path, expected):
 def skill_texts(version="current"):
     if version not in LAYERS:
         raise ValueError(f"Нет версии {version}")
-    layers = LAYERS[version]
-    pages = {}
-    for page in SKILLS.rglob("*.md"):
-        name = page.relative_to(SKILLS).as_posix()
-        if page.is_symlink() or not page.is_file():
-            raise ValueError(f"{page.name} — нужен обычный файл")
-        pages[name] = page.read_text(encoding="utf-8")
-    for layer in layers:
+    if version == "current":
+        pages = {}
+        for page in SKILLS.rglob("*.md"):
+            name = page.relative_to(SKILLS).as_posix()
+            if page.is_symlink() or not page.is_file():
+                raise ValueError(f"{page.name} — нужен обычный файл")
+            pages[name] = page.read_text(encoding="utf-8")
+        return pages
+    pages = study_207()["pages"]
+    for layer in LAYERS[version]:
         # Более новые снимки могут содержать правки страниц UI.
         if layer == "observability":
             pages = {

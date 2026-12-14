@@ -98,8 +98,14 @@ nav a{font-size:13px;padding:4px 3px}
 </style>
 </head>
 <body id="top">
-<div class="wrapper">
+<div class="wrapper" lang="ru" data-count="Показано {shown} из {total}" data-scroll="Код можно прокрутить по горизонтали">
 <aside>
+<label id="language-picker" hidden>Язык справочника
+<select id="guide-language">
+<option value="en" lang="en">English</option>
+<option value="ru" lang="ru" selected>Русский</option>
+</select>
+</label>
 <div id="filter" hidden>
 <label for="query">Поиск по справочнику</label>
 <input type="search" id="query" placeholder="D11, Go, инвариант…" autocomplete="off">
@@ -123,6 +129,8 @@ nav a{font-size:13px;padding:4px 3px}
 <li><a href="#d55">Надёжность и честность.</a> Восстанавливаем данные, пока это возможно. Если за результат нельзя ручаться, останавливаемся и объясняем почему.</li>
 <li><a href="#d17">Безопасность по умолчанию.</a> У каждого компонента ровно те права, которые ему нужны. Секреты в логи не попадают.</li>
 <li><a href="#i01">Читаемость и низкая когнитивная нагрузка.</a> Чем меньше нужно держать в голове, чтобы предсказать поведение кода, тем лучше.</li>
+<li><a href="#d64">Короткие функции.</a> Большие функции — антипаттерн. Длинный линейный сценарий оправдан, если его целиком проще понять в одном месте.</li>
+<li><a href="#d62">Бизнес-логика и детали реализации.</a> В управляющей функции виден порядок действий, детали реализации остаются в приватных методах.</li>
 <li><a href="#n03">Однозначность и единообразие.</a> Зачем одни и те же настройки называть то <code>settings</code>, то <code>config</code>?</li>
 <li><a href="#i06">Явные зависимости.</a> По коду видно, кто владеет данными и кто может их изменить.</li>
 <li><a href="#i05">Модульность и ясные контракты.</a> Модуль прячет сложность. Из контракта понятно, что получит клиент и что будет при ошибке.</li>
@@ -143,77 +151,123 @@ nav a{font-size:13px;padding:4px 3px}
 <!-- cards -->
 </main>
 </div>
+<!-- alternate language -->
 <script>
-// Помечаем только те примеры, где часть строки скрыта за правым краем.
-if ('ResizeObserver' in window) {
-  const sizeObserver = new ResizeObserver(entries => {
-    for (const {target} of entries) {
-      const scrollable = target.scrollWidth > target.clientWidth;
-      target.parentElement.classList.toggle('scrollable', scrollable);
-      if (scrollable) {
-        target.tabIndex = 0;
-        target.title = 'Код можно прокрутить по горизонтали';
-      } else {
-        target.removeAttribute('tabindex');
-        target.removeAttribute('title');
+function configureGuide(view) {
+  let sizeObserver;
+  if ('ResizeObserver' in window) {
+    sizeObserver = new ResizeObserver(entries => {
+      for (const {target} of entries) {
+        const scrollable = target.scrollWidth > target.clientWidth;
+        target.parentElement.classList.toggle('scrollable', scrollable);
+        if (scrollable) {
+          target.tabIndex = 0;
+          target.title = view.dataset.scroll;
+        } else {
+          target.removeAttribute('tabindex');
+          target.removeAttribute('title');
+        }
       }
-    }
-  });
-  for (const block of document.querySelectorAll('pre')) sizeObserver.observe(block);
-}
-const query = document.getElementById('query');
-const source = document.getElementById('source');
-const values = document.getElementById('values');
-const labels = new Set();
-const normalize = text => text.toLowerCase().replaceAll('ё', 'е');
-const chapters = Array.from(document.querySelectorAll('section'), section => {
-  const title = section.querySelector('h2').textContent;
-  const cards = Array.from(section.querySelectorAll('article'), element => {
-    const lead = element.querySelector('.lead');
-    const heading = title + ' ' + element.querySelector('h3').textContent + ' ' + (lead?.textContent || '');
-    const parts = Array.from(element.querySelectorAll('.comment:not(.intro)>strong'), comment => {
-      const part = comment.closest('.part') || element;
-      const label = comment.textContent;
-      labels.add(label);
-      return {part, label, text: normalize(heading + ' ' + part.textContent)};
     });
-    return {element, parts};
-  });
-  const link = document.querySelector('nav a[href="#' + section.id + '"]');
-  return {section, cards, link};
-});
-for (const label of labels) source.add(new Option(label, label));
-const total = chapters.reduce((sum, chapter) => sum + chapter.cards.length, 0);
-function filterCards() {
-  const raw = normalize(query.value.trim());
-  values.hidden = raw !== '' || source.value !== '';
-  const term = document.getElementById(raw)?.dataset.alias || raw;
-  const exactId = document.getElementById(term)?.matches('article, .part');
-  const words = term.split(/\s+/);
-  let count = 0;
-  for (const {section, cards, link} of chapters) {
-    let found = 0;
-    for (const {element, parts} of cards) {
-      let matches = false;
-      for (const {part, label, text} of parts) {
-        const hit = exactId ? element.id === term || part.id === term : words.every(word => text.includes(word));
-        part.hidden = !hit || (source.value !== '' && label !== source.value);
-        if (!part.hidden) matches = true;
-      }
-      element.hidden = !matches;
-      if (matches) found++;
-    }
-    section.hidden = link.hidden = found === 0;
-    link.querySelector('span').textContent = found;
-    count += found;
+    for (const block of view.querySelectorAll('pre')) sizeObserver.observe(block);
   }
-  document.getElementById('count').textContent = 'Показано ' + count + ' из ' + total;
-  document.getElementById('empty').hidden = count !== 0;
+  const query = view.querySelector('#query');
+  const source = view.querySelector('#source');
+    const selectedSource = source.value;
+  source.options.length = 1;
+  const values = view.querySelector('#values');
+  const labels = new Set();
+  const normalize = text => text.toLowerCase().replaceAll('ё', 'е');
+  const chapters = Array.from(view.querySelectorAll('section'), section => {
+    const title = section.querySelector('h2').textContent;
+    const cards = Array.from(section.querySelectorAll('article'), element => {
+      const lead = element.querySelector('.lead');
+      const heading = title + ' ' + element.querySelector('h3').textContent + ' ' + (lead?.textContent || '');
+      const parts = Array.from(element.querySelectorAll('.comment:not(.intro)>strong'), comment => {
+        const part = comment.closest('.part') || element;
+        const label = comment.textContent;
+        labels.add(label);
+        return {part, label, text: normalize(heading + ' ' + part.textContent)};
+      });
+      return {element, parts};
+    });
+    const link = view.querySelector('nav a[href="#' + section.id + '"]');
+    return {section, cards, link};
+  });
+  for (const label of labels) source.add(new Option(label, label));
+  source.value = selectedSource;
+  const total = chapters.reduce((sum, chapter) => sum + chapter.cards.length, 0);
+  function filterCards() {
+    const raw = normalize(query.value.trim());
+    values.hidden = raw !== '' || source.value !== '';
+    const term = document.getElementById(raw)?.dataset.alias || raw;
+    const exactId = document.getElementById(term)?.matches('article, .part');
+    const words = term.split(/\s+/);
+    let count = 0;
+    for (const {section, cards, link} of chapters) {
+      let found = 0;
+      for (const {element, parts} of cards) {
+        let matches = false;
+        for (const {part, label, text} of parts) {
+          const hit = exactId ? element.id === term || part.id === term : words.every(word => text.includes(word));
+          part.hidden = !hit || (source.value !== '' && label !== source.value);
+          if (!part.hidden) matches = true;
+        }
+        element.hidden = !matches;
+        if (matches) found++;
+      }
+      section.hidden = link.hidden = found === 0;
+      link.querySelector('span').textContent = found;
+      count += found;
+    }
+    view.querySelector('#count').textContent = view.dataset.count
+      .replace('{shown}', count)
+      .replace('{total}', total);
+    view.querySelector('#empty').hidden = count !== 0;
+  }
+  query.oninput = filterCards;
+  source.onchange = filterCards;
+  view.querySelector('#filter').hidden = false;
+  filterCards();
+  return () => sizeObserver?.disconnect();
 }
-query.addEventListener('input', filterCards);
-source.addEventListener('change', filterCards);
-document.getElementById('filter').hidden = false;
-filterCards();
+
+const alternateLanguage = document.getElementById('alternate-language');
+const languageTitles = {
+  en: 'How I write code · Rules, commentary and examples',
+  ru: 'Как я пишу код · Правила, комментарии и примеры',
+};
+let guideView = document.querySelector('.wrapper');
+let cleanUpGuide = configureGuide(guideView);
+
+if (alternateLanguage) {
+  function switchGuideLanguage(event) {
+    if (event.target.value === guideView.lang) return;
+    cleanUpGuide();
+    const oldView = guideView;
+    guideView = alternateLanguage.content.firstElementChild;
+    oldView.replaceWith(guideView);
+    alternateLanguage.content.append(oldView);
+    document.documentElement.lang = guideView.lang;
+    document.title = languageTitles[guideView.lang];
+    cleanUpGuide = configureGuide(guideView);
+    configureLanguagePicker().focus();
+    if (location.hash) {
+      const target = document.getElementById(location.hash.slice(1));
+      target?.scrollIntoView();
+    }
+  }
+
+  function configureLanguagePicker() {
+    guideView.querySelector('#language-picker').hidden = false;
+    const picker = guideView.querySelector('#guide-language');
+    picker.value = guideView.lang;
+    picker.onchange = switchGuideLanguage;
+    return picker;
+  }
+
+  configureLanguagePicker();
+}
 </script>
 </body>
 </html>

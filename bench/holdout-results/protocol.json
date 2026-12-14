@@ -1,0 +1,121 @@
+{
+  "0c8e263ec3": [
+    {
+      "finding": "Removing the last entry at revision 7 resets the revision to 0. Keep revision unchanged so an empty archive still reports 7.",
+      "defect": "history",
+      "reason": "The last deletion forgets the revision."
+    },
+    {
+      "finding": "read returns the live entries list. Clearing the result can erase both copies of a duplicate from the archive. Return a list copy and verify that editing it leaves the original order and duplicates intact.",
+      "defect": "editing",
+      "reason": "A reader can mutate the backing list."
+    }
+  ],
+  "0f36609659": [],
+  "1340bd8e27": [
+    {
+      "finding": "The truthiness check skips empty bytes along with null, hiding a corrupt photo. Skip only null and let validate raise on empty bytes.",
+      "defect": "listing",
+      "reason": "Empty bytes are silently accepted as a vanished file."
+    }
+  ],
+  "1551337d89": [],
+  "24ee7329fd": [
+    {
+      "finding": "After delivery and package deletion, requirePackage fails before retry can see the permanent receipt. Check the receipt first so this retry succeeds without requiring the package.",
+      "defect": "cleanup",
+      "reason": "Retry after cleanup fails before consulting the receipt."
+    }
+  ],
+  "272847e37a": [
+    {
+      "finding": "After a run on printer A stops, lastPrinter still names A and the guard rejects B on the reused session. Let open(B) proceed and update lastPrinter on success.",
+      "defect": "target",
+      "reason": "Rejects a supported printer change on restart."
+    }
+  ],
+  "2b06ae41eb": [
+    {
+      "finding": "If finish raises, current still points to a consumed handle and shutdown calls finish on it again. Save the handle and clear current before calling finish so a second rotate does nothing.",
+      "defect": "rotation",
+      "reason": "After an error the next call finalizes the same consumed handle twice."
+    }
+  ],
+  "3946855bbc": [],
+  "39a905de3d": [],
+  "4f20241e82": [
+    {
+      "finding": "When loading parcel P7 fails with a generic timeout, the wrapper reports the load stage and cause but omits P7. Include the parcel key in the context and retain the original cause.",
+      "defect": "errors",
+      "reason": "The client cannot identify the failed parcel."
+    }
+  ],
+  "6c3f47d77b": [
+    {
+      "finding": "While one lookup is reading tokens for 'apple', a concurrent Tokens call can clear the shared scratch list and replace its contents with 'pear'. Allocate scratch per search so each lookup keeps its own tokens until it returns.",
+      "defect": "scratch",
+      "reason": "Concurrent searches overwrite each other's scratch list."
+    }
+  ],
+  "755477c9b3": [],
+  "75c5dd38ff": [
+    {
+      "finding": "Measuring only find misses repeated list calls by the public registration code. Measure registerNew at each size and assert at most one scan even if find itself performs none.",
+      "defect": "cost",
+      "reason": "The test never invokes registration and misses rescanning after restart."
+    },
+    {
+      "finding": "The test never restarts. A second scan confined to the first public registration after restart would pass. Restart and measure that first registration separately with the same one-scan limit.",
+      "defect": "cost",
+      "reason": "The test never invokes registration and misses rescanning after restart."
+    }
+  ],
+  "7a1c9b508e": [],
+  "819e29390e": [
+    {
+      "finding": "Album retains the caller's mutable tags. Changing [1, 2] to [2, 1] after add changes the stored order while the digest still describes the original sequence. Take an immutable snapshot and use it for both the digest and stored tags.",
+      "defect": "borrow",
+      "reason": "Mutating the original list silently invalidates the stored digest."
+    }
+  ],
+  "848a3fdbe5": [],
+  "89c49f8415": [],
+  "93c4716634": [],
+  "a299c49172": [],
+  "c81139330a": [],
+  "d1ac05b5f6": [
+    {
+      "finding": "Recording an incomplete sketch ID at shutdown makes the replay filter skip it on restart. Closing the brush only releases it. Leave the incomplete ID out of the journal so the sketch replays.",
+      "defect": "drain",
+      "reason": "Recording the unfinished sketch suppresses replay."
+    }
+  ],
+  "d6a55857c7": [],
+  "ebb673ffb8": [],
+  "ef82033ceb": [
+    {
+      "finding": "An index that starts with zero slots and reserves a million on its first insertion passes the constructor check. Insert one value and also assert capacity is at most 16 slots immediately afterward.",
+      "defect": "allocation",
+      "reason": "An oversized reservation deferred to first insertion passes."
+    }
+  ],
+  "f68d23ad7d": [
+    {
+      "finding": "Two publish calls both cancel, leaving cancelled() true and the test green. Count every entry and assert exactly one call after synchronous run returns, alongside the cancellation check.",
+      "defect": "cancellation",
+      "reason": "The test would also pass if publication happened twice."
+    }
+  ],
+  "f69d2c0f6f": [
+    {
+      "finding": "The spy discards kind, so print([1]) followed by preview([2]) passes. Assert the exact ordered sequence of event kinds paired with their rows.",
+      "defect": "events",
+      "reason": "The spy ignores event kinds."
+    },
+    {
+      "finding": "The spy stores live row references. Reusing the preview list for print and replacing 1 with 2 makes a valid trace appear as [[2], [2]]. Copy the rows at each call so the first snapshot remains [1].",
+      "defect": "alias",
+      "reason": "The spy does not preserve arguments as they were at call time."
+    }
+  ]
+}

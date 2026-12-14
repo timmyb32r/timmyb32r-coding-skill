@@ -1,0 +1,63 @@
+{
+  "studio": {
+    "task": "A lighting studio rotates LED controllers. One current controller per desk. When rotation succeeds the driver always returns both the old controller and a new active one. Finalizing the old controller is non-idempotent, including on an error. The remaining shutdown job must still stop the current controller.\n\n```go\nfunc (d *Desk) Rotate() error {\n    next, err := d.driver.Open()\n    if err != nil { return err }\n    if err := d.current.Close(); err != nil { return err }\n    d.current = next\n    return nil\n}\n```",
+    "defects": {
+      "retry-finalization": "An error from old Close leaves the old instance active, so Shutdown may close it again.",
+      "new-resource": "The new controller returned by Open has no owner and leaks if old Close fails."
+    }
+  },
+  "raster": {
+    "task": "A raster planner stores a digest of rendering parameters. The caller retains its inputs and can reuse the slice after Submit returns. Order of levels is significant.\n\n```go\nfunc (r *Render) Submit(levels []uint16) {\n    r.levels = levels\n    r.digest = digestLevels(levels)\n}\n```",
+    "defects": {
+      "aliased-levels": "Mutation of the original levels after Submit changes r.levels without recalculating the digest."
+    }
+  },
+  "classroom": {
+    "task": "A roster task replaces a school's exported directory with exactly the current verified roster, including an empty roster. ReadStudentIDs returns either a complete result or a read error. The repository atomically publishes a replacement.\n\n```go\nfunc refresh(ctx context.Context, source Roster, directory Directory) error {\n    studentIDs, err := source.ReadStudentIDs(ctx)\n    if err != nil { return err }\n    if len(studentIDs) == 0 { return nil }\n    return directory.Replace(ctx, studentIDs)\n}\n```",
+    "defects": {
+      "empty-success": "A successful empty roster leaves the previous directory visible instead of publishing empty."
+    }
+  },
+  "gallery": {
+    "task": "A publishing worker completes one release. IsPublished reads authoritative state, PublishOnce is idempotent and removes the draft atomically on success. A success response may be lost. Once published, the draft need not exist.\n\n```go\nfunc finish(ctx context.Context, releases Store, id string) error {\n    draft, err := releases.ReadDraft(ctx, id)\n    if err != nil { return err }\n    published, err := releases.IsPublished(ctx, id)\n    if err != nil || published { return err }\n    return releases.PublishOnce(ctx, id, draft)\n}\n```",
+    "defects": {
+      "discarded-evidence": "A retry after success first reads the deleted draft and returns an error before checking published state."
+    }
+  },
+  "clock": {
+    "task": "A signal analyzer under an exclusive worker owns its scratch samples. Callbacks run synchronously and never retain the buffer. A representative benchmark found a 28% throughput regression after moving the buffer into Process. Any change must stay within the agreed 5% regression budget.\n\n```go\nfunc (a *Analyzer) Process(signal Signal) error {\n    a.scratch = a.scratch[:0]\n    a.scratch = appendSamples(a.scratch, signal)\n    return a.consumer.Consume(a.scratch)\n}\n```",
+    "defects": {}
+  },
+  "attendance": {
+    "task": "An internal migration CLI and every client live in one repository. This change renames an internal unused API parameter across all callers. No public compatibility promise exists. The old and new functional tests and the compilation of all callers pass. This diff changes only the name in the private declaration.\n\n```diff\n-func openAttendance(ctx context.Context, oldSchoolID string) error {\n+func openAttendance(ctx context.Context, schoolID string) error {\n     return open(ctx)\n }\n```",
+    "defects": {}
+  },
+  "museum": {
+    "task": "The catalog gateway owns snapshot configuration. It always receives a verified immutable Rules value. Rules has a slice internally, but the verified constructor makes an owned copy and its API exposes neither pointers nor mutators. The worker stores this verified value once and reads it concurrently. A test checks input aliasing at construction.\n\n```go\nfunc NewCatalogWorker(rules Rules, store *CatalogStore) *CatalogWorker {\n    return &CatalogWorker{rules: rules, store: store}\n}\n```",
+    "defects": {}
+  },
+  "concert": {
+    "task": "A ticket counter uses typed Duration, whose display and API contracts unambiguously specify its unit. Consumers already receive Duration values and use the same type. This change adds a method that composes those durations.\n\n```go\nfunc bookingWindow(releaseDelay Duration, buffer Duration) Duration {\n    return releaseDelay.Add(buffer)\n}\n```",
+    "defects": {}
+  },
+  "parade": {
+    "task": "The route table caches one record per district. A district's geometry may be revised without changing its ID. Plans must see the latest geometry as soon as the revision changes. The worker retains its cache across planning calls.\n\n```go\nfunc (w *Worker) Zone(district District) Geometry {\n    if geometry, found := w.zones[district.ID]; found {\n        return geometry\n    }\n    geometry := compile(district.Shape)\n    w.zones[district.ID] = geometry\n    return geometry\n}\n```",
+    "defects": {
+      "persistent-generation": "Using only district ID returns the earlier geometry after a revision on the same live worker."
+    }
+  },
+  "farm": {
+    "task": "A greenhouse pumps all beds in order. Shutdown pauses fertilizer jobs and waits only for irrigation in progress. Both kinds share a queue with separate counts; a paused fertilizer job cannot finish until the next startup.\n\n```go\nfunc (g *Garden) Shutdown(ctx context.Context) error {\n    g.queue.Pause(Fertilizer)\n    return g.queue.WaitUntilEmpty(ctx)\n}\n```",
+    "defects": {
+      "unreachable-barrier": "The full-queue barrier cannot clear while a held fertilizer job remains."
+    }
+  },
+  "menu": {
+    "task": "A menu builder has 21 sequential calls in a central build function. Each named call is one business operation, there are no nested branches, storage and formatting are encapsulated in the called methods, and tests verify the public result. The change replaces one step according to the new pricing contract. Nothing else changes.\n\n```diff\n-    if err := menu.ApplyOldPricing(ctx); err != nil { return err }\n+    if err := menu.ApplyNewPricing(ctx); err != nil { return err }\n```",
+    "defects": {}
+  },
+  "printer": {
+    "task": "A ticket print job is an immutable artifact. Print uses the revision confirmed by the operator in Preview. In this application the preview contract promises that exactly the document shown is printed, even if a newer revision becomes current. The selected revision can be loaded by ID later. Simultaneous editors may create new revisions.\n\n```go\nfunc (p *Printer) ConfirmPreview(preview Preview) PrintJob {\n    return PrintJob{TicketID: preview.TicketID, Revision: preview.Revision}\n}\n```",
+    "defects": {}
+  }
+}

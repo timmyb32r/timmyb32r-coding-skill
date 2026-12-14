@@ -1,0 +1,53 @@
+<div class="wrapper" lang="en" data-count="Showing {shown} of {total}" data-scroll="Scroll horizontally to read the code">
+<aside>
+<label id="language-picker" hidden>Guide language
+<select id="guide-language">
+<option value="en" lang="en" selected>English</option>
+<option value="ru" lang="ru">Русский</option>
+</select>
+</label>
+<div id="filter" hidden>
+<label for="query">Search the guide</label>
+<input type="search" id="query" placeholder="D11, Go, invariant…" autocomplete="off">
+<select id="source" aria-label="Comment source">
+<option value="">All comments</option>
+</select>
+<div id="count" role="status"></div>
+</div>
+<nav aria-label="Sections"><!-- menu --></nav>
+<a href="#top" class="top">↑ Back to top</a>
+</aside>
+<main>
+<header>
+<div class="kicker">Design, naming, languages and UI</div>
+<h1>How I write code</h1>
+<div id="values">
+<h2>My core values</h2>
+<p>I put end-to-end correctness, reliability and security first, followed by readability, modularity and maintainability, then performance.</p>
+<ul>
+<li><a href="#i03">End-to-end correctness.</a> What good are two flawless modules if we lose data where they meet?</li>
+<li><a href="#d55">Reliability and honesty.</a> Recover data whenever possible. Stop and explain why if we can no longer vouch for the result.</li>
+<li><a href="#d17">Secure by default.</a> Give each component exactly the permissions it needs. Keep secrets out of logs.</li>
+<li><a href="#i01">Readability and low cognitive load.</a> The less you need to keep in your head to predict what the code will do, the better.</li>
+<li><a href="#d64">Short functions.</a> Large functions are an antipattern. A long, linear workflow can make sense when seeing the whole sequence in one place makes it easier to follow.</li>
+<li><a href="#d62">Business logic and implementation details.</a> Keep the sequence visible in the coordinating function and the mechanics in private methods.</li>
+<li><a href="#n03">Unambiguous, consistent naming.</a> Why call the same settings <code>settings</code> in one place and <code>config</code> in another?</li>
+<li><a href="#i06">Explicit dependencies.</a> The code shows who owns the data and who may change it.</li>
+<li><a href="#i05">Modularity and clear contracts.</a> The module hides complexity. Its contract tells callers what they get and what happens on failure.</li>
+<li><a href="#d07">Locality of change.</a> Keep related things together. Aim to change a decision in one place.</li>
+<li><a href="#d11">One source of truth.</a> When we need copies, how do we keep them aligned?</li>
+<li><a href="#d16">Simplicity for the user.</a> If we can choose the buffer size ourselves, why ask the user?</li>
+<li><a href="#d50">Principle of least surprise.</a> I subscribed on Tuesday and expect the next issue on Wednesday, even if it was prepared on Monday.</li>
+<li><a href="#d51">Evidence from tests.</a> If it isn’t tested, it doesn’t work. Without a test, how do we know the feature has ever worked?</li>
+<li><a href="#d18">Observability.</a> Events should tell us what happened to a particular request and why.</li>
+<li><a href="#d52">Fast developer feedback.</a> I want to know what broke as early as possible. Speed up builds and checks while keeping their guarantees.</li>
+<li><a href="#d24">Performance.</a> If speed requires more complex code, first measure the gain on a representative workload.</li>
+<li><a href="#i08">Common sense.</a> Any rule can be taken to an absurd extreme. If following it made the code more complex, what did we gain?</li>
+</ul>
+</div>
+<p>“From the author” collects my answers, notes and review comments with light editing. Paraphrased decisions and editor’s notes are labeled separately. “Skill instructions” gives the English translation of the agent’s instructions. Each pair of examples uses the same fictional task.</p>
+</header>
+<p id="empty" hidden>No matches. Choose “All comments” or try a different search.</p>
+<!-- cards -->
+</main>
+</div>

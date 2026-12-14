@@ -1,0 +1,60 @@
+{
+  "lease": {
+    "task": "The per-machine lease owner is replaced with CompareAndSwap. Read returns a new record each time; the returned record's Version is the frozen CAS precondition. Owner strings are stable identities. Previous releases are retried after a response loss. A release must have no effects if a later acquisition for the same owner has advanced the version.\n\n```go\ntype Lease struct { Owner string; Version uint64 }\ntype Release struct { Machine string; Owner string; Version uint64 }\n\nfunc (s *Leases) Release(ctx context.Context, request Release) error {\n    current, err := s.store.Read(ctx, request.Machine)\n    if err != nil { return err }\n    if current.Owner != request.Owner { return nil }\n    return s.store.CompareAndSwap(ctx, request.Machine, current.Version, Lease{})\n}\n```",
+    "defects": {
+      "release-generation": "The code never compares request.Version against current.Version; a delayed release can clear a later acquisition for the same owner."
+    }
+  },
+  "delivery": {
+    "task": "Publish sends a batch to an idempotent API keyed by job ID. Finish may return a deadline error after the API accepted the batch. A retry of the same job has identical payload and may safely call Publish again. Progress is written atomically after Publish confirms. A new job is independent. Terminal callers persist the chosen job ID and request payload.\n\n```go\nfunc (s *Sender) Run(ctx context.Context, job Job) error {\n    if err := s.remote.Publish(ctx, job.ID, job.Payload); err != nil { return err }\n    return s.progress.MarkSent(ctx, job.ID)\n}\n```",
+    "defects": {}
+  },
+  "shelves": {
+    "task": "An inventory source returns one immutable, complete revision from Preview. After the operator approves, Export must reproduce that revision. Revisions are scoped to a warehouse and two warehouses can independently use numeric revision 12. The current warehouse is mutable. GetAt returns an error when the requested revision is absent.\n\n```go\nfunc (s *Session) Approve(preview Preview) {\n    s.approvedRevision = preview.Revision\n}\n\nfunc (s *Session) Export(ctx context.Context) ([]Item, error) {\n    return s.inventory.GetAt(ctx, s.currentWarehouse, s.approvedRevision)\n}\n```",
+    "defects": {
+      "missing-scope": "Changing warehouse after approval can export a different warehouse at the same numeric revision."
+    }
+  },
+  "sketch": {
+    "task": "Preview intentionally matches the exact paper size, order, and layout from the immutable approved sketch, even after newer revisions appear. FrozenSketch is an immutable value containing the source, layout and paper size. Its constructor owns any nested mutable storage. Print reads the sketch on another goroutine and the renderer is concurrency-safe.\n\n```go\nfunc approveSketch(preview FrozenSketch) Job {\n    return Job{sketch: preview}\n}\n```",
+    "defects": {}
+  },
+  "catalogue": {
+    "task": "Import drains queued photographs in order. Sequence numbers are meaningful only within a camera. Within a batch, adjacent rows from the same camera are written together. A marker separates uploads. The store's Write accepts only photographs, and requires all rows from one camera and one upload. Row with Kind Photo may carry Sequence 0. Each upload marker has the same Camera field as its photographs.\n\n```go\nfunc photographBatchEnd(rows []Row, start int) int {\n    end := start + 1\n    for end < len(rows) && rows[end].Camera == rows[start].Camera {\n        end++\n    }\n    return end\n}\n```",
+    "defects": {
+      "marker-boundary": "The scan includes an upload marker or next upload on the same camera; it must stop at a marker or new upload."
+    }
+  },
+  "station": {
+    "task": "An experimental sensor export has no external API consumers. All callers and golden files are in one repository. A detected off-by-one in a private helper is fixed and its test now checks the true boundary with reference input. The public CSV unit, headers and formatting are unchanged. This asserts half-open scan ranges, as the spec explicitly requires.\n\n```diff\n-    if sample >= low && sample <= high {\n+    if sample >= low && sample < high {\n```",
+    "defects": {}
+  },
+  "tape": {
+    "task": "An archive creates one object per logical transfer and deletes its local draft after success. Receipt lookup is reliable and must be checked first. All receipts are keyed by destination account + transfer number. Transfer number uniqueness is per account. The caller passes a nonempty account and may retry. The new helper takes the right account to upload, but there is only one legacy receipt type that stores a transfer number without account.\n\n```go\nfunc (a *Archive) Commit(ctx context.Context, account string, transfer uint64) error {\n    published, err := a.receipts.Contains(ctx, transfer)\n    if err != nil || published { return err }\n    return a.upload(ctx, account, transfer)\n}\n```",
+    "defects": {
+      "receipt-scope": "A successful receipt in another account with the same transfer number skips the real upload."
+    }
+  },
+  "pack": {
+    "task": "A pack uses a deterministic string identifier for a vertex and its ordered coordinates. Position tuples are opaque strings and may include punctuation. The code allocates a length-prefixed destination buffer with no aliasing. Key inputs are either missing (nil) or present, including present zero-length. EncodeTuple preserves order and preserves nil independently of empty. Every consumed representation is assigned a new version prefix for future readers.\n\n```go\nfunc keyForPosition(vertex string, coordinates []OptionalString) string {\n    payload := EncodeTuple(vertex, coordinates)\n    return \"v2:\" + hex.EncodeToString(payload)\n}\n```",
+    "defects": {}
+  },
+  "fulfillment": {
+    "task": "Picking reports Confirmed if and only if a claim has been accepted. The last confirmed claim in a room is stored for legacy replay suppression, including when pending becomes empty. After removing the last item, the room remains alive. The same worker supports multiple rooms sequentially. Room names never alias.\n\n```go\nfunc (r *Room) removePicked(id string) {\n    remaining := slices.DeleteFunc(r.pending, func(item Item) bool { return item.ID == id })\n    r.pending = remaining\n    if len(remaining) == 0 { r.lastConfirmedClaim = \"\" }\n}\n```",
+    "defects": {
+      "empty-history": "Clearing the previous claim ID when pending becomes empty breaks the legacy replay contract."
+    }
+  },
+  "town": {
+    "task": "In this package below, a source and an archival copy have separate release schedules and different semantics. They happen to share the same fields right now. Audit code deliberately rejects any source-only fields and is checked through a strict output representation. The archive and source may acquire independent fields. Both constructors validate all fields and one immutable mapping leaves no mutable alias.\n\n```go\ntype CurrentResident struct { ID string; Name string }\ntype ArchivedResident struct { ID string; Name string }\n\nfunc archive(resident CurrentResident) ArchivedResident {\n    return ArchivedResident{ID: resident.ID, Name: resident.Name}\n}\n```",
+    "defects": {}
+  },
+  "bookbag": {
+    "task": "The library owns an immutable CheckoutLimit with its own validation. A per-test fixture intentionally uses a single-use hand-crafted integer for expected checks. The code change is test-only. It introduces a nested table-driven loop checking combinations of three independent policy dimensions, with descriptive names for each case. The test runner executes every case and swaps in a clean fixture on every iteration.\n\n```go\nfor _, borrower := range borrowers {\n    for _, plan := range plans {\n        for _, history := range histories {\n            checkCheckout(t, borrower, plan, history, 3)\n        }\n    }\n}\n```",
+    "defects": {}
+  },
+  "streets": {
+    "task": "The municipality has one delivery queue per driver. PauseAdditionalJobs pauses only optional work; the current implementation waits only for mandatory work. WaitForMandatory returns after all mandatory in-flight and queued work is confirmed, even if an optional job remains. The worker's caller is the single shutdown owner. When WaitForMandatory returns cancellation, the owner persists its mandatory progress and asks the supervisor to recover it.\n\n```go\nfunc (w *Worker) Drain(ctx context.Context) error {\n    w.queue.PauseAdditionalJobs()\n    return w.queue.WaitForMandatory(ctx)\n}\n```",
+    "defects": {}
+  }
+}

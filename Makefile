@@ -1,6 +1,6 @@
 PYTHON ?= python3
 PY = $(PYTHON) -I -B
-.PHONY: all install check build rule guide score test size test-rules test-repair compare-repair
+.PHONY: all install check check-fast check-generated build rule guide score test size test-rules test-repair compare-repair
 
 # The checkout already contains the generated skills. Exercise a clean install.
 all:
@@ -14,14 +14,23 @@ all:
 install:
 	@sh install.sh
 
-check: all
-	$(PY) tools/build.py
-	$(PY) tools/size.py
+check: all check-generated
 	$(PY) tests/repair/experiment.py check
 	$(PY) -m unittest discover -s tests
 	$(PY) integrations/codex/test_hooks.py
 	$(PY) bench/experiment.py score
 	$(PY) tools/privacy.py --local-ide
+
+# Quick feedback during rule edits. The complete gate remains make check.
+check-fast: check-generated
+	$(PY) -m unittest discover -s tests -p test_practice.py
+	$(PY) -m unittest discover -s tests -p test_guide_localization.py
+	$(PY) -m unittest discover -s tests -p test_commentary.py
+	@echo 'Источники правил и справочник проверены. Перед коммитом запусти make check.'
+
+check-generated: check-python
+	$(PY) tools/build.py
+	$(PY) tools/size.py
 
 build:
 	$(PY) tools/build.py --write

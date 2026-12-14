@@ -24,8 +24,8 @@ def read_cards(pages, original):
 
     # Старые страницы хранят прежнюю последовательность, номера и названия.
     archived = {}
-    for page, topic in catalog["catalog"](HERE.parent).items():
-        name = page.relative_to(SKILLS).as_posix()
+    for name, topic in HISTORY["study_207"]()["topics"].items():
+        page = SKILLS / name
         if name not in pages:
             continue
         text = pages[name]

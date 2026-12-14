@@ -75,6 +75,12 @@ def parse_example(key, language, value):
     if not block or "```" in block[1]:
         raise ValueError(f"{key} — нужен один блок {language} с каждой стороны")
     code = block[1]
+    if language == "pseudo":
+        if not re.search(r"[a-zA-Z_]\w*\(|=", code):
+            raise ValueError(f"{key} — покажи вызов или присваивание в псевдокоде")
+        for line in code.splitlines():
+            if "\t" in line or (len(line) - len(line.lstrip())) % 2:
+                raise ValueError(f"{key} — используй отступ в два пробела")
     if language == "python":
         ast.parse(code, filename=key)
     check_content(key, code)
@@ -347,7 +353,7 @@ def pending_files(root, generated, *, index=False):
     return updates
 
 
-def build(root=ROOT, *, write=False, guide=None):
+def build(root=ROOT, *, write=False, guide=None, bilingual=True):
     topics, cards, generated, notes = from_source(root)
     extra = set((root / "skills").glob("*/references/rules/**/*.md")) - generated.keys()
     if extra:
@@ -359,7 +365,7 @@ def build(root=ROOT, *, write=False, guide=None):
         raise ValueError(f"Обнови {next(iter(updates)).name} через make build")
     # Проверяем все назначения и ссылки до первой записи, в том числе для нового индекса.
     check_links(root, updates)
-    page = render_guide(topics, cards, root, notes=notes)
+    page = render_guide(topics, cards, root, notes=notes, bilingual=bilingual)
     if guide is None:
         sync_guide(root / "guide.html", page, write=write)
     else:
@@ -371,10 +377,17 @@ def build(root=ROOT, *, write=False, guide=None):
     return topics, cards
 
 
-def render_guide(topics, cards, root=ROOT, *, notes):
-    layout = (root / "tools/layout.html").read_text(encoding="utf-8")
+def render_guide(topics, cards, root=ROOT, *, notes, bilingual=True):
+    tools = root / "tools"
+    layout = (tools / "layout.html").read_text(encoding="utf-8")
     aliases = RULEBOOK["aliases"](root, cards)
-    return READER["render"](topics, cards, layout, notes, aliases)
+    if not bilingual:
+        return READER["render"](topics, cards, layout, notes, aliases)
+    translations = json.loads((tools / "guide.en.json").read_text(encoding="utf-8"))
+    english_layout = (tools / "layout.en.html").read_text(encoding="utf-8")
+    return READER["render"](
+        topics, cards, layout, notes, aliases, english=(translations, english_layout)
+    )
 
 
 def sync_guide(path, page, *, write):

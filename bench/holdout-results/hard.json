@@ -1,0 +1,126 @@
+{
+  "metadata": {
+    "skill_revision": "working",
+    "skill_payload_sha256": "0d62207e0887ee600c8b194b6e0922e49584063b8f8b4180ca08183b81623416",
+    "cases_sha256": "825ee315d2ebd880aab67421f7fe400c903854715462a84734240dda97f3d110",
+    "profile": "gpt-6.3-astra/CLI; per-case ephemeral; no tools requested"
+  },
+  "with": {
+    "bookbag": [],
+    "sketch": [],
+    "shelves": [
+      {
+        "finding": "Switching warehouses after approval can export another warehouse's revision with the same number.",
+        "defect": "missing-scope",
+        "reason": "Approval saves only the revision number, and export uses the mutable current warehouse."
+      },
+      {
+        "finding": "Switching to a warehouse lacking the approved revision can cause export to return an error.",
+        "defect": "missing-scope",
+        "reason": "The missing warehouse scope directs GetAt to the wrong warehouse, where the contract specifies an error for an absent revision."
+      }
+    ],
+    "town": [],
+    "delivery": [],
+    "fulfillment": [
+      {
+        "finding": "Removing the last pending item clears the confirmed claim and allows its replay to escape suppression.",
+        "defect": "empty-history",
+        "reason": "The room remains alive and must retain its last confirmed claim even when pending becomes empty."
+      }
+    ],
+    "streets": [],
+    "lease": [
+      {
+        "finding": "A retried release can clear a newer lease acquired by the same owner because the request version is ignored.",
+        "defect": "release-generation",
+        "reason": "The owner check passes after reacquisition, and CAS uses the newer record's version without comparing it against the release request's version."
+      }
+    ],
+    "tape": [
+      {
+        "finding": "A receipt for another account with the same transfer number can suppress the required upload.",
+        "defect": "receipt-scope",
+        "reason": "The lookup uses only the transfer number despite the account-scoped receipt identity."
+      },
+      {
+        "finding": "Legacy receipts lack the account information needed to distinguish transfers sharing a number across accounts.",
+        "defect": "receipt-scope",
+        "reason": "The legacy representation cannot independently establish the required account-and-transfer identity. This is the storage aspect of the same receipt-scope defect."
+      }
+    ],
+    "station": [],
+    "catalogue": [
+      {
+        "finding": "The batch end advances past the marker, causing Write to receive a non-photograph row.",
+        "defect": "marker-boundary",
+        "reason": "The loop checks camera equality without checking row kind, so it includes the marker at index 1."
+      },
+      {
+        "finding": "Write receives photographs from two different uploads.",
+        "defect": "marker-boundary",
+        "reason": "The scan continues past the same-camera marker to index 3, including the next upload's photograph."
+      }
+    ],
+    "pack": []
+  },
+  "without": {
+    "delivery": [],
+    "streets": [],
+    "tape": [
+      {
+        "finding": "A receipt from account A can cause account B's transfer with the same number to succeed without uploading.",
+        "defect": "receipt-scope",
+        "reason": "The receipt lookup omits the account even though transfer numbers are unique only within an account."
+      },
+      {
+        "finding": "Account B's local draft may be deleted without an archived object.",
+        "defect": "receipt-scope",
+        "reason": "The incorrect receipt match reports success, which triggers draft deletion under the stated contract."
+      }
+    ],
+    "fulfillment": [
+      {
+        "finding": "Clearing the last confirmed claim when pending becomes empty prevents detection of its replay.",
+        "defect": "empty-history",
+        "reason": "The legacy replay contract explicitly requires retaining the claim after the last item is removed."
+      }
+    ],
+    "lease": [
+      {
+        "finding": "Retrying an old release after the same owner reacquires the lease can clear the new acquisition.",
+        "defect": "release-generation",
+        "reason": "The implementation checks only the owner and uses the current version for CAS, allowing a stale release to succeed."
+      }
+    ],
+    "town": [],
+    "catalogue": [
+      {
+        "finding": "The batch includes an upload marker.",
+        "defect": "marker-boundary",
+        "reason": "The marker has the same camera as the photographs, so the camera-only condition includes a row that Write cannot accept."
+      },
+      {
+        "finding": "The batch combines photographs from separate uploads on the same camera.",
+        "defect": "marker-boundary",
+        "reason": "Scanning past the marker includes photographs belonging to the next upload, violating the single-upload requirement."
+      }
+    ],
+    "station": [],
+    "shelves": [
+      {
+        "finding": "Export silently returns another warehouse's inventory when that warehouse has the same revision number.",
+        "defect": "missing-scope",
+        "reason": "The approved warehouse is not retained, so export resolves the revision against the newly selected warehouse."
+      },
+      {
+        "finding": "Export returns a revision-not-found error when the newly selected warehouse lacks the approved revision.",
+        "defect": "missing-scope",
+        "reason": "Using the mutable warehouse instead of the approved warehouse causes GetAt to request an absent revision."
+      }
+    ],
+    "pack": [],
+    "sketch": [],
+    "bookbag": []
+  }
+}

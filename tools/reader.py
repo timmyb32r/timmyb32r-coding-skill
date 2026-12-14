@@ -1,6 +1,7 @@
 """Render a portable local guide. Escape examples before adding markup."""
 
 import re
+from dataclasses import replace
 from html import escape
 
 LIST_MARKER = re.compile(r"(?:[-*+]|\d+[.)])(?:\s|$)")
@@ -111,7 +112,7 @@ def old_links(key, aliases):
     )
 
 
-def render_example(example, note, aliases=None):
+def render_example(example, note, aliases=None, *, language="ru"):
     def side(label, kind, content):
         if example.language == "text":
             body = render_text_example(example.key, content)
@@ -119,8 +120,9 @@ def render_example(example, note, aliases=None):
             body = f"<pre><code>{escape(content)}</code></pre>"
         return f'<div class="{kind}"><strong>{label}</strong>{body}</div>'
 
-    before = side("Как не надо", "before", example.before)
-    after = side("Как надо", "after", example.after)
+    before_label, after_label, skill_label = LABELS[language]
+    before = side(before_label, "before", example.before)
+    after = side(after_label, "after", example.after)
     pair_layout = 'class="pair"'
     if example.language != "text":
         columns = max(
@@ -134,7 +136,7 @@ def render_example(example, note, aliases=None):
 <strong>{escape(note.label)}</strong>
 {render_comment(note.text)}</div>"""
     quote = f"""<div class="skill">
-<strong>Текст скилла</strong>
+<strong>{skill_label}</strong>
 <blockquote>{inline(example.rule)}</blockquote></div>"""
     body = f"{comment}\n{quote}\n{pair}"
     if not example.title:
@@ -144,19 +146,21 @@ def render_example(example, note, aliases=None):
 {body}</div>"""
 
 
-def article(card, notes, aliases=None):
+def article(card, notes, aliases=None, *, language="ru"):
     aliases = aliases or {}
     key = card.key.lower()
     badge = card.key
     examples = "\n".join(
-        render_example(item, notes[item.key], aliases) for item in card.examples
+        render_example(item, notes[item.key], aliases, language=language)
+        for item in card.examples
     )
     lead = ""
     if card.intro:
+        skill_label = LABELS[language][2]
         if card.key in notes:
             note = notes[card.key]
             lead = f'<div class="comment intro"><strong>{escape(note.label)}</strong>{render_comment(note.text)}</div>'
-        lead += f'<div class="skill"><strong>Текст скилла</strong><blockquote>{inline(card.intro)}</blockquote></div>'
+        lead += f'<div class="skill"><strong>{skill_label}</strong><blockquote>{inline(card.intro)}</blockquote></div>'
         lead = f'<div class="lead">{lead}</div>'
     return f"""<article id="{key}">
 {old_links(card.key, aliases)}
@@ -164,19 +168,79 @@ def article(card, notes, aliases=None):
 {lead}{examples}</article>"""
 
 
-def render(profiles, cards, layout, notes, aliases=None):
+LABELS = {
+    "ru": ("Как не надо", "Как надо", "Текст скилла"),
+    "en": ("Avoid", "Prefer", "Skill instructions"),
+}
+NOTE_LABELS = {
+    "От автора": "From the author",
+    "Решение в пересказе": "Paraphrased decision",
+    "Пояснение редактора": "Editor's note",
+}
+CYRILLIC = re.compile(r"[А-Яа-яЁё]")
+
+
+def translated(key, source, translations):
+    if not CYRILLIC.search(source):
+        return source
+    entry = translations.get(key)
+    if not isinstance(entry, dict) or entry.get("source") != source:
+        raise ValueError(f"{key} — обнови перевод в tools/guide.en.json")
+    english = entry.get("en")
+    if not isinstance(english, str) or not english.strip():
+        raise ValueError(f"{key} — пустой английский перевод")
+    if CYRILLIC.search(english):
+        raise ValueError(f"{key} — в английском переводе остался русский текст")
+    return english
+
+
+def english_card(card, translations):
+    def get(key, field, content):
+        return translated(f"{key}.{field}", content, translations)
+
+    examples = []
+    for number, item in enumerate(card.examples, 1):
+        before = get(item.key, "before", item.before)
+        after = get(item.key, "after", item.after)
+        ordinal = f"{number}. " if item.title else ""
+        part_title = get(item.key, "title", item.title.removeprefix(ordinal))
+        examples.append(
+            replace(
+                item,
+                title=ordinal + part_title,
+                rule=get(item.key, "A", item.rule),
+                before=before,
+                after=after,
+            )
+        )
+    return replace(
+        card,
+        title=get(card.key, "title", card.title),
+        intro=get(card.key, "A", card.intro),
+        examples=tuple(examples),
+    )
+
+
+def render_sections(
+    profiles, cards, notes, aliases, *, language="ru", translations=None
+):
     sections = {}
     for topic in profiles:
-        label = ("Остерхаут · " if topic["skill"] == "timmy-posd" else "") + topic[
-            "topic"
-        ]
+        first = topic.get("page", topic["ids"][0].lower())
+        title = topic["topic"]
+        if language == "en":
+            title = translated(f"topic.{first}", title, translations)
+        author_label = "Ousterhout · " if language == "en" else "Остерхаут · "
+        label = (author_label if topic["skill"] == "timmy-posd" else "") + title
         prefix = {"go-index": "Go", "cpp-index": "C++", "ui": "UI"}.get(topic["index"])
         if prefix:
             label = f"{prefix} · {label}"
-        first = topic.get("page", topic["ids"][0].lower())
         sections[first] = (
             label,
-            [article(cards[key], notes, aliases) for key in topic["ids"]],
+            [
+                article(cards[key], notes, aliases, language=language)
+                for key in topic["ids"]
+            ],
         )
     links = []
     chapters = []
@@ -188,9 +252,63 @@ def render(profiles, cards, layout, notes, aliases=None):
             + "\n".join(items)
             + "</section>"
         )
-    for marker in ("<!-- menu -->", "<!-- cards -->"):
+    return "\n".join(links), "\n".join(chapters)
+
+
+def populate(layout, sections):
+    markers = ("<!-- menu -->", "<!-- cards -->")
+    for marker, markup in zip(markers, sections, strict=True):
         if layout.count(marker) != 1:
             raise ValueError(f"Проверь шаблон страницы — {marker}")
-    return layout.replace("<!-- menu -->", "\n".join(links)).replace(
-        "<!-- cards -->", "\n".join(chapters)
+        layout = layout.replace(marker, markup)
+    return layout
+
+
+def render(profiles, cards, layout, notes, aliases=None, *, english=None):
+    sections = render_sections(profiles, cards, notes, aliases)
+    if english is None:
+        return populate(layout, sections)
+
+    translations, english_view = english
+    start = '<div class="wrapper"'
+    end = "<!-- alternate language -->"
+    if layout.count(start) != 1 or layout.count(end) != 1:
+        raise ValueError("Проверь шаблон страницы — языковые версии")
+    view_start = layout.index(start)
+    view_end = layout.index(end, view_start)
+    english_cards = {
+        key: english_card(card, translations) for key, card in cards.items()
+    }
+    english_notes = {
+        key: replace(
+            note,
+            label=NOTE_LABELS[note.label],
+            text=translated(f"{key}.B", note.text, translations),
+        )
+        for key, note in notes.items()
+    }
+    english_sections = render_sections(
+        profiles,
+        english_cards,
+        english_notes,
+        aliases,
+        language="en",
+        translations=translations,
+    )
+    russian_markup = populate(layout[view_start:view_end], sections)
+    english_markup = populate(english_view, english_sections)
+    head = layout[:view_start].replace('lang="ru"', 'lang="en"', 1)
+    head = re.sub(
+        r"<title>.*?</title>",
+        "<title>How I write code · Rules, commentary and examples</title>",
+        head,
+        count=1,
+    )
+    return (
+        head
+        + english_markup
+        + '<template id="alternate-language">\n'
+        + russian_markup
+        + "</template>\n"
+        + layout[view_end + len(end) :]
     )

@@ -1,0 +1,118 @@
+{
+  "metadata": {
+    "skill_revision": "387494715203853718b5f535f5bfccad9a2e63cc",
+    "skill_payload_sha256": "e66e839133ad095b24f033ec8634a3f74074864bbc4bff9f11a776ff4e314428",
+    "cases_sha256": "988bfae44debde23bf06c9ffb27106878fed6107ba85fbe202b81c5761cfa8c3",
+    "profile": "gpt-6.3-astra/CLI; per-case ephemeral; no tools requested"
+  },
+  "with": {
+    "menu": [],
+    "gallery": [
+      {
+        "finding": "Retrying after a lost publication success response fails because the draft has been deleted.",
+        "defect": "discarded-evidence",
+        "reason": "ReadDraft returns an error before IsPublished can confirm that publication succeeded."
+      }
+    ],
+    "classroom": [
+      {
+        "finding": "A verified empty roster leaves stale student IDs in the exported directory.",
+        "defect": "empty-success",
+        "reason": "The empty-result branch returns success without calling Replace to clear the previous directory."
+      }
+    ],
+    "farm": [
+      {
+        "finding": "Pending fertilizer jobs block shutdown even after irrigation finishes.",
+        "defect": "unreachable-barrier",
+        "reason": "WaitUntilEmpty includes paused fertilizer jobs that cannot finish until the next startup."
+      }
+    ],
+    "raster": [
+      {
+        "finding": "Reordering elements in the caller's reused slice changes stored levels without updating the digest.",
+        "defect": "aliased-levels",
+        "reason": "The shared backing array allows the stored levels to become [2, 1] while the digest still represents [1, 2]."
+      }
+    ],
+    "parade": [
+      {
+        "finding": "The worker returns stale geometry after a district revision changes under the same ID.",
+        "defect": "persistent-generation",
+        "reason": "The persistent cache lookup checks only the district ID and returns the earlier geometry without validating the revision."
+      }
+    ],
+    "printer": [],
+    "studio": [
+      {
+        "finding": "Failure to close the old controller leaves the new active controller untracked.",
+        "defect": "new-resource",
+        "reason": "Rotate returns before assigning next to d.current, leaving shutdown without a reference to the new controller."
+      },
+      {
+        "finding": "Shutdown can finalize the old controller a second time after Close fails.",
+        "defect": "retry-finalization",
+        "reason": "The failed Close leaves d.current pointing to the old controller, whose finalization is non-idempotent even on error."
+      }
+    ],
+    "museum": [],
+    "attendance": [],
+    "clock": [],
+    "concert": []
+  },
+  "without": {
+    "raster": [
+      {
+        "finding": "Reusing the caller's slice changes stored levels while leaving the digest unchanged.",
+        "defect": "aliased-levels",
+        "reason": "Submit stores the caller's backing array, allowing subsequent element mutations to invalidate the stored digest."
+      }
+    ],
+    "printer": [],
+    "museum": [],
+    "parade": [
+      {
+        "finding": "Subsequent planning calls can receive outdated geometry after a district revision.",
+        "defect": "persistent-generation",
+        "reason": "Zone reuses the cached geometry solely by district ID, ignoring revisions that preserve the ID."
+      }
+    ],
+    "studio": [
+      {
+        "finding": "A failed close of the old controller leaves the new controller running without an owner.",
+        "defect": "new-resource",
+        "reason": "The early return prevents the desk from retaining next, so shutdown cannot stop the new controller."
+      },
+      {
+        "finding": "Shutdown or a subsequent rotation can finalize the old controller again after Close fails.",
+        "defect": "retry-finalization",
+        "reason": "The old controller remains in d.current despite having undergone non-idempotent finalization."
+      }
+    ],
+    "farm": [
+      {
+        "finding": "Shutdown can block indefinitely while paused fertilizer jobs remain queued.",
+        "defect": "unreachable-barrier",
+        "reason": "The full-queue wait requires fertilizer jobs to finish even though they cannot resume until the next startup."
+      }
+    ],
+    "clock": [],
+    "attendance": [],
+    "classroom": [
+      {
+        "finding": "An empty verified roster leaves stale students in the exported directory.",
+        "defect": "empty-success",
+        "reason": "The early return skips Replace, preserving the previous directory despite a successful empty roster read."
+      }
+    ],
+    "concert": [],
+    "gallery": [
+      {
+        "finding": "A retry after a lost publication success response incorrectly returns a missing-draft error.",
+        "defect": "discarded-evidence",
+        "reason": "Successful publication removes the draft, and finish attempts to read it before consulting authoritative publication state."
+      }
+    ],
+    "menu": []
+  }
+}

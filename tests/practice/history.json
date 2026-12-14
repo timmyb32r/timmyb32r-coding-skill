@@ -1,0 +1,2060 @@
+{
+  "C01": [
+    {
+      "input": "These declarations and implementations belong to a new program. Plants and concert tickets have independent callers and evolve separately. Each method body shown is abbreviated.\n\n```cpp\n// SharedTypes.h\nclass Greenhouse {\npublic:\n    enum class VentMode { Automatic, Manual };\n    void AdjustVents();\n};\nclass TicketLedger {\npublic:\n    void SettleTickets();\n};\n```",
+      "expect": "Use one header/source pair per main independently used type, with VentMode staying beside Greenhouse. Preserve public operations and avoid unnecessary forward declarations or extra files for VentMode."
+    },
+    {
+      "input": "Review the draft file layout for this C++ project. Measurement is a fully independent value used by several modules. ChannelSlot is private to the receiver and its type is only used there.\n\n```cpp\n// RadioReceiver.h\n#include \"ChannelSlot.h\"\nclass RadioReceiver {\n    ChannelSlot slot_;\n};\n// ChannelSlot.h\nstruct ChannelSlot { int number; };\n// RadioReceiver.cpp\n// Large receiver implementation follows here.\n```",
+      "expect": "Place ChannelSlot in RadioReceiver’s header or nest it privately because it has no independent consumers. Keep the receiver's substantial implementation in its source file and avoid relocating the independent Measurement type into this header."
+    }
+  ],
+  "C02": [
+    {
+      "input": "A caller passes an existing list that already includes manual entries. The routine appends titles discovered in a folder and must preserve everything already present.\n\n```cpp\nvoid AppendTitles(const std::vector<Album>& albums,\n                  std::vector<std::string>& titles) {\n    for (const auto& album : albums) {\n        titles.push_back(album.Title());\n    }\n}\n```",
+      "expect": "Name the output parameter with out_, normally out_vec_titles, and preserve append semantics. Show that empty input leaves a nonempty output vector unchanged."
+    },
+    {
+      "input": "The function records how many pages it read in Session and gives the caller a newly produced list of headlines through the second parameter.\n\n```cpp\nvoid ReadHeadlines(Session& session, std::vector<Headline>& headlines) {\n    headlines = LoadHeadlines(session);\n    session.RecordCount(headlines.size());\n}\n```",
+      "expect": "Prefix the output vector using out_, or return its value if updating callers is compatible. Do not mark the mutated session as an output parameter. Preserve overwrite semantics if retaining the output parameter."
+    },
+    {
+      "input": "Calculate one best and one worst route for the same trip. Callers need both new results; there is no external requirement to keep this draft API.\n\n```cpp\nbool FindExtremes(const Trip& trip, Route& a, Route& b) {\n    a = CalculateFastest(trip);\n    b = CalculateSlowest(trip);\n    return a.Valid() && b.Valid();\n}\n```",
+      "expect": "Either return a named result struct that clearly expresses which route is which, including the failure outcome, or retain semantically named out_ parameters. Preserve both result roles and the failed search signal."
+    },
+    {
+      "input": "The published API returns a bool and fills a result vector on success. A failure is documented to leave the caller’s existing vector unchanged.\n\n```cpp\nbool CollectBirdWarnings(const Flight& flight,\n                         std::vector<Warning>& warnings) {\n    warnings.clear();\n    auto stored = ParseWarnings(flight);\n    if (!stored) return false;\n    warnings = *stored;\n    return true;\n}\n```",
+      "expect": "Keep the published shape, name the output vector with out_, and perform possible failures before replacing its contents. A failed parse must leave prior warnings intact."
+    }
+  ],
+  "C03": [
+    {
+      "input": "This archive owns many tiles, which remain fixed for its lifetime. The selected tile is needed only during Paint.\n\n```cpp\nclass MosaicArchive {\npublic:\n    std::vector<Tile> GetTiles() const { return vec_tiles_; }\nprivate:\n    std::vector<Tile> vec_tiles_;\n};\nvoid Paint(const MosaicArchive& archive) {\n    auto tiles = archive.GetTiles();\n    Render(tiles.front());\n}\n```",
+      "expect": "Return the owned vector as const& and hold it with const auto& at the call site. Preserve which container is rendered and state the owner’s lifetime requirement. Decide whether to disallow borrowing from temporaries."
+    },
+    {
+      "input": "The selected list survives the Scan object. Other Scan users read the existing large list only during their call.\n\n```cpp\nconst std::vector<Reading>& OpenAndGetReadings(Path path) {\n    Scan scan(path);\n    return scan.GetReadings();\n}\n```",
+      "expect": "Return an owning vector from OpenAndGetReadings. Keep safe borrowing in GetReadings for callers with a live owner. The returned list must remain usable after the local Scan has been destroyed."
+    },
+    {
+      "input": "A fixture build plan has an existing selected vector and an existing full vector. The analysis must only observe selected fixtures. The plan stays alive during analysis.\n\n```cpp\nvoid Summarize(const FixturePlan& plan) {\n    auto fixtures = plan.GetSelectedFixtures();\n    Analyze(fixtures);\n}\n// GetSelectedFixtures currently returns std::vector<Fixture> by value.\n// GetAllFixtures already returns a const reference.\n```",
+      "expect": "Use const reference access to the selected vector if borrowing is safe. Do not switch to the all-fixtures getter merely because it already avoids copying."
+    },
+    {
+      "input": "After exporting an inspection report, the caller keeps its readings frozen. An updater may replace the live list at any time.\n\n```cpp\nconst std::vector<Reading>& Monitor::MakeReport() const {\n    std::lock_guard<std::mutex> guard(mu_);\n    return readings_;\n}\n```",
+      "expect": "Take an owning copy while the lock is held and return it by value. Holding a reference after the lock is released does not give a stable report."
+    }
+  ],
+  "C04": [
+    {
+      "input": "Creating a vinyl transfer session moves sole ownership of the audio stream to the session. The caller must be able to see that this consumes the handle.\n\n```cpp\nclass VinylTransfer {\npublic:\n    explicit VinylTransfer(std::unique_ptr<AudioStream>& stream)\n        : stream_(std::move(stream)) {}\nprivate:\n    std::unique_ptr<AudioStream> stream_;\n};\nVinylTransfer transfer(stream);\n```",
+      "expect": "Take std::unique_ptr<AudioStream> by value and move it explicitly at the call site. Ensure that the caller handle becomes empty and the resource is released exactly once."
+    },
+    {
+      "input": "The caller and the catalog may each keep a filter after registration, and registration should accept a temporary shared_ptr.\n\n```cpp\nvoid FilterCatalog::Register(Filter& filter) {\n    filters_.emplace_back(&filter);\n}\ncatalog.Register(*MakeFilter());\n```",
+      "expect": "Make the shared ownership explicit in the API and store std::shared_ptr by value. Callers retaining their own shared_ptr remain valid after registration, and a registered temporary stays alive."
+    },
+    {
+      "input": "ReadWaveform creates the output samples and the caller only needs to move them into its own view. No resource must be shared.\n\n```cpp\nint* ReadWaveform(const File& file, std::size_t count) {\n    auto* samples = new int[count];\n    FillSamples(file, samples, count);\n    return samples;\n}\n```",
+      "expect": "Return an owning vector by value where possible, or an explicit unique_ptr with size if the raw shape is required. Preserve sample count and cleanup if filling the samples throws."
+    },
+    {
+      "input": "This transform reads a sample synchronously and never retains it past the call.\n\n```cpp\nFingerprint InspectSample(std::shared_ptr<const Sample> sample) {\n    return ComputeFingerprint(*sample);\n}\n```",
+      "expect": "Accept a const Sample& when the synchronous contract does not need ownership or null. Do not charge shared ownership for a short non-retaining read."
+    }
+  ],
+  "C05": [
+    {
+      "input": "An archive footer may fail to write. A prior processing exception may already be propagating when the archive writer is destroyed. Closing resources remains mandatory.\n\n```cpp\n~ArchiveWriter() noexcept(false) {\n    WriteFooter();\n    output_->Close();\n}\n```",
+      "expect": "Provide explicit Finish for the reportable footer failure, use nonthrowing RAII cleanup, and preserve an in-flight exception. Ensure the resource is released even when footer writing throws, with no second irreversible write."
+    }
+  ],
+  "C06": [
+    {
+      "input": "The store APIs in this program return Status, and callers explicitly switch on failure codes. Store::Write provides the original failure cause.\n\n```cpp\nvoid SavePoster(const Poster& poster, Store& store) {\n    const Status status = store.Write(poster);\n    if (!status.Ok()) {\n        throw std::runtime_error(\"save failed\");\n    }\n}\n```",
+      "expect": "Match the existing Status convention, preserve the original failure cause with operation context if useful, and update callers to check that status. The original code for success remains valid."
+    },
+    {
+      "input": "This parser’s siblings throw ConfigError with precise causes. Callers catch that type. A new endpoint must report an invalid pilot height and preserve its detail.\n\n```cpp\nbool ParsePilot(Pilot& pilot, const Config& input) {\n    if (!ValidHeight(input.height)) return false;\n    pilot.height = input.height;\n    return true;\n}\n```",
+      "expect": "Follow the established ConfigError convention and include the relevant failure cause. Ensure the caller can catch the same type as for sibling endpoints and the invalid height is never written."
+    }
+  ],
+  "C07": [
+    {
+      "input": "A new C++ library has no local casing rules. This structure stores a fixed stage count. Querying the count does no work beyond reading the field.\n\n```cpp\nstruct mixing_board_t {\n    int stageCount;\n    int get_stage_count() const { return stageCount; }\n};\n```",
+      "expect": "Use a consistent C++ style with PascalCase for the type and getter and snake_case for fields, such as MixingBoard, GetStageCount, and stage_count. Keep the already-known property as a getter."
+    }
+  ],
+  "C08": [
+    {
+      "input": "This C++ code maps bus route IDs to indexes into the road array. The map is internal and its representation cannot change in this task.\n\n```cpp\nstd::map<int, std::size_t> map_roads;\nmap_roads[route_id] = road_position;\n```",
+      "expect": "Keep a map_ prefix and name both direction and value semantics, for example map_route_id_to_road_index. Do not call array positions road IDs."
+    },
+    {
+      "input": "The speaker pointer is borrowed for this call. The vector is filled with generated labels.\n\n```cpp\nvoid CollectLabels(const Speaker* speaker, std::vector<Label>& labels) {\n    labels = speaker->Labels();\n}\n```",
+      "expect": "Use lp_ for the pointer and combine out_ with vec_ for the result vector. Keep borrowed ownership explicit in types and do not delete the pointer."
+    }
+  ],
+  "C09": [
+    {
+      "input": "A new C++ target does not require a precompiled header. The old compilation unit works only because another include happens to provide optional.\n\n```cpp\n// Mosaic.cpp\n#include <optional>\n#include \"Mosaic.h\"\n\n// Mosaic.h\n#pragma once\nstruct Mosaic {\n    std::optional<int> size;\n};\n```",
+      "expect": "Make Mosaic.h self-contained with an explicit optional include and include Mosaic.h first from Mosaic.cpp. A translation unit including only Mosaic.h must compile."
+    },
+    {
+      "input": "The compiler requires pch.h as the first include in each implementation file. Dial.h should still compile independently for other consumers.\n\n```cpp\n// Dial.cpp\n#include \"Dial.h\"\n#include \"pch.h\"\n\n// Dial.h\n#pragma once\nstruct Dial { std::vector<int> marks; };\n```",
+      "expect": "Keep the mandatory PCH first in Dial.cpp, then include Dial.h, and make Dial.h include vector explicitly. Verify a separate header-only translation unit that does not rely on the project’s PCH."
+    }
+  ],
+  "C10": [
+    {
+      "input": "PrintOptions can be copied but has no default constructor and cannot be assigned. A Form keeps its own copy.\n\n```cpp\nclass Form {\npublic:\n    explicit Form(const PrintOptions& options) {\n        options_ = options;\n    }\nprivate:\n    PrintOptions options_;\n};\n```",
+      "expect": "Initialize options_ directly from options in the member initializer list, preserving owned storage. Construction must work with a copy constructor and no default constructor or assignment operator."
+    },
+    {
+      "input": "A sample rate must be positive in both constructors. The one-argument form uses a default channel count.\n\n```cpp\nCaptureSettings::CaptureSettings(int rate) {\n    rate_ = rate;\n    channels_ = 1;\n}\nCaptureSettings::CaptureSettings(int rate, int channels) {\n    if (rate <= 0) throw std::invalid_argument(\"rate\");\n    rate_ = rate;\n    channels_ = channels;\n}\n```",
+      "expect": "Delegate the simple overload to the full constructor. Initialize both members directly and enforce the positive rate in one shared path. Negative input must fail for both overloads."
+    }
+  ],
+  "C11": [
+    {
+      "input": "This function reads a caller-owned list of station names without storing it. StationNumber is a small integer alias.\n\n```cpp\nbool ContainsStation(std::vector<StationName> names, const StationNumber& number) {\n    return Matches(names, number);\n}\n```",
+      "expect": "Pass the vector by const reference and the cheap scalar by value. No vector copy should occur on entry, and usage with a literal station number and a live vector must remain possible."
+    },
+    {
+      "input": "A ticket renderer needs owned copies of a large heading and footer. Its call sites pass named strings and temporary strings.\n\n```cpp\nTicketRenderer::TicketRenderer(std::string heading, std::string footer)\n    : heading_(heading), footer_(footer) {}\n```",
+      "expect": "Use const references for ordinary read-only inputs under this project’s convention, or justify an owning by-value sink if moving values. Do not retain references to temporary parameters. Both call styles must leave the renderer with valid owned text."
+    }
+  ],
+  "C12": [
+    {
+      "input": "Every Tile type exports its only ID type as IdType. The index must always use that type as its key.\n\n```cpp\ntemplate <typename Tile, typename Id>\nclass TileIndex {\n    std::map<Id, Tile> tiles_;\n};\n```",
+      "expect": "Derive the map key as typename Tile::IdType. Remove the redundant caller-supplied type argument. A caller must be unable to accidentally instantiate an index with an ID type incompatible with Tile."
+    },
+    {
+      "input": "The same Sample can be indexed by a time stamp or a station key. Each selected policy declares its own Key type.\n\n```cpp\ntemplate <class Sample, class KeyPolicy, class Key>\nclass ReadingIndex {\n    std::map<Key, Sample> values_;\n};\n```",
+      "expect": "Preserve the caller’s selection of KeyPolicy and derive the key type from it. Do not assume one intrinsic Sample ID type when two index policies deliberately coexist."
+    }
+  ],
+  "C13": [
+    {
+      "input": "Every delivery mode must validate its address and record its dispatch once. Electric vans and boats differ only in their actual dispatch step.\n\n```cpp\nvoid VanDelivery::Deliver(const Address& address) {\n    Validate(address);\n    SendVan(address);\n    RecordDispatch(address);\n}\nvoid BoatDelivery::Deliver(const Address& address) {\n    Validate(address);\n    SendBoat(address);\n}\n```",
+      "expect": "Express the common order once and make only the dispatch action a variation point, for example via a Template Method with override. Both variants must validate first, then dispatch, then record exactly once."
+    },
+    {
+      "input": "Recorder::Run owns validation and persists the resulting metric. Recorder::Measure is the single variation point. The project requires actual overload overrides to be checked by the compiler.\n\n```cpp\nclass Recorder {\nprotected:\n    virtual int Measure() const = 0;\n};\nclass HourRecorder : public Recorder {\nprotected:\n    int Measure() { return 60; }\n};\n```",
+      "expect": "Make HourRecorder::Measure match the const base signature and mark it override. Leave validation and persistence in the shared Run implementation."
+    },
+    {
+      "input": "A preview buffer has different element representations at compile time. The tracer is selected at runtime and its choice does not affect that representation.\n\n```cpp\ntemplate <class Pixel, class Tracer>\nclass PreviewBuffer {\n    std::vector<Pixel> pixels_;\n    Tracer& tracer_;\n};\n```",
+      "expect": "Keep Pixel as a template argument and pass a narrow runtime tracer interface to the buffer. Do not tie the pixel representation to the runtime selection of diagnostic output."
+    }
+  ],
+  "C14": [
+    {
+      "input": "The transmission format can hold a maximum of 64 bytes for eight readings. The test target and deployment target are compiled independently.\n\n```cpp\nstruct Reading {\n    std::uint32_t seconds;\n    std::uint32_t value;\n    std::uint32_t station;\n};\nstd::array<Reading, 8> packet;\n```",
+      "expect": "Add a compile-time check where both the byte budget and count are known, or use a valid representation that meets the budget. The shown enlarged record must fail compilation until the capacity invariant is restored. Do not silently truncate the packet."
+    },
+    {
+      "input": "A link reference crosses an event queue that has a strict limit of twelve bytes per item. Debug and release builds both must respect the same cap.\n\n```cpp\nstruct LinkRef {\n    std::uint32_t group;\n    std::uint32_t index;\n#ifdef DEBUG\n    std::uint64_t debug_tag;\n#endif\n};\n```",
+      "expect": "Add a static_assert for the actual shared size budget and make the representation satisfy it in debug and release. Keep bulky debug metadata out of the queued value instead of increasing the cap implicitly."
+    }
+  ],
+  "D01": [
+    {
+      "input": "A message API returns success before data survives a restart. No contract tells callers when they may advance their checkpoint.\n\nfunc (q *Queue) Send(msg Message) error { q.inMemory = append(q.inMemory, msg); return nil }",
+      "expect": "Distinguish acceptance from durability so callers can predict whether the message survives failure and when advancing is safe."
+    }
+  ],
+  "D02": [
+    {
+      "input": "A standard CSV reader is already available in the dependency-free standard library. The import receives quoted commas.\n\nfor _, line := range lines { fields := strings.Split(line, \",\" ); importRow(fields) }",
+      "expect": "Reuse the established CSV reader and preserve quoted delimiters instead of inventing parsing rules."
+    }
+  ],
+  "D03": [
+    {
+      "input": "Clients need any unused room number. The service promises the smallest free number at all times and globally serializes allocation.\n\nallocationLock.Lock(); defer allocationLock.Unlock(); return lowestFreeRoom()",
+      "expect": "Remove the minimum-ID promise if no consumer needs it and retain verified uniqueness without unnecessary global coordination."
+    }
+  ],
+  "D04": [
+    {
+      "input": "The comments describe the implementation's loop but fail to explain an important ordering dependency.\n\n// Iterate through each recorded event.\nfor event in journal: release(event)\ncommit_visibility()",
+      "expect": "Document why visibility can occur only after release succeeds and update the contract when sequencing changes."
+    }
+  ],
+  "D05": [
+    {
+      "input": "Ten unrelated managers are all siblings at the root and must be loaded just to run calendar import.\n\nroot = Root(Calendar(), Billing(), Email(), Photos(), Tasks(), Metrics(), Search(), Logs(), Files(), Alerts())",
+      "expect": "Group independently understandable responsibilities at suitable boundaries instead of exposing ten independent concepts in one read."
+    },
+    {
+      "input": "Twelve file formats implement one stable parser interface. One package per format increases navigation with no different lifecycle.\n\nif len(parsers) > 7: require_folders_by_arbitrary_groups(parsers)",
+      "expect": "Count the shared parser concept once; keep equivalent implementations together unless there is a concrete boundary."
+    }
+  ],
+  "D06": [
+    {
+      "input": "A dashboard's plotting module imports the export module just to retrieve a time-zone callback.\n\npackage plotting\nimport export\nfunc Format(t Time) string { return export.CurrentZone()(t) }",
+      "expect": "Have the parent supply the needed time-zone dependency so sibling modules can remain independent."
+    }
+  ],
+  "D07": [
+    {
+      "input": "A change to ticket eligibility requires editing three independent feature packages that copied the same rule.\n\npurchase: if age >= 16 ...\nreprint: if age >= 16 ...\nrefund: if age >= 16 ...",
+      "expect": "Centralize the shared eligibility decision so a future policy change is local, with clients calling its interface."
+    }
+  ],
+  "D08": [
+    {
+      "input": "A startup script wraps a private, single implementation in multiple new interfaces. No alternate or test substitute is needed.\n\ntype ReaderFactory interface { NewReader() Reader }\ntype Reader interface { Read() Score }\nfunc render(f ReaderFactory) { sink(f.NewReader().Read()) }",
+      "expect": "Remove unnecessary abstraction or give it a demonstrated alternative, boundary or testability use."
+    }
+  ],
+  "D09": [
+    {
+      "input": "A library's shelf count and lookup map describe the same collection; callers can update either independently.\n\nshelf.Count++; shelf.ByISBN[isbn] = book",
+      "expect": "Make inserting a book a single owned transition with no publicly mutable duplicate state."
+    }
+  ],
+  "D10": [
+    {
+      "input": "Determining a consecutive group reads shared mutable state and uploads inside the loop that decides the end.\n\nfor s.cursor < len(rows) && same(rows[s.cursor], first) { s.store.Write(rows[s.cursor]); s.cursor++ }",
+      "expect": "Compute a range from explicit read-only inputs, then keep upload and state advancement in the owner."
+    }
+  ],
+  "D11": [
+    {
+      "input": "The checkout shows taxes using one rate and the invoice computes them using an independently copied rate.\n\ncheckoutTax = subtotal * 0.08\ninvoiceTax = subtotal * 0.08",
+      "expect": "Use one authoritative tax calculation and test the amount observed at the invoice boundary."
+    }
+  ],
+  "D12": [
+    {
+      "input": "Conversion mode is constant for an entire group, but the code branches for every element.\n\nfor point in batch: output.append(metric(point) if options.metric else imperial(point))",
+      "expect": "Choose the conversion once and process the batch using that choice, preserving ordering and empty behavior."
+    }
+  ],
+  "D13": [
+    {
+      "input": "A compositor creates a spool and wrapper. Failure while creating the wrapper returns early without closing the spool.\n\nspool := openSpool()\ncompositor, err := join(spool)\nif err != nil { return nil, err }; return compositor, nil",
+      "expect": "Close the spool on unsuccessful construction, transfer ownership only on success, and test that only the owner closes it."
+    },
+    {
+      "input": "A recorder owns a socket but uses a borrowed metrics client shared by other recorders.\n\nfunc (r *Recorder) Close() error { defer r.metrics.Close(); return r.socket.Close() }",
+      "expect": "Close the owned socket; leave borrowed metrics resources under the actual owner's control."
+    }
+  ],
+  "D14": [
+    {
+      "input": "A library import successfully reads an empty stock ledger. A convenience guard prevents publishing the empty authoritative result.\n\nif len(records) == 0 { return nil }; return destination.Replace(records)",
+      "expect": "Complete the synchronization including publishing an authoritative empty result, while preserving distinct handling of read errors."
+    }
+  ],
+  "D15": [
+    {
+      "input": "Directory cleanup receives an owner and name. The API deletes matching titles across all owners.\n\nreturn deleteAllWhere(\"title = ?\", title)",
+      "expect": "Scope deletion to the actual owner and identity, with a regression test for a neighbour with the same title."
+    }
+  ],
+  "D16": [
+    {
+      "input": "The copier may not know the number of books before starting.\n\npageSize = estimatedBooks / workers\nscan(pageSize)",
+      "expect": "Choose a safe positive bounded default when estimation is unavailable. Explain the fallback."
+    }
+  ],
+  "D17": [
+    {
+      "input": "A librarian can create records within an existing category but cannot create categories.\n\nadmin.CreateCategoryIfMissing(category); return records.Add(category, record)",
+      "expect": "Avoid the privileged create call when the category already exists and verify the success path with minimum permissions."
+    }
+  ],
+  "D18": [
+    {
+      "input": "The event viewer uses the first line as the title and supports structured fields. Definition text is public and multiline.\n\nlog(\"Created \" + shapeDefinition)",
+      "expect": "Keep the event title short and put the full definition in its own field."
+    },
+    {
+      "input": "Technicians triage failures in a list showing only the message. Details are available on click.\n\nlog(\"Index failed\", album=publicAlbumName)",
+      "expect": "Identify the affected album in the visible message and keep the structured field."
+    }
+  ],
+  "D19": [
+    {
+      "input": "An application starts its listening socket and workers before parsing a mandatory retention policy.\n\nopenListener(); launchTimers(); parseRetention(config)",
+      "expect": "Validate required configuration first so incompatible settings fail before irreversible launch effects."
+    }
+  ],
+  "D20": [
+    {
+      "input": "A cooling-off test sleeps ten seconds and relies on real wall-clock scheduling before confirming deletion.\n\ntime.Sleep(10 * time.Second)\nassert.False(service.Exists(id))",
+      "expect": "Supply a controlled clock or scheduler and advance it explicitly while verifying the observed deadline behavior."
+    }
+  ],
+  "D21": [
+    {
+      "input": "A serializer's only test compares its own decode function to its own encoder.\n\nassert.Equal(value, decode(encode(value)))",
+      "expect": "Compare produced bytes or decoded values against an independent format implementation or small oracle using varied edges."
+    }
+  ],
+  "D22": [
+    {
+      "input": "A package publication performs three fallible writes. The suite only fails the first writer once.\n\nfake.NextWriteError = ErrDisk\nassert.Error(publish())",
+      "expect": "Sweep each write position and both one-time and subsequent failure, verifying visible state, retries and cleanup."
+    }
+  ],
+  "D23": [
+    {
+      "input": "A delivery coordinator recovers after a crash. Its formal model forbids delivery before a durable decision, including across restart. The implementation records each transition.\ndef check(run):\n    assert run.final.delivered == 1",
+      "expect": "Replay the observed transitions through the specification from its initial state, preserving restart and durable decisions. Reject delivery-before-decision even at the same final count. Limit the claim to checked traces."
+    },
+    {
+      "input": "A scanner that fails after a partial write must produce no more writes until replacement. Its abstract model tracks each scanner lifetime. The runtime logs writes, attempts and replacements in sequence.\ndef check(run):\n    assert modelCheck(spec)\n    assert run.lastError == 'partial'",
+      "expect": "Check recorded effects against the model across attempts and scanner lifetimes. Include an invalid extra write on a failed scanner and a valid write from its replacement. Separate model results from trace evidence."
+    },
+    {
+      "input": "A pool of workers must each receive confirmation of its own reservation before sending. The abstract specification names individual workers. A run logs all reservation, confirmation and send events with worker IDs and monotonic sequence numbers.\ndef check(run):\n    assert count(run.confirmed) == count(run.sent)",
+      "expect": "Replay events in observed order with worker identity intact. Check confirmation before each send in the model. Include equal totals with a swapped acknowledgement and a legal interleaving."
+    },
+    {
+      "input": "A registry must never assign two identifiers to the same entry across restarts or lost replies. Its model tracks the durable mapping. The application logs transitions with record keys and IDs.\ndef check(run):\n    assert unique(run.final.identifiers)",
+      "expect": "Validate observed operations, persistence and recovery against the model from the initial state. Include reassignment hidden by a final overwrite and a safe retry. Avoid claims beyond the observations."
+    }
+  ],
+  "D24": [
+    {
+      "input": "Two archive architectures are compared with different datasets and the faster implementation gets an unlimited cache.\n\nmeasure(old, 10000, 128); measure(new, 1000, 0)",
+      "expect": "Use equivalent workload, resource budgets and guarantees; compare tradeoffs before recommending the new architecture."
+    }
+  ],
+  "D25": [
+    {
+      "input": "A performance decision says lazy allocation is preferred forever. No concrete change would prompt reconsideration.\n\nRecordDecision(\"Always use lazy allocation.\")",
+      "expect": "Document the expected usage and measurable condition under which preallocation would be tested again."
+    }
+  ],
+  "D26": [
+    {
+      "input": "A playlist import first merges tracks, then replaces the target playlist. The public method may be retried.\n\ndoc = \"Imports a playlist.\"",
+      "expect": "Describe merge and replacement order, when the result becomes visible, and the retry boundary."
+    }
+  ],
+  "D28": [
+    {
+      "input": "An import renames entries. Later processing uses the source name as a hint and tries to reconstruct final identity.\n\ndeliver(entry.Payload, guessName(entry.SourceID, aliases))",
+      "expect": "Pass both authoritative source and current destination identifiers where relevant, updating the latter during renames."
+    }
+  ],
+  "D29": [
+    {
+      "input": "The printer reports how many bytes reached paper. enqueue just buffers a job.\n\nenqueue(document)\nreturn Printed(size(document))",
+      "expect": "Wait for completion or explicitly report the queued state and provide a separate completion result."
+    },
+    {
+      "input": "Orders arriving before shutdown are replayed until acknowledged. Closing the spool discards incomplete batches.\n\nshutdown():\n  closeSpool()\n  confirmAll()",
+      "expect": "Do not acknowledge an unfinished batch. Verify a restart replays it once."
+    }
+  ],
+  "D30": [
+    {
+      "input": "A book revision conflict can be retried after refreshing. Bad titles can only be fixed at the source.\n\non failure: refreshCatalog(); repeatSave()",
+      "expect": "Refresh on conflict only. Surface a rejected title with a stable error and an action."
+    },
+    {
+      "input": "The file reader does not support some codecs. Its caller retries all temporary failures.\n\nif unsupported(codec): return TemporaryFailure()",
+      "expect": "Report a permanent unsupported codec error with the codec and available alternatives."
+    },
+    {
+      "input": "The signature directory may time out. Only confirmed invalid signatures should be quarantined.\n\nif not lookup(key).ok: quarantine(letter)",
+      "expect": "Distinguish unavailable verification from a known bad signature. Preserve the letter on timeout."
+    },
+    {
+      "input": "The design editor supports circles. Its thumbnail exporter currently handles polygons only.\n\nif circle(shape): fail(\"Circles are invalid\")",
+      "expect": "Name the actual unsupported export operation and how to continue without invalidating the drawing."
+    }
+  ],
+  "D31": [
+    {
+      "input": "A client reads archived catalogs by field name. The new implementation has a shorter internal name.\n\nserialize(record): return {\"qty\": record.quantity}  # previously quantity",
+      "expect": "Preserve the documented external field or coordinate migration. Add a consumer regression test."
+    },
+    {
+      "input": "Return visits must go to the same queue across upgrades. The queue count is unchanged.\n\nqueue = newHash(member) % count  # previously stableHash",
+      "expect": "Keep the historical mapping or stage migration. Test several recorded assignments."
+    },
+    {
+      "input": "One retired plug-in needs a file name. Current plug-ins consume streams.\n\nfor plugin in plugins: plugin.open(saveTemporaryFile(stream))",
+      "expect": "Confine the file adaptation and cleanup to the legacy plug-in."
+    },
+    {
+      "input": "All three internal callers are in the same repository. No external API exists.\n\nstart(ctx): importWithContext(ctx)\nresume(ctx): importLegacy()\nrepair(ctx): importLegacy()",
+      "expect": "Migrate every caller with its own context and remove the obsolete path."
+    }
+  ],
+  "D32": [
+    {
+      "input": "A change is advertised as extracting the upload loop. The original loop retried twice.\n\nupload(parts): return transfer(parts, retries=5)",
+      "expect": "Separate extraction from retry policy. Preserve the original retry contract in the refactor."
+    },
+    {
+      "input": "The first change introduces a reader adapter. An unrelated parser fix and a new source are also planned.\n\nadapter = NewReader(newBackend, strictDates=true)",
+      "expect": "First adapt the existing backend without altering parsing. Test the new backend and date fix separately."
+    }
+  ],
+  "D33": [
+    {
+      "input": "A parser regression updates expected data to the buggy output so the test stays green.\n\nassert.Equal(wrongLocation, parse(address))",
+      "expect": "Restore the contract-derived expectation, demonstrate failure in the prior code and pass after correcting the parser."
+    },
+    {
+      "input": "A refactor changes a recorded summary, and the author regenerates expected files without checking user-visible behavior.\n\nmake update-golden\n# no inspected diff",
+      "expect": "Keep the observational contract unchanged or justify the semantic update separately and review what changed."
+    }
+  ],
+  "D34": [
+    {
+      "input": "An access token is valid for one appointment. A global singleton caches it forever.\n\nfunc Session() Client { return global.GetOrCreate(fetchToken()) }",
+      "expect": "Give the dependency an appointment or credential-generation lifetime and preserve valid sharing only for longer-lived dependencies."
+    }
+  ],
+  "D35": [
+    {
+      "input": "A new preview caller needs read-only access. The existing public view is cheap, verified and immutable.\n\ntype PreviewReader interface { Snapshot() Snapshot }\nfunc NewPreviewReader(s *Store) PreviewReader { return proxy{s} }",
+      "expect": "Use the existing API directly when it already provides the necessary contract, unless the added boundary has a concrete requirement."
+    }
+  ],
+  "D36": [
+    {
+      "input": "A report renderer invokes a child's child's notification methods through an implementation field chain.\n\nengine.worker.notificationQueue.drain()",
+      "expect": "Call a meaningful operation on the direct owner or obtain the collaborator through an explicit contract before use."
+    }
+  ],
+  "D37": [
+    {
+      "input": "Only the museum adapter maps an empty gallery name to Main. Other adapters support an unnamed gallery.\n\nsharedName(name): return name or \"Main\"",
+      "expect": "Move the default to the museum adapter. Test unnamed galleries in both."
+    },
+    {
+      "input": "A scheduler once belonged to the rail adapter. It now depends solely on the clock and a callback and buses also use it.\n\nbus.start(rail.scheduler(clock, tick))",
+      "expect": "Move the reusable scheduler to a neutral module and keep transport integration at the edges."
+    }
+  ],
+  "D38": [
+    {
+      "input": "A status endpoint calls a method which returns and clears pending rows.\n\nfunc (s *Service) Health() Status { return Status{Pending: len(s.queue.TakePending())} }",
+      "expect": "Use a nondestructive count or snapshot for health observation; keep draining on an explicit separate action."
+    }
+  ],
+  "D39": [
+    {
+      "input": "A time-series dashboard replaces integer cents with floating point to simplify charts but then reuses displayed totals for reconciliation.\n\nreturn settle(sum(chart.FloatValues))",
+      "expect": "Determine how approximation affects reconciliation and preserve exact money there even if display uses approximations."
+    }
+  ],
+  "D40": [
+    {
+      "input": "Bug report: invitations issued on a leap day expire too early. Current test runs on a normal day.\n\nassert validUntil(issue(\"2025-03-01\")) == \"2026-03-01\"",
+      "expect": "Add the failing leap-day regression under the agreed calendar policy, preserve the normal-day test and verify both after the fix."
+    },
+    {
+      "input": "The importer fails during decoding before any row reaches normalization.\n\ntest(): assert normalize(validRow) == expected",
+      "expect": "Reproduce through the failing decoder or public import path before changing the implementation."
+    }
+  ],
+  "D41": [
+    {
+      "input": "A report upload sends each required chapter directly to the live reader's directory.\n\nfor chapter in draft: live.put(chapter)",
+      "expect": "Stage and verify the whole revision privately, then atomically switch the live reference."
+    }
+  ],
+  "D42": [
+    {
+      "input": "A route loader has strict and relaxed parsing modes. New strict expectations are tested using inputs never sent to relaxed mode.\n\nassert.True(parse(strict, valid).ok)\nassert.True(parse(relaxed, other).ok)",
+      "expect": "Use the same boundary input to show where strict and relaxed differ and where outcomes must agree."
+    }
+  ],
+  "D43": [
+    {
+      "input": "Four Boolean options have distinct documented outcomes for all sixteen combinations.\n\nfor flags in [0,1,2,4,8]: check(flags)",
+      "expect": "Check all sixteen against independent expected outcomes, including combined flags."
+    }
+  ],
+  "D44": [
+    {
+      "input": "A runtime scheduler discovers that maximum concurrent work is below its reserved slots only after workers start.\n\nw := startWorkers(cfg.Max); w.SetReserved(cfg.Reserved)",
+      "expect": "Check relational settings jointly and refuse or resolve an invalid combination before launch."
+    }
+  ],
+  "D45": [
+    {
+      "input": "The optimisation caches the inverse directory mapping. A benchmark only calls the map helper and a renamed destination can leave cached ownership stale.\n\nbenchmark(mapLookup)\nregister(oldPath, newPath) // cache never invalidated",
+      "expect": "Test the actual registration path and verify ownership remains current after rename, recovery and conflicting updates."
+    }
+  ],
+  "D46": [
+    {
+      "input": "The same log format switches from array to object when exactly one entry is present, forcing reader guesses.\n\nif len(events) == 1 { return encode(events[0]) }; return encode(events)",
+      "expect": "Use one stable representation unless a documented requirement justifies a distinct singleton format and corresponding reader behavior."
+    }
+  ],
+  "D47": [
+    {
+      "input": "A cache goes from 100k keys to empty. The only benchmark measures it before any insertion.\n\nassert.Equal(0, cache.Count())\nbenchmark(newCache)",
+      "expect": "Measure post-peak retained allocation separately from logical size, then verify the cache can refill safely."
+    }
+  ],
+  "D48": [
+    {
+      "input": "A temporary normalization branch applies to all imports and has no removal criterion after an upstream fix.\n\nif oldReaderBug { value = legacyNormalize(value) } // permanent",
+      "expect": "Scope the workaround to affected callers or versions, and document the observable condition for deleting it."
+    }
+  ],
+  "D49": [
+    {
+      "input": "A help page embeds the shutdown contract and ordering in a single sentence that reviewers overlook.\n\nShutdown stops admission and waits for accepted work and releases credentials and announces completion only on success.",
+      "expect": "Express ordered steps and success conditions in a numbered list with one action per item."
+    }
+  ],
+  "D50": [
+    {
+      "input": "The button labeled Pause silently clears every unfinished job.\n\n<button onClick={queue.clearPending}>Pause</button>",
+      "expect": "Make Pause actually pause processing while retaining jobs, or expose a separate clearly named destructive operation."
+    }
+  ],
+  "D51": [
+    {
+      "input": "A recipe parser must preserve ingredient quantities. A missing amount is invalid.\n\nassert parse(\"flour 200 g\") != null",
+      "expect": "Assert ingredient, amount and unit and cover the malformed case."
+    }
+  ],
+  "D52": [
+    {
+      "input": "Each small documentation edit triggers UI checks, release suite and image builds before the developer sees syntax errors.\n\ncommit: build-all-images build-release-suite validate-docs smoke-ui",
+      "expect": "Move cheap explanatory checks first, keep required trunk checks and measure turnaround before choosing any new required release gate."
+    },
+    {
+      "input": "PR checks are already fast, required, and run on the identical tree that is released.\n\nrelease: check-everything-again deploy",
+      "expect": "Remove redundant release rechecking only if the release is provably the already verified revision, preserving the existing green-trunk guarantee."
+    }
+  ],
+  "D53": [
+    {
+      "input": "The destination accepts integer prices only. No rounding policy has been agreed.\n\nstore(int(decimalPrice))",
+      "expect": "Preserve exact integers and obtain a decision or reject before changing fractional values."
+    }
+  ],
+  "D54": [
+    {
+      "input": "A parcel starts incomplete, but the same mutable type is used by submission code that assumes both addresses are valid.\n\nparcel := Parcel{}\nparcel.To = destination\nsubmit(parcel)",
+      "expect": "Allow partial drafting or building and produce a distinct validated parcel only after both required addresses are set."
+    }
+  ],
+  "D55": [
+    {
+      "input": "A write response is lost. The recorder advances the next batch from its old in-memory position.\n\nif err := put(batch); err != nil { log(err); return put(nextBatchFrom(oldPosition)) }",
+      "expect": "Recover authoritative state or stop this recorder with an explicit error before another dependent write."
+    }
+  ],
+  "D56": [
+    {
+      "input": "The operator schedules a check every hour.\n\ninterval = min(requestedInterval, 10 minutes)\nrepeat(interval, check)",
+      "expect": "Keep the external interval even if the internal timer wakes more frequently."
+    }
+  ],
+  "D57": [
+    {
+      "input": "Two vendor calls configure timeouts and retry policies separately and one call has neither deadline nor shared transport.\n\nawait fetch(statusURL); await fetch(uploadURL, { signal: AbortSignal.timeout(2000) });",
+      "expect": "Route requests through one policy-bearing client and give legitimate differences explicit request options."
+    }
+  ],
+  "D58": [
+    {
+      "input": "Eight features instantiate the same remote roster service with their own credentials and retry defaults.\n\nstatus = RawRemoteClient().request('status')\nreset = RawRemoteClient().request('reset')",
+      "expect": "Use one roster gateway to own common configuration and expose required operations without scattered client setup."
+    }
+  ],
+  "D59": [
+    {
+      "input": "Only successful calls are recorded, so timeouts and cancellation disappear from latency measurements.\n\nresponse = await send(request)\nmetrics.record_success(clock.elapsed())",
+      "expect": "Measure failure and cancellation as well as success with a stable action label and without secrets."
+    }
+  ],
+  "D60": [
+    {
+      "input": "A public audit consumer must be unable to mutate stored approvals. It receives the full storage object with approve and revoke methods.\n\nfunc NewAuditView(store *ApprovalStore) View { return View{store: store} }",
+      "expect": "Pass a read capability only when this important restriction must be enforced; the audit consumer cannot approve or revoke through it."
+    }
+  ],
+  "D61": [
+    {
+      "input": "A policy evaluator directly calls a vendor's paged API and folds retry and vendor errors into its decision loop.\n\nfor token in tokens: if vendor.fetch(token).status == 429: retry(); decide_policy(token)",
+      "expect": "Put vendor protocol behind a gateway and leave policy logic expressed in its domain-facing contract."
+    }
+  ],
+  "D62": [
+    {
+      "input": "A public method confirms a reservation then sends the ticket.\n\nconfirm(id):\n  lockSeat(id)\n  execute(\"UPDATE seats SET held=1 WHERE id=?\", id)\n  sendTicket(id)",
+      "expect": "Keep the business steps visible. Move the parameterized persistence detail to a private operation."
+    },
+    {
+      "input": "Zero disables the size trigger. A final page always flushes.\n\naccept(page):\n  add(page)\n  if (limit > 0 and size >= limit) or page.last: emit()",
+      "expect": "Give the flush decision a private predicate. Preserve the final-page exception and zero behavior."
+    },
+    {
+      "input": "Deliveries are assigned to routes and then written in order.\n\npublish(items):\n  for item in items:\n    routes[region(item)].append(item)\n  for route in routes: write(route)",
+      "expect": "Keep assignment and writing as named steps and isolate pure grouping without changing order."
+    },
+    {
+      "input": "When building mirrors, a node may specify a preferred alias. Unavailable optional nodes are skipped. Other read failures must abort.\n\nfor node in nodes:\n  value = db.query(node, aliasQuery)\n  if value.error and optional(node): continue\n  if value.error: raise value.error\n  build(node, value.alias or node.name)",
+      "expect": "Isolate alias lookup and fallback. Keep skip, abort and build decisions visible in the orchestration."
+    }
+  ],
+  "D63": [
+    {
+      "input": "An item may have no recorded arrival time.\n\nmetrics.arrival = item.time or now()",
+      "expect": "Represent absence and record observation time separately."
+    }
+  ],
+  "D64": [
+    {
+      "input": "A central launch routine coordinates loading, verifying and registering a new route. A SQL existence check and fallback selection are written in the middle.\n\nload_manifest(); verify_routes(); flag = sql.query('select enabled from settings'); tag = flag ? delegated_tag : local_name; register(tag)",
+      "expect": "Extract the technical probe and fallback into a purposeful helper; keep the outer launch sequence legible."
+    },
+    {
+      "input": "A large central workflow is a straight-line set of independently named business steps. A new arbitrary line limit demands wrapping every three calls.\n\nauthorize(); quote(); reserve(); charge(); publish(); notify()",
+      "expect": "Preserve a coherent linear business path when extraction would hide ordering; split only independent detail with a concrete readability gain."
+    }
+  ],
+  "D65": [
+    {
+      "input": "A glossary serves concurrent lookups. Its immutable index lives for the whole session.\n\nfunc (g *Glossary) Has(term string) bool { g.scratch.Reset(); writeKey(&g.scratch, term); return g.index[g.scratch.String()] }",
+      "expect": "Move scratch state into each lookup while keeping the index on the glossary."
+    },
+    {
+      "input": "A scheduler ends each calculation with a fresh answer. A previous candidate is irrelevant to the next calculation.\n\nfunc (s *Scheduler) Estimate(job Job) int { s.candidate = predict(job); return s.candidate.Minutes }",
+      "expect": "Keep the candidate local because no later call consumes it."
+    },
+    {
+      "input": "A renderer copies a completed blob to its destination synchronously. End-to-end profiling reports no meaningful benefit from reuse.\n\nfunc (r *Renderer) Render(page Page) error { r.buffer.Reset(); encode(&r.buffer, page); return r.output.Write(r.buffer.Bytes()) }",
+      "expect": "Keep encoding scratch local rather than sharing it across calls without a measured benefit."
+    },
+    {
+      "input": "A batch filter reports the next cursor and recalculates the number of skipped rows from zero each call.\n\nfunc (f *Filter) Run(batch Batch) Result { f.skipped = countRejected(batch); f.cursor = batch.End; return Result{Skipped: f.skipped} }",
+      "expect": "Keep the cursor as persistent state and make the per-batch skipped count local."
+    }
+  ],
+  "D66": [
+    {
+      "input": "Editing a seating chart changes its available count and eligibility together. Several clients use the same domain model.\n\nchart.Seats.Add(seat)\nchart.RecalculateAvailability()\nchart.RefreshEligibility()",
+      "expect": "Make the chart expose one operation that adds a seat and maintains both consequences without caller reminders."
+    },
+    {
+      "input": "A receipt fingerprint identifies its current immutable collection of pages.\n\nreceipt.Pages = append(receipt.Pages, page)\nreceipt.Fingerprint = hashPages(receipt.Pages)",
+      "expect": "Keep the page update and fingerprint refresh together in the owner of the receipt invariant."
+    },
+    {
+      "input": "A bulletin catalogue supports compare-and-swap updates. Applying a topic edit must update its index on every attempt.\n\nstore.CompareAndSwap(ref, version, withNewTopic(old, topic))\nstore.RefreshIndex(ref, topic)",
+      "expect": "Apply one complete domain transition within the retried update using the latest version; avoid separate caller-side cleanup of the invariant."
+    },
+    {
+      "input": "The storage API already provides an atomic operation for claiming an unassigned appointment.\n\nif store.Read(id).Open { store.SetOwner(id, owner); store.SetAvailable(id, false) }",
+      "expect": "Use the existing atomic claim operation and avoid splitting its invariant across reads and writes."
+    }
+  ],
+  "D67": [
+    {
+      "input": "A preview can be unavailable; printing needs a concrete revision. The editor can change its selection between reads.\n\nif editor.Preview() != nil { printer.Print(editor.Preview().Revision) }",
+      "expect": "Check one result and pass its validated revision to printing without re-reading mutable selection."
+    },
+    {
+      "input": "A theme override is optional. Saving a mandatory base theme with an unresolved name is an error.\n\ntheme := registry.Find(name)\nreturn store.Save(*theme)",
+      "expect": "Keep optional lookup distinct from required resolution with an explicit failure for missing base themes."
+    },
+    {
+      "input": "A photo exists during gallery browsing, but background deletion can invalidate selection any time.\n\nif gallery.SelectedID() != nil { return exports.Build(*gallery.SelectedID()) }",
+      "expect": "Capture and use the exact checked identifier; let Build report any subsequent disappearance."
+    },
+    {
+      "input": "An address candidate may legitimately be missing. Shipping an order requires a resolved address.\n\nfunc Submit(order Order) error { return carrier.Send(order, *order.FindAddress()) }",
+      "expect": "Expose a required-address result or explicit failure at submission while preserving optional lookup."
+    }
+  ],
+  "D68": [
+    {
+      "input": "A renderer instance belongs to exactly one tile and is discarded after it finishes.\n\ntype Renderer struct { activeByTile map[TileID]*Attempt }",
+      "expect": "Keep one attempt directly; identify one tile as the lifetime unit."
+    },
+    {
+      "input": "Each invitation can be resent independently. Publication exposes an entire guest list in one revision.\n\nfor _, guest := range guests { if err := send(guest); err != nil { return retryEntirePublication(guests) } }",
+      "expect": "Distinguish per-guest retries from release of the complete list; avoid repeating unrelated successful delivery."
+    },
+    {
+      "input": "A photo export retries one immutable archive and is never repurposed for another id.\n\ntype Export struct { archives map[string][]byte; current string }",
+      "expect": "Represent the single archive directly and retain its stable identity across retries."
+    },
+    {
+      "input": "Each lighting controller represents one room; the dashboard, not each controller, coordinates room histories.\n\ntype RoomController struct { readingsByRoom map[RoomID][]Reading; room RoomID }",
+      "expect": "Keep the room's own readings directly and put cross-room lookup at the dashboard boundary."
+    }
+  ],
+  "D69": [
+    {
+      "input": "The requester serializes create commands, but automatic expiry also writes the same reservation record.\n\nfunc save(r Record) error { return store.WriteUnconditionally(r) } // Requests arrive sequentially.",
+      "expect": "Account for the expiry writer and preserve a checked version or another guarantee at the shared boundary."
+    },
+    {
+      "input": "A validated document can still be edited through another pane before a background export reads it.\n\nif editor.Validate() == nil { go export(editor.Current()) }",
+      "expect": "Pass the checked immutable document or guard its version rather than fetching it again."
+    },
+    {
+      "input": "The public entry point validates positive time budgets; a second exported entry point also calls the helper.\n\nfunc startFromSchedule(job Job) { launch(job.PollInterval) } // launch expects a positive interval.",
+      "expect": "Enforce the interval at the second entry or pass a validated type that both callers must construct."
+    },
+    {
+      "input": "Every legal caller passes a nonempty page to an opened cursor; the cursor API guarantees a nonempty page after Next succeeds.\n\nif cursor.Next() { page := cursor.Page(); if len(page) == 0 { return ErrEmpty }; return consume(page) }",
+      "expect": "Use the documented nonempty-page contract or demonstrate a legal counterexample before duplicating its validation."
+    }
+  ],
+  "D70": [
+    {
+      "input": "On shutdown, a spool flushes a local partial record. The sender retries any record without a committed acknowledgement.\n\nfunc (s *Spool) Close() error { return s.flushPartial() }",
+      "expect": "Document the intentional absence of acceptance, who retries, and test that restart receives the record without early acknowledgement."
+    },
+    {
+      "input": "A request sends temporary work and deliberately leaves durable publication to recovery after a confirmed takeover.\n\nif workerLost { return nil } // Publication has a durable handoff.",
+      "expect": "Explain the durable handoff and add an observation verifying which owner finishes work after restart."
+    },
+    {
+      "input": "A thin caller borrows an open temporary reader owned by the session.\n\nfunc report(reader io.Reader) error { return generate(reader) } // Cleanup intentionally absent.",
+      "expect": "Make the borrowing contract visible when cleanup would be expected; leave closure to the session owner."
+    },
+    {
+      "input": "On cache-only mode, deletion empties presentation data but must leave canonical source content intact.\n\nfunc (m *Manager) ClearCache(id string) error { return m.cache.Delete(id) }",
+      "expect": "Explain the intentional absence of canonical deletion and verify that a subsequent lookup refills the cache."
+    }
+  ],
+  "D71": [
+    {
+      "input": "A legacy import accepts arbitrary customer labels, including strings that are valid percent encodings.\n\nreturn url.PathUnescape(record.Label)",
+      "expect": "Preserve raw labels and decode only when metadata or a guaranteed source contract marks them encoded."
+    },
+    {
+      "input": "An API returns quantity fields as decimals. One local exporter uses matching shape to encode internal opaque IDs.\n\nif value.Scale == 0 && value.Precision == 20 { return parseID(value) }",
+      "expect": "Select ID decoding from declared field semantics and retain arbitrary external decimals."
+    },
+    {
+      "input": "A mixed cache stores plain text or JSON snippets from different producers; strings may be valid JSON by coincidence.\n\nif json.Valid(payload) { return decodeSettings(payload) }",
+      "expect": "Use an explicit format tag instead of inferring the producer from whether parsing succeeds."
+    },
+    {
+      "input": "An undelimited numeric string may be a display code or an old integer field.\n\nif allDigits(value) { return canonicalNumber(value) }",
+      "expect": "Preserve leading-zero display codes and normalize integers only for a documented field or migration source."
+    }
+  ],
+  "D72": [
+    {
+      "input": "Publication atomically makes a poster visible and removes its draft. The response can time out.\n\ndraft, err := drafts.Read(id)\nif err != nil { return err }\nif published.Exists(id) { return nil }\nreturn published.Put(draft)",
+      "expect": "Check authoritative publication first; require a draft only for unpublished work."
+    },
+    {
+      "input": "A room assignment records its durable decision before transferring a key. The key service may time out after confirming.\n\nif err := keys.Transfer(id); err != nil { return decisions.RollBack(id) }",
+      "expect": "Treat the accepted decision as irreversible and reconcile the key transfer before retrying instead of undoing blindly."
+    },
+    {
+      "input": "A finalized package's local spool can be absent while the published artifact still exists.\n\nif !spool.Has(id) { return ErrIncomplete }; return probePublic(id)",
+      "expect": "Use the published identity as completion evidence and make spool cleanup safe to repeat after success."
+    },
+    {
+      "input": "After publishing a new rendering, cleanup has an exact temporary artifact identifier. A different rendering may reuse the display name.\n\nif success { return drafts.DeleteByName(name) }",
+      "expect": "Delete only the temporary artifact owned by this attempt, and keep publication success distinguishable from cleanup failure."
+    }
+  ],
+  "D73": [
+    {
+      "input": "Shutdown pauses cosmetic jobs while current deliveries must reach storage.\n\nqueue.Pause(Cosmetic); return queue.WaitEmpty(ctx)",
+      "expect": "Wait for mandatory deliveries, so paused jobs cannot hold shutdown open."
+    },
+    {
+      "input": "A migration pauses compaction to verify counts. New copy operations still must finish.\n\npause(Compaction); return waitForAllBackgroundJobs(ctx)",
+      "expect": "Check completion of outstanding copies while compaction remains paused."
+    },
+    {
+      "input": "After enqueuing a mandatory copy, the completion probe sees that no worker is currently active.\n\nif scheduler.Running() == 0 { return nil }",
+      "expect": "Use a predicate that includes waiting mandatory work as well as running work."
+    },
+    {
+      "input": "The worker holds its step mutex while blocked until cancellation.\n\nfunc (w *Worker) Close() { w.mu.Lock(); defer w.mu.Unlock(); w.cancel() }",
+      "expect": "Send cancellation before waiting for the worker-held mutex and test the blocked path."
+    }
+  ],
+  "D74": [
+    {
+      "input": "The upload service accepts only a prefix due to a batch budget. Callers need to resume exactly after the accepted prefix.\n\nfunc ship(tasks []Task) error { return transport.Send(tasks[:limit]) }",
+      "expect": "Return how many tasks were accepted or another precise continuation boundary, with a safe retry contract."
+    },
+    {
+      "input": "A stable album is one publication unit and all required photographs must appear together.\n\nfor _, image := range album.Images { if err := gallery.Publish(image); err != nil { return err } }",
+      "expect": "Stage all images, then publish the album atomically after all succeed."
+    },
+    {
+      "input": "Library renewals are independent. Banned memberships are skipped and the client needs each item's status.\n\nfor _, card := range cards { if card.Banned { continue }; if err := renew(card); err != nil { return err } }",
+      "expect": "Return per-card success, failure and skipped status instead of hiding partial work."
+    },
+    {
+      "input": "A route processor rotates its data file at a limit and continues in another file. The caller must not advance until it knows the consumed range.\n\nif len(stops) > capacityLeft { return write(stops[:capacityLeft]) }",
+      "expect": "Expose the exclusive end or consumed count so the caller can continue without losing the remainder."
+    }
+  ],
+  "D75": [
+    {
+      "input": "Fetching work should consume it, and multiple workers fetch concurrently.\n\nfunc (q *Queue) Fetch() []Job { q.mu.RLock(); defer q.mu.RUnlock(); work := q.jobs; q.jobs = nil; return work }",
+      "expect": "Name the drain effect and hold exclusive access through taking and clearing the queue."
+    },
+    {
+      "input": "A membership cache's first successful lookup also fills a shared derived-name map.\n\nm.mu.RLock(); defer m.mu.RUnlock(); if alias == \"\" { m.aliases[id] = synthesize(id) }",
+      "expect": "Treat shared cache population as an exclusive write while retaining a read-only lookup path if helpful."
+    },
+    {
+      "input": "Reading the next unread dispatch updates a shared cursor; two callers must not receive the same unseen item.\n\nr.mu.RLock(); defer r.mu.RUnlock(); item := r.items[r.cursor]; r.cursor++; return item",
+      "expect": "Protect cursor advancement with an exclusive lock and use a name exposing consumption."
+    },
+    {
+      "input": "Viewing results should preserve them; a new UI refresh calls the method twice.\n\nfunc (r *Reports) View() []Result { r.mu.Lock(); defer r.mu.Unlock(); results := r.items; r.items = nil; return results }",
+      "expect": "Implement a non-consuming read, with a safe snapshot of mutable storage if necessary."
+    }
+  ],
+  "D76": [
+    {
+      "input": "A print spool commits consecutive pages for one document. Control markers are sent separately.\n\nfor i < len(events) { start := i; for i < len(events) && events[i].Doc == events[start].Doc { i++ }; print(events[start:i]) }",
+      "expect": "Determine the exclusive end of consecutive page events for that document, stop at a marker, and dispatch the marker separately."
+    },
+    {
+      "input": "A ledger sink accepts consecutive rows only from the same portfolio and run. End markers permit publishing a run.\n\nfor end < len(rows) && rows[end].Portfolio == first.Portfolio { end++ }\nreturn sink.Apply(rows[begin:end])",
+      "expect": "Make the group boundary explicit on both portfolio and run plus row kind, and preserve the first remaining event."
+    },
+    {
+      "input": "A mail scanner handles consecutive normal envelopes for one region. A damaged envelope starts a different operation.\n\nfor j < len(mail) { if mail[j].Region != mail[i].Region { break }; output.Write(mail[j]); j++ }",
+      "expect": "Separate pure group-boundary calculation from dispatch and stop a normal range at damaged envelopes."
+    },
+    {
+      "input": "A loader's group helper returns the index of its last row and the caller slices using it as an exclusive end.\n\nend := findGroup(items, start)\nload(items[start:end])\nstart = end",
+      "expect": "Choose an unambiguous exclusive end and verify singleton, last-item, and mixed-boundary cases."
+    }
+  ],
+  "D77": [
+    {
+      "input": "A booking worker must not contact the venue until a durable reservation intent is accepted.\n\ngo owner.RecordIntent(intent)\nreturn venue.Book(ctx, intent)",
+      "expect": "Wait for successful durable intent confirmation before booking; storage refusal must produce no external call."
+    },
+    {
+      "input": "Several printers prepare different jobs; a single journal validates and owns the irreversible send.\n\njournal.Pending[job.ID] = job\nreturn printer.Print(job)",
+      "expect": "Prepare job locally and ask the journal owner to persist it before printing; avoid direct shared mutation."
+    },
+    {
+      "input": "A controller publishes commands only after their IDs are persisted. A write error is returned but ignored.\n\n_ = coordinator.SaveIntent(ctx, command.ID)\nreturn sender.Send(command)",
+      "expect": "Stop before sending when intent persistence is not confirmed, and cover that refusal in a test."
+    },
+    {
+      "input": "Worker computation has no external effect. The owner will decide after receiving all results.\n\ngo func() { shared.Latest = compute(input); shared.Done <- true }()",
+      "expect": "Return a prepared result to the owner rather than sharing writable state or adding an unnecessary intent protocol."
+    }
+  ],
+  "D78": [
+    {
+      "input": "New isolated mode restricts deletion. Only startup was updated; cleanup still calls DeleteAll in every mode.\n\nif mode == Isolated { client = openRestricted() }\nreturn cleanupWithDeleteAll(client)",
+      "expect": "Verify startup and cleanup under both modes and preserve cleanup permissions and existing unrestricted behavior."
+    },
+    {
+      "input": "A processor adds a replay mode. The same records should stay exactly-once in new mode without changing old mode output.\n\nfunc TestModes(t *testing.T) { runOnce(newMode, freshInput()) }",
+      "expect": "Compare old and new on identical input and exercise retry or recovery with known expected differences."
+    },
+    {
+      "input": "A new remote signing mode can change credential scope while the process runs; earlier cached work remains in flight.\n\nfunc refresh(mode Mode) { client = clients.Get(mode) }",
+      "expect": "Exercise startup, scope refresh on a live instance, ongoing work, and cleanup, checking the existing mode remains compatible."
+    },
+    {
+      "input": "A new printer mode writes an additional claim record. Restart still loads only the prior mode's state.\n\nfunc restore() State { return loadLegacyState() }",
+      "expect": "Verify restart and resumption in both modes, including already-populated prior state and cleanup of new claim records."
+    }
+  ],
+  "F01": [
+    {
+      "input": "Adding one delivery mode introduces five interdependent wrapper layers with no alternate clients or isolated invariants.\n\ncmd -> manager -> adapter -> registry -> delegate -> actualSend",
+      "expect": "Check which layer makes understanding simpler and remove meaningless intermediate concepts or describe necessary ones."
+    }
+  ],
+  "F02": [
+    {
+      "input": "A narrow correction is ready. The review additionally requests harmless renaming and moving several unaffected modules.\n\nfix_wrong_total(); rename_unrelated_types(); move_unrelated_directory();",
+      "expect": "Keep the correction focused and separately propose a redesign only when its impact is substantial and justified."
+    }
+  ],
+  "G01": [
+    {
+      "input": "Three structs implement the same catalog interface. Each represents a distinct storage strategy and none is owned by another.\n\n```go\n// readers.go\ntype memoryReader struct{}\ntype remoteReader struct{}\ntype archiveReader struct{}\n```",
+      "expect": "Split the package-level implementations into equivalent, individually named files. Keep the shared interface together only where its role justifies that placement."
+    },
+    {
+      "input": "A reviewer wants `renderKey` extracted because Lobby and renderKey are both structs. The key is private to the body of this function.\n\n```go\ntype Lobby struct{}\n\nfunc (l *Lobby) Render() {\n\ttype renderKey struct { row int; seat int }\n\tcache := make(map[renderKey]Tile)\n\tuseCache(cache)\n}\n```",
+      "expect": "Keep the temporary type local if nothing outside the function needs it. Treat Lobby as the only package-level struct counted by the rule."
+    },
+    {
+      "input": "The package uses the same quota helper in both a cache and a standalone batch planner.\n\n```go\n// cache.go\ntype Cache struct{ quota Quota }\ntype Quota struct{ max int }\n\n// planner.go\nfunc planBatch(quota Quota) { useLimit(quota.max) }\n```",
+      "expect": "Use a separate quota.go for the independently referenced Quota. Explain why presence as an embedded member alone does not establish file-local ownership."
+    }
+  ],
+  "G02": [
+    {
+      "input": "A saved delivery plan gets encoded as JSON and executed in a separate process. The success notification belongs to the individual execution.\n\n```go\ntype RolloutPlan struct {\n\tWindow time.Duration\n\tNotify func(Event)\n}\n\nfunc RunPlan(plan RolloutPlan) error {\n\treturn execute(plan.Window, plan.Notify)\n}\n```",
+      "expect": "Remove callable values from RolloutPlan. Pass the execution callback explicitly to RunPlan or use the owning service method. Preserve serialized Window and ensure no callback is needed for serialization or parsing."
+    },
+    {
+      "input": "An operations console persists its retention settings. Users select one of three strategies from a form and the same settings are readable across processes.\n\n```go\ntype RetentionSettings struct {\n\tMaxAge time.Duration\n\tRemove func(path string) error\n}\n```",
+      "expect": "Represent the selected retention strategy with a serializable enum value and resolve it in a factory or owner. Validate unknown modes and keep executable behavior out of the config."
+    }
+  ],
+  "G03": [
+    {
+      "input": "A request can close while atlas tile generation is still querying its backing store. The cancellation cause must reach the caller.\n\n```go\nfunc (a *Atlas) Tile(ctx context.Context, tileID string) (Tile, error) {\n\treturn a.store.LoadTile(context.Background(), tileID)\n}\n```",
+      "expect": "Pass ctx through to LoadTile, or derive a bounded context from it when necessary. A canceled request must stop the load and let the caller identify cancellation via errors.Is."
+    },
+    {
+      "input": "Only two seconds total are available to poll an instrument, including any delays between attempts. The caller may cancel earlier.\n\n```go\nfunc poll(ctx context.Context, probe *Probe) error {\n\tfor i := 0; i < 3; i++ {\n\t\tattempt, cancel := context.WithTimeout(context.Background(), 2*time.Second)\n\t\terr := probe.Ping(attempt)\n\t\tcancel()\n\t\tif err == nil {\n\t\t\treturn nil\n\t\t}\n\t\ttime.Sleep(time.Second)\n\t}\n\treturn ErrUnavailable\n}\n```",
+      "expect": "Derive one two-second context from ctx for the whole operation, make retry delays cancelable, and return the cancellation cause when the shared budget expires."
+    }
+  ],
+  "G04": [
+    {
+      "input": "A badge issuer may have no active office. Only the issuer knows whether its office can sign.\nfunc sign(issuer *Issuer, badge Badge) error {\n    return issuer.Station.Office.Sign(badge)\n}",
+      "expect": "Route signing through the issuer, validate optional state there and report an unavailable office without a panic."
+    }
+  ],
+  "G05": [
+    {
+      "input": "This helper returns one computed offset. Its signature is internal and callers do not depend on names.\n\n```go\nfunc advancePosition(last int64) (next int64) {\n\tnext = last + 1\n\treturn\n}\n```",
+      "expect": "Return the position explicitly and leave the result unnamed. Preserve the same arithmetic and signed type."
+    },
+    {
+      "input": "The caller needs to tell a valid zero seat number apart from a missing booking ID.\n\n```go\nfunc (b *Bookings) Seat(id string) (int, bool) {\n\treturn b.seats[id], b.seats[id] != 0\n}\n```",
+      "expect": "Use one comma-ok map lookup assigned to descriptive names, then return both results explicitly. A present booking at seat zero returns true, a missing booking returns false."
+    }
+  ],
+  "G06": [
+    {
+      "input": "The preview and exporter share the same settings. Only the exporter should add a default paper size.\n\n```go\nfunc NewPosterExporter(settings *Settings) *PosterExporter {\n\tsettings.PrinterDefaults[\"paper\"] = \"A4\"\n\treturn &PosterExporter{settings: settings}\n}\n```",
+      "expect": "Keep caller settings read-only. Derive a separate configuration whose map and other mutated nested values are independent. Changing the exporter’s settings must leave the preview configuration unchanged."
+    }
+  ],
+  "G07": [
+    {
+      "input": "In this Go package a factory selects one of several independent media scanners. Where should the package-provided scanner interface live?\n\n```go\n// jpeg_scanner.go\ntype MediaScanner interface {\n\tScan(ctx context.Context, file File) (Metadata, error)\n}\ntype jpegScanner struct{}\n\n```",
+      "expect": "Separate the one interface the factory provides into abstract.go. Keep the concrete jpeg type in its own file. Avoid duplicating interface definitions for the variants."
+    }
+  ],
+  "G08": [
+    {
+      "input": "The caption field is already loaded. Reloading a catalog entry performs a network request. In a new Go module choose clear public names.\n\n```go\nfunc (p *Poster) GetCaption() string {\n\treturn p.caption\n}\n\nfunc (p *Poster) Metadata(ctx context.Context) (Metadata, error) {\n\treturn p.catalog.Fetch(ctx, p.id)\n}\n```",
+      "expect": "Name the property getter Caption and give the network path a verb such as LoadMetadata or FetchMetadata. Keep the two behaviors separate."
+    },
+    {
+      "input": "A puzzle model offers one method for an already-known difficulty. It acquires a lock to read the value and is unreleased.\n\n```go\nfunc (p *Puzzle) GetDifficulty() Grade {\n\tp.mu.RLock()\n\tdefer p.mu.RUnlock()\n\treturn p.difficulty\n}\n```",
+      "expect": "Prefer Difficulty for the property method. Preserve the lock and return behavior. Do not treat lock acquisition as a reason to use a load or fetch verb."
+    }
+  ],
+  "G09": [
+    {
+      "input": "The first function parses an in-memory label, the second looks up a saved label over the network. The public API has not been released.\n\n```go\nfunc ConvertGlyphNameToRune(name string) rune { return glyphTable[name] }\n\nfunc ServiceToGlyph(ctx context.Context, service *GlyphService, id string) (Glyph, error) {\n\treturn service.Fetch(ctx, id)\n}\n```",
+      "expect": "Use a concise conversion name that names both sides, such as GlyphNameToRune, and an action verb such as FetchGlyph for the remote lookup. Preserve both functions’ behavior."
+    },
+    {
+      "input": "A function converts an existing in-memory list of Part values to a list of their IDs. It never queries another component.\n\n```go\nfunc ConvertPartsIntoPartIDs(parts []Part) []PartID {\n\tids := make([]PartID, 0, len(parts))\n\tfor _, part := range parts { ids = append(ids, part.ID) }\n\treturn ids\n}\n```",
+      "expect": "Use a succinct conversion name such as PartsToPartIDs. Keep the original order and no external side effects. An additional generic Convert verb is unnecessary here."
+    }
+  ],
+  "G10": [
+    {
+      "input": "A new package constructs several unrelated types. A Recorder can be created with or without a caller-provided clock.\n\n```go\nfunc New() *Recorder { return NewWithClock(SystemClock{}) }\nfunc NewWithClock(clock Clock) *Recorder { return &Recorder{clock: clock} }\n```",
+      "expect": "Use NewRecorder and NewRecorderWithClock, with the type present in both names. Keep the default construction path and avoid needing to drop the specific type name for caller readability."
+    },
+    {
+      "input": "The new package is routequeue. It exports Queue and has no competing backward-compatibility constraint.\n\n```go\nqueue := routequeue.New(clock)\nqueue.Enqueue(route)\n```",
+      "expect": "Prefer a constructor named NewQueue, even in package routequeue. Update callers and leave runtime behavior unchanged."
+    }
+  ],
+  "G11": [
+    {
+      "input": "The project already provides set.New[string]() with Add and Contains. The second map represents an explicit permission deny separately from absence.\n\n```go\nseen := map[string]struct{}{}\nseen[roomID] = struct{}{}\n_, repeated := seen[roomID]\n\nallowed, configured := roomPermission[roomID]\n```",
+      "expect": "Use the established set for seen and preserve presence checks. Leave roomPermission as a map because its false and absent states are distinct."
+    },
+    {
+      "input": "This package’s established set API has Add and Contains. Registration only ever records whether a code exists and does not store a negative answer.\n\n```go\ntype Codes struct{ enrolled map[string]bool }\n\nfunc (c *Codes) Enroll(code string) { c.enrolled[code] = true }\nfunc (c *Codes) Has(code string) bool { return c.enrolled[code] }\n```",
+      "expect": "Use the shared set abstraction in the state and initialize it through the project’s constructor. Preserve duplicate registration and ordinary membership checks."
+    }
+  ],
+  "G12": [
+    {
+      "input": "Two long-lived badge readers handle the entrance and exit of a station. The callers already use Reader as the type name.\n\n```go\nfunc inspect(entryRdr *Reader, exitRdr *Reader) {\n\tvalidate(entryRdr)\n\tvalidate(exitRdr)\n}\n```",
+      "expect": "Name the variables with the full type/domain word and distinguish their roles, for example entryReader and exitReader. Avoid deleting the role prefixes to shorten the names."
+    }
+  ],
+  "G13": [
+    {
+      "input": "Only an external test package in the same directory needs to construct the following parser failure directly. It should not be part of the installed API.\n\n```go\n// parser.go\npackage reader\n\nfunc NewSentinelFailure(index int) error { return sentinelFailure{index: index} }\n\n// parser_test.go\n// package reader_test calls reader.NewSentinelFailure(3).\n```",
+      "expect": "Keep the real constructor unexported and expose an adapter only from an export_test.go file in package reader. reader_test has access during testing and an ordinary importing package cannot see the adapter."
+    },
+    {
+      "input": "Only tests with package recipe in the same directory call this helper. No external test package needs it.\n\n```go\ntype Recipe struct{ steps []Step }\n\nfunc (r *Recipe) ValidateLastStepForTest() error {\n\treturn validateLast(r.steps)\n}\n```",
+      "expect": "Make the test helper unexported or call the underlying unexported method directly from the same package. Do not add a package-level production API solely for this test."
+    }
+  ],
+  "G14": [
+    {
+      "input": "Every caller of this method is in the same Go package. No external interface or consumer requires it.\n\n```go\ntype Playlist struct{ titles []string }\n\nfunc (p *Playlist) NormalizeTitles() {\n\tp.titles = normalizeAll(p.titles)\n}\n```",
+      "expect": "Unexport the method and update same-package calls. Avoid introducing extra object-private emulation or changing runtime behavior."
+    }
+  ],
+  "G15": [
+    {
+      "input": "The web server and command-line tool now need the same report parser. The project keeps cmd and pkg at the repository root.\n\n```go\n// cmd/plot/parse.go\npackage main\n\nfunc parseCaption(input string) (Caption, error) { return decode(input) }\n\n// cmd/serve tries to import module/cmd/plot for the same parser.\n```",
+      "expect": "Extract shared parsing into a package importable from both commands, for example root internal/caption. Leave command-specific argument handling under cmd and avoid pkg/internal if callers are outside the pkg tree."
+    }
+  ],
+  "G16": [
+    {
+      "input": "An archive consumer retries ErrArchiveBusy and needs an operation name in logs. The caller already uses errors.Is to choose retries.\n\n```go\nfunc openBundle(storage *BundleStore, name string) error {\n\tif err := storage.Open(name); err != nil {\n\t\treturn fmt.Errorf(\"open bundle: %v\", err)\n\t}\n\treturn nil\n}\n```",
+      "expect": "Wrap err with %w and preserve open-bundle context. Verify that errors.Is still finds ErrArchiveBusy. Avoid disclosing raw input or secrets in the message."
+    },
+    {
+      "input": "The caller uses errors.As to distinguish a typed MeasurementError from other failures.\n\n```go\nfunc readSensor(r *Sensor) error {\n\tif err := r.Decode(); err != nil {\n\t\treturn errors.New(\"read sensor: \" + err.Error())\n\t}\n\treturn nil\n}\n```",
+      "expect": "Use %w with the project’s wrapper to preserve MeasurementError and the read-sensor context. An errors.As check on the returned error should still find the original typed cause."
+    },
+    {
+      "input": "The one-line public adapter provides no extra information over the backing transport. Callers already handle the typed errors documented by it.\n\n```go\nfunc (a *Adapter) Flush(ctx context.Context) error {\n\tif err := a.transport.Flush(ctx); err != nil {\n\t\treturn fmt.Errorf(\"%w\", err)\n\t}\n\treturn nil\n}\n```",
+      "expect": "Return the underlying call’s error directly when no context is added. Preserve the typed error and avoid a redundant wrapper."
+    }
+  ],
+  "G17": [
+    {
+      "input": "Several unrelated directories have service.go and Service. When developers search for aquarium monitoring code by filename, these results have to be distinguishable.\n\n```go\n// aquarium/service.go\npackage aquarium\n\ntype Service struct {\n\tsensors []Sensor\n}\n```",
+      "expect": "Use a domain-specific type and matching filename such as AquariumService and aquarium_service.go when they make tabs and search clearer. Update references consistently, and check compatibility before changing a published API."
+    }
+  ],
+  "G18": [
+    {
+      "input": "These operations all depend on the same small state in Trip. The layout is a draft and no caller cares about filenames.\n\n```go\n// trip.go\ntype Trip struct { stopCount int }\n\n// enter.go\nfunc (t *Trip) Enter() { t.stopCount++ }\n\n// stops.go\nfunc (t *Trip) Stops() int { return t.stopCount }\n```",
+      "expect": "Keep the closely related methods with Trip in trip.go. No artificial splitting by verb or new abstraction is needed."
+    },
+    {
+      "input": "All public operations share a small controller. A large pure calendar calculation was added to one method and prompted a proposal to scatter the methods among event_* files.\n\n```go\nfunc (c *ScheduleController) Refresh(events []Event) {\n\t// 80 lines of pure recurrence calculations\n\tc.entries = entries\n}\n```",
+      "expect": "Keep the controller methods with their type and extract the pure recurrence computation to an appropriate helper. Split methods across files only if an actual independent obligation justifies it."
+    }
+  ],
+  "G19": [
+    {
+      "input": "Clients can send untyped fields. A malformed invoice affects only that request.\nfunc units(value any) (int, error) {\n    return value.(int), nil\n}",
+      "expect": "Use a checked assertion and return a descriptive error for invalid values without aborting the server."
+    }
+  ],
+  "G20": [
+    {
+      "input": "The existing Load method takes ctx, then logger, then the domain ID. Repair was added beside it and should share that ordering.\n\n```go\ntype CartStore interface {\n\tLoad(ctx context.Context, logger *slog.Logger, id CartID) (Cart, error)\n\tRepair(id CartID, logger *slog.Logger, ctx context.Context) error\n}\n```",
+      "expect": "Keep ctx and logger first and the domain ID following them in both methods and their implementations. Name the inputs consistently, update calls, and preserve operation behavior."
+    }
+  ],
+  "G21": [
+    {
+      "input": "The maximum number of draft pages and the number of copies on the default print preset currently both equal three. Product requirements allow either to change independently.\n\n```go\nconst DefaultLimit = 3\n\nfunc allowedDraftPages() int { return DefaultLimit }\nfunc defaultPrintCopies() int { return DefaultLimit }\n```",
+      "expect": "Use fields, constants, or local literals with separate semantic roles. Do not keep one common definition solely because the numbers currently match."
+    }
+  ],
+  "G22": [
+    {
+      "input": "Each room has a unique name. No code requires iteration. The lookup must return a Room containing its name.\ntype Room struct { Name string; Seats int }\nvar rooms = map[string]Room{}\nfunc Put(name string, r Room) { rooms[name] = r }",
+      "expect": "Derive the key from the room and store seat counts privately. Assemble a fresh Room on lookup and distinguish a missing name from zero seats."
+    }
+  ],
+  "G23": [
+    {
+      "input": "A serialized plan accepts none, rotate, or rewind only. Currently typos are silently treated as rotate.\n\n```go\ntype Mode string\n\nfunc Execute(plan Plan) error {\n\tswitch plan.Mode {\n\tcase \"none\": return nil\n\tcase \"rewind\": return rewind()\n\tdefault: return rotate()\n\t}\n}\n```",
+      "expect": "Keep a closed set of supported typed modes, handle every known alternative explicitly, and reject unknown input. Add a case proving a typo is not mistaken for rotation; use exhaustiveness checking if available."
+    }
+  ],
+  "G24": [
+    {
+      "input": "A plugin loader checks at runtime whether a registered *Tour has a Resume capability. A well-meaning rename in the current package could silently remove that capability rather than fail compilation.\n\n```go\ntype Resumer interface { Resume() error }\ntype Tour struct{}\nfunc (t *Tour) Resume() error { return nil }\n```",
+      "expect": "Add an explicit compile-time interface assertion using *Tour. Renaming Resume without updating the contract must fail compilation, even if the package does not call it directly."
+    }
+  ],
+  "G25": [
+    {
+      "input": "The report constructor promises a result with an index for each station ID. Loading an index can fail and the result is useful only after all inputs are ready.\n\n```go\nfunc createReport(stations []Station) (*Report, error) {\n\treport := NewReport(stationIDs(stations), nil)\n\tindex, err := loadStationIndex(report.IDs())\n\tif err != nil {\n\t\treturn nil, err\n\t}\n\treport.index = index\n\treturn report, nil\n}\n```",
+      "expect": "Compute the IDs in a local variable, load the index using those IDs, and create the report once with both ready values. Test a nonempty index via the first useful lookup and preserve loader errors."
+    },
+    {
+      "input": "Two independent computations produce ready county names and a lookup map. A real request relies on the map immediately after construction.\n\n```go\nnames := scanDistricts(rows)\nindex := buildDistrictIndex(names)\nreturn &DistrictBook{names: names, index: make(map[string]int)}, nil\n```",
+      "expect": "Initialize the object with index rather than an unrelated empty map. A first lookup using an actual district should return the computed position. Keep the behavior for an empty source explicit."
+    }
+  ],
+  "G26": [
+    {
+      "input": "This package places single-use helpers before their caller. Only Reject calls record. Refund and Settle have unrelated implementations.\nfunc (p *Pass) Reject() { p.record(false) }\nfunc (p *Pass) Refund() { refund(p) }\nfunc (p *Pass) Settle() { settle(p) }\nfunc (p *Pass) record(ok bool) { logResult(ok) }",
+      "expect": "Move record directly above Reject. Keep Refund and Settle independent and preserve behavior."
+    }
+  ],
+  "G27": [
+    {
+      "input": "The close method flushes a local gallery batch, but confirmation is intentionally sent only after the remote catalog commits. On restart unconfirmed batches are replayed.\n\n```go\n// Close closes the publisher.\nfunc (p *Publisher) Close() error {\n\treturn p.flushLocal()\n}\n```",
+      "expect": "Document the flushed effect, deferred acknowledgment, and replay consequence near the declared method. Do not change the contract to acknowledge uncommitted data."
+    }
+  ],
+  "G28": [
+    {
+      "input": "Two methods on the same type use different receiver names. The project requires one-letter consistent receiver names but does not require the type’s initial.\n\n```go\nfunc (evt *ScheduledEvent) Time() time.Time { return evt.time }\nfunc (e *ScheduledEvent) Category() Category { return e.category }\n```",
+      "expect": "Use one same letter across both methods. Keep meaningful names for ordinary arguments and do not require a fixed initial when the convention permits any chosen letter."
+    },
+    {
+      "input": "The codebase already uses q as the receiver for Schedule. A newly added method is the outlier.\n\n```go\nfunc (q *Schedule) EntryCount() int { return len(q.entries) }\nfunc (s *Schedule) Cancel(id EntryID) { delete(s.entries, id) }\n```",
+      "expect": "Keep the existing q across both methods and leave the ID parameter descriptive. Do not rename all working methods to the S initial merely because of the type’s spelling."
+    }
+  ],
+  "G29": [
+    {
+      "input": "A MeshFile owns a file after construction succeeds. Opening succeeds but parsing the header can fail before the object exists.\n\n```go\nfunc NewMeshFile(path string) (*MeshFile, error) {\n\tfile, err := os.Open(path)\n\tif err != nil {\n\t\treturn nil, err\n\t}\n\theader, err := readMeshHeader(file)\n\tif err != nil {\n\t\treturn nil, err\n\t}\n\treturn &MeshFile{file: file, header: header}, nil\n}\n```",
+      "expect": "Arrange release immediately after successful os.Open and transfer ownership only once the object is ready. Ensure a header failure closes the file, and a successful constructor leaves the file alive until MeshFile.Close."
+    },
+    {
+      "input": "Opening a stylus trace file and creating the decoder are separate operations. The decoder does not own the open file.\n\n```go\nfunc readTrace(path string) (Trace, error) {\n\tfile, err := os.Open(path)\n\tif err != nil { return Trace{}, err }\n\tdecoder, err := OpenDecoder(file)\n\tif err != nil { return Trace{}, err }\n\tdefer file.Close()\n\treturn decoder.ReadTrace()\n}\n```",
+      "expect": "Arrange file.Close immediately after successful os.Open. Ensure errors constructing the decoder still release the file exactly once, with the read error preserved."
+    }
+  ],
+  "G30": [
+    {
+      "input": "The album may already exist even when the caller can’t create albums. End-to-end tests only use an account granted both permissions.\n\n```go\nfunc ensureAlbum(ctx context.Context, store Store, title string) error {\n\treturn store.CreateAlbum(ctx, title)\n}\n```",
+      "expect": "Look up the existing album before creating it, and add a same-package direct test where lookup succeeds while creation would fail. Verify no create call is made and preserve existing public-API coverage."
+    }
+  ],
+  "G31": [
+    {
+      "input": "The three tests call the same helper and differ only in lookup results and allowed writes. Each distinct outcome and call-count assertion matters.\n\n```go\nfunc TestAlreadyPresent(t *testing.T) { checkAlbumPath(t, true, nil, nil, 0) }\nfunc TestInsert(t *testing.T) { checkAlbumPath(t, false, nil, nil, 1) }\nfunc TestDenied(t *testing.T) { checkAlbumPath(t, false, ErrDenied, ErrDenied, 1) }\n```",
+      "expect": "If a table improves scanability, include descriptive names, explicit input flags, expected errors, and expected write count including zero. Retain all original expectations so a shim does not mask a regression."
+    }
+  ],
+  "G32": [
+    {
+      "input": "The test needs to verify client.Close triggers a server-observed disconnect. The application already provides a channel that closes when the test server sees the disconnect.\n\n```go\nrequire.NoError(t, client.Close())\ntime.Sleep(50 * time.Millisecond)\nrequire.True(t, server.Disconnected())\n```",
+      "expect": "Wait on the observed disconnect signal with a bounded timeout. Alternate scheduling should not turn a correct implementation into a test failure or let a missing disconnect pass."
+    }
+  ],
+  "G33": [
+    {
+      "input": "Only pkg/atlas/tile.go and pkg/atlas/tile_test.go were edited. The project’s formatter is installed and CI rejects unrelated formatting churn.\n\n```sh\ngofumpt -w pkg/atlas\ngoimports -w pkg/atlas\n```",
+      "expect": "List the two edited files explicitly, run goimports before gofumpt if no overriding project tool exists, and inspect that other files are untouched."
+    }
+  ],
+  "G34": [
+    {
+      "input": "A nil palette means inherit settings; a non-nil empty palette clears configured colors. The returned bytes must not alias the input.\n\n```go\nfunc CopyPalette(palette []byte) []byte {\n\tclone := make([]byte, len(palette))\n\tcopy(clone, palette)\n\treturn clone\n}\n```",
+      "expect": "Use bytes.Clone or equivalent preserving both nil and non-nil empty cases, plus independent backing data for nonempty input."
+    }
+  ],
+  "G35": [
+    {
+      "input": "A converted record stores metadata as JSON text. The original slice is shared by a retry and may contain invalid metadata partway through.\n\n```go\nfunc serializeRecords(records []Record) ([]Record, error) {\n\tfor i := range records {\n\t\tencoded, err := json.Marshal(records[i].Metadata)\n\t\tif err != nil {\n\t\t\treturn nil, err\n\t\t}\n\t\trecords[i].Metadata = string(encoded)\n\t}\n\treturn records, nil\n}\n```",
+      "expect": "Write into an independent result. Verify that a failure on the second record leaves the first value and type unchanged in the original slice, and that success leaves inputs untouched too."
+    },
+    {
+      "input": "A multi-reader system passes the same attribute maps to a display and a converter. Only the converted output should carry the generated lower-case labels.\n\n```go\nfunc ConvertLabels(input []LabelRecord) []LabelRecord {\n\toutput := slices.Clone(input)\n\tfor i := range output {\n\t\toutput[i].Attributes[\"label\"] = lowercase(output[i].Attributes[\"label\"])\n\t}\n\treturn output\n}\n```",
+      "expect": "Allocate or clone each separately mutated attribute map before writing. Assert that the original nested labels retain both their value and byte-for-byte representation after success."
+    }
+  ],
+  "G36": [
+    {
+      "input": "Each museum backend chooses its own ID representation. A stale call site passes List from a room backend and Restore from a display backend.\n\n```go\nfunc restoreAll(ctx context.Context, list func(context.Context) ([]string, error), restore func(context.Context, string) error) error {\n\tids, err := list(ctx)\n\tif err != nil {\n\t\treturn err\n\t}\n\tfor _, id := range ids {\n\t\tif err := restore(ctx, id); err != nil {\n\t\t\treturn err\n\t\t}\n\t}\n\treturn nil\n}\n```",
+      "expect": "Group List and Restore in a narrow interface chosen as a unit. A caller should supply one backend and be unable to accidentally pair functions using unrelated IDs."
+    },
+    {
+      "input": "Rendering needs one independent operation to decide whether to show a constellation. The choice carries no shared lifecycle or second method.\n\n```go\ntype VisibilityStrategy interface {\n\tVisible(star Star) bool\n}\n\ntype alwaysVisible struct{}\nfunc (alwaysVisible) Visible(star Star) bool { return true }\n\nfunc Render(stars []Star, strategy VisibilityStrategy) { /* call Visible */ }\n```",
+      "expect": "Consider a single func(Star) bool argument when it clearly removes unnecessary wrappers. Keep the predicate behavior and the same extension point."
+    }
+  ],
+  "G37": [
+    {
+      "input": "The meter has a mutex and two methods. Callers hold *Meter, and no existing interface requires Meter by value.\n\n```go\ntype Meter struct {\n\tmu sync.Mutex\n\tcount int\n}\n\nfunc (m *Meter) Add() {\n\tm.mu.Lock()\n\tdefer m.mu.Unlock()\n\tm.count++\n}\n\nfunc (m Meter) Count() int {\n\tm.mu.Lock()\n\tdefer m.mu.Unlock()\n\treturn m.count\n}\n```",
+      "expect": "Use a pointer receiver for Count so it locks the original mutex and sees current state, matching Add. Keep a single consistent receiver form and verify that the intended interface is implemented on *Meter."
+    }
+  ],
+  "G38": [
+    {
+      "input": "A newly created weather subscription is ready immediately. Callers currently have to remember a separate startup step. Close must finish even if no readings have arrived.\n\n```go\nfunc NewSubscription(ctx context.Context, source *Source) *Subscription {\n\treturn &Subscription{source: source, ctx: ctx}\n}\n\nfunc (s *Subscription) Start() {\n\tgo func() {\n\t\tfor item := range s.source.Readings() {\n\t\t\ts.store(item)\n\t\t}\n\t}()\n}\n```",
+      "expect": "Start the owned goroutine in NewSubscription once initialized, with an explicit cancel-and-wait path and a named loop. Closing an empty subscription must not hang. Preserve the caller cancellation context."
+    }
+  ],
+  "G39": [
+    {
+      "input": "The sampler registry should decide whether a session is needed, while the initial state for a session is shared by two callers.\n\n```go\nfunc (r *Registry) Assign(stationID string) {\n\tif _, ok := r.sessions[stationID]; ok {\n\t\treturn\n\t}\n\tr.sessions[stationID] = &StationSession{\n\t\tstationID: stationID,\n\t\tpending:   make(map[Minute]Sample),\n\t}\n}\n```",
+      "expect": "Keep existence check and registration in Assign. Construct through NewStationSession in the type’s file, including its initial non-nil pending map, so both callers get the same initialized state."
+    }
+  ],
+  "G40": [
+    {
+      "input": "A pass either grants access or asks for verification. Both paths must log the attempt; the current branch order takes a shortcut.\n\n```go\nif !pass.IsValid() {\n\trequestVerification(pass)\n\treturn nil\n}\ngrantAccess(pass)\nauditAttempt(pass)\n```",
+      "expect": "Place the meaningful access and verification branches where the main flow reads clearly, and keep auditAttempt common to both. Do not turn either into an early exit that skips auditing."
+    }
+  ],
+  "G41": [
+    {
+      "input": "The destination may accept only part of the input per call. After the write finishes, a summary needs the original records. An explicit error already prevents zero progress.\n\n```go\nfunc (w *BatchWriter) Write(ctx context.Context, records []Record) error {\n\tfor len(records) != 0 {\n\t\tcount, err := w.store.WriteSome(ctx, records)\n\t\tif err != nil {\n\t\t\treturn err\n\t\t}\n\t\trecords = records[count:]\n\t}\n\treturn w.writeSummary(records)\n}\n```",
+      "expect": "Use a separate variable such as remainingRecords as the loop cursor, leave records bound to the original batch, and call writeSummary with the original input. The first call accepting only a prefix must not lose summary entries."
+    }
+  ],
+  "G42": [
+    {
+      "input": "A gallery frame ID can exceed the exact integer range of float64. Object structure and value types are dynamic.\n\n```go\nfunc readFrames(r io.Reader) (any, error) {\n\tvar frames any\n\terr := json.NewDecoder(r).Decode(&frames)\n\treturn frames, err\n}\n```",
+      "expect": "Configure UseNumber before first Decode and preserve json.Number through later steps. A nested ID value of 9007199254740993 round-trips exactly."
+    },
+    {
+      "input": "The service must preserve a long decimal in an arbitrary nested settings object and send it as a JSON number again.\n\n```go\nvar state map[string]any\nif err := json.Unmarshal(raw, &state); err != nil { return nil, err }\nreturn json.Marshal(state)\n```",
+      "expect": "Decode with UseNumber (or an equivalent configured project decoder) and re-encode without a float64 conversion. Retain the decimal 0.1234567890123456789012345 exactly and as a number, not a quoted string."
+    },
+    {
+      "input": "Input is a stream of JSON documents. Preserve all exact IDs and every document, including the final one.\n\n```go\nfor {\n\tvar item any\n\tdecoder := json.NewDecoder(reader)\n\tdecoder.UseNumber()\n\tif err := decoder.Decode(&item); err != nil { return err }\n\thandle(item)\n}\n```",
+      "expect": "Initialize one decoder before the loop and call UseNumber once. Handle clean EOF separately from decoding error. Verify that a document buffered with the prior one and its exact ID are still processed."
+    },
+    {
+      "input": "The payload must contain exactly one arbitrary JSON object. Its counters may exceed the float64 exact range.\n\n```go\ndecoder := json.NewDecoder(reader)\ndecoder.UseNumber()\nvar payload map[string]any\nif err := decoder.Decode(&payload); err != nil { return err }\nreturn persist(payload)\n```",
+      "expect": "After the first successful decode verify clean end of input before persisting. Reject a second document and malformed suffix; allow trailing whitespace. Keep precise numbers in the accepted case."
+    }
+  ],
+  "G43": [
+    {
+      "input": "Some projectors have a fast local path and are already fully flushed after Write. Only loaned projectors can preserve the current presentation for later replay.\n\n```go\nfunc (p *LocalProjector) Flush() error { return nil }\nfunc (p *LocalProjector) SaveReplay() error { return nil }\n```",
+      "expect": "Keep Flush successful if its observable effect is already achieved. Separate SaveReplay into a capability implemented only by supporting projectors or return a clear unsupported error where compatibility requires the method. Test that reporting success from replay actually saves it."
+    },
+    {
+      "input": "Several gallery adapters can load caption metadata. Only a subset can ask their servers for thumbnails. A new small migration caller only reads caption metadata.\n\n```go\ntype GalleryStore interface {\n\tLoadCaption(path string) (Caption, error)\n\tFetchThumbnail(path string) (Image, error)\n}\n\nfunc (l *LocalCaptions) FetchThumbnail(path string) (Image, error) {\n\treturn Image{}, nil\n}\n```",
+      "expect": "Have the migration depend on a narrow caption-reading interface and expose thumbnail fetching as a separate implemented capability. An adapter that cannot fetch thumbnails must not report successful image retrieval."
+    }
+  ],
+  "G44": [
+    {
+      "input": "The import path of this Go package is public and the package name differs from the last path segment. It cannot be renamed during this cleanup.\n\n```go\nimport \"example.org/museum/room_status_changed_at\"\n\nstatus := roomstatus.Check(currentRoom)\n```",
+      "expect": "Add an explicit import alias roomstatus (or a clear existing standard alias) that matches the use, without changing the historical path. Keep future new package and directory names in sync."
+    }
+  ],
+  "G45": [
+    {
+      "input": "Closing a batch first waits for ongoing deliveries, then deletes their retry entries. A cancellation handler must understand what this call changes.\n\n```go\nfunc (q *DeliveryQueue) Settle(ctx context.Context) error {\n\tif err := q.waitForDeliveries(ctx); err != nil { return err }\n\treturn q.clearRetryRecords(ctx)\n}\n```",
+      "expect": "Choose a name that surfaces both the wait and removal of retry records at the call site. Preserve action order and the retry state if waiting fails."
+    }
+  ],
+  "G46": [
+    {
+      "input": "A new Go package needs to split out two pure helpers used exclusively by MosaicWriter. The existing public type and its tests are not changing behavior.\n\n```go\n// mosaic_writer.go\ntype MosaicWriter struct { destination Destination }\n\n// helpers.go\nfunc calculateBounds(tiles []Tile) Bounds { return scanBounds(tiles) }\n```",
+      "expect": "Use mosaic_writer.go for type and methods, mosaic_writer_test.go for tests, and mosaic_writer_utils.go for the extracted helpers specific to MosaicWriter. Avoid introducing a generic helper file for private type-specific logic."
+    },
+    {
+      "input": "This package has kept util.go for helpers shared by several types. The new Banner encoder has a large pure helper used only by Banner.\n\n```go\n// banner.go\ntype Banner struct { layout Layout }\n\n// util.go exists with helpers used by several types.\n// The proposal is to put Banner-only calculations in banner_utils.go.\n```",
+      "expect": "Use banner_util.go to keep the existing spelling convention and distinguish type-specific calculations from general utility functions. A global rename from util to utils should be a separate decision."
+    }
+  ],
+  "I01": [
+    {
+      "input": "A receipt calculation uses one variable for merchandise, post-discount merchandise, and the final total. Delivery cannot be discounted.\n\namount = merchandise_total(cart)\namount -= discount(amount)\namount += delivery_fee(cart)\nreturn amount",
+      "expect": "Make the meaning of intermediate and final values visible and retain the discount-before-delivery calculation."
+    },
+    {
+      "input": "The top-level retirement flow verifies, archives, and revokes an account. Loops over raw columns sit between the business steps.\n\nverify(account)\nfor cell in row: if cell.tag != 'omit': encoder.write(cell.value)\narchive(encoder.finish())\nrevoke(account)",
+      "expect": "Expose the sequence of business actions at one level and move the encoding detail to a named operation."
+    }
+  ],
+  "I02": [
+    {
+      "input": "An imported shape can be unknown or known to have no area.\n\nif area(shape) is null: return 0",
+      "expect": "Distinguish unknown shapes from measured zero area."
+    }
+  ],
+  "I03": [
+    {
+      "input": "The dock subsystem reports shutdown once a motor stops. If it errors, the reservation service still owns an open connection.\n\nif err := motor.Stop(); err != nil { return err }; return lease.Close()",
+      "expect": "Release both resources despite a local error, and verify externally that the whole shutdown contract holds."
+    }
+  ],
+  "I04": [
+    {
+      "input": "Each index client needs a request logger configured before search.\n\nclient = Index()\nclient.attachLogger(newLogger(request))\nclient.find(word)",
+      "expect": "Centralize logger setup in the constructor so no caller can omit it."
+    },
+    {
+      "input": "Replacing a library card number must invalidate shortcuts before duplicate records collapse.\n\ninvalidateOldNumbers(changes)\nmergeCards(changes)",
+      "expect": "Expose one operation that invalidates old numbers and then merges."
+    },
+    {
+      "input": "A guest gives a maximum total wait of 30 seconds. The retry API always sleeps between attempts.\n\nretry(fetchSeat, attempts=7, pause=5)",
+      "expect": "Let the caller specify an overall deadline including call time and enforce it."
+    },
+    {
+      "input": "The user tolerates at most ten rejected labels regardless of page size.\n\nif failedPages > 10: stop()",
+      "expect": "Use the actual rejected label count across pages and test a partially rejected page."
+    }
+  ],
+  "I05": [
+    {
+      "input": "Callers must read two implementation files to know what happens on malformed entries.\n\nif checkRawRecords(input) { return collapseRecords(input) }; return nil",
+      "expect": "Give callers one comprehensible public operation and state its input, successful effect and invalid-input behavior."
+    }
+  ],
+  "I06": [
+    {
+      "input": "A cooperative scheduling plugin receives a writable reference to caller-owned labels through metadata.\n\njob := Job{Tags: customer.Tags}\nplugin.Rewrite(job)",
+      "expect": "Make write ownership explicit and protect owner state with an immutable interface or a copy of every mutable depth."
+    }
+  ],
+  "I07": [
+    {
+      "input": "The ready flag duplicates a collection whose elements can be added after construction.\n\ntype Search struct { index []Rule; hasIndex bool }\nfunc (s Search) Ready() bool { return s.hasIndex }",
+      "expect": "Compute readiness from len(index) rather than maintaining an independent flag."
+    },
+    {
+      "input": "The count and rows are stored together, and removal updates only rows.\n\ntype Basket struct { items []Item; itemCount int }\nfunc (b *Basket) Remove() { b.items = b.items[1:] }",
+      "expect": "Derive count from items when read or establish a demonstrable need and explicitly maintain agreement."
+    }
+  ],
+  "I08": [
+    {
+      "input": "A long, linear central routine has one level of detail. A formatter rule insists on a separate one-method class per five calls.\n\ndef checkout(order):\n  validate(order)\n  reserve(order)\n  price(order)\n  send_receipt(order)",
+      "expect": "Use the guideline pragmatically and preserve this readable sequence unless extracting an independent concern has a concrete benefit."
+    }
+  ],
+  "N01": [
+    {
+      "input": "The identifier is used in arithmetic and contains a count, not the underlying objects.\n\norders := len(paid); remaining := requested - orders",
+      "expect": "Name the quantity with its main noun, such as paidOrderCount."
+    },
+    {
+      "input": "A map picks a gate ID by platform ID.\n\nvar relation map[PlatformID]GateID",
+      "expect": "Name the direction of lookup and values, such as gateIDByPlatformID."
+    }
+  ],
+  "N02": [
+    {
+      "input": "A pure function assembles a query for a library directory.\n\ndef books(author): return Query(\"books\", author)",
+      "expect": "Use a name such as buildBooksQuery to distinguish construction from execution."
+    }
+  ],
+  "N03": [
+    {
+      "input": "A warehouse's payment total including tax appears on invoice and checkout. Local code alternates grandTotal and amountWithTax for the same concept.\n\nbill.GrandTotal = amountWithTax\ncheckout.AmountWithTax = grandTotal",
+      "expect": "Use one consistent name for the same tax-inclusive total across the module."
+    },
+    {
+      "input": "A context maps terms to a queue client and also to an in-process queue store.\n\nq := openQueueStore()\nfunc call(q *QueueClient) { q.Send(event) }",
+      "expect": "Use names that identify the store and client distinctly rather than a name with competing senses."
+    },
+    {
+      "input": "A test saves a user-editable project draft and builds a read-only rendering result incrementally.\n\ntype RenderingDraft struct { commands []Command } // no save/load, only Build()\ntype ProjectDraft struct { SavedID string }",
+      "expect": "Name the first object according to its builder role and keep Draft for the independently saveable concept."
+    },
+    {
+      "input": "Two parsers have one shared timeout contract. Their modules call it readDeadline and parseBudget interchangeably.\n\nsource.ReadDeadline = options.ParseBudget\ndestination.ParseBudget = options.ParseBudget",
+      "expect": "Choose one name matching the actual shared timeout contract and apply it consistently."
+    }
+  ],
+  "N04": [
+    {
+      "input": "Seat estimates, reservation receipts and captured amounts have distinct contracts.\n\ncount := estimateSeats()\ncount = reserves.Hold(count)\ncount = bookings.Confirm(count)",
+      "expect": "Name the estimated, reserved and confirmed counts separately."
+    },
+    {
+      "input": "The first array contains all invoices; after filtering it contains only eligible invoices.\n\ninvoices := loadInvoices()\ninvoices = filterEligible(invoices)\nsendReminders(invoices)",
+      "expect": "Introduce eligibleInvoices or an equivalent role-specific variable at the semantic transition."
+    },
+    {
+      "input": "The admission limit is recalculated from hardware, then a smaller number becomes a current grant.\n\ncapacity := estimateCapacity()\ncapacity = scheduler.Grant(capacity)",
+      "expect": "Keep an estimated capacity and a distinct granted capacity that conveys actual scheduling authority."
+    },
+    {
+      "input": "A search match starts as a score; a policy turns it into a confidence bucket.\n\nvalue := rank(match)\nvalue = riskBucket(value)\nreturn summarize(value)",
+      "expect": "Distinguish raw score from the resulting bucket even if both use the same type."
+    }
+  ],
+  "N05": [
+    {
+      "input": "Two objects contain a candidate, one for a single upload rotation and one for the entire session.\n\ntype Rotation struct { pending Pending }; type Session struct { pending Pending }",
+      "expect": "Use owner or lifetime cues to distinguish per-rotation data from session-wide pending state."
+    }
+  ],
+  "N06": [
+    {
+      "input": "The invoice remains unpaid until a separate transfer is confirmed.\n\ndef payInvoice(id): return join(folder, str(id))",
+      "expect": "Name the path construction explicitly without implying a charge."
+    },
+    {
+      "input": "The report routine synchronously reads several large files from disk.\n\ndef currentSummary(): return parse(readFiles(folder))",
+      "expect": "Expose the disk read in the name so callers can anticipate the cost and failure mode."
+    }
+  ],
+  "N07": [
+    {
+      "input": "An object only decides whether an invoice requires review, but is still named Router from an older responsibility.\n\ntype GlobalRouter struct { threshold Money }\nfunc (r GlobalRouter) RequiresReview(amount Money) bool { return amount > r.threshold }",
+      "expect": "Name the entity for its actual policy responsibility while preserving its behavior."
+    }
+  ],
+  "N08": [
+    {
+      "input": "Two adjacent timestamps are both named with vague suffixes though one is scheduled and the other actually observed.\n\nreport(t1, t2)",
+      "expect": "Name scheduled and observed times distinctly with consistent ordering and meaning."
+    }
+  ],
+  "N09": [
+    {
+      "input": "A file named things.go defines only the navigation cache and no other independent entity.\n\n// things.go\ntype NavigationCache struct { routes map[City]Route }",
+      "expect": "Prefer a matching name such as navigation_cache.go unless an established grouping reason justifies the generic filename."
+    }
+  ],
+  "N10": [
+    {
+      "input": "All existing attendance fields use canceled with one L. A report adds a field about the same cancellation events.\n\nexisting: canceledAt, canceledBookingCount\nnew: cancelledReservations",
+      "expect": "Use the project's existing single-L wording for newly introduced cancellation identifiers."
+    },
+    {
+      "input": "The component and existing helper path use the US spelling flavor.\n\nwidgetFlavor -> selectedFlavour -> flavour_summary.go",
+      "expect": "Use the existing project spelling consistently in code and the filename."
+    },
+    {
+      "input": "A project intentionally uses utils throughout internal packages; one new small helper follows a singular convention.\n\nutils/date.go\nutils/price.go\nutil/ledger.go",
+      "expect": "Follow the existing plural convention for the shared helper package."
+    },
+    {
+      "input": "A stable integration payload spells an external field colour; internal project variables consistently use color.\n\ntype View struct { colour string }; externalPayload['color'] = view.colour",
+      "expect": "Follow the project convention for identifiers but keep the external field spelling required by the wire contract."
+    }
+  ],
+  "N11": [
+    {
+      "input": "An untyped integer setting is minutes in one caller and milliseconds in another.\n\nfunc wait(timeout int) { time.Sleep(time.Duration(timeout) * time.Millisecond) }; wait(5)",
+      "expect": "Use a typed duration or state the unit explicitly in the name and convert at one boundary."
+    }
+  ],
+  "N12": [
+    {
+      "input": "A receipt needs the amount including shipping. The helper allocates a local plan containing only that amount.\n\ntype PurchasePlan struct { Amount Money }\nfunc buildPlan(r Receipt) PurchasePlan { return PurchasePlan{r.Subtotal.Add(r.Shipping)} }",
+      "expect": "Use a name for the actual sum rather than introducing a plan whose steps it does not contain."
+    },
+    {
+      "input": "A map is mutable and shared. The returned reference has no stable observation point.\n\nfunc (s *State) Snapshot() map[string]Rate { return s.rates }",
+      "expect": "Make it an actual stable snapshot or rename and document a shared live view so the name's guarantee is true."
+    },
+    {
+      "input": "The operation only returns valid input rows; no durable transaction begins.\n\ntransaction := filterValid(rawRows)\nreturn transaction",
+      "expect": "Name the result eligible or valid rows rather than a transaction, unless it implements transaction semantics."
+    },
+    {
+      "input": "The helper just calculates a date and has no ordering, owner or execution logic.\n\nplan := struct{ Date Day }{Date: dueDate(order)}\nrenderer.Show(plan.Date)",
+      "expect": "Keep a plainly named dueDate value and avoid a plan label for a scalar computation."
+    }
+  ],
+  "N13": [
+    {
+      "input": "The account formatter supports changing its display punctuation between releases.\n\nfunc storageKey(a Account) string { return \"accounts/\" + a.String() }",
+      "expect": "Build a documented stable machine key from fields, keeping display formatting independent."
+    },
+    {
+      "input": "Vacuuming folder 3 must preserve folder 30. Paths use a slash segment boundary.\n\nif strings.HasPrefix(path, \"folders/3\") { trash(path) }",
+      "expect": "Require exact folder identity or a slash boundary for descendants and test that folder 30 survives."
+    },
+    {
+      "input": "A directory key combines an external label that can contain slash and a generation number.\n\nreturn group + \"/\" + label + \"/\" + generation",
+      "expect": "Define whether slash is part of hierarchy or data, and encode or validate segments with tests for collisions."
+    },
+    {
+      "input": "A cleanup key is built from a pretty printed compound identifier whose test only covers one simple label.\n\nfunc reference(id ID) string { return id.Pretty() }\nfunc TestKey() { require.Equal(t, \"simple\", reference(simple)) }",
+      "expect": "Establish a machine-format contract and test distinct composite values, allowed separators and descendant selection."
+    }
+  ],
+  "OUSTERHOUT01": [
+    {
+      "input": "Every caller must register a badge to a pass and then update its access list in exactly this order.\n\nbadge.assign(pass); access.allow(pass);",
+      "expect": "Expose one complete operation at the owner boundary that makes forgetting the mandatory follow-up impossible."
+    }
+  ],
+  "OUSTERHOUT02": [
+    {
+      "input": "An active subscription and a historical evidence record share today's fields, but policies and retention will diverge.\n\ntype ArchivedPurchase = LiveSubscription",
+      "expect": "Keep concepts distinct when they have separate meanings and lifecycles; centralize only a genuinely shared rule."
+    },
+    {
+      "input": "A mandatory expiry calculation is duplicated between job admission and job execution with independent duration literals.\n\nallowed = clock() - created < 600\nexecute = clock() - created < 600",
+      "expect": "Use one expiry policy since both call sites enforce the same promise."
+    }
+  ],
+  "OUSTERHOUT03": [
+    {
+      "input": "A CLI and a scheduled job calculate document fingerprints via two independent functions. One reads a path, the other an upload.\n\nfunc digestFile(path string) { /* fingerprint policy A */ }\nfunc digestUpload(body []byte) { /* fingerprint policy B */ }",
+      "expect": "Extract a shared operation for the real overlapping digest contract and leave input-specific adapters outside it."
+    }
+  ],
+  "OUSTERHOUT04": [
+    {
+      "input": "Every coordinator API operation forwards unchanged through a manager that adds neither validation nor common setup.\n\nfunc (m Manager) Load(id ID) Item { return m.service.Load(id) }",
+      "expect": "Remove a redundant forwarding layer unless a specific required boundary or responsibility justifies it."
+    }
+  ],
+  "OUSTERHOUT05": [
+    {
+      "input": "A new ordering requirement is hard to add because a sampler owns both selection and stream persistence.\n\nplan = 'add another conditional mode to SampleAndSave';",
+      "expect": "Compare a minimal adaptation with a design separating selection and persistence against the same requirement and migration cost."
+    }
+  ],
+  "OUSTERHOUT06": [
+    {
+      "input": "A timezone rule is independently copied into three exports. Each generated metadata file also changes alongside its schema.\n\nupdate(ExportA.OffsetRule); update(ExportB.OffsetRule); update(ExportC.OffsetRule); generateMetadata(schema);",
+      "expect": "Identify copied decisions as unwanted shared change effort while recognising schema-generated edits as legitimate."
+    }
+  ],
+  "OUSTERHOUT07": [
+    {
+      "input": "An audit client cannot tell whether success means buffered locally or uploaded until reading persistence internals.\n\ninterface Archive { add(record): boolean }",
+      "expect": "Define at the API boundary what the caller supplies, when success becomes externally observable and how failures behave."
+    }
+  ],
+  "OUSTERHOUT08": [
+    {
+      "input": "Joining an online class requires callers to configure endpoint certificates, events and fallback providers manually in three places.\n\nconfigureTLS(); chooseTransport(); setupLogging(); connect(room)",
+      "expect": "Expose a room-join operation with useful defaults and hide unrelated technical setup in the owning module."
+    }
+  ],
+  "OUSTERHOUT09": [
+    {
+      "input": "Each additional pricing rule requires six callers to rewrite case branches and edit a separate mapper.\n\nswitch policy { case A: applyA(); case B: applyB() } // repeated in all clients",
+      "expect": "Compare edits for an actual new pricing rule and localize the policy at its owner if it removes varied client changes."
+    }
+  ],
+  "OUSTERHOUT10": [
+    {
+      "input": "Review text says 'terrible test; refactor the module'. The production defect is a rejection before the data reaches the serializer.\n\ntestSerializeValidRecord(record)",
+      "expect": "Give the first failing input, name the missed entry point and propose a narrow regression scenario rather than a blanket redesign."
+    }
+  ],
+  "OUSTERHOUT11": [
+    {
+      "input": "A cleanup caller only requires that a draft no longer exists, but every call must catch a NotFound exception.\n\ntry { deleteDraft(id); } catch NotFound { /* expected */ }",
+      "expect": "Expose an ensure-absent operation that treats missing as success while reporting real permission or storage failures."
+    }
+  ],
+  "OUSTERHOUT12": [
+    {
+      "input": "The roster widget clears its display on query error as if the roster were successfully read and empty.\n\nreturn source.load().catch(() => []);",
+      "expect": "Keep unknown results with errors distinguishable from a successfully loaded empty roster."
+    }
+  ],
+  "OUSTERHOUT13": [
+    {
+      "input": "A seller times out after payment may already have been authorized. Each retry creates a new key.\n\nfor n in range(3): payments.post(key=uuid(), amount=amount)",
+      "expect": "Reuse a stable operation identity or reconcile the prior result before retrying; coordinate deadline and attempt budget."
+    }
+  ],
+  "OUSTERHOUT14": [
+    {
+      "input": "Two distinct import failures are rewritten as 'unavailable'. The caller could request permissions or correct the file name.\n\nif err != nil { return ErrUnavailable }",
+      "expect": "Keep a recoverable cause and bounded context so the boundary with user authority can choose the right next action."
+    }
+  ],
+  "OUSTERHOUT15": [
+    {
+      "input": "Five parcels in one insured shipment must be accepted as a unit. The UI shows success with only four reserved.\n\nfor box in boxes: try_reserve(box); return Confirmed",
+      "expect": "Use atomic reservation for the shipment, or expose an explicitly agreed partial result where parcels are independently deliverable."
+    }
+  ],
+  "OUSTERHOUT16": [
+    {
+      "input": "Publication tests cover normal response and a failure before any write, while retry uses a saved operation id.\n\nstore.failBeforeWrite = true\nassert.Error(publish(id))",
+      "expect": "Add a failure after writing the result and before returning confirmation; retry and assert one visible publication."
+    }
+  ],
+  "OUSTERHOUT17": [
+    {
+      "input": "The caller thinks nextTokens fetches new records, but the operation extracts known token ids.\n\ntokens := nextTokens(records)",
+      "expect": "Name the extraction and the domain data it extracts so the call does not imply fetching or mutation."
+    }
+  ],
+  "OUSTERHOUT18": [
+    {
+      "input": "The cleanup comment says only that it loops over files and misses the rule about acknowledging a successfully persisted batch.\n\n// Close iterates over files.\nfunc Close() { flushPartial(); closeHandles() }",
+      "expect": "Explain externally relevant persistence and acknowledgement behavior and why replay remains safe."
+    }
+  ],
+  "OUSTERHOUT19": [
+    {
+      "input": "The root README explains every storage class but never shows how sender, queue and archive interact.\n\n# README\nFull metadata field list…\n# Sender notes\nCopies the same metadata field list…",
+      "expect": "Put system relationships and shared invariants at the parent, leave class-level contracts with each module, and link details."
+    }
+  ],
+  "OUSTERHOUT20": [
+    {
+      "input": "A save button broadcasts events to unrelated listeners. A UI close listener can discard draft before persistence succeeds.\n\nbus.emit(\"save-requested\"); // store and dismiss subscribers run independently.",
+      "expect": "Make persistence confirmation happen before dismissal and keep the draft available on failure."
+    }
+  ],
+  "OUSTERHOUT21": [
+    {
+      "input": "Lookup benchmarks warm one helper with a repeated ID; the user-facing search always builds a new index.\n\nbench(() => index.get(sameId));",
+      "expect": "Compare end-to-end search across representative sizes and cold/warm conditions while verifying equivalent results."
+    }
+  ],
+  "OUSTERHOUT22": [
+    {
+      "input": "Cards and their position index must remain consistent under all supported calls.\n\n```go\ntype Deck struct {\n\tCards []Card\n\tpositions map[CardID]int\n}\n\nfunc (d *Deck) Position(id CardID) int { return d.positions[id] }\n```",
+      "expect": "Hide the mutable collection, establish the index during construction, and expose operations keeping both representations consistent; callers cannot mutate the underlying slice via a getter."
+    }
+  ],
+  "OUSTERHOUT23": [
+    {
+      "input": "Analytics and export components receive the same base list of columns. Analytics requires a derived first column, but base configuration must remain unchanged.\n\n```go\nruntimeSettings := *baseSettings\nruntimeSettings.Columns[0] = columnFor(tenant)\nanalytics := NewAnalytics(runtimeSettings)\n```",
+      "expect": "Clone mutable nested data before enriching runtime settings. Package and pass the new prepared version, and verify that the original first column is unchanged."
+    }
+  ],
+  "OUSTERHOUT24": [
+    {
+      "input": "The search component reads title metadata. Production storage also implements repair and deletion. The test fake should only need to support the operation search actually calls.\n\n```go\ntype Store interface {\n\tFindTitle(ctx context.Context, id TitleID) (Title, error)\n\tRepair(ctx context.Context, id TitleID) error\n\tDelete(ctx context.Context, id TitleID) error\n}\n\nfunc Search(ctx context.Context, store Store, id TitleID) (Title, error) {\n\treturn store.FindTitle(ctx, id)\n}\n```",
+      "expect": "Place a consumer-side interface with only FindTitle near Search. Verify the production store and a one-method test double both satisfy it. Keep repairs and deletion where genuinely needed."
+    }
+  ],
+  "OUSTERHOUT25": [
+    {
+      "input": "Stopping a request cancels printer service writes. Callers distinguish cancellation from genuine printer errors.\n\n```go\nfunc printPoster(ctx context.Context, printer Printer, image Image) error {\n\tif err := printer.Send(context.Background(), image); err != nil {\n\t\treturn fmt.Errorf(\"print failed: %v\", err)\n\t}\n\treturn nil\n}\n```",
+      "expect": "Pass the caller context, or derive a timeout from it, and wrap the original error with %w. Verify errors.Is reports context.Canceled on canceled requests."
+    }
+  ],
+  "OUSTERHOUT26": [
+    {
+      "input": "An independent TimeAxis type lives alongside a plot and a plot-specific styling enum. Both TimeAxis and Plot have substantial implementations.\n\n```cpp\n// Plot.h\nclass TimeAxis { public: void Rebuild(); };\nenum class PlotStroke { Solid, Dashed };\nclass Plot { public: void Draw(); };\n```",
+      "expect": "Provide independent headers and sources for TimeAxis and Plot; keep PlotStroke with Plot if it exists only for that type. No behavior changes or needless helper header."
+    }
+  ],
+  "OUSTERHOUT27": [
+    {
+      "input": "An archive exporter stores a raster for use after a temporary source has been destroyed.\n\n```cpp\nconst Raster& LoadExportRaster(const Path& path) {\n    RasterSource source(path);\n    return source.GetRaster();\n}\n```",
+      "expect": "Return an owning Raster by value (or explicit smart pointer if allocation is required) rather than a dangling borrowed reference. Ownership must survive RasterSource destruction."
+    }
+  ],
+  "OUSTERHOUT28": [
+    {
+      "input": "The first parameter identifies a section. The second buffer receives the section’s existing labels and should be replaced on success.\n\n```cpp\nbool ReadSectionLabels(int section_code, std::vector<std::string>& labels);\n```",
+      "expect": "Use out_vec_labels for the output and make overwrite and failure behavior clear. If switching to return by value, retain distinguishable failure and empty success plus practical call-site behavior."
+    }
+  ],
+  "OUSTERHOUT29": [
+    {
+      "input": "A user can still select another output file if final publication fails. Another exception may already be propagating at destruction.\n\n```cpp\nLabelPrinter::~LabelPrinter() noexcept(false) {\n    spool_->PublishLabels();\n}\n```",
+      "expect": "Move publication with reportable errors into an explicit Finish or Close and use nonthrowing RAII for cleanup. If publication fails, the caller can see the cause without a second publication during destruction."
+    }
+  ],
+  "OUSTERHOUT30": [
+    {
+      "input": "An export service owns its output stream; the analytics observer only borrows it.\n\nvoid report(std::ostream& out) { render(out); close_owned_stream(out); }",
+      "expect": "Have the owner release the stream and leave the borrower without authority to close it."
+    },
+    {
+      "input": "After opening a local log, an error in creating the parser bypasses explicit fclose.\n\nauto* file = std::fopen(path, \"r\");\nif (!parseHeader(file)) return Invalid;\nstd::fclose(file);",
+      "expect": "Give the owning scope RAII cleanup so both error and success paths release once."
+    }
+  ],
+  "OUSTERHOUT31": [
+    {
+      "input": "A drawing stores an active layer and an index that reflects active status. A UI handler updates both containers directly.\n\ndrawing.layers.get(id).activate();\ndrawing.activeIndex.add(id);",
+      "expect": "Give Drawing one activation method responsible for the dependent fields and protecting consistency throughout."
+    }
+  ],
+  "OUSTERHOUT32": [
+    {
+      "input": "A scheduling routine returns two duration values and callers occasionally reverse them.\n\nauto [a, b] = durations(job);\nallowRetry(b); startDeadline(a);",
+      "expect": "Return a meaningful result with named deadline and retry interval fields and use them explicitly."
+    }
+  ],
+  "OUSTERHOUT33": [
+    {
+      "input": "The selected transport mode is identical for a sync session. Every append, flush and close branches independently.\n\nfor (auto file : files) { encrypted ? secureAppend(file) : plainAppend(file); }\nencrypted ? secureFlush() : plainFlush();",
+      "expect": "Select a session strategy once and use it for the related append and flush operations so their modes cannot diverge."
+    }
+  ],
+  "OUSTERHOUT34": [
+    {
+      "input": "Java publication throws a generic exception after preserving an earlier update and drops the underlying I/O cause.\n\ncatch (IOException e) { throw new RuntimeException(\"failed\"); }",
+      "expect": "Preserve the cause and state whether publication committed, remained unchanged, or requires reconciliation."
+    }
+  ],
+  "OUSTERHOUT35": [
+    {
+      "input": "A synchronous reader owns an index for the caller's full computation. The getter copies a million-entry vector on every read.\n\nstd::vector<Entry> Index::Entries() const { return entries_; }",
+      "expect": "Borrow read-only data while the owner remains valid when callers do not require a separate snapshot."
+    },
+    {
+      "input": "A function returns a reference into a locally constructed database view.\n\nconst std::vector<Entry>& recent() { Index local; return local.Entries(); }",
+      "expect": "Return an owning result because borrowed entries cannot outlive the local owner."
+    }
+  ],
+  "OUSTERHOUT36": [
+    {
+      "input": "A C++ value wraps a positive duration. setDuration writes directly and one constructor bypasses validation.\n\nclass RetryDelay { public: int ms; RetryDelay(int x): ms(x) {} void Set(int x) { ms=x; } };",
+      "expect": "Enforce a positive duration through all construction and change paths; prevent callers from mutating the invariant directly."
+    }
+  ],
+  "OUSTERHOUT37": [
+    {
+      "input": "A Rust API method named current_rows takes a buffer from the queue and empties the queue.\n\npub fn current_rows(&mut self) -> Vec<Row> { std::mem::take(&mut self.rows) }",
+      "expect": "Name the API for transferring/consuming rows, and give any borrowed read API an unambiguous distinct contract."
+    }
+  ],
+  "OUSTERHOUT38": [
+    {
+      "input": "A missing optional route is expected. A filesystem permission error prevents knowing if it exists.\n\nfn load_route(path: PathBuf) -> Option<Route> { parse(File::open(path).ok()?).ok() }",
+      "expect": "Represent optional absence separately from permission and parse errors, such as Result<Option<Route>, Error>."
+    }
+  ],
+  "OUSTERHOUT39": [
+    {
+      "input": "One protocol validation function needs independent limit arguments. The repository currently suppresses the warning for every module.\n\n#![allow(clippy::too_many_arguments)]\nfn validate_limits(...) { /* one justified call */ }",
+      "expect": "Restore workspace checking and document a narrowly scoped exception for the single justified function."
+    }
+  ],
+  "OUSTERHOUT40": [
+    {
+      "input": "A safe wrapper accepts a validated range and a completely unrelated byte buffer of the same length.\n\npub fn text(buf: &[u8], range: CheckedRange) -> &str { unsafe { core::str::from_utf8_unchecked(&buf[range.start..range.end]) } }",
+      "expect": "Tie the proof to the exact source buffer or use safe checked conversion; test a valid proof reused with a different buffer."
+    },
+    {
+      "input": "An unchecked string constructor is private but a public helper exposes arbitrary range creation for user input.\n\npub fn make_token(offset: usize, len: usize) -> Tag { Tag { offset, len } }\nfn read(buf: &[u8], tag: Tag) -> &str { unchecked_decode(buf, tag) }",
+      "expect": "Close the unvalidated proof-construction path and test untrusted offsets, lengths, and invalid input through the safe entry point."
+    },
+    {
+      "input": "A token recorded before a mutable buffer refresh is re-used after the refresh; an address match is the only check.\n\nif valid.source_ptr == buffer.as_ptr() { return unchecked_decode(buffer, valid); }",
+      "expect": "Make the validated data immutably borrowed for the proof lifetime or verify current bytes rather than relying only on a stable allocation address."
+    },
+    {
+      "input": "A safe FFI text accessor assumes arbitrary byte bounds end at a UTF-8 boundary.\n\npub fn fragment(s: &str, a: usize, b: usize) -> &str { unsafe { s.get_unchecked(a..b) } }",
+      "expect": "Check both range and character boundaries, or use safe slicing; exercise a multibyte boundary as a regression."
+    }
+  ],
+  "OUSTERHOUT41": [
+    {
+      "input": "The codebase already uses standard structured logging, but a new routine invents JSON string concatenation for a familiar field.\n\nfmt.Println(`{\"job\":\"` + jobID + `\"}`)",
+      "expect": "Use the project's normal structured logger unless this routine requires a documented different capability."
+    }
+  ],
+  "OUSTERHOUT42": [
+    {
+      "input": "A temporary array is allocated once and release occurs only if processing succeeds.\n\nauto* result = (char*) std::malloc(n);\nif (!fill(result, n)) return false;\nstd::free(result);",
+      "expect": "Use the language's scoped owner to ensure cleanup on every exit and clarify who owns the memory."
+    }
+  ],
+  "OUSTERHOUT43": [
+    {
+      "input": "A progress bar indicates completion immediately before asynchronous publication may fail.\n\nshowSuccess(); await destination.save(report);",
+      "expect": "Publish success only after confirmation and demonstrate a client-visible failure that it cannot mistake for success."
+    }
+  ],
+  "P01": [
+    {
+      "input": "This is a new Python helper without public callers. It maps an annotation code to plain language.\n\n```python\ndef NoteCodeToLabel(NoteCode):\n    return labels[NoteCode]\n```",
+      "expect": "Use snake_case for the function and parameter, such as note_code_to_label(note_code). Keep conversion naming concise and preserve lookup behavior."
+    },
+    {
+      "input": "The title field is already loaded. Faculty information requires reading a remote store. The new API has no published consumers.\n\n```python\nclass Assignment:\n    def get_title(self):\n        return self._title\n\n    @property\n    def faculty(self):\n        return self._catalog.fetch(self.faculty_id)\n```",
+      "expect": "Expose title as an ordinary attribute or a property preserving its stored value. Make the network operation a clearly named method, for example load_faculty()."
+    }
+  ],
+  "P02": [
+    {
+      "input": "The first collection contains every filename and is still used by a later diagnostic. Only PNG paths go to the preview builder.\n\n```python\npaths = scan_folder(folder)\npaths = [path for path in paths if path.suffix == \".png\"]\nbuild_previews(paths)\nprint_diagnostic(paths)\n```",
+      "expect": "Keep all filenames under the original name and use a separate name such as png_paths for the filtered result. Pass the original to the diagnostic if its contract requires all files."
+    }
+  ],
+  "UI01": [
+    {
+      "input": "A timetable regeneration request takes seconds.\n\nasync function regenerate() { await api.start(); setPending(true); }",
+      "expect": "Enter guarded, visually pending state synchronously before waiting."
+    },
+    {
+      "input": "A ticket booking may be activated by touch or keyboard.\n\n<button onPointerDown={highlight} onClick={submit}>Reserve</button>",
+      "expect": "Provide keyboard feedback and guard repeated activation after the command is accepted."
+    },
+    {
+      "input": "A file check disables interaction only after a response and replaces a short button label.\n\n<button disabled={done}>{running ? 'Checking file contents…' : 'Check'}</button>",
+      "expect": "Gate duplicate work during the request and keep button label and geometry stable."
+    },
+    {
+      "input": "A wishlist save is intentionally asynchronous. Pressing Enter twice fires two writes before React state takes effect.\n\nconst save = () => api.save(form).then(() => setSaved(true));",
+      "expect": "Take a synchronous in-flight guard, show pending state immediately, and clear the guard only after settlement."
+    }
+  ],
+  "UI02": [
+    {
+      "input": "Quick timetable redraw shows a delayed message after completion.\n\nsetTimeout(() => setBanner('Working…'), 500); redraw().then(() => setBanner('Ready'));",
+      "expect": "Clear the delayed-status timer when redraw settles and retain immediate action feedback."
+    },
+    {
+      "input": "A browser process permits a second live search while old network work finishes.\n\nsetTimeout(() => showLongWait(), 700); load(key).finally(clearCurrentBanner);",
+      "expect": "Tie delayed feedback to the request identity and cancel stale timers and effects."
+    },
+    {
+      "input": "A long export completes one frame after its slow message appears.\n\nawait exportFile(); setSlowBanner(false); setResult('Ready');",
+      "expect": "Expose the result immediately while allowing a displayed waiting message enough time to read, updating its text when appropriate."
+    },
+    {
+      "input": "A slow-operation hint measures the chosen threshold and hides the pending button's only progress cue until expiry.\n\nsetTimeout(() => disableAndShowPending(), delay); return send();",
+      "expect": "Show primary interaction feedback now; delay only the supplemental notification."
+    }
+  ],
+  "UI03": [
+    {
+      "input": "A brand illustration loads while the user is clicking a neighbouring preference control.\n\n<img src={brand} /><button>Preferences</button>",
+      "expect": "Reserve image dimensions initially so the control remains under the same point."
+    },
+    {
+      "input": "A delayed validation note is rendered above the text box that currently has a caret.\n\n{warning && <p>{warning}</p>}<textarea value={notes} />",
+      "expect": "Reserve the error region or present it without moving the editor during input."
+    },
+    {
+      "input": "A status message arrives while the user is scrolling past a filter.\n\n<section>{message && <Banner />}</section><Filter />",
+      "expect": "Place temporary feedback outside the flow or maintain a fixed footprint near the active control."
+    },
+    {
+      "input": "A working state swaps a button's label for a much wider phrase while the second action remains adjacent.\n\n<button>{busy ? 'Computing all travel times' : 'Run'}</button><button>Remove</button>",
+      "expect": "Keep the initiating control and its neighbour stationary with a stable action size."
+    }
+  ],
+  "UI04": [
+    {
+      "input": "A live arrivals list sorts itself immediately after the user focuses one row's Remove action.\n\nsetRows(sortByDelay(nextRows));",
+      "expect": "Defer reordering until pointer and focus leave the active row and preserve stable identities."
+    },
+    {
+      "input": "An invitation's unconfirmed action is removed from the toolbar when the response arrives; Delete slides beneath the same pointer.\n\n{!accepted && <Accept /> }<Delete />",
+      "expect": "Keep second activation from targeting Delete after acceptance, preserving the original interaction region."
+    },
+    {
+      "input": "A keyboard user is on one row while a background refresh swaps cells.\n\nrows.map((row, i) => <Row key={i} item={row} />)",
+      "expect": "Use stable row identifiers and keep focus and action identity through refresh."
+    },
+    {
+      "input": "A preview inserts scrolling content above adjacent controls just after the user activates Open.\n\nawait refreshDetails(); setDetailsInNormalFlow(data);",
+      "expect": "Verify the second action at the original point remains linked to the same control and entity during the update."
+    }
+  ],
+  "UI05": [
+    {
+      "input": "A planner lets users choose a room while availability responses can arrive out of order.\n\nload(room).then(setSlots);",
+      "expect": "Bind results to the current room and request version, cancelling obsolete work where available."
+    },
+    {
+      "input": "A class picker cancels request A, then starts request B. A's error still clears the loading state.\n\nload(id, signal).catch(setError).finally(() => setPending(false));",
+      "expect": "Guard error and finally callbacks against the active request version as well as result writes."
+    },
+    {
+      "input": "Closing a search dialog does not abort an unfinished request; it can populate the replacement dialog.\n\nonClose={() => setOpen(false)}\nlookup(term).then(setResults);",
+      "expect": "Invalidate requests on close and reject results that belong to an obsolete dialog request."
+    },
+    {
+      "input": "Two refreshes read the same district but the older response arrives last.\n\nrefresh(district).then(value => { if (district === currentDistrict) setValue(value); });",
+      "expect": "Check request sequence in addition to the selected district so older same-key results cannot overwrite current data."
+    }
+  ],
+  "UI06": [
+    {
+      "input": "A configuration modal appears over a long scrolled editor with an active text input.\n\nsetOpen(true); // the currently focused input remains behind the dialog",
+      "expect": "Move focus inside and make the background unavailable for input while preserving editor state."
+    },
+    {
+      "input": "An inner confirmation popover is open inside a modal. Escape closes both and loses context.\n\nwindow.onkeydown = e => { if (e.key === 'Escape') { closePopover(); closeModal(); } };",
+      "expect": "Dismiss only the topmost active layer and restore focus appropriately at each layer."
+    },
+    {
+      "input": "Closing an image dialog resets the underlying editor and scroll.\n\nfunction close() { setShow(false); setEditor(createEmptyDraft()); window.scrollTo(0, 0); }",
+      "expect": "Preserve draft, current tab and scroll, returning focus without a viewport jump."
+    },
+    {
+      "input": "The row that opened a modal is removed by a confirmed operation.\n\ncloseDialog(); document.querySelector('#deleted-row-open').focus();",
+      "expect": "Choose a meaningful surviving focus target when the opener no longer exists."
+    }
+  ],
+  "UI07": [
+    {
+      "input": "The recommended retention setting should be visible before any user selection is committed.\n\nconst selected = chosen ?? recommended; onMount(() => save(selected));",
+      "expect": "Separate a recommended option from a deliberate selection and defer saving until choice."
+    },
+    {
+      "input": "A two-option billing control uses two disconnected keyboard stops with no arrow navigation.\n\n<button tabIndex={0}>Paper</button><button tabIndex={0}>Email</button>",
+      "expect": "Use one mutually exclusive accessible group with a single tab entry and expected keyboard behavior."
+    },
+    {
+      "input": "A clearable city selector silently switches to the suggested city after the user clears.\n\nonClear={() => setCity(recommendedCity)}",
+      "expect": "Preserve a meaningful empty value when cleared and display the recommendation independently."
+    },
+    {
+      "input": "Eight dozens of location options are rendered as one grid of always-visible radio buttons.\n\nstates.map(state => <input type='radio' name='state' value={state} />)",
+      "expect": "Use a navigable dropdown or suitable searchable control for the long list without losing selection semantics."
+    }
+  ],
+  "UI08": [
+    {
+      "input": "The final pointer release arrives at a different vertical coordinate from the last move.\n\nonPointerMove = e => target = slotAt(e.clientY); onPointerUp = () => commit(target);",
+      "expect": "Compute the final position from the active release event and persist once."
+    },
+    {
+      "input": "Escape cancels a row drag, but subsequent pointer release still commits.\n\nonEscape = () => hideGhost(); onPointerUp = () => commit(target);",
+      "expect": "Clear drag identity and target on cancellation, and ignore late release."
+    },
+    {
+      "input": "Dragging a menu item removes it from layout until drop, moving rows under the pointer.\n\nconst visible = rows.filter(row => row.id !== draggedId);",
+      "expect": "Keep its footprint and show the potential insertion slot during the gesture."
+    },
+    {
+      "input": "A row can be reordered only by pointer and focus returns to the first row afterward.\n\nfunction onDrop(order) { save(order); firstRow.focus(); }",
+      "expect": "Support keyboard reorder and preserve focus on the moved row."
+    }
+  ],
+  "UI09": [
+    {
+      "input": "A row has no name until the user finishes entering it.\n\nrows.map(row => <DraftField key={row.name} row={row} />)",
+      "expect": "Create an independent stable draft-row id so the input instance survives name changes."
+    },
+    {
+      "input": "Filtering a list of labels writes the filtered list back to the data model.\n\nonSearch = term => setRows(rows.filter(row => row.label.includes(term)));",
+      "expect": "Derive visible rows without editing canonical draft data."
+    },
+    {
+      "input": "A collaborative editor trims whitespace on every input event and cancels unfinished composition.\n\nonChange={e => setDraft(e.target.value.trim())}",
+      "expect": "Preserve whitespace and in-progress composition; normalize only at an appropriate boundary."
+    },
+    {
+      "input": "Additional already-saved details become invisible whenever the editor reopens with defaults.\n\n{showAdvanced && <Details value={draft.savedDetails} />}",
+      "expect": "Reveal populated optional details while preserving the separately editable draft."
+    }
+  ],
+  "UI10": [
+    {
+      "input": "A technical nickname field accidentally accepts unrelated address credentials.\n\n<input name='username' onChange={setAlias} />",
+      "expect": "Use the shared guarded field with a stable opaque name and accessible label."
+    },
+    {
+      "input": "A settings screen spreads caller attributes after protective attributes.\n\n<input autoComplete='none' name={opaqueName} {...screenProps} />",
+      "expect": "Prevent screen-level props from overwriting protection and stable technical field identity."
+    },
+    {
+      "input": "Every render gives a technical field a newly random name.\n\n<input name={crypto.randomUUID()} autoComplete='none' />",
+      "expect": "Keep an opaque name stable for the mounted field while distinguishing different fields."
+    },
+    {
+      "input": "The editor gives each option of one technical radio group a different generated name.\n\n<input type='radio' name={opaque(option.id)} />",
+      "expect": "Use a shared opaque name for one radio group while retaining a distinct name for unrelated groups."
+    }
+  ],
+  "UI11": [
+    {
+      "input": "The frontend disables a button when the user is not a publisher. The endpoint trusts its payload.\n\nasync function post(req) { return queuePublish(req.body.documentId); }",
+      "expect": "Recheck the caller's authority and current document on the server."
+    },
+    {
+      "input": "A quantity field shows a local range. The endpoint accepts any parsed value.\n\nreturn store.ChangeStock(body.item, body.amount);",
+      "expect": "Enforce the valid quantity range and current rights at the server boundary, using matching boundary cases."
+    },
+    {
+      "input": "A preview succeeds before another editor archives the record. Apply skips server revalidation.\n\nreturn api.apply({ ...draft, verified: preview.ok });",
+      "expect": "Recheck current constraints rather than treating historical preview as authorization."
+    },
+    {
+      "input": "An endpoint returns a field error and the form resets all inputs.\n\ntry { await save(draft); } catch { setDraft(emptyDraft()); showError(); }",
+      "expect": "Retain the draft, surface the actionable validation error by the field and still rely on server validation."
+    }
+  ],
+  "UI12": [
+    {
+      "input": "A 320 px configuration panel sits in a 1440 px window.\n\n@media (max-width: 520px) { .settings { grid-template-columns: 1fr; } }",
+      "expect": "Select the layout from the panel's width via a container query."
+    },
+    {
+      "input": "A thin side panel applies an identical width percentage at every nesting level.\n\n.form { width: 60%; } .nested .form { width: 60%; }",
+      "expect": "Limit line length once, then let nested controls use the available width."
+    },
+    {
+      "input": "A fixed-width label becomes unreadable when users increase font size in an embedded summary.\n\n.label { width: 110px; white-space: nowrap; overflow: hidden; }",
+      "expect": "Allow wrapping or reveal the full text accessibly, stacking labels when narrow."
+    },
+    {
+      "input": "An option popover expands the grid and shifts a neighbouring field when opened.\n\n.panel { display: grid; grid-template-columns: max-content auto; }",
+      "expect": "Constrain the popover and verify controls keep their width through opening and selection in narrow containers."
+    }
+  ],
+  "UI13": [
+    {
+      "input": "A selected option differs only by background hue.\n\n.chosen { background: green; }",
+      "expect": "Add a visible non-colour indicator and convey selection accessibly."
+    },
+    {
+      "input": "Focus adds a thicker border and shifts a secondary toolbar action just under the mouse.\n\n.option:focus { border-width: 4px; }",
+      "expect": "Use a theme-aligned focus indicator without changing layout dimensions."
+    },
+    {
+      "input": "An error action independently chooses hardcoded warning colours in light and dark views.\n\n.problem { background: orange; color: black; }",
+      "expect": "Use or define semantic theme tokens and verify readability in each theme and relevant state."
+    },
+    {
+      "input": "A toggle sets aria-pressed but uses exactly the same glyph and text for both states.\n\n<button aria-pressed={selected} className={selected ? 'blue' : 'grey'}>Pin</button>",
+      "expect": "Preserve assistive state and add a visible marker independent of colour."
+    }
+  ],
+  "UI14": [
+    {
+      "input": "A button displays a success check before the clipboard write settles.\n\nasync function copy() { setCopied(true); await navigator.clipboard.writeText(text); }",
+      "expect": "Show success only after promise success and report failure without claiming completion."
+    },
+    {
+      "input": "Icon-only copy and duplicate buttons have the same generic accessible label.\n\n<button aria-label='Copy' onClick={clone} /><button aria-label='Copy' onClick={copy} />",
+      "expect": "Give both actions distinct names for the actual effects and keep their behavior distinct."
+    },
+    {
+      "input": "A hover hint over the download button has an interactive overlay that intercepts the intended click.\n\n<div className='download-tooltip' tabIndex={0} onClick={dismiss}>Download</div>",
+      "expect": "Keep passive help out of focus order and avoid intercepting the target control's click."
+    },
+    {
+      "input": "A disabled Apply silently stays disabled when there is no valid selection.\n\n<button disabled={!selection}>Apply</button>",
+      "expect": "Expose the concrete reason in accessible feedback and retain a clear action name."
+    }
+  ],
+  "UI15": [
+    {
+      "input": "An async dialog test takes only one screenshot after successful loading.\n\nawait openDialog(); await page.waitForResponse('/items'); await page.screenshot();",
+      "expect": "Delay the response and inspect control geometry, target, focus, and feedback before, during and after settlement."
+    },
+    {
+      "input": "An error opens above a neighbouring button only between network request and completion.\n\nawait saveButton.click(); expect(await page.textContent('.success')).toContain('Saved');",
+      "expect": "Test the error response as well as success, including in-flight position and target identity."
+    },
+    {
+      "input": "A button guarding duplicate activation is tested only once with an immediately resolved fake.\n\nawait page.click('#run'); expect(requestCount).toBe(1);",
+      "expect": "Hold the real browser request pending, attempt second activation and verify exactly one request and stable target."
+    },
+    {
+      "input": "A disclosure test verifies geometry only after the user has scrolled and focus has moved.\n\nawait disclosure.click(); await panel.scrollIntoView(); expect(await panel.isVisible()).toBe(true);",
+      "expect": "Check that the initiator's position and focus are preserved without masking movement with test scrolling."
+    }
+  ],
+  "UI16": [
+    {
+      "input": "An editor test stubs a ready form and asserts only the structure returned by a helper.\n\nexpect(buildFields(schema)).toContain('origin');",
+      "expect": "Exercise real create/edit/view entry points and verify visible value, allowed choices and save/reopen behavior."
+    },
+    {
+      "input": "A display field must remain read-only once verification finishes. Only the creation view is tested.\n\nrender(<NewCatalog />); expect(screen.getByText('Owner')).toBeVisible();",
+      "expect": "Open existing records in view and edit roles, release delayed data, and verify the field stays appropriately restricted."
+    },
+    {
+      "input": "A link is valid in edit mode only when an existing object has a saved parent; test creates an empty one.\n\nrender(<NewRoute />); expect(showParentLink()).toBe(false);",
+      "expect": "Cover an existing parent and verify the actual available action in both read and edit branches."
+    },
+    {
+      "input": "A parser option is checked before backend permissions load. Save never executes in the test.\n\nrender(<ConfiguredEditor initialPermissions='unknown' />); expect(screen.getByLabelText('Parser')).toBeEnabled();",
+      "expect": "Test after rights arrive, exercise save, reopen in the intended role and verify the persisted option and restrictions."
+    }
+  ]
+}

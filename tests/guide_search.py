@@ -19,6 +19,23 @@ PROBE = """
   }
 
   try {
+    function chooseLanguage(language) {
+      const picker = document.getElementById('guide-language');
+      picker.value = language;
+      picker.dispatchEvent(new Event('change'));
+      check(document.documentElement.lang === language, 'document language');
+    }
+
+    check(document.documentElement.lang === 'en', 'English is the default');
+    check(document.querySelector('h1').textContent === 'How I write code', 'English title');
+    const englishQuery = document.getElementById('query');
+    englishQuery.value = 'D11.2';
+    englishQuery.dispatchEvent(new Event('input'));
+    check(document.querySelectorAll('article:not([hidden])').length === 1,
+          'English search');
+    check(!document.getElementById('d11.2').hidden, 'English deep link');
+    chooseLanguage('ru');
+    check(document.querySelector('h1').textContent === 'Как я пишу код', 'Russian title');
     const input = document.getElementById('query');
     const filter = document.getElementById('source');
     const values = document.getElementById('values');
@@ -56,8 +73,8 @@ PROBE = """
     filter.value = '';
     filter.dispatchEvent(new Event('change'));
     for (const term of ['p99', 'P99']) search(term, 'd25');
-    for (const term of ['D11.1', 'бизнес-логики скидку']) search(term, 'd11', ['d11.1']);
-    for (const term of ['D11.2', 'protobuf seat']) search(term, 'd11', ['d11.2']);
+    search('D11.1', 'd11', ['d11.1']);
+    search('D11.2', 'd11', ['d11.2']);
     search('G31', 'g31');
     check(document.querySelector('#g31 .comment p strong'), 'жирный текст в G31');
     const code = document.querySelector('#g31 .comment pre code');
@@ -78,6 +95,11 @@ PROBE = """
     check(visible().length === all.length, 'сброс');
     check(values.offsetHeight > 0, 'возврат списка ценностей после сброса');
     search('D27', 'i04', ['i04.2']);
+    chooseLanguage('en');
+    check(document.getElementById('d11.2'), 'anchors survive language switching');
+    check(document.getElementById('source').options.length === 4,
+          'source options are not duplicated');
+    check(!document.getElementById('d11.2').hidden, 'search state survives switch');
     report.textContent = 'PASS — ценности, поиск, фильтр и разметка комментариев проверены';
     report.style.background = '#0f6857';
   } catch (error) {
