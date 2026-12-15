@@ -17,6 +17,7 @@ def joined(paths):
 def routes():
     entries = [MAIN / "SKILL.md", DESIGN / "SKILL.md"]
     review = MAIN / "references/review.md"
+    walkthrough = MAIN / "references/behavior.md"
     ui = UI / "SKILL.md"
     indexes = [MAIN / "references" / (name + ".md") for name in ("design", "naming")]
     yield "core", joined(entries), 4200, 1100
@@ -24,7 +25,7 @@ def routes():
     profiles = {
         path.stem: path
         for link in links
-        if (path := (MAIN / link).resolve()) not in [*entries, *indexes, review, ui]
+        if (path := (MAIN / link).resolve()) not in [*entries, *indexes, review, walkthrough, ui]
     }
     if not {"go", "cpp", "python", "java", "rust", "other"}.issubset(profiles):
         raise ValueError("Проверь ссылки на языковые профили")
@@ -35,7 +36,7 @@ def routes():
     yield "ui", joined(frontend), 6500, 1800
     yield (
         "review-ui",
-        joined([*frontend, review, *indexes, UI / "references/ui.md"]),
+        joined([*frontend, review, walkthrough, *indexes, UI / "references/ui.md"]),
         22000,
         5700,
     )
@@ -47,6 +48,7 @@ def routes():
                 *entries,
                 profiles["go"],
                 review,
+                walkthrough,
                 *indexes,
                 MAIN / "references/go-index.md",
             ]
