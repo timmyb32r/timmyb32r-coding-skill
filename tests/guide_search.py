@@ -20,9 +20,7 @@ PROBE = """
 
   try {
     function chooseLanguage(language) {
-      const picker = document.getElementById('guide-language');
-      picker.value = language;
-      picker.dispatchEvent(new Event('change'));
+      document.querySelector('#language-picker input[value="' + language + '"]').click();
       check(document.documentElement.lang === language, 'document language');
     }
 
@@ -34,7 +32,19 @@ PROBE = """
     check(document.querySelectorAll('article:not([hidden])').length === 1,
           'English search');
     check(!document.getElementById('d11.2').hidden, 'English deep link');
+    const panels = document.querySelectorAll('article > details.cases');
+    check(panels.length === document.querySelectorAll('article').length, 'Every rule has a case list');
+    const panel = document.querySelector('#d11 > .cases');
+    const sample = panel.querySelector('.case[data-suite="repair"]');
+    const answer = sample.querySelector('.answer');
+    for (const item of [panel, sample, answer]) {
+      check(!item.open, 'Case details should initially be closed');
+      item.querySelector('summary').click();
+    }
+    const original = sample.querySelector('pre').textContent;
     chooseLanguage('ru');
+    check(document.querySelector('#d11 .case[open] .answer[open]') === answer, 'ответ при смене языка');
+    check(sample.querySelector('pre').textContent === original, 'исходный код при смене языка');
     check(document.querySelector('h1').textContent === 'Как я пишу код', 'Russian title');
     const input = document.getElementById('query');
     const filter = document.getElementById('source');

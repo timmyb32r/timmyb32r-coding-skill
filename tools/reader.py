@@ -146,7 +146,7 @@ def render_example(example, note, aliases=None, *, language="ru"):
 {body}</div>"""
 
 
-def article(card, notes, aliases=None, *, language="ru"):
+def article(card, notes, aliases=None, *, language="ru", cases=""):
     aliases = aliases or {}
     key = card.key.lower()
     badge = card.key
@@ -165,7 +165,7 @@ def article(card, notes, aliases=None, *, language="ru"):
     return f"""<article id="{key}">
 {old_links(card.key, aliases)}
 <h3><a href="#{key}">{badge}</a> <span>{inline(card.title)}</span></h3>
-{lead}{examples}</article>"""
+{lead}{examples}{cases}</article>"""
 
 
 LABELS = {
@@ -222,7 +222,7 @@ def english_card(card, translations):
 
 
 def render_sections(
-    profiles, cards, notes, aliases, *, language="ru", translations=None
+    profiles, cards, notes, aliases, *, language="ru", translations=None, cases=None
 ):
     sections = {}
     for topic in profiles:
@@ -238,7 +238,7 @@ def render_sections(
         sections[first] = (
             label,
             [
-                article(cards[key], notes, aliases, language=language)
+                article(cards[key], notes, aliases, language=language, cases=cases[key] if cases else "")
                 for key in topic["ids"]
             ],
         )
@@ -264,7 +264,7 @@ def populate(layout, sections):
     return layout
 
 
-def render(profiles, cards, layout, notes, aliases=None, *, english=None):
+def render(profiles, cards, layout, notes, aliases=None, *, english=None, cases=None):
     sections = render_sections(profiles, cards, notes, aliases)
     if english is None:
         return populate(layout, sections)
@@ -294,6 +294,7 @@ def render(profiles, cards, layout, notes, aliases=None, *, english=None):
         aliases,
         language="en",
         translations=translations,
+        cases=cases,
     )
     russian_markup = populate(layout[view_start:view_end], sections)
     english_markup = populate(english_view, english_sections)

@@ -30,7 +30,8 @@ class LocalizedMarkup(HTMLParser):
             self.article_ids.append(fragment)
         if tag == "a" and attributes.get("href", "").startswith("#"):
             self.links.append(attributes["href"][1:])
-        if tag == "option":
+        # Test prompts are kept in the source language in both views.
+        if tag in ("option", "details"):
             self.ignore_depth += 1
 
     def handle_data(self, data):
@@ -38,7 +39,7 @@ class LocalizedMarkup(HTMLParser):
             self.prose.append(data)
 
     def handle_endtag(self, tag):
-        if tag == "option":
+        if tag in ("option", "details"):
             self.ignore_depth -= 1
 
 
@@ -50,6 +51,8 @@ class GuideLocalizationTests(unittest.TestCase):
 
     def test_two_languages_have_stable_local_links(self):
         body = self.html.partition('<body id="top">')[2]
+        # The shared toolbar contains both endonyms outside the localized views.
+        body = body.split('<div class="wrapper"', 1)[1]
         english, marker, alternate = body.partition(
             '<template id="alternate-language">'
         )

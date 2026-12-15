@@ -95,17 +95,73 @@ nav a{font-size:13px;padding:4px 3px}
 @media(min-width:1021px){aside{padding-top:16px;scrollbar-width:thin}nav{margin-top:7px}}
 @media(max-width:700px){.code-pair{font-size:13px;grid-template-columns:minmax(0,1fr)}}
 @media print{.code-pair{font-size:9pt;grid-template-columns:1fr}pre{overflow:visible;white-space:pre-wrap;overflow-wrap:anywhere}}
+html{scroll-padding-top:72px}
+.toolbar{position:sticky;top:0;z-index:3;background:var(--paper);border-bottom:1px solid var(--line)}
+.toolbar-row{width:min(1360px,94%);margin:auto;min-height:68px;display:flex;align-items:center;justify-content:space-between;gap:8px}
+.brand{color:var(--accent);display:flex;align-items:center;gap:10px;font-size:16px;letter-spacing:-.02em;font-weight:700;text-decoration:none}
+#language-picker{display:grid;grid-template-columns:1fr 1fr;position:relative;background:#e6ede8;padding:4px;border-radius:28px;box-shadow:inset 0 0 0 1px #d5dfd9}
+#language-picker::before{content:"";position:absolute;inset:4px auto 4px 4px;width:calc(50% - 4px);border-radius:24px;background:white;box-shadow:0 1px 5px #163c3026,0 0 0 1px #163c3012;transition:transform .2s ease}
+html[lang=ru] #language-picker::before{transform:translateX(100%)}
+#language-picker label{position:relative;display:flex;align-items:center;justify-content:center;gap:8px;padding:0 14px;min-height:36px;font-size:13px;font-weight:700;color:var(--muted);cursor:pointer}
+#language-picker label:has(:checked),#language-picker label:hover{color:var(--accent)}
+#language-picker input{position:absolute;inset:-4px 0;width:100%;height:44px;margin:0;opacity:0;cursor:pointer}
+#language-picker label:has(:focus-visible),summary:focus-visible{outline:3px solid #278370;outline-offset:2px;border-radius:8px}
+#language-picker svg{width:21px;border-radius:3px;box-shadow:0 0 0 1px #142b2121}
+html[lang=en] :is(.brand,.cases summary) span[lang=ru]:not(.prompt),
+html[lang=ru] :is(.brand,.cases summary) span[lang=en]:not(.prompt){display:none}
+@media(min-width:1021px){aside{padding-right:14px;top:69px;max-height:calc(100vh - 69px)}main{padding-top:32px}}
+@media(max-width:1020px){.toolbar-row{width:min(92%,840px);min-height:60px}aside{padding-top:10px}}
+@media(max-width:480px){.brand{font-size:14px;gap:6px}#language-picker label{padding:0 9px;gap:5px}}
+@media(prefers-reduced-motion:reduce){#language-picker::before{transition:none}}
+
+.cases{margin-top:16px;font-size:15px;overflow-wrap:anywhere}
+.cases summary{list-style:none;cursor:pointer}
+.cases summary::-webkit-details-marker{display:none}
+.cases>summary,.answer>summary{display:flex;align-items:center;gap:9px;color:var(--accent);font-weight:650;min-height:44px}
+.cases>summary{width:fit-content;padding:0 12px;border:1px solid #c9dbd2;border-radius:9px;background:#f3f7f3}
+.cases>summary:hover,.cases[open]>summary{background:#e5f1eb;border-color:#a6c8b7}
+.case-count{font:650 13px/1.6 ui-monospace,monospace;text-align:center;min-width:24px;padding:0 6px;border-radius:7px;background:#d7e9df}
+.cases summary::after{content:"";width:7px;height:7px;flex:none;border:solid currentColor;border-width:0 1.7px 1.7px 0;transform:translateY(-2px) rotate(45deg);margin:0 4px 0 3px;color:var(--accent)}
+.cases details[open]>summary::after,.cases[open]>summary::after{transform:translateY(2px) rotate(225deg)}
+.cases[open]{counter-reset:case}
+.case{counter-increment:case;background:white;border:1px solid var(--line);border-radius:10px;margin-top:8px}
+.case:first-of-type{margin-top:12px}
+.case>summary{display:grid;grid-template-columns:2ch minmax(0,1fr) auto;column-gap:14px;row-gap:4px;padding:14px 16px}
+.case>summary::before{content:counter(case,decimal-leading-zero);font:600 14px/1.4 ui-monospace,monospace;color:var(--accent);grid-row:1/3}
+.case>summary::after{grid-column:3;grid-row:1/3;align-self:center}
+.case>summary:hover .prompt{color:var(--accent)}
+.case-kind{font-size:12px;letter-spacing:.045em;font-weight:650;color:var(--muted)}
+.case:not([open]) .prompt{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;display:block}
+.case[open]{border-color:#a6c8b7}
+.task{padding:0 16px 10px}
+.task pre{background:#f1f5f2;border-radius:7px;padding:14px;font:14px/1.5 ui-monospace,Menlo,Consolas,monospace}
+.task ol{list-style:upper-alpha;padding-left:28px;margin:0 0 8px}
+.task li+li{margin-top:6px}
+.answer>summary{font-size:14px;width:fit-content}
+.answer p{padding:0 0 8px}
+@media(max-width:540px){.case>summary{padding:12px;column-gap:9px}.task{padding:0 10px 6px}.task pre{font-size:13px;padding:10px}}
+@media print{.toolbar,.cases:not([open]){display:none}}
 </style>
 </head>
 <body id="top">
+<div class="toolbar" hidden>
+  <div class="toolbar-row">
+    <a class="brand" href="#top">
+      <svg aria-hidden="true" width="23" height="23" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"><path d="M12 6Q8 3 2 5v14q6-2 10 1 4-3 10-1V5q-6-2-10 1v14"/></svg>
+      <span lang="en">Code guide</span><span lang="ru">Справочник</span>
+    </a>
+    <div id="language-picker" role="radiogroup" aria-label="Guide language">
+      <label lang="en"><input type="radio" name="guide-language" autocomplete="off" value="en" aria-label="English" checked>
+        <svg aria-hidden="true" viewBox="0 0 30 20"><path fill="#18376a" d="M0 0h30v20H0z"/><path stroke="white" stroke-width="4" d="m0 0 30 20M0 20 30 0"/><path stroke="#cd243b" stroke-width="1.5" d="m-1 0 14 9.33M17 10.67 31 20M1 20 15 10M15 10 29 0"/><path stroke="white" stroke-width="7" d="M15 0v20M0 10h30"/><path stroke="#cd243b" stroke-width="4" d="M15 0v20M0 10h30"/></svg>EN
+      </label>
+      <label lang="ru"><input type="radio" name="guide-language" autocomplete="off" value="ru" aria-label="Русский">
+        <svg aria-hidden="true" viewBox="0 0 30 20"><path fill="white" d="M0 0h30v20H0z"/><path fill="#16469c" d="M0 6.67h30V14H0z"/><path fill="#d6343b" d="M0 13.33h30V20H0z"/></svg>RU
+      </label>
+    </div>
+  </div>
+</div>
 <div class="wrapper" lang="ru" data-count="Показано {shown} из {total}" data-scroll="Код можно прокрутить по горизонтали">
 <aside>
-<label id="language-picker" hidden>Язык справочника
-<select id="guide-language">
-<option value="en" lang="en">English</option>
-<option value="ru" lang="ru" selected>Русский</option>
-</select>
-</label>
 <div id="filter" hidden>
 <label for="query">Поиск по справочнику</label>
 <input type="search" id="query" placeholder="D11, Go, инвариант…" autocomplete="off">
@@ -173,7 +229,7 @@ function configureGuide(view) {
   }
   const query = view.querySelector('#query');
   const source = view.querySelector('#source');
-    const selectedSource = source.value;
+  const selectedSource = source.value;
   source.options.length = 1;
   const values = view.querySelector('#values');
   const labels = new Set();
@@ -187,7 +243,10 @@ function configureGuide(view) {
         const part = comment.closest('.part') || element;
         const label = comment.textContent;
         labels.add(label);
-        return {part, label, text: normalize(heading + ' ' + part.textContent)};
+        const text = Array.from(part.children)
+          .filter(child => !child.matches('.cases'))
+          .map(child => child.textContent).join(' ');
+        return {part, label, text: normalize(heading + ' ' + text)};
       });
       return {element, parts};
     });
@@ -241,32 +300,35 @@ let guideView = document.querySelector('.wrapper');
 let cleanUpGuide = configureGuide(guideView);
 
 if (alternateLanguage) {
-  function switchGuideLanguage(event) {
+  const toolbar = document.querySelector('.toolbar');
+  const picker = document.getElementById('language-picker');
+  toolbar.hidden = false;
+  picker.onchange = event => {
     if (event.target.value === guideView.lang) return;
-    cleanUpGuide();
     const oldView = guideView;
+    const panel = Array.from(oldView.querySelectorAll('.cases[open]')).find(item => {
+      const area = item.getBoundingClientRect();
+      return area.bottom > toolbar.offsetHeight && area.top < window.innerHeight;
+    });
+    const offset = panel?.getBoundingClientRect().top;
+    cleanUpGuide();
     guideView = alternateLanguage.content.firstElementChild;
     oldView.replaceWith(guideView);
     alternateLanguage.content.append(oldView);
     document.documentElement.lang = guideView.lang;
     document.title = languageTitles[guideView.lang];
-    cleanUpGuide = configureGuide(guideView);
-    configureLanguagePicker().focus();
-    if (location.hash) {
-      const target = document.getElementById(location.hash.slice(1));
-      target?.scrollIntoView();
+    picker.setAttribute('aria-label', guideView.lang === 'en' ? 'Guide language' : 'Язык справочника');
+    // Keep the original task wording, open answers and scrollable code in both views.
+    for (const cases of oldView.querySelectorAll('.cases')) {
+      document.getElementById(cases.closest('article').id).append(cases);
     }
-  }
-
-  function configureLanguagePicker() {
-    guideView.querySelector('#language-picker').hidden = false;
-    const picker = guideView.querySelector('#guide-language');
-    picker.value = guideView.lang;
-    picker.onchange = switchGuideLanguage;
-    return picker;
-  }
-
-  configureLanguagePicker();
+    cleanUpGuide = configureGuide(guideView);
+    if (panel && panel.getClientRects().length) {
+      window.scrollBy(0, panel.getBoundingClientRect().top - offset);
+    } else if (location.hash) {
+      document.getElementById(location.hash.slice(1))?.scrollIntoView();
+    }
+  };
 }
 </script>
 </body>

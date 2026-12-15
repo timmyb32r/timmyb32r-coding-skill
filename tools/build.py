@@ -386,7 +386,8 @@ def render_guide(topics, cards, root=ROOT, *, notes, bilingual=True):
     translations = json.loads((tools / "guide.en.json").read_text(encoding="utf-8"))
     english_layout = (tools / "layout.en.html").read_text(encoding="utf-8")
     return READER["render"](
-        topics, cards, layout, notes, aliases, english=(translations, english_layout)
+        topics, cards, layout, notes, aliases, english=(translations, english_layout),
+        cases=runpy.run_path(str(tools / "guide_cases.py"))["render_cases"](root, cards),
     )
 
 
