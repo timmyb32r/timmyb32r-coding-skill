@@ -142,7 +142,7 @@ class HookTests(unittest.TestCase):
         profile = tomllib.loads((HERE / "timmy_architect.toml").read_text())
         self.assertEqual(profile["name"], "timmy_architect")
         for event, fields in (
-            ("UserPromptSubmit", {"prompt": "Change a contract"}),
+            ("PostToolUse", {"tool_name": "apply_patch"}),
             ("SessionStart", {"source": "compact"}),
         ):
             reminder = self.send(event, **fields)["hookSpecificOutput"][
@@ -248,6 +248,7 @@ class HookTests(unittest.TestCase):
         self.complete_pair("[final-review]")
         self.assertEqual(self.send("Stop"), {})
         self.send("UserPromptSubmit", prompt="another task")
+        self.send("PostToolUse", tool_name="apply_patch")
         result = self.spawn(fork_turns="none")
         self.assertEqual(result["hookSpecificOutput"]["permissionDecision"], "deny")
         self.assert_blocked()
@@ -293,11 +294,13 @@ class HookTests(unittest.TestCase):
         self.assertIn("systemMessage", self.send("Stop"))
 
     def test_delayed_initial_reminder_preserves_new_phase_and_is_consumed_once(self):
+        self.send("PostToolUse", tool_name="apply_patch")
         reminder = self.send("Stop")["reason"]
         self.complete_pair("[review]")
         self.send("UserPromptSubmit", prompt=reminder)
         self.complete_pair("[final-review]")
         self.send("UserPromptSubmit", prompt=reminder)
+        self.send("PostToolUse", tool_name="apply_patch")
         self.assert_blocked()
 
     def test_compacted_reviewer_keeps_role_and_cannot_delegate(self):
@@ -325,6 +328,7 @@ class HookTests(unittest.TestCase):
         self.complete_pair("[final-review]")
         self.assertEqual(self.send("Stop"), {})
         self.send("UserPromptSubmit", prompt=reason)
+        self.send("PostToolUse", tool_name="apply_patch")
         self.assert_blocked()
 
     def test_repeated_dispute_never_requests_an_automatic_correction(self):
@@ -443,6 +447,7 @@ class HookTests(unittest.TestCase):
         reminder = self.send("Stop")["reason"]
         self.root.update(turn_id="turn-2", cwd="project-b")
         self.send("UserPromptSubmit", prompt=reminder)
+        self.send("PostToolUse", tool_name="apply_patch")
         self.finish(**other)
         self.assert_blocked()
         self.complete_pair("[review]")
@@ -503,6 +508,7 @@ class HookTests(unittest.TestCase):
             self.assertEqual(self.send("Stop"), {})
 
     def test_task_name_alone_does_not_select_reviewer(self):
+        self.send("PostToolUse", tool_name="apply_patch")
         self.send(
             "PreToolUse",
             tool_name="spawn_agent",
@@ -517,6 +523,7 @@ class HookTests(unittest.TestCase):
         self.assert_blocked()
 
     def test_implicit_or_inherited_history_not_accepted(self):
+        self.send("PostToolUse", tool_name="apply_patch")
         for args in (
             {},
             {"fork_turns": "all"},
@@ -530,6 +537,7 @@ class HookTests(unittest.TestCase):
         self.assert_blocked()
 
     def test_parent_cannot_report_own_success(self):
+        self.send("PostToolUse", tool_name="apply_patch")
         result = self.send("Stop", last_assistant_message="PASS")
         self.assertEqual(result["decision"], "block")
 
@@ -714,6 +722,7 @@ class HookTests(unittest.TestCase):
         self.assertEqual(self.send("Stop"), {})
 
     def test_opaque_launch_still_needs_a_stage_and_clean_context(self):
+        self.send("PostToolUse", tool_name="apply_patch")
         args = dict(
             agent_type="timmy_reviewer",
             task_name="review_1",
@@ -768,6 +777,7 @@ class HookTests(unittest.TestCase):
                 self.root["turn_id"] = f"turn-{turn}"
                 message = self.send("UserPromptSubmit", prompt="task")
                 self.assertIn("additionalContext", message["hookSpecificOutput"])
+                self.send("PostToolUse", tool_name="apply_patch")
                 self.assert_blocked()
                 if turn % 5 == 0:
                     reminder = self.send("SessionStart", source="compact")
@@ -827,6 +837,7 @@ class HookTests(unittest.TestCase):
             self.assertIn("systemMessage", self.send("Stop", **attributes))
         self.assertEqual(self.send("Stop"), {})
         self.send("UserPromptSubmit", prompt="new instruction")
+        self.send("PostToolUse", tool_name="apply_patch")
         self.assert_blocked()
 
     def test_unresolved_choice_is_visible(self):
@@ -835,12 +846,14 @@ class HookTests(unittest.TestCase):
         self.assertIn("systemMessage", self.send("Stop"))
 
     def test_two_continuations_in_one_turn(self):
+        self.send("PostToolUse", tool_name="apply_patch")
         self.assert_blocked()
         result = self.send("Stop", stop_hook_active=True)
         self.assertEqual(result["decision"], "block")
         self.assertIn("systemMessage", self.send("Stop", stop_hook_active=True))
 
     def test_two_continuations_even_if_synthetic_prompt_creates_new_turn(self):
+        self.send("PostToolUse", tool_name="apply_patch")
         for turn in ("turn-2", "turn-3"):
             result = self.send("Stop")
             self.assertEqual(result["decision"], "block")
@@ -848,7 +861,123 @@ class HookTests(unittest.TestCase):
             self.send("UserPromptSubmit", prompt=result["reason"])
         self.assertIn("systemMessage", self.send("Stop", stop_hook_active=True))
 
-    def test_skip_only_for_marked_chat_without_tools(self):
+    def test_questions_and_lookup_need_no_marker_or_review(self):
+        for prompt in ("Как работает поиск?", "Explain", "[no-changes]\nQuestion"):
+            with self.subTest(prompt=prompt):
+                result = self.send("UserPromptSubmit", prompt=prompt)
+                text = result["hookSpecificOutput"]["additionalContext"]
+                self.assertNotIn("spawn_agent", text)
+                self.assertEqual(self.send("Stop"), {})
+                for command in (
+                    "pwd; ls -la",
+                    "cd src && cat parser.py | head -40",
+                    "rg -n 'parse|read' .; sed -n '1,30p' README.md",
+                    "/bin/zsh -lc 'git status -sb && git diff --stat'",
+                    "git -C repo log -1 --oneline\ngit show HEAD:main.go",
+                    "git grep -n main | wc -l",
+                    "rg --files --hidden -g '*.py' | sort",
+                    "rg --line-number -C3 --glob='*.py' main",
+                    "git status --porcelain=v1",
+                    "echo '***'; git status -sb",
+                    "rg 'def total[(]' -g '*.py' src",
+                    "git diff --cached --name-only && git status --short",
+                    "find . -name '*.go' -print | sort",
+                    "head -20 main.go 2>/dev/null",
+                ):
+                    for event in ("PreToolUse", "PostToolUse"):
+                        self.assertEqual(
+                            self.send(
+                                event, tool_name="Bash", tool_input={"command": command}
+                            ),
+                            {},
+                            command,
+                        )
+                for name in ("web_search", "read_file", "view_image", "update_plan"):
+                    self.send("PostToolUse", tool_name=name)
+                refresh = self.send("SessionStart", source="compact")
+                self.assertNotIn(
+                    "spawn_agent", refresh["hookSpecificOutput"]["additionalContext"]
+                )
+                self.assertEqual(self.send("Stop"), {})
+
+    def test_shell_writes_and_uncertain_commands_require_review(self):
+        for command in (
+            "echo hi > main.go",
+            "ls && git checkout -- src",
+            "git status\nrm main.go",
+            "cat file | tee copy",
+            "git diff --output=changes.patch",
+            "git diff --{output=patch,stat}",
+            "git diff --${flag:-output}=foo.py",
+            "git diff --ou=changes.patch",
+            "git grep -nO'sed -i s/a/b/' pattern",
+            "git grep --open=echo pattern",
+            "find cache -name '*.py' -${action:-delete}",
+            "find . -{print,delete}",
+            "rg $OPTIONS query",
+            "rg --hostname-bin=./generate --color=always --hyperlink-format=default -H text AGENTS.md",
+            "rg --hostname-bin ./generate -n word",
+            "find src -execdir rewrite {} +",
+            "sort -o result file",
+            "git grep '|' head -nOeditor",
+            """sh -c "cat '$(touch changed)'" """,
+            "sed -i '' 's/a/b/' file",
+            "sed -n '1w output' file",
+            "rg --pre ./rewrite pattern",
+            "find . -delete",
+            "cat $(touch marker)",
+            "echo `touch marker`",
+            "/bin/zsh -lc 'ls; echo test >> log'",
+            'python3 -c \'open("result", "w")\'',
+            "cat 'unterminated",
+            "",
+            None,
+        ):
+            with self.subTest(command=command):
+                self.send("UserPromptSubmit", prompt="Just a question?")
+                self.send(
+                    "PreToolUse", tool_name="Bash", tool_input={"command": command}
+                )
+                self.assert_blocked()
+
+    def test_write_latches_until_a_new_prompt_even_after_read_and_compaction(self):
+        for event in ("PreToolUse", "PostToolUse"):
+            for tool in ("apply_patch", "Write", "Edit", "Bash"):
+                with self.subTest(event=event, tool=tool):
+                    self.send("UserPromptSubmit", prompt="[no-changes]\nExplain")
+                    write = self.send(
+                        event, tool_name=tool, tool_input={"command": "touch changed"}
+                    )
+                    self.assertIn(
+                        "timmy_architect",
+                        write["hookSpecificOutput"]["additionalContext"],
+                    )
+                    self.send(
+                        "PostToolUse", tool_name="Bash", tool_input={"command": "cat a"}
+                    )
+                    self.assertIn(
+                        "timmy_reviewer",
+                        self.send("SessionStart", source="compact")[
+                            "hookSpecificOutput"
+                        ]["additionalContext"],
+                    )
+                    self.assert_blocked()
+                    self.complete_pair("[review]")
+                    self.assert_blocked()
+                    self.complete_pair("[final-review]")
+                    self.assertEqual(self.send("Stop"), {})
+                    self.send(
+                        "UserPromptSubmit", prompt="What changed?", turn_id="next"
+                    )
+                    self.assertEqual(self.send("Stop", turn_id="next"), {})
+
+    def test_worker_write_and_unknown_tool_cannot_skip_review(self):
+        for tool in ("apply_patch", "mcp__plugin__write", "unknown"):
+            self.send("UserPromptSubmit", prompt="Question")
+            self.send("PostToolUse", tool_name=tool, agent_id="a", agent_type="worker")
+            self.assert_blocked()
+
+    def test_legacy_marker_cannot_suppress_an_unknown_command(self):
         self.send("UserPromptSubmit", prompt="[no-changes]\nQuestion")
         self.assertEqual(self.send("Stop"), {})
         self.send("PostToolUse", tool_name="Bash")
@@ -867,11 +996,13 @@ class HookTests(unittest.TestCase):
 
     def test_skill_instructions_for_author_and_reviewer(self):
         for event, fields in (
-            ("UserPromptSubmit", {"prompt": "Fix the parser"}),
-            ("UserPromptSubmit", {"prompt": "Fix the UI"}),
+            ("PreToolUse", {"tool_name": "apply_patch"}),
+            ("PostToolUse", {"tool_name": "apply_patch"}),
             ("SessionStart", {"source": "compact"}),
         ):
             with self.subTest(event=event, fields=fields):
+                if event != "SessionStart":
+                    self.send("UserPromptSubmit", prompt="task")
                 output = self.send(event, **fields)["hookSpecificOutput"]
                 self.assert_skill_instructions(output["additionalContext"])
 
@@ -879,9 +1010,9 @@ class HookTests(unittest.TestCase):
         reviewer = self.start()["hookSpecificOutput"]
         self.assert_skill_instructions(reviewer["additionalContext"])
 
-    def test_prompt_and_compaction_request_feature_test_evidence(self):
+    def test_first_write_and_compaction_request_feature_test_evidence(self):
         for event, fields in (
-            ("UserPromptSubmit", {"prompt": "Add a feature"}),
+            ("PostToolUse", {"tool_name": "apply_patch"}),
             ("SessionStart", {"source": "compact"}),
         ):
             with self.subTest(event=event):

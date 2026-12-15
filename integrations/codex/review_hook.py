@@ -4,6 +4,7 @@ import hashlib
 import json
 import os
 import re
+import shlex
 import sqlite3
 import sys
 from contextlib import closing
@@ -18,6 +19,12 @@ TASK_PREFIX = {INITIAL: "review_", FINAL: "final_review_"}
 MAX_IDLE_REMINDERS = 2
 UI_SKILL = (
     "Только для задач по UI или фронтенду заново открой и примени timmy-ui/SKILL.md."
+)
+START = (
+    "Если только отвечаешь, читаешь или ищешь, не запускай автоматическое ревью. "
+    "Перед изменением кода открой timmy-code-style/SKILL.md и timmy-posd/SKILL.md. "
+    "После правок обязательно выполни протокол ревью. "
+    "Явную просьбу пользователя провести ревью выполни."
 )
 REMINDER = (
     "Для кода заново открой и примени timmy-code-style/SKILL.md и timmy-posd/SKILL.md. "
@@ -72,6 +79,141 @@ ROLES = {
     + " Следуй timmy-code-style/references/architecture-review.md. "
     "Отдели дефекты от предложений по упрощению.",
 }
+
+
+# Recognize common inspections, never execute a command or scan the worktree.
+READ_TOOLS = {
+    "Read",
+    "Glob",
+    "Grep",
+    "read_file",
+    "list_dir",
+    "grep_files",
+    "view_image",
+    "web_search",
+    "web_search_preview",
+    "list_mcp_resources",
+    "list_mcp_resource_templates",
+    "read_mcp_resource",
+}
+
+
+GIT_INSPECTIONS = frozenset(
+    "status log diff show grep ls-files ls-tree rev-parse blame shortlog".split()
+)
+GIT_FLAGS = frozenset(
+    (
+        "-- --short --branch --porcelain --porcelain=v1 --porcelain=v2 --oneline --stat --name-only --name-status "
+        "--cached --staged --no-color --check --numstat --show-toplevel --abbrev-ref "
+        "--all --graph --no-patch --no-renames --no-ext-diff"
+    ).split()
+)
+FIND_FLAGS = frozenset(
+    "-name -iname -path -ipath -type -maxdepth -mindepth -print -print0 -o -a -not -prune -size".split()
+)
+RG_FLAGS = frozenset(
+    (
+        "-- --files --files-with-matches --hidden --no-ignore --no-heading --heading "
+        "--fixed-strings --line-number --ignore-case --smart-case --count --stats "
+        "--glob --type --type-not --max-count --context --color --no-config"
+    ).split()
+)
+SIMPLE_INSPECTIONS = frozenset(
+    (
+        "pwd cd ls cat head tail nl wc grep cut stat du df which uname basename "
+        "dirname readlink echo true false tr test"
+    ).split()
+)
+
+
+def git_inspection(args: list[str]) -> bool:
+    while args and args[0] in {"-C", "--no-pager"}:
+        args = args[2:] if args[0] == "-C" else args[1:]
+    if not args or args[0] not in GIT_INSPECTIONS:
+        return False
+    # Git accepts abbreviated long options and bundled short options, including
+    # options that write files or launch a pager. Recognize only known forms.
+    return all(
+        not arg.startswith("-")
+        or arg in GIT_FLAGS
+        or re.fullmatch(r"-(?:[sbnpirElwF]+|[nUABC]?[0-9]+)", arg)
+        for arg in args[1:]
+    )
+
+
+def inspection(words: list[str]) -> bool:
+    if not words:
+        return False
+    name, *args = words
+    if "/" in name:
+        folder, _, name = name.rpartition("/")
+        if folder not in {"/usr/bin", "/bin"}:
+            return False
+    if name == "git":
+        return git_inspection(args)
+    if name == "sed":
+        return (
+            len(args) >= 2
+            and args[0] == "-n"
+            and bool(
+                re.fullmatch(r"\d+(?:,(?:\d+|\$))?p(?:;\d+(?:,(?:\d+|\$))?p)*", args[1])
+            )
+            and not any(arg.startswith("-") for arg in args[2:])
+        )
+    if name == "find":
+        return all(not arg.startswith("-") or arg in FIND_FLAGS for arg in args)
+    if name == "rg":
+        return all(
+            not arg.startswith("-")
+            or arg.partition("=")[0] in RG_FLAGS
+            or re.fullmatch(r"-([niwlsSvFHhcutTgUoeP]+|[ABCm][0-9]*)", arg)
+            for arg in args
+        )
+    if name == "sort":
+        return all(not arg.startswith("-") or arg in {"-r", "-u", "-n"} for arg in args)
+    return name in SIMPLE_INSPECTIONS
+
+
+def read_only_shell(command: str) -> bool:
+    if not isinstance(command, str) or not command.strip() or len(command) > 16384:
+        return False
+    try:
+        # Unwrap only literal scripts. Double quotes allow outer substitutions.
+        wrapper = re.fullmatch(r"(?:/bin/)?(?:ba|z)?sh\s+-l?c\s+'([^']*)'", command)
+        if wrapper:
+            command = wrapper[1]
+        # shlex strips quotes. A quoted or escaped separator is an argument.
+        if re.search(r"""['"][;&|]+['"]|\\[;&|]""", command):
+            return False
+        command = re.sub(r"(?<!\S)2>/dev/null(?=\s|$)", "", command)
+        # Treat single-quoted patterns as data in simple commands. Otherwise
+        # stay conservative about substitutions, globbing and redirection.
+        syntax = command
+        if '"' not in command and "\\'" not in command:
+            syntax = re.sub(r"'[^']*'", "literal", command)
+        if re.search(r"[<>()`{}$*?\[\x00]", syntax):
+            return False
+        for line in command.split("\n"):
+            if not line.strip():
+                continue
+            lexer = shlex.shlex(line, posix=True, punctuation_chars=";&|")
+            lexer.whitespace_split = True
+            lexer.commenters = ""
+            words = []
+            for token in lexer:
+                if token in {";", "&&", "||", "|", "&"}:
+                    if not inspection(words):
+                        return False
+                    words = []
+                elif token and not token.strip(";&|"):
+                    return False
+                else:
+                    words.append(token)
+            if words and not inspection(words):
+                return False
+    except ValueError:
+        return False
+    return True
 
 
 def tool_name(raw: str) -> str:
@@ -199,13 +341,8 @@ class Review:
         self.seen.clear()
         self.first_pass.clear()
         self.discard_round()
-        self.skip = prompt.partition("\n")[0].strip() == "[no-changes]"
-        if self.skip:
-            return context(
-                "UserPromptSubmit",
-                "Режим без правок. При работе инструментами потребуется ревью.",
-            )
-        return context("UserPromptSubmit", REMINDER)
+        self.skip = True
+        return context("UserPromptSubmit", START)
 
     def before_tool(self, event: dict, turn: str, tool: str) -> dict:
         if event.get("agent_type") in ROLES and tool in {
@@ -269,7 +406,17 @@ class Review:
             if check:
                 check.status = "CHECKING"
                 return {}
-        self.skip = False
+        if self.skip:
+            args = event.get("tool_input")
+            if tool in READ_TOOLS or (
+                tool == "Bash"
+                and isinstance(args, dict)
+                and read_only_shell(args.get("command"))
+            ):
+                return {}
+            self.skip = False
+            if not event.get("agent_id") and not role:
+                return context(event["hook_event_name"], REMINDER)
         self.discard_round()
         return {}
 
@@ -373,7 +520,8 @@ def handle_event(event: dict, directory: Path) -> dict:
     if name == "SessionStart":
         if event.get("source") != "compact":
             return {}
-        return context(name, ROLES.get(event.get("agent_type"), REMINDER))
+        if event.get("agent_type") in ROLES:
+            return context(name, ROLES[event["agent_type"]])
     # Tool events can report the command's cwd instead of the prompt's cwd.
     key = digest(event["session_id"])
     directory.mkdir(mode=0o700, parents=True, exist_ok=True)
@@ -392,6 +540,8 @@ def handle_event(event: dict, directory: Path) -> dict:
             return {}
         row = db.execute("SELECT data FROM reviews WHERE key=?", (key,)).fetchone()
         review = Review.load(row[0]) if row else Review()
+        if name == "SessionStart":
+            return context(name, START if review.skip or not review.turn else REMINDER)
         if name == "Interrupt":
             # A requested subagent can still start after its parent turn ends.
             review.discard_round()
