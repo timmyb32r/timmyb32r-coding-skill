@@ -112,7 +112,7 @@ class HookTests(unittest.TestCase):
             profile["developer_instructions"],
         )
         matcher = registration["PreToolUse"][0]["matcher"]
-        for tool in ("Bash", "apply_patch", "spawn_agent"):
+        for tool in ("Bash", "apply_patch", "spawn_agent", "collaborationspawn_agent"):
             self.assertRegex(tool, matcher)
         for event in (
             "UserPromptSubmit",
@@ -689,6 +689,51 @@ class HookTests(unittest.TestCase):
                 if during:
                     self.finish()
                 self.assert_blocked()
+
+    def test_joined_tool_names_and_opaque_messages(self):
+        for prefix in ("review_", "final_review_"):
+            pair = [self.new_agent(role) for role in ROLES]
+            for agent in pair:
+                tool = "collaborationspawn_agent"
+                args = dict(
+                    agent_type=agent["agent_type"],
+                    task_name=prefix + agent["agent_id"],
+                    message="gAAAA" + "x" * 100,
+                    fork_turns="none",
+                )
+                reply = self.send("PreToolUse", tool_name=tool, tool_input=args)
+                self.assertEqual(reply, {})
+                self.send("PostToolUse", tool_name=tool, tool_input=args)
+                self.send("SubagentStart", **agent)
+                self.send("PostToolUse", tool_name="Bash", **agent)
+            self.finish(**pair[0])
+            self.send("PostToolUse", tool_name="collaborationwait_agent")
+            self.assert_blocked()
+            self.finish(**pair[1])
+            self.send("PostToolUse", tool_name="collaborationwait_agent")
+        self.assertEqual(self.send("Stop"), {})
+
+    def test_opaque_launch_still_needs_a_stage_and_clean_context(self):
+        args = dict(
+            agent_type="timmy_reviewer",
+            task_name="review_1",
+            message="gAAAA" + "x" * 100,
+            fork_turns="none",
+        )
+        for changes in (
+            dict(task_name="final_review_1"),
+            dict(task_name="reviewer"),
+            dict(message="[final-review]"),
+            dict(message=""),
+            dict(fork_turns="all"),
+        ):
+            reply = self.send(
+                "PreToolUse",
+                tool_name="collaborationspawn_agent",
+                tool_input={**args, **changes},
+            )
+            self.assertEqual(reply["hookSpecificOutput"]["permissionDecision"], "deny")
+        self.assert_blocked()
 
     def test_registered_tool_prefixes(self):
         for separator in (".", ":", "/"):

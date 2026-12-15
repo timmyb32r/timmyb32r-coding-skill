@@ -14,6 +14,7 @@ REVIEWER_ROLE = "timmy_reviewer"
 ARCHITECT_ROLE = "timmy_architect"
 INITIAL = "[review]"
 FINAL = "[final-review]"
+TASK_PREFIX = {INITIAL: "review_", FINAL: "final_review_"}
 MAX_IDLE_REMINDERS = 2
 UI_SKILL = (
     "Только для задач по UI или фронтенду заново открой и примени timmy-ui/SKILL.md."
@@ -35,7 +36,13 @@ REMINDER = (
     "Запусти параллельно двух независимых ревьюеров. "
     "Для корректности укажи agent_type=timmy_reviewer, для архитектуры agent_type=timmy_architect. "
     "Для каждого вызови spawn_agent без истории "
-    "(v2 — новый task_name и fork_turns=none, v1 — fork_context=false). "
+    "(v2 — fork_turns=none, v1 — fork_context=false). "
+    "В v2 ВСЕГДА начинай новый task_name с review_ на первом этапе "
+    "и с final_review_ на финальном. Например, review_correctness_1, "
+    "review_architecture_1, final_review_correctness_1, final_review_architecture_1. "
+    "Автору: до старта каждой пары заверши свои команды. Пока идёт раунд, "
+    "дождись обоих ответов без обращений к оболочке. "
+    "Ревьюерам разрешено и нужно читать инструкции и файлы через оболочку. "
     f"Начни каждое message строкой {INITIAL}. Передай задачу, ограничения, все изменения, "
     "имена тестов и итоги запуска либо причину блокировки. Дождись обоих ответов. "
     "Исправь подтверждённое, повтори тесты и проверь новой парой до двух PASS на одной версии. "
@@ -65,6 +72,30 @@ ROLES = {
     + " Следуй timmy-code-style/references/architecture-review.md. "
     "Отдели дефекты от предложений по упрощению.",
 }
+
+
+def tool_name(raw: str) -> str:
+    # Some Codex clients join the namespace and function without a separator.
+    tool = re.split(r"[.:/]", raw)[-1]
+    for prefix in ("collaboration", "multi_agent_v1"):
+        action = tool.removeprefix(prefix)
+        if action in {"spawn_agent", "wait_agent", "list_agents", "close_agent"}:
+            return action
+    return tool
+
+
+def matches_phase(args: dict, phase: str) -> bool:
+    message = args.get("message")
+    if not isinstance(message, str):
+        return False
+    # In some v2 clients the hook receives an opaque envelope instead of text.
+    # Only the stage moves to task_name. The role and verdict come from events.
+    if args.get("fork_turns") == "none" and re.fullmatch(
+        r"gAAAA[A-Za-z0-9_-]{80,}={0,2}", message
+    ):
+        name = args.get("task_name")
+        return isinstance(name, str) and name.startswith(TASK_PREFIX[phase])
+    return message.partition("\n")[0].strip() == phase
 
 
 def digest(value: str) -> str:
@@ -203,8 +234,11 @@ class Review:
             return deny(
                 "Запусти без истории. Задай fork_turns=none или fork_context=false."
             )
-        if (args.get("message") or "").partition("\n")[0].strip() != self.phase:
-            return deny(f"Ожидается новая пара. Начни message строкой {self.phase}.")
+        if not matches_phase(args, self.phase):
+            return deny(
+                f"Начни message строкой {self.phase}, а task_name в v2 "
+                f"с {TASK_PREFIX[self.phase]}. Используй новую пару."
+            )
         role = args["agent_type"]
         if self.disputed:
             return deny("Остановись и сообщи пользователю о споре или помехе.")
@@ -224,9 +258,6 @@ class Review:
             "wait_agent",
             "close_agent",
             "list_agents",
-            # Codex concatenates the v1 namespace and tool name in hook payloads.
-            "multi_agent_v1wait_agent",
-            "multi_agent_v1close_agent",
             "update_plan",
         }:
             return {}
@@ -329,7 +360,7 @@ class Review:
             return self.child(event, name)
         if name == "Stop":
             return self.stop(event, turn)
-        tool = re.split(r"[.:/]", event["tool_name"])[-1]
+        tool = tool_name(event["tool_name"])
         if name == "PreToolUse":
             return self.before_tool(event, turn, tool)
         if name == "PostToolUse":
