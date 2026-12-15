@@ -14,17 +14,24 @@ class CommentaryTest(unittest.TestCase):
     def test_values_link_to_rules_before_the_first_chapter(self):
         topics, cards, _, notes = BUILD["from_source"](ROOT, check_code=False)
         html = BUILD["render_guide"](topics, cards, notes=notes)
-        header = html.split("<header>", 1)[1].split("</header>", 1)[0]
-        self.assertIn('id="values"', header)
-        items = re.findall(r"<li>(.*?)</li>", header, re.S)
-        self.assertTrue(items)
-        for item in items:
-            with self.subTest(item=item):
-                targets = re.findall(r'href="#([^"]+)"', item)
-                self.assertTrue(targets)
-                for target in targets:
+        headers = re.findall(r"<header>(.*?)</header>", html, re.S)
+        self.assertEqual(len(headers), 2)
+        targets_by_language = []
+        for header in headers:
+            self.assertIn('id="values"', header)
+            values = header.split('<div id="values">', 1)[1].split("</div>", 1)[0]
+            intro, items = values.split("<ul>", 1)
+            self.assertIn('href="#i08"', intro)
+            targets = re.findall(r'<li><a href="#([^"]+)"', items)
+            self.assertEqual(len(targets), items.count("<li>"))
+            self.assertIn("d01", targets)
+            self.assertTrue({"i08", "d62", "d64"}.isdisjoint(targets))
+            targets_by_language.append(targets)
+            for target in targets + ["i08", "d62", "d64"]:
+                with self.subTest(target=target):
                     self.assertIn(target.upper(), cards)
                     self.assertIn(f'<article id="{target}">', html)
+        self.assertEqual(targets_by_language[0], targets_by_language[1])
 
     def test_comment_markdown_and_untrusted_input(self):
         text = (
