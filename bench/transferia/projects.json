@@ -1,0 +1,725 @@
+[
+  {
+    "id": "P01",
+    "base": "90ee478ec04025483c20b713e8561ff838f95e18",
+    "head": "a47e5eda91eecdf8045859b7d125bfd17778ffbf",
+    "prompt": "Replace the fragile text matching in ClickHouse schema handling with reusable token pattern matching. Cover CREATE TABLE and CREATE MATERIALIZED VIEW with qualified names, optional IF NOT EXISTS, UUID and ON CLUSTER clauses, nested column definitions and engine arguments. Support composition, optional terms, alternatives, wildcards, exclusions, balanced parentheses and captures. Integrate with distribution detection, cluster replacement and engine handling. Add focused matcher and DDL tests.",
+    "checks": [
+      "Match mixed-case SQL while recovering the exact original spelling and spacing of each captured clause.",
+      "A nested type in the column list and an engine with its own arguments yield separate balanced spans. An unclosed mandatory group fails.",
+      "An absent optional clause leaves subsequent matches intact. Verify both qualified and unqualified table names.",
+      "Keep ClickHouse grammar and tokenization outside the general matcher. Check the existing schema callers use the same extraction semantics."
+    ],
+    "tests": [
+      "pkg/util/token_regexp/matcher_test.go"
+    ],
+    "package": "pkg/util/token_regexp",
+    "paths": [
+      "pkg/util/token_regexp/matcher.go",
+      "pkg/util/token_regexp/abstract/matched_path.go",
+      "pkg/util/token_regexp/op/match_parentheses.go",
+      "pkg/util/token_regexp/op/seq.go",
+      "pkg/providers/clickhouse/schema/ddl_parser/ddl_parser.go",
+      "pkg/providers/clickhouse/schema/ddl_sink.go"
+    ]
+  },
+  {
+    "id": "P02",
+    "base": "552fcb5d2c5c82558467761f1527945fa245dce8",
+    "head": "730118cc6abb8cf560ce732d7c8628f9f1c585a6",
+    "prompt": "Add restart-safe offset deduplication to the asynchronous queue-to-S3 sink path. One source offset can produce multiple indexed change items spanning pushes. For a partition and destination table, load the sink's durable position on first use, skip replay through that item and acknowledge only complete offsets. Preserve asynchronous errors, cancellation and safe shutdown. Wire the middleware into sink construction and test recovery and live delivery with fakes.",
+    "checks": [
+      "With a saved position of (7,1), replay (7,0), (7,1), (7,2), (8,0). Only the suffix after (7,1) reaches the sink. Its failure must reach the source.",
+      "In live delivery and after replay through (7,1), hold trailing equal offsets until a later one establishes completeness. Report the conflict at index zero separately. The historical non-monotonic replay test expects an immediate ACK at (4,0) even without a later offset.",
+      "Empty pushes do no loading. Retry a failed load and reject switching tables or result channels on a bound stream.",
+      "The sink owns persistence. Verify that closing during an active push waits for it and terminates result forwarding."
+    ],
+    "tests": [
+      "pkg/middlewares/offsetdedup/offsetdedup_test.go"
+    ],
+    "package": "pkg/middlewares/offsetdedup",
+    "paths": [
+      "pkg/middlewares/offsetdedup/offsetdedup.go",
+      "pkg/middlewares/offsetdedup/offset_store.go",
+      "pkg/middlewares/offsetdedup/util.go",
+      "pkg/sink_factory/sink_factory.go"
+    ]
+  },
+  {
+    "id": "P03",
+    "base": "54e5d68aed23dc8587bc7af361e6048d39cf8740",
+    "head": "8896803bc9f00cda4718d1a91a531d31bf16df50",
+    "prompt": "Support Nginx access logs as a configurable S3 source format. Interpret log_format variables, quotes, delimiters and flexible whitespace. Infer the ordered schema, honor an explicitly supplied schema, and emit typed change items through the existing chunked reader and pusher contracts. Handle repeated names, missing values, multiline entries and incomplete chunks. Register the reader and cover parsing and conversion without requiring a live bucket.",
+    "checks": [
+      "Two $host fields become host and host_2. Infer integer status, floating request_time, datetime time_local and string upstream values.",
+      "Map a dash to a missing value across column types. Parse timestamps with timezone offsets and surface invalid dates.",
+      "Preserve an incomplete entry across reads and consume exactly one complete entry at a time, including quoted multiline data.",
+      "Validate empty and variable-free formats before reading objects. Keep format parsing independent of S3 access and use the configured unparsed policy."
+    ],
+    "tests": [
+      "pkg/providers/s3/reader/registry/nginx/nginx_format_test.go"
+    ],
+    "package": "pkg/providers/s3/reader/registry/nginx",
+    "paths": [
+      "pkg/providers/s3/reader/registry/nginx/nginx_format.go",
+      "pkg/providers/s3/reader/registry/nginx/reader_nginx.go",
+      "pkg/providers/s3/model_source.go",
+      "pkg/providers/s3/reader/registry/registry.go"
+    ]
+  },
+  {
+    "id": "P04",
+    "base": "e3c17894f3feff3fd5adc8d9e83997917f41d44d",
+    "head": "eef8cdcac5ca37596fa742b1b5f989dcffe63f61",
+    "prompt": "Enable the local replication runtime to run a pipeline per source partition while retaining the current single-pipeline mode. Discover partitions, assign them deterministically across workers and reconcile changes during replication. Propagate runner errors and stop all owned resources on shutdown. Exercise worker assignment and runner lifecycle with controlled sources and sinks.",
+    "checks": [
+      "With two workers and five ordered partitions, the first worker takes indices 0, 2 and 4. Extra workers get no partitions.",
+      "Changing membership without changing the count replaces only affected runners. Repeating an unchanged discovery creates no new runners.",
+      "Report failed runners and stop surviving ones. Cover discovery both before any runner exists and with active pipelines.",
+      "Keep runtime selection separate from per-partition resource lifetime. Existing single-pipeline transfers still start and stop."
+    ],
+    "tests": [
+      "pkg/runtime/local/replicationstrategy/partitioned_strategy_test.go"
+    ],
+    "package": "pkg/runtime/local/replicationstrategy",
+    "paths": [
+      "pkg/runtime/local/replicationstrategy/partitioned_strategy.go",
+      "pkg/runtime/local/replicationstrategy/basic_strategy.go",
+      "pkg/runtime/local/replicationstrategy/partition_runner.go",
+      "pkg/runtime/local/replication_sync_runtime.go"
+    ]
+  },
+  {
+    "id": "P05",
+    "base": "251266a5b5477b63d230a3eecf89b2b387c1eb81",
+    "head": "009dfaefa873459f112986d2e584dc5ed8ab01b8",
+    "prompt": "Build an asynchronous parse queue for queue-to-S3 delivery and connect the Kafka partition source to it. Parse concurrently, push in submission order, and acknowledge offsets from asynchronous sink results. Provide a way to wait for outstanding work. Surface the first terminal failure and make shutdown reliable even if parsing is delayed. Add tests with fake sinks.",
+    "checks": [
+      "Delay the first parse until the second completes. Check push order and that later work can be submitted while sink results are pending.",
+      "Validate the result type, propagate push and acknowledgement errors, and preserve the original failure when another follows.",
+      "Waiters can observe failure. Repeated closes terminate, remaining workers stop, and adding to a closed queue fails.",
+      "Keep acknowledgement policy in the source-facing callback and coordinate parsing and result delivery within the queue."
+    ],
+    "tests": [
+      "pkg/parsequeue/queue_to_s3/parsequeue_test.go",
+      "pkg/parsequeue/queue_to_s3/waitable_parsequeue_test.go"
+    ],
+    "package": "pkg/parsequeue/queue_to_s3",
+    "paths": [
+      "pkg/parsequeue/queue_to_s3/parsequeue.go",
+      "pkg/providers/kafka/partition_source.go",
+      "pkg/parsequeue/queue_to_s3/waitable_parsequeue.go",
+      "pkg/providers/kafka/source_common.go"
+    ]
+  },
+  {
+    "id": "P06",
+    "base": "dec0df4225931dd4375c9a574831b109c4cc33a3",
+    "head": "5d83214ecbf4b33e486a2da450343bf066b4c295",
+    "prompt": "Refactor the raw queue message parser into a configurable raw-to-table format. Expose independent bytes, string and JSON choices for keys and values, optional timestamp, headers and key columns, and configurable failure routing. Preserve source coordinates and provide consistent single-message and batch output. Add parser and schema tests.",
+    "checks": [
+      "Use topic, partition and offset as the primary key. Compare emitted names, values and types with the schema for different optional columns.",
+      "Test a JSON key with a binary value, absent inputs, empty objects and empty arrays. Batch processing agrees with individual calls.",
+      "Malformed JSON or invalid text reaches a failure table with a reason. Check topic fallback and suffixes supplied without a leading underscore.",
+      "Keep row layout and schema decisions consistent across normal rows and failures. Both endpoint configurations reach the same parser behavior."
+    ],
+    "tests": [
+      "pkg/parsers/registry/raw_to_table/engine/parser_test.go",
+      "pkg/parsers/registry/raw_to_table/engine/common_test.go",
+      "pkg/parsers/registry/raw_to_table/engine/table_schema_test.go"
+    ],
+    "package": "pkg/parsers/registry/raw_to_table/engine",
+    "paths": [
+      "pkg/parsers/registry/raw_to_table/engine/table_schema.go",
+      "pkg/parsers/registry/raw_to_table/engine/parser.go",
+      "pkg/parsers/registry/raw_to_table/engine/dlq_maker.go",
+      "pkg/parsers/registry/raw_to_table/parser_config_raw_to_table_common.go",
+      "pkg/parsers/registry/raw_to_table/parser_config_raw_to_table_lb.go"
+    ]
+  },
+  {
+    "id": "P07",
+    "base": "46414b0e1c371872addabf55829560bb299a5c15",
+    "head": "9c39944975a885cfc0033412a92e1881568f7fa7",
+    "prompt": "Teach the Confluent Schema Registry parser to route Protobuf frames by their encoded message indexes, including nested messages. Add table naming options for JSON and Protobuf through the parser configuration. Preserve Debezium-style defaults, allow schema-derived plain names and a manual override, and test wire decoding and routing together.",
+    "checks": [
+      "Decode the compact first-message representation and multi-index paths. Parse the body after the index bytes and select the intended descriptor.",
+      "By default a JSON title sales.orders maps to schema sales and table orders. A four-part Protobuf name uses the middle two components.",
+      "Allow the full JSON title or the final Protobuf message name as a plain table name. A manual name overrides derivation.",
+      "Keep wire decoding separate from naming policy and return an error for a name incompatible with the selected policy."
+    ],
+    "tests": [
+      "pkg/parsers/registry/confluentschemaregistry/engine/utils_protobuf_test.go",
+      "pkg/parsers/registry/confluentschemaregistry/engine/format_protobuf_test.go",
+      "pkg/parsers/registry/confluentschemaregistry/engine/format_json_test.go"
+    ],
+    "package": "pkg/parsers/registry/confluentschemaregistry/engine",
+    "paths": [
+      "pkg/parsers/registry/confluentschemaregistry/table_name_policy/table_name_policy.go",
+      "pkg/parsers/registry/confluentschemaregistry/engine/format_protobuf.go",
+      "pkg/parsers/registry/confluentschemaregistry/engine/protobuf_extractor/util.go",
+      "pkg/parsers/registry/confluentschemaregistry/engine/format_json.go",
+      "pkg/util/zigzag.go"
+    ]
+  },
+  {
+    "id": "P08",
+    "base": "2f72c0f2f25d6a05fac16bf6b0d07e77116dc02f",
+    "head": "813ec4b69cabfe3eea88a079cee408953383e5e5",
+    "prompt": "Add a batching logger that limits repetitive messages while preserving the project's structured and formatted logging APIs. Support configurable thresholds and flush periods, aggregate repetitions by message and severity, and emit periodic summaries. Ensure named child loggers participate in the same suppression policy. Test bursts and prolonged traffic.",
+    "checks": [
+      "Below the threshold, forward original records with their fields and emit no summary.",
+      "Send a burst over the threshold and verify the forwarded records and suppressed count. During a continuous burst keep summarizing. After an idle interval and eviction the next burst starts with originals.",
+      "Equal messages at different severities have independent budgets. A child created with WithName shares the parent's aggregation state.",
+      "Keep periodic work bounded across concurrent writers and expire stale message entries."
+    ],
+    "tests": [
+      "internal/logger/batching_logger/batching_logger_test.go"
+    ],
+    "package": "internal/logger/batching_logger",
+    "paths": [
+      "internal/logger/batching_logger/spam_aggregator.go",
+      "internal/logger/batching_logger/batching_logger.go"
+    ]
+  },
+  {
+    "id": "P09",
+    "base": "3b48a4fdfdf1d671c870b2b4a2f0b4adc6e21020",
+    "head": "74d026934f044cfc93f07dd9d31c69179aae2dd0",
+    "prompt": "Enable S3 readers to consume streams in chunks and extend the Protobuf path to parse framed data incrementally. Integrate with the existing parser and pusher interfaces, migrate existing format readers to the shared stream contract, and retain support for ordinary whole-message parsing. Exercise boundary cases using memory-backed readers.",
+    "checks": [
+      "Split a sequence of Protobuf messages across blocks smaller than a message. The emitted items match whole-input parsing in count and order.",
+      "Carry an unfinished suffix into the next read, including when it exceeds the original block size. Test EOF with a final nonempty block.",
+      "Propagate non-EOF read failures and release the underlying stream when reading finishes.",
+      "Keep buffering and offset bookkeeping independent of Protobuf framing. Ensure the other S3 formats use the updated reader contract."
+    ],
+    "tests": [
+      "pkg/providers/s3/reader/chunk_reader_test.go"
+    ],
+    "package": "pkg/providers/s3/reader",
+    "paths": [
+      "pkg/providers/s3/reader/chunk_reader.go",
+      "pkg/providers/s3/reader/registry/proto/reader.go",
+      "pkg/providers/s3/reader/abstract.go",
+      "pkg/parsers/registry/protobuf/protoparser/proto_parser.go"
+    ]
+  },
+  {
+    "id": "P10",
+    "base": "d0e44422ff6704869377a17658228ad68a4f340d",
+    "head": "19524b372235bf56b94800ab990653dcb0e1929c",
+    "prompt": "Upgrade the S3 snapshot sink to rotate files by row and byte limits during a table load. Support unlimited files, custom key layouts and stable table-part identifiers. Stream each file through serialization and upload, coordinate finalization with rotation and load completion, and report errors from each stage. Add local writer and rotation tests.",
+    "checks": [
+      "With a five-row input and a two-row limit, rotate after each of the first two pairs. The last row is written once.",
+      "Under a byte limit smaller than a single item, allow one item in an empty file and rotate before adding the next. Exercise both limits together.",
+      "Check deterministic keys for the same part and distinct keys for different parts, including omitted namespaces.",
+      "Complete serialization before closing the stream. Wait for the upload result, preserve failures and avoid leaving an upload blocked on cancellation."
+    ],
+    "tests": [
+      "pkg/providers/s3/sink/snapshot_writer_test.go",
+      "pkg/providers/s3/sink/file_splitter_test.go"
+    ],
+    "package": "pkg/providers/s3/sink",
+    "paths": [
+      "pkg/providers/s3/sink/snapshot_sink.go",
+      "pkg/providers/s3/sink/s3_object_ref.go",
+      "pkg/providers/s3/sink/file_splitter.go",
+      "pkg/providers/s3/sink/snapshot_writer.go",
+      "pkg/providers/s3/sink/writer/writer.go"
+    ]
+  },
+  {
+    "id": "P11",
+    "base": "fd6fe28e04f536084425856ec541ce6930c3ad96",
+    "head": "786614f2dd8a1a09fb8b81148ea0687975d53b96",
+    "prompt": "Switch YTsaurus snapshot table reads to Skiff. Derive wire types from table metadata and produce native ChangeItem values in declared column order for primitive, nullable and complex columns. Preserve the optional synthetic row index. Reuse schema-dependent conversion work across rows and test both simple and nested data.",
+    "checks": [
+      "Decode a uint8 and nullable int64 without widening the output or converting missing values to zero.",
+      "Decode a list of variants holding both integers and strings, preserving each discriminator and payload. Also cover a nullable list.",
+      "Exclude the synthetic row index from the wire schema and supply it using the physical row offset.",
+      "Keep reader-local mutable buffers isolated while sharing immutable schema decisions. Verify the snapshot read path requests the matching format."
+    ],
+    "tests": [
+      "pkg/providers/yt/provider/converter_test.go"
+    ],
+    "package": "pkg/providers/yt/provider",
+    "paths": [
+      "pkg/providers/yt/provider/converter.go",
+      "pkg/providers/yt/provider/row_decoder.go",
+      "pkg/providers/yt/provider/reader.go",
+      "pkg/providers/yt/provider/snapshot.go"
+    ]
+  },
+  {
+    "id": "P12",
+    "base": "7a4b69b4638f8601cebcb752657b9588e63c1f92",
+    "head": "d1899541284220422bf4558a746460c633198330",
+    "prompt": "Reduce PostgreSQL sink overhead for large inserts by constructing multi-row SQL with a configurable byte budget. Preserve value escaping, casts, conflict clauses, generated-column handling and update semantics. Keep the existing single-value rendering API usable by other callers. Test realistic mixed data and split boundaries.",
+    "checks": [
+      "Compare bulk and single-value rendering for quotes, binary data, time, JSON, arrays with nulls and user-defined types. Preserve non-PostgreSQL source behavior.",
+      "Split at tuple boundaries while accounting for the complete statement. Reject a tuple that cannot fit on its own and incompatible row layouts.",
+      "Skip generated columns, reject an all-generated input, and emit no conflict clause when there are no keys.",
+      "Use one set of formatting rules across query builders. Exercise partial updates and changed keys so the fast path cannot silently replace them with inserts."
+    ],
+    "tests": [
+      "pkg/providers/postgres/represent_test.go",
+      "pkg/providers/postgres/sink_test.go"
+    ],
+    "package": "pkg/providers/postgres",
+    "paths": [
+      "pkg/providers/postgres/represent.go",
+      "pkg/providers/postgres/sink.go",
+      "pkg/providers/postgres/model_pg_destination.go",
+      "pkg/providers/greenplum/pg_sink_params_regulated.go"
+    ]
+  },
+  {
+    "id": "P13",
+    "base": "7793d4b413ecb6854dd6ff8dc419887eb3b905c4",
+    "head": "86fcea18af01860b07c05568013663cfbc791334",
+    "prompt": "Support MongoDB multi-document transactions in oplog replication. Handle applyOps chains, prepared transactions, explicit commit and abort, and the final implicit commit of an unprepared chain. Hold persisted progress at a restart-safe position while transactions remain incomplete. Preserve ordinary event handling and filtering. Test interleaved transactions and resume boundaries.",
+    "checks": [
+      "Partial and prepared entries produce no visible changes until commit. Emit the buffered operations in order with the commit timestamp.",
+      "Abort discards buffered events. Unknown commits and empty prepared transactions do not invent changes or fail the reader.",
+      "Interleave sessions, commit the newer one first and check progress remains pinned by the older transaction.",
+      "Keep transaction tracking scoped to the watcher. Pass ordinary operations through and exclude transaction control entries from replicated data."
+    ],
+    "tests": [
+      "pkg/providers/mongo/oplog_txn_tracker_test.go",
+      "pkg/providers/mongo/oplog_v2_parser_test.go"
+    ],
+    "package": "pkg/providers/mongo",
+    "paths": [
+      "pkg/providers/mongo/oplog_txn_tracker.go",
+      "pkg/providers/mongo/oplog_v2_parser.go",
+      "pkg/providers/mongo/local_oplog_rs_watcher.go"
+    ]
+  },
+  {
+    "id": "P14",
+    "base": "e193262c5017e9497f756a2562fa98c38fc1d29c",
+    "head": "e2c620004bb61354883427d1c454f3aca0987a99",
+    "prompt": "Implement Replace cleanup for S3 v1 snapshot delivery. Keep multipart uploads pending until the replacement stage, identify uploads belonging to this operation and clear old objects only under the affected table directories before completing them. Support paginated listings and provide tests with an in-memory S3 substitute, including partial failures.",
+    "checks": [
+      "No matching uploads means no deletion. Ignore uploads from a different operation and deduplicate table directories.",
+      "List multiple pages of uploads and parts. Complete each upload with its own part numbers and ETags.",
+      "Verify all affected directories are cleared before any completion and a delete failure prevents publication.",
+      "Keep replacement orchestration distinct from S3 request plumbing. Return errors for failed listing, part lookup and completion, identifying the failed operation."
+    ],
+    "tests": [
+      "pkg/providers/s3/v1/sink/replace_test.go"
+    ],
+    "package": "pkg/providers/s3/v1/sink",
+    "paths": [
+      "pkg/providers/s3/v1/sink/replace.go",
+      "pkg/providers/s3/v1/sink/client/replace_s3_api.go",
+      "pkg/providers/s3/v1/sink/client/factory.go",
+      "pkg/providers/s3/v1/sink/snapshot_sink.go"
+    ]
+  },
+  {
+    "id": "P15",
+    "base": "9098d00aa09860fee3e66065237aa9ea57508872",
+    "head": "716aef6b773db70588cffa6218b7ede0c6d81def",
+    "prompt": "Unify container execution for Airbyte and dbt behind a Docker client abstraction. Support image availability checks, container run options, attached output streams and context cancellation. Provide a readable representation of the options and exercise the lifecycle with a fake Docker client.",
+    "checks": [
+      "An existing image needs no pull. A missing image triggers one pull and unrelated inspection errors reach the caller.",
+      "Verify bind volumes, explicit mounts, environment, logging, command and network selections survive translation to Docker requests.",
+      "Keep stdout and stderr separate. Check run failures and cancellation while waiting for the container.",
+      "Both callers use the shared lifecycle and retain their own workload-specific options. Close image and attachment streams."
+    ],
+    "tests": [
+      "pkg/docker/docker_test.go"
+    ],
+    "package": "pkg/docker",
+    "paths": [
+      "pkg/docker/docker.go",
+      "pkg/transformer/registry/dbt/runner.go",
+      "pkg/providers/airbyte/storage.go",
+      "pkg/docker/client.go"
+    ]
+  },
+  {
+    "id": "P16",
+    "base": "173effe4d10230a42cd62fbe6a02efd2519ec9c1",
+    "head": "fd08e3c8ced93e97e02a5191a9b3cc10866a4c55",
+    "prompt": "Add Kubernetes as an execution backend alongside Docker for the container workloads used by dbt and Airbyte. Represent common launch settings once, translate them into backend options and support both in-cluster configuration and kubeconfig. Run a pod through completion, collect logs and enforce a timeout. Test without a live cluster.",
+    "checks": [
+      "Inspect the created pod's namespace, image, command, arguments, environment and volume mounts using a fake client.",
+      "On completion expose the combined pod log through the output reader, close the stream and clean up the pod.",
+      "A pod still pending at timeout is deleted and the caller receives a timeout error. Surface client errors with context.",
+      "Keep backend-specific image pull and output semantics behind the execution contract. Existing Docker settings remain usable by both consumers."
+    ],
+    "tests": [
+      "pkg/container/kubernetes_test.go"
+    ],
+    "package": "pkg/container",
+    "paths": [
+      "pkg/container/container_opts.go",
+      "pkg/container/kubernetes.go",
+      "pkg/container/docker_options.go",
+      "pkg/container/kubernetes_options.go",
+      "pkg/container/container.go",
+      "pkg/transformer/registry/dbt/runner.go",
+      "pkg/providers/airbyte/storage.go"
+    ]
+  },
+  {
+    "id": "P17",
+    "base": "a0a1f3c834497b0a3158ff2b315eaf4fb35fca12",
+    "head": "9ef6cfe66614d0948c1d9cd3fb046d35f48305c6",
+    "prompt": "Refactor snapshot scheduling so single-worker and distributed operations can consume either a complete list of table parts or parts supplied incrementally. Select the appropriate behavior from storage capabilities. Preserve coordinator registration, filters, assignment and progress handling. Exercise both modes and cancellation with in-memory tests.",
+    "checks": [
+      "Two filtered parts of the same table remain distinct. Synchronous input drains in order and reports completion even for an empty list.",
+      "An asynchronous consumer can process one batch before the producer submits another. Cancellation unblocks a producer waiting on a full queue.",
+      "Repeated closes are harmless and asynchronous submissions after close fail.",
+      "Keep discovery and coordinator registration separate from taking assigned work. A secondary worker must not regenerate the full split."
+    ],
+    "tests": [
+      "pkg/worker/tasks/table_part_provider/single_worker_ttp_full_async_test.go",
+      "pkg/worker/tasks/table_part_provider/single_worker_tpp_full_sync_test.go",
+      "pkg/worker/tasks/table_part_provider/utils_test.go"
+    ],
+    "package": "pkg/worker/tasks/table_part_provider",
+    "paths": [
+      "pkg/worker/tasks/load_snapshot.go",
+      "pkg/worker/tasks/table_part_provider/utils.go",
+      "pkg/worker/tasks/table_part_provider/multi_worker_tpp_getter_async.go",
+      "pkg/worker/tasks/table_part_provider/factory.go",
+      "pkg/worker/tasks/table_part_provider/single_worker_ttp_full_async.go"
+    ]
+  },
+  {
+    "id": "P18",
+    "base": "fb4010852e1b55a5353c37bd15621c55c38686ea",
+    "head": "aa4f716f00af1bf0e03a4ce6dc1bcca1b2a12d38",
+    "prompt": "Fix ClickHouse-to-ClickHouse table creation when source and target replication settings differ. Support conversion in both directions for MergeTree engines, including explicit source coordination paths and default arguments. Preserve the rest of the CREATE statement and use destination settings when both sides are replicated. Test conversion independently and through sink DDL generation.",
+    "checks": [
+      "MergeTree() becomes ReplicatedMergeTree() on a replicated target without synthesizing explicit arguments.",
+      "ReplicatedMergeTree with or without path and replica arguments becomes MergeTree() on an ordinary target.",
+      "Preserve ORDER BY and SETTINGS. When both sides use explicit replication settings, apply the destination path and preserve the replica argument.",
+      "Keep parsing, replication decisions and full-statement reconstruction consistent across the existing schema callers."
+    ],
+    "tests": [
+      "pkg/providers/clickhouse/schema/engines/fix_engine_test.go",
+      "pkg/providers/clickhouse/schema/engines/build_ddl_for_sink_test.go"
+    ],
+    "package": "pkg/providers/clickhouse/schema/engines",
+    "paths": [
+      "pkg/providers/clickhouse/schema/engines/any_engine.go",
+      "pkg/providers/clickhouse/schema/ddl_parser/ddl_parser.go",
+      "pkg/providers/clickhouse/schema/engines/fix_engine.go",
+      "pkg/providers/clickhouse/schema/engines/build_ddl_for_sink.go",
+      "pkg/providers/clickhouse/schema/engines/replicated_engine.go"
+    ]
+  },
+  {
+    "id": "P19",
+    "base": "0d6929daa8b4622666661a6b54f251a45876aa5d",
+    "head": "5215974388cbc5a5b5072950e141e4e02c89d2f6",
+    "prompt": "Add a structured diagnostic record of transfer settings at startup. Make endpoint and transfer fields opt in to visibility, mask unapproved exported fields, and handle nested structures, pointers, collections and unsupported values. Use the same sanitization rules in snapshot and replication startup. Test the encoded object with representative endpoint settings.",
+    "checks": [
+      "A nested object can show its approved login while its password and unmarked fields are masked. Private fields are omitted.",
+      "Nil pointers produce no panic. Exercise a tagged list, a map and an unsupported channel while retaining surrounding fields.",
+      "Check real source and destination models for visibility annotations and inspect both startup call sites for accidental unsanitized output.",
+      "The encoder owns the masking rule. A newly added exported field stays hidden until its owner explicitly opts in."
+    ],
+    "tests": [
+      "internal/logger/sanitizer_encoder_test.go"
+    ],
+    "package": "internal/logger",
+    "paths": [
+      "internal/logger/sanitizer_encoder.go",
+      "pkg/providers/s3/model_source.go",
+      "pkg/abstract/model/transfer.go",
+      "pkg/providers/postgres/model_pg_source.go",
+      "pkg/providers/yt/model_yt_destination.go"
+    ]
+  },
+  {
+    "id": "P20",
+    "base": "4754509b66319770fd4ed24f33711ebce711ba72",
+    "head": "637857e155f4d414dd8fa5c053c98a61dc52d81b",
+    "prompt": "Rework S3 snapshot discovery and scheduling for both a single worker and a coordinated group. Poll object listings, partition the files, track pending and committed objects within time windows and expose files as snapshot parts. Provide an ordered index for modification times that supports multiple filenames per timestamp, reverse lookup, range cleanup and state round trips. Test the index, windows and worker handoff.",
+    "checks": [
+      "Insert files out of timestamp order, including two at the same time. Reject duplicate filenames even under a different timestamp.",
+      "After removing a file or pruning a time range, verify ordered iteration, reverse lookup and counts. Check the boundary timestamp is retained.",
+      "Restore saved state and reject duplicate or malformed data. Rediscovery must distinguish pending files from completed ones.",
+      "Follow an assigned file from discovery to a worker's part filter and commit. Check completion signalling when that worker has no more files."
+    ],
+    "tests": [
+      "pkg/providers/s3/s3util/ordered_multimap/ordered_multimap_test.go"
+    ],
+    "package": "pkg/providers/s3/s3util/ordered_multimap",
+    "paths": [
+      "pkg/providers/s3/s3util/ordered_multimap/ordered_multimap.go",
+      "pkg/providers/s3/s3util/object_fetcher/factory.go",
+      "pkg/providers/s3/s3util/list/list.go",
+      "pkg/providers/s3/storage/s3_shared_memory/s3_shared_memory_secondary_worker.go",
+      "pkg/providers/s3/s3util/object_fetcher/object_fetcher_poller.go",
+      "pkg/providers/s3/storage/storage.go",
+      "pkg/providers/s3/s3util/synthetic_partition/synthetic_partition.go",
+      "pkg/providers/s3/s3util/lr_window/l_window/l_window.go",
+      "pkg/providers/s3/s3util/lr_window/r_window/r_window.go"
+    ]
+  },
+  {
+    "id": "P21",
+    "base": "637857e155f4d414dd8fa5c053c98a61dc52d81b",
+    "head": "0d3c69e76c8deb364cbd0909dce1574eaf18217b",
+    "prompt": "Allow long-running transfers to refresh expiring Yandex Schema Registry access for both parsing and Debezium packing. Integrate credential acquisition with the existing factories. Keep callers independent of refresh details and make replacement failures observable. Test initial construction, reuse and expiration with controlled factories.",
+    "checks": [
+      "Repeated calls while credentials are valid reuse the current instance. An expired instance is replaced before the next operation.",
+      "Reject an already expired replacement or a factory error. Avoid invoking the stale packer after refresh fails.",
+      "Check both individual and batched parser calls and preserve the registry namespace across renewal.",
+      "Verify a packing error retains its cause and does not trigger an unrelated credential refresh."
+    ],
+    "tests": [
+      "pkg/debezium/packer/packer_renewable_on_expiration_test.go"
+    ],
+    "package": "pkg/debezium/packer",
+    "paths": [
+      "pkg/debezium/packer/packer_renewable_on_expiration.go",
+      "pkg/parsers/ysrable_parser.go",
+      "pkg/parsers/registry/debezium/parser_debezium.go",
+      "pkg/debezium/packer/factory.go",
+      "pkg/abstract/expirer.go"
+    ]
+  },
+  {
+    "id": "P22",
+    "base": "def387553cab90a586496cd6eed800849e8ff9c3",
+    "head": "8729af992d44df17d9fd3650aaf677b39848032d",
+    "prompt": "Unify S3 reader error handling for schema inference and data delivery across CSV, JSON, line, Nginx, Protobuf and Parquet readers. Apply the unparsed policy only to bad data. Preserve context for transport, downstream, configuration and no-file failures. Share retry and schema selection behavior while retaining format-specific decoding. Test with injected failures.",
+    "checks": [
+      "Use a preset schema directly. During inference, Continue can move from a bad sample to a valid object. An exhausted listing has a distinct result.",
+      "Exercise Fail, Continue and Retry on a malformed row. Successful handling must also check the result of flushing any unparsed rows.",
+      "Transport failures remain retryable under every policy. A sink failure during reading reaches retry handling, including a failed completion push.",
+      "Keep one phase-aware decision for retries. Treat a sink error during inference and a no-files error during reading as invalid states. Verify cancellation and disabled retries."
+    ],
+    "tests": [
+      "pkg/providers/s3/reader/reader_error/contractor_retry_test.go"
+    ],
+    "package": "pkg/providers/s3/reader/reader_error",
+    "paths": [
+      "pkg/providers/s3/reader/util.go",
+      "pkg/providers/s3/reader/registry/csv/reader_csv.go",
+      "pkg/providers/s3/reader/registry/parquet/parquet_schema_resolver.go",
+      "pkg/providers/s3/reader/registry/json/json_line_schema_resolver.go",
+      "pkg/providers/s3/reader/registry/csv/csv_schema_resolver_funcs.go",
+      "pkg/providers/s3/reader/reader_error/reader_error.go",
+      "pkg/providers/s3/reader/reader_contractor.go",
+      "pkg/providers/s3/reader/reader_error/contractor_retry.go"
+    ]
+  },
+  {
+    "id": "P23",
+    "base": "107c23d078ee488732695187cc0b0b6b0d9eeeb2",
+    "head": "399b776776df6c1827b2de7e610d058e83d88223",
+    "prompt": "Revise S3 polling's left window so late objects remain discoverable while the set of handled files stays bounded. Incorporate listing duration, overlap, outstanding objects and a minimum retention count into cleanup. Persist enough state to resume safely and migrate prior checkpoint formats. Update synthetic partitions and their dispatch path. Test boundaries and restart.",
+    "checks": [
+      "On cold start every file qualifies. A pending filename remains eligible without a duplicate queue entry. A committed filename is suppressed.",
+      "For an unseen filename check times before, at and after the inclusive left boundary. Reject commits of unknown names.",
+      "Prune relative to the newest handled time minus overlap and listing duration, respecting the oldest pending file and the minimum retained count.",
+      "After restart distinguish pending from handled files inside the saved window. Accept legacy timestamp-and-files checkpoints as well as time-indexed ones."
+    ],
+    "tests": [
+      "pkg/providers/s3/s3util/lr_window/l_window/l_window_test.go"
+    ],
+    "package": "pkg/providers/s3/s3util/lr_window/l_window",
+    "paths": [
+      "pkg/providers/s3/s3util/lr_window/l_window/serde.go",
+      "pkg/providers/s3/s3util/lr_window/l_window/l_window.go",
+      "pkg/providers/s3/s3util/ordered_multimap/ordered_multimap.go",
+      "pkg/providers/s3/s3util/synthetic_partition/synthetic_partition.go",
+      "pkg/providers/s3/s3util/dispatcher/dispatcher_immutable_part_funcs.go"
+    ]
+  },
+  {
+    "id": "P24",
+    "base": "4592879ab798d8422cb676df6685167f35fea053",
+    "head": "577c5ad55bbc225be27292f5c59f45fbfc5089ed",
+    "prompt": "Make MySQL schema copying support secondary indexes and foreign keys before data, after data or omitted. Integrate with transfer activation and updates, including object selection and post-load phases. Preserve the constraints needed for a usable table and parse real MySQL and MariaDB DDL under the session SQL mode. Test the DDL transformation independently of a server.",
+    "checks": [
+      "Keep primary keys, unique identity constraints, checks and any key required for AUTO_INCREMENT. Distinguish a supporting leading column from a later composite key column.",
+      "Separate deferrable indexes from foreign keys. When restoring both, apply the indexes first and scope statements to selected tables.",
+      "Parse nested expressions, generated columns, quoted commas, comments, escaped identifiers and partition clauses without losing table options.",
+      "Keep extraction and planning separate from applying statements. Check pre-load, post-load and disabled configurations, including an update that adds a table."
+    ],
+    "tests": [
+      "pkg/providers/mysql/schemacopy/parse_test.go"
+    ],
+    "package": "pkg/providers/mysql/schemacopy",
+    "paths": [
+      "pkg/providers/mysql/schemacopy/parse.go",
+      "pkg/providers/mysql/schemacopy/extract.go",
+      "pkg/providers/mysql/schemacopy/apply.go",
+      "pkg/providers/mysql/tasks.go",
+      "pkg/providers/mysql/schemacopy/copy.go",
+      "pkg/providers/mysql/mysql_dump_steps.go",
+      "pkg/providers/mysql/model_source.go"
+    ]
+  },
+  {
+    "id": "P25",
+    "base": "108b28638e9417ecee6f8e41c48a5f37a4d5126e",
+    "head": "97b4ac0e916cc087bcc8ec730a3a86871cad38de",
+    "prompt": "Make ClickHouse replication tolerate replacement replicas during a live transfer. Re-resolve native connection candidates on reconnect and recover failed sink shards using current endpoint discovery. Distinguish backpressure, transient host failures and terminal errors. Preserve healthy traffic and test changing host lists, deadlines and retry decisions with controlled dependencies.",
+    "checks": [
+      "A healthy write survives unavailable discovery. Following a host failure, retry on a replacement and block stale writes while recovery is incomplete.",
+      "Retry server pressure such as too many simultaneous queries or excessive parts without refreshing topology. Fatal discovery or insert failures stop retries.",
+      "Retain failed-replica cooldown across batches and repeated refreshes. A failed reset leaves the previous cluster available for recovery.",
+      "Propagate the operation deadline to the native host resolver. Keep connection establishment and per-shard write recovery distinct."
+    ],
+    "tests": [
+      "pkg/providers/clickhouse/conn/connector_test.go"
+    ],
+    "package": "pkg/providers/clickhouse/conn",
+    "paths": [
+      "pkg/providers/clickhouse/conn/connector.go",
+      "pkg/providers/clickhouse/sink_shard.go",
+      "pkg/providers/clickhouse/model/connection_params.go",
+      "pkg/providers/clickhouse/model/connection_hosts.go",
+      "pkg/providers/clickhouse/model/shard_resolver.go",
+      "pkg/providers/clickhouse/sink_cluster.go"
+    ]
+  },
+  {
+    "id": "P26",
+    "base": "366e0a41e701a1c8bcdd93afeb530dcacecdb6f7",
+    "head": "f898a6425e311a7920352a34fe40d6e94447626e",
+    "prompt": "Support optional client-side object encryption on S3 sources and destinations. Accept a hex-encoded 256-bit endpoint key, interoperate with Tink AES256_GCM_HKDF_1MB streaming AEAD using empty associated data, and support sequential reads and concurrent plaintext range reads. Integrate with snapshot and queue uploads. Add compatibility and corruption tests using local streams.",
+    "checks": [
+      "An empty key preserves existing behavior. Reject malformed keys, hide key material in diagnostics and avoid including it in object metadata.",
+      "Round-trip empty input and values crossing segment boundaries through a separate Tink reader. Repeated encryption of the same data produces distinct ciphertexts.",
+      "Detect altered, reordered, truncated and extended ciphertext and wrong keys. Preserve retryable transport errors when an underlying stream breaks.",
+      "Compare parallel range reads to plaintext slices. Finalize the last segment exactly once on close and propagate upload failures."
+    ],
+    "tests": [
+      "pkg/providers/s3/encryption/encryption_test.go",
+      "pkg/providers/s3/encryption/tink_template_test.go"
+    ],
+    "package": "pkg/providers/s3/encryption",
+    "paths": [
+      "pkg/providers/s3/encryption/stream.go",
+      "pkg/providers/s3/encryption/reader_at.go",
+      "pkg/providers/s3/encryption/format.go",
+      "pkg/providers/s3/reader/s3raw/s3_decrypting_reader.go",
+      "pkg/providers/s3/encryption/segment_cipher.go",
+      "pkg/providers/s3/encryption/key.go",
+      "pkg/providers/s3/v1/sink/queue_to_s3_sink/replication_sink_async.go",
+      "pkg/providers/s3/v1/sink/snapshot_sink.go"
+    ]
+  },
+  {
+    "id": "P27",
+    "base": "762f5a5a131cbb7bfe23c30014028bab2aeaa19d",
+    "head": "a24235968416b73f67936e38605830980857cddb",
+    "prompt": "Implement exactly-once ClickHouse snapshot delivery across shards. Stage table parts, track durable progress, verify completed uploads and publish the finished generation. Support retries, reassigned parts, replicated targets and cleanup after interruption. Bound native streaming writes and test the protocol with fake writers and state storage, including lost replies.",
+    "checks": [
+      "Start with two shards, delay one writer's acknowledgement and verify the part stays unready. A failed replica prevents acknowledgement without losing other writers' results.",
+      "Reject cross-table input, flush pending rows before verification and count replicated copies once. Closing aborts unconfirmed inserts.",
+      "After reassignment reuse a verified part and rebuild an unfinished one. Verify retry after a lost reply cannot attach the same rows twice.",
+      "Keep per-part writer lifetime separate from the durable publication decision. On cancellation allow cleanup to finish prepared publication while protecting newer resources."
+    ],
+    "tests": [
+      "pkg/providers/clickhouse/snapshot/part_uploader/part_uploader_test.go",
+      "pkg/providers/clickhouse/snapshot/part_uploader/shard_writer_test.go"
+    ],
+    "package": "pkg/providers/clickhouse/snapshot/part_uploader",
+    "paths": [
+      "pkg/providers/clickhouse/snapshot/sink.go",
+      "pkg/providers/clickhouse/snapshot/database_operations/table_commands.go",
+      "pkg/providers/clickhouse/snapshot/database_operations/atomic_operations.go",
+      "pkg/providers/clickhouse/snapshot/database_operations/replicated_operations.go",
+      "pkg/providers/clickhouse/snapshot/part_uploader/part_uploader.go",
+      "pkg/providers/clickhouse/snapshot/part_uploader/shard_writer.go",
+      "pkg/providers/clickhouse/snapshot/transfer_state/table_state.go",
+      "pkg/providers/clickhouse/snapshot/part_uploader/ready_part_funcs.go"
+    ]
+  },
+  {
+    "id": "P28",
+    "base": "4840bc986c8d6156e993cda58cf640b4cd2898c7",
+    "head": "cffa3f7946ca46ad5bbcf9bbd78de7278ee4502d",
+    "prompt": "Report replication.source_checked_at as the Unix timestamp of the last confirmed source response, including during idle periods. Track each active reader or partition assignment, probe idle sources and share compatible topic probes. Connect source-specific observations for Kafka, Event Hub, YDB and PostgreSQL. Exercise reassignment, timing and cancellation with controlled clocks.",
+    "checks": [
+      "Use the response time even if a consumer sees a shared result later. A probe started before reassignment cannot validate the new assignment.",
+      "With a response 45 seconds ago and a 20-second poll backoff, start the minute probe after 15 seconds and keep the original poll deadline.",
+      "Coalesce compatible topic requests within a database, throttle failed probes and avoid blocking remaining readers when the first caller stops.",
+      "Closing an old assignment must not clear its replacement. Close stops background probes and prevents late registrations from recreating rows."
+    ],
+    "tests": [
+      "pkg/stats/replication_source_checked_at/checks_test.go",
+      "pkg/stats/replication_source_checked_at/topic_consumer_test.go"
+    ],
+    "package": "pkg/stats/replication_source_checked_at",
+    "paths": [
+      "pkg/stats/replication_source_checked_at/checks.go",
+      "pkg/providers/kafka/metrics/partition_probes.go",
+      "pkg/providers/eventhub/metrics/source_checks.go",
+      "pkg/providers/kafka/metrics/source_checks.go",
+      "pkg/stats/replication_source_checked_at/topic_consumer.go",
+      "pkg/providers/ydb/metrics/topic.go",
+      "pkg/stats/replication_source_checked_at/transport.go",
+      "pkg/stats/source.go",
+      "pkg/providers/postgres/publisher_replication.go"
+    ]
+  },
+  {
+    "id": "P29",
+    "base": "dc2b5e7a4d915500de910033ec90755578cb286d",
+    "head": "32bb278352b665d250df672e76433e44c584c256",
+    "prompt": "Add replication.oldest_pending_age_sec to report how long the oldest unconfirmed source work has been waiting across all readers of one replication attempt. Support cumulative checkpoints, exact acknowledgements and independent streams. Wire observation and confirmation to the relevant provider lifecycles, including MongoDB and Kafka. Test concurrent readers and attempt restart.",
+    "checks": [
+      "Confirming an ordered checkpoint clears only covered positions in that stream. Compare long decimal sequence numbers numerically even beyond uint64.",
+      "An exact acknowledgement for 42 leaves 41 pending. Equal offsets in different partitions cannot clear one another.",
+      "Report the age of the oldest remaining observation and zero when active readers have no pending work. Closing the last reader immediately reports minus one.",
+      "Separate attempt-wide publication from reader-specific checkpoints. Stop the publisher before registry reuse and ignore late events from a closed reader."
+    ],
+    "tests": [
+      "pkg/stats/replication_pending/pending_test.go"
+    ],
+    "package": "pkg/stats/replication_pending",
+    "paths": [
+      "pkg/stats/replication_pending/pending.go",
+      "pkg/providers/mongo/metrics/pending.go",
+      "pkg/stats/replication_pending/pending_position.go",
+      "pkg/stats/source.go",
+      "pkg/providers/mongo/source.go",
+      "pkg/stats/pending_positions.go",
+      "pkg/providers/oracle/replication/log_miner/transaction_store.go",
+      "pkg/providers/eventhub/eventhub.go",
+      "pkg/providers/kafka/source.go"
+    ]
+  },
+  {
+    "id": "P30",
+    "base": "577c5ad55bbc225be27292f5c59f45fbfc5089ed",
+    "head": "0c1400550a1e68eb274fd583b07218128be235f7",
+    "prompt": "Support sharded PostgreSQL DBLog snapshots while WAL continues to arrive. Persist and restore a validated range plan, route changes to the responsible parts and coordinate snapshot completion with terminal watermarks. Handle unsharded tables, primary-key changes, exact typed bounds and recovery. Exercise routing and progress with local tests and failing sink doubles.",
+    "checks": [
+      "Validate gap-free, nonoverlapping coverage and compare supported composite keys in PostgreSQL order. Equivalent numeric values such as 1.00 and 1e0 identify the same key.",
+      "Moving a row across ranges produces a delete for the old owner and an insert for the new owner. A missing writable column prevents an incomplete upsert while allowing a key-only delete.",
+      "Preserve repeated effects in WAL order and exclude signal-table rows from user output. Reuse registered parts on restart.",
+      "Do not mark completion on a failed prefix or tail write. Ignore superseded terminal signals and wait for the applicable recovery watermark."
+    ],
+    "tests": [
+      "pkg/providers/postgres/dblog/wal_filter_test.go",
+      "pkg/providers/postgres/dblog/main_sharded_sink_test.go",
+      "pkg/providers/postgres/dblog/snapshot_test.go"
+    ],
+    "package": "pkg/providers/postgres/dblog",
+    "paths": [
+      "pkg/providers/postgres/dblog/local_key.go",
+      "pkg/providers/postgres/dblog_snapshot_storage.go",
+      "pkg/providers/postgres/dblog/changes.go",
+      "pkg/providers/postgres/dblog/snapshot.go",
+      "pkg/providers/postgres/dblog/plan_metadata.go",
+      "pkg/providers/postgres/dblog/main_reader.go",
+      "pkg/providers/postgres/dblog/plan.go",
+      "pkg/dblog/incremental_async_sink.go",
+      "pkg/providers/postgres/dblog/main_sharded_sink.go"
+    ]
+  }
+]

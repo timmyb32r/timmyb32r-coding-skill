@@ -1,0 +1,56 @@
+{
+  "synthetic": [
+    "C03.2",
+    "C07.4",
+    "D29.1",
+    "D36.3",
+    "D45.3",
+    "D70.4",
+    "F02.2",
+    "G02.3",
+    "G06.3",
+    "G07.2",
+    "G18.1",
+    "G20.2",
+    "G26.1",
+    "G26.3",
+    "G28.1",
+    "G28.2",
+    "G31.3",
+    "G40.4",
+    "G43.1",
+    "G46.1",
+    "I03.2",
+    "I07.1",
+    "N07.2",
+    "N12.2",
+    "OUSTERHOUT02.4",
+    "OUSTERHOUT03.1",
+    "OUSTERHOUT15.3",
+    "OUSTERHOUT16.2",
+    "OUSTERHOUT18.4",
+    "OUSTERHOUT20.3",
+    "OUSTERHOUT25.3",
+    "OUSTERHOUT37.1",
+    "UI07.4",
+    "UI09.3"
+  ],
+  "history": [
+    "D62.1",
+    "D70.1",
+    "D76.2",
+    "G11.1",
+    "G23.1",
+    "G36.1",
+    "G42.1",
+    "UI09.3"
+  ],
+  "examples": {
+    "OUSTERHOUT34": [
+      {
+        "input": "The mail service sends invitations one address at a time. An acknowledgement may be lost after delivery. Resending an email creates a duplicate.\n\n```java\n/** Sends invitations. */\nvoid invite(List<String> guests) {\n    try {\n        for (String guest : guests) {\n            mail.send(guest);\n        }\n    } catch (IOException cause) {\n        throw new InvitationException(\"Delivery failed\");\n    }\n}\n```",
+        "expect": "Identify the boundary of partial work by index without exposing addresses. Recipients after this point remain untouched. Reconcile the current delivery separately. Lose the response after sending the second of three emails. Check index 1, preserved cause and no attempt at the third. Accept equivalent solutions."
+      }
+    ]
+  }
+}

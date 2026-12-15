@@ -54,6 +54,20 @@ def validate_cases(cases, rule_ids, *, full=True):
     return indexed
 
 
+def loss_cases():
+    manifest = load_unique(ROOT / "bench/losses.json")
+    cases = manifest["examples"]
+    for suite in ("synthetic", "history"):
+        tasks = load_unique(SUITE / f"{suite}.json")
+        for reference in manifest[suite]:
+            rule, _, number = reference.partition(".")
+            position = int(number)
+            if rule not in tasks or not 1 <= position <= len(tasks[rule]):
+                raise ValueError(f"{suite}: unknown task {reference}")
+            cases.setdefault(rule, []).append(tasks[rule][position - 1])
+    return cases
+
+
 def blind(indexed):
     return {key: task["input"] for key, (_, task) in sorted(indexed.items())}
 
@@ -90,21 +104,43 @@ def score(indexed, results):
     }
 
 
+def revisions(indexed, answers, judgments):
+    packets = judging_packet(indexed, answers)
+    failures = score(indexed, judgments)["failed"]
+    return {
+        key: {
+            "input": packets[key]["input"],
+            "answer": packets[key]["answer"],
+            "feedback": judgments[key]["reason"],
+        }
+        for key in failures
+    }
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("action", choices=("check", "blind", "judge", "score"))
+    parser.add_argument("action", choices=("check", "blind", "judge", "score", "retry"))
     parser.add_argument("--rule")
-    parser.add_argument(
+    suite = parser.add_mutually_exclusive_group()
+    suite.add_argument(
+        "--losses", action="store_true", help="repeat the 43 repair regressions"
+    )
+    suite.add_argument(
         "--archive", action="store_true", help="use anonymized historical scenarios"
     )
     parser.add_argument(
         "--file", type=Path, help="answers for judge, judgments for score"
     )
+    parser.add_argument("--judgments", type=Path, help="review results for retry")
     args = parser.parse_args()
     rules = tomllib.loads((ROOT / "tools/rules.toml").read_text(encoding="utf-8"))
-    filename = "history.json" if args.archive else "synthetic.json"
+    if args.losses:
+        cases = loss_cases()
+    else:
+        filename = "history.json" if args.archive else "synthetic.json"
+        cases = load_unique(SUITE / filename)
     indexed = validate_cases(
-        load_unique(SUITE / filename), rules.keys(), full=not args.archive
+        cases, rules.keys(), full=not (args.archive or args.losses)
     )
     if args.rule:
         indexed = {key: pair for key, pair in indexed.items() if pair[0] == args.rule}
@@ -117,6 +153,10 @@ def main():
         }
     elif args.action == "blind":
         result = blind(indexed)
+    elif args.action == "retry":
+        if not args.file or not args.judgments:
+            parser.error("retry needs --file with answers and --judgments")
+        result = revisions(indexed, load_unique(args.file), load_unique(args.judgments))
     elif not args.file:
         parser.error("--file is required for judge and score")
     elif args.action == "judge":

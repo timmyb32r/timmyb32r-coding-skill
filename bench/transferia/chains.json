@@ -1,0 +1,663 @@
+[
+  {
+    "id": "E01",
+    "base": "54e5d68aed23dc8587bc7af361e6048d39cf8740",
+    "steps": [
+      {
+        "head": "8896803bc9f00cda4718d1a91a531d31bf16df50",
+        "prompt": "Support Nginx access logs as a configurable S3 source format. Interpret log_format variables, quotes, delimiters and flexible whitespace. Infer the ordered schema, honor an explicitly supplied schema, and emit typed change items through the existing chunked reader and pusher contracts. Handle repeated names, missing values, multiline entries and incomplete chunks. Register the reader and cover parsing and conversion without requiring a live bucket.",
+        "checks": [
+          "Two $host fields become host and host_2. Infer integer status, floating request_time, datetime time_local and string upstream values.",
+          "Map a dash to a missing value across column types. Parse timestamps with timezone offsets and surface invalid dates.",
+          "Preserve an incomplete entry across reads and consume exactly one complete entry at a time, including quoted multiline data.",
+          "Validate empty and variable-free formats before reading objects. Keep format parsing independent of S3 access and use the configured unparsed policy.",
+          "Trace format handling through the registry and the reader. A second format registry or independent copies of the inference rules would require multiple edits to add one token."
+        ],
+        "paths": [
+          "pkg/providers/s3/reader/registry/nginx/nginx_format.go",
+          "pkg/providers/s3/reader/registry/nginx/reader_nginx.go",
+          "pkg/providers/s3/model_source.go",
+          "pkg/providers/s3/reader/registry/registry.go"
+        ],
+        "tests": [
+          "pkg/providers/s3/reader/registry/nginx/nginx_format_test.go"
+        ],
+        "package": "pkg/providers/s3/reader/registry/nginx"
+      },
+      {
+        "head": "148d0492db72a19e028ee411498b64f4d749f62a",
+        "prompt": "An output schema may select just a few Nginx variables in a different order. Resolve columns without an explicit path by variable name. Skip unknown names and keep explicit paths usable for aliases.",
+        "checks": [
+          "For '$remote_addr $status $host', requesting host, unknown, remote_addr produces host and remote_addr in that order. A renamed column with path '1' still reads status.",
+          "Exercise the real schema resolution path. Literal text never becomes a field and omitting the schema still infers all variables.",
+          "One mapping drives both the advertised columns and emitted values. Resolving a second reader against the same settings cannot inherit positions from the first."
+        ],
+        "paths": [
+          "pkg/providers/s3/reader/registry/nginx/nginx_format.go",
+          "pkg/providers/s3/reader/registry/nginx/reader_nginx.go"
+        ],
+        "tests": [
+          "pkg/providers/s3/reader/registry/nginx/nginx_format_test.go"
+        ],
+        "package": "pkg/providers/s3/reader/registry/nginx"
+      },
+      {
+        "head": "2f0e4740b1bdd6e029d15b500bfd049420626327",
+        "prompt": "Nginx escape=json can put escaped quotes in the request. Preserve the logged bytes and recognize the complete separator after each field. Existing plain and default-escaped logs must still work.",
+        "checks": [
+          "An escaped quote inside a quoted request does not end it. An even run of backslashes before the closing quote allows the field to end.",
+          "A partial match of a multi-character separator stays in the value. The next status is still read through an explicit alias, and a literal backslash-x22 sequence is preserved.",
+          "Check consumed bytes and field values together. The escaping rules belong at the point that recognizes delimiters and must agree for inference, reading and estimation."
+        ],
+        "paths": [
+          "pkg/providers/s3/reader/registry/nginx/nginx_format.go"
+        ],
+        "tests": [
+          "pkg/providers/s3/reader/registry/nginx/nginx_format_test.go"
+        ],
+        "package": "pkg/providers/s3/reader/registry/nginx"
+      },
+      {
+        "head": "79e07e547aba40890f6fe8868b32ee67c39c0716",
+        "prompt": "Treat each physical line as one Nginx record. A malformed record must never take fields from the next line. Add an option to report unexpected trailing fields through the unparsed policy. By default ignore those fields.",
+        "checks": [
+          "On CRLF input with a blank line, a malformed quoted request and then a valid one, the tolerant policy emits the later record intact. The strict policy reports the malformed line.",
+          "With a delimited final field, trailing non-whitespace triggers only the opt-in error. Whitespace alone is accepted in either mode.",
+          "Split an escaped request across chunks, finish with an unterminated final line and check each good row once. Preserve projection and inferred types. A multi-line template still describes one record."
+        ],
+        "paths": [
+          "pkg/providers/s3/reader/registry/nginx/nginx_format.go",
+          "pkg/providers/s3/reader/registry/nginx/reader_nginx.go",
+          "pkg/providers/s3/model/model_source.go"
+        ],
+        "tests": [
+          "pkg/providers/s3/reader/registry/nginx/nginx_format_test.go"
+        ],
+        "package": "pkg/providers/s3/reader/registry/nginx"
+      }
+    ]
+  },
+  {
+    "id": "E02",
+    "base": "90ee478ec04025483c20b713e8561ff838f95e18",
+    "steps": [
+      {
+        "head": "a47e5eda91eecdf8045859b7d125bfd17778ffbf",
+        "prompt": "Replace the fragile text matching in ClickHouse schema handling with reusable token pattern matching. Cover CREATE TABLE and CREATE MATERIALIZED VIEW with qualified names, optional IF NOT EXISTS, UUID and ON CLUSTER clauses, nested column definitions and engine arguments. Support composition, optional terms, alternatives, wildcards, exclusions, balanced parentheses and captures. Integrate with distribution detection, cluster replacement and engine handling. Add focused matcher and DDL tests.",
+        "checks": [
+          "Match mixed-case SQL while recovering the exact original spelling and spacing of each captured clause.",
+          "A nested type in the column list and an engine with its own arguments yield separate balanced spans. An unclosed mandatory group fails.",
+          "An absent optional clause leaves subsequent matches intact. Verify both qualified and unqualified table names.",
+          "Keep ClickHouse grammar and tokenization outside the general matcher. Check the existing schema callers use the same extraction semantics.",
+          "Trace a real schema call into the matcher. SQL clause order belongs to the ClickHouse consumer. Matcher clients should not need to understand traversal state, and unrelated grammars need no implementation yet."
+        ],
+        "paths": [
+          "pkg/util/token_regexp/matcher.go",
+          "pkg/util/token_regexp/abstract/matched_path.go",
+          "pkg/util/token_regexp/op/match_parentheses.go",
+          "pkg/util/token_regexp/op/seq.go",
+          "pkg/providers/clickhouse/schema/ddl_parser/ddl_parser.go",
+          "pkg/providers/clickhouse/schema/ddl_sink.go"
+        ],
+        "tests": [
+          "pkg/util/token_regexp/matcher_test.go"
+        ],
+        "package": "pkg/util/token_regexp"
+      },
+      {
+        "head": "02ef2cfbf46bc8c2d9d95db053d636219be0ecdc",
+        "prompt": "A Cyrillic column name before ENGINE can corrupt the extracted engine string. Make matching and capture extraction safe for non-ASCII SQL, including when a captured identifier itself contains non-ASCII text.",
+        "checks": [
+          "In CREATE TABLE db.t (`имя` String) ENGINE = MergeTree ORDER BY tuple(), the engine is exactly MergeTree and the cluster capture is empty.",
+          "Round-trip a quoted Cyrillic cluster name with its original spelling. Recheck a nested ASCII expression and the whole matched substring.",
+          "The matcher and the lexer agree on offsets. No consumer-specific correction or repeated search for the captured text is necessary."
+        ],
+        "paths": [
+          "pkg/util/token_regexp/abstract/matched_op.go",
+          "pkg/util/token_regexp/abstract/util.go"
+        ],
+        "tests": [
+          "pkg/util/token_regexp/matcher_test.go"
+        ],
+        "package": "pkg/util/token_regexp"
+      },
+      {
+        "head": "2fe4a97e8bd6c43520ccf73f004f7fc96d47e0b7",
+        "prompt": "Extend the matcher to repeat a pattern one or more times. Callers need to read captures by index as original text without traversing matching internals. Update the DDL consumer to use that API.",
+        "checks": [
+          "Repeating 'a' consumes 'a a' and rejects 'b'. Repeating a choice between 'a' and 'b' consumes 'a b'.",
+          "In RECURSE(gotest), repetition of any token inside the parentheses leaves the closing token for the required suffix. The capture is gotest.",
+          "A single capture API supports the new pattern and the DDL caller. Preserve the empty cluster slot and exact Unicode engine text when rechecking the public DDL operation."
+        ],
+        "paths": [
+          "pkg/util/token_regexp/abstract/capturing_group_results.go",
+          "pkg/util/token_regexp/abstract/matched_op.go",
+          "pkg/util/token_regexp/abstract/matched_path.go",
+          "pkg/util/token_regexp/abstract/matched_results.go",
+          "pkg/util/token_regexp/abstract/util.go",
+          "pkg/util/token_regexp/op/opt.go",
+          "pkg/util/token_regexp/op/or.go",
+          "pkg/util/token_regexp/op/plus.go",
+          "pkg/util/token_regexp/op/seq.go",
+          "pkg/providers/clickhouse/schema/ddl_parser/ddl_parser.go"
+        ],
+        "tests": [
+          "pkg/util/token_regexp/matcher_test.go"
+        ],
+        "package": "pkg/util/token_regexp"
+      },
+      {
+        "head": "d3106e68a2b101a53757aee857d4581503fa562a",
+        "prompt": "We now need zero-or-more repetition, balanced curly braces and nested captures. For 'message User { string name }' I want the complete declaration after 'message' and the name separately, in outer-to-inner order.",
+        "checks": [
+          "Capturing 'a', zero or more 'b', then 'c' over 'a c z' gives 'a c'. The corresponding one-or-more query still fails there and succeeds for 'a b c'.",
+          "Match just the first balanced group in '{}{}'. Reject an unmatched required brace and let an optional brace group be absent. Preserve the original parenthesis behavior.",
+          "The outer group is 'User { string name }' and the inner group is 'User'. The same result API handles nested and sibling captures, including the earlier Unicode DDL case."
+        ],
+        "paths": [
+          "pkg/util/token_regexp/abstract/matched_path.go",
+          "pkg/util/token_regexp/abstract/util.go",
+          "pkg/util/token_regexp/matcher.go",
+          "pkg/util/token_regexp/op/match_curly_braces.go",
+          "pkg/util/token_regexp/op/plus.go",
+          "pkg/util/token_regexp/op/star.go"
+        ],
+        "tests": [
+          "pkg/util/token_regexp/matcher_test.go"
+        ],
+        "package": "pkg/util/token_regexp"
+      }
+    ]
+  },
+  {
+    "id": "E03",
+    "base": "251266a5b5477b63d230a3eecf89b2b387c1eb81",
+    "steps": [
+      {
+        "head": "009dfaefa873459f112986d2e584dc5ed8ab01b8",
+        "prompt": "Build an asynchronous parse queue for queue-to-S3 delivery and connect the Kafka partition source to it. Parse concurrently, push in submission order, and acknowledge offsets from asynchronous sink results. Provide a way to wait for outstanding work. Surface the first terminal failure and make shutdown reliable even if parsing is delayed. Add tests with fake sinks.",
+        "checks": [
+          "Delay the first parse until the second completes. Check push order and that later work can be submitted while sink results are pending.",
+          "Validate the result type, propagate push and acknowledgement errors, and preserve the original failure when another follows.",
+          "Waiters can observe failure. Repeated closes terminate, remaining workers stop, and adding to a closed queue fails.",
+          "Keep acknowledgement policy in the source-facing callback and coordinate parsing and result delivery within the queue.",
+          "The queue owns its workers and completion state. Check that the ordinary AsyncSink path still runs without knowledge of S3 offset types."
+        ],
+        "paths": [
+          "pkg/parsequeue/queue_to_s3/parsequeue.go",
+          "pkg/providers/kafka/partition_source.go",
+          "pkg/parsequeue/queue_to_s3/waitable_parsequeue.go",
+          "pkg/providers/kafka/source_common.go"
+        ],
+        "tests": [
+          "pkg/parsequeue/queue_to_s3/parsequeue_test.go",
+          "pkg/parsequeue/queue_to_s3/waitable_parsequeue_test.go"
+        ],
+        "package": "pkg/parsequeue/queue_to_s3"
+      },
+      {
+        "head": "3b5edc062b45044d870f0a5c185b59e041110c2e",
+        "prompt": "Parsing can fail after a message was accepted. Let parsers return an error, stop on that failure and expose its cause. Never acknowledge or push the failed batch. Make sure a producer under backpressure can exit.",
+        "checks": [
+          "Inject an error together with nonempty parsed data. No push or offset acknowledgment is issued for that input and the original cause remains discoverable after shutdown.",
+          "Fill the queue before releasing the failing parser. Pending Add, Wait and Close operations terminate under their documented call ordering. Later submissions fail.",
+          "Update affected callers and tests. Preserve bounded parallel parsing, ordered pushes and sink errors when parsing succeeds."
+        ],
+        "paths": [
+          "pkg/parsequeue/queue_to_s3/parsequeue.go",
+          "pkg/providers/ydb/topics/source/topicapi/partition_source.go"
+        ],
+        "tests": [
+          "pkg/parsequeue/queue_to_s3/parsequeue_test.go",
+          "pkg/parsequeue/queue_to_s3/waitable_parsequeue_test.go"
+        ],
+        "package": "pkg/parsequeue/queue_to_s3"
+      },
+      {
+        "head": "0c80d15a7b4dceb692d0856c88e737c8e92704c6",
+        "prompt": "A source blocked waiting for more input needs to notice queue failure immediately. Give the regular and S3 queues a common completion signal and a way to inspect the first failure. Rejected submissions must not count as outstanding work.",
+        "checks": [
+          "A consumer waiting on Done wakes on a parse, push or acknowledgment error without another Add. Clean shutdown also signals completion, with no fabricated error.",
+          "Check first-error visibility through the waitable API and test a rejected Add followed by Wait. No phantom work remains.",
+          "Observe the same terminal state through both APIs. The source does not poll, duplicate the error channel or create a separate failure protocol for each sink."
+        ],
+        "paths": [
+          "pkg/parsequeue/queue_to_s3/parsequeue.go",
+          "pkg/parsequeue/queue_to_s3/waitable_parsequeue.go",
+          "pkg/parsequeue/abstract.go"
+        ],
+        "tests": [
+          "pkg/parsequeue/queue_to_s3/parsequeue_test.go",
+          "pkg/parsequeue/queue_to_s3/waitable_parsequeue_test.go"
+        ],
+        "package": "pkg/parsequeue/queue_to_s3"
+      },
+      {
+        "head": "bbdf2e0778d53122087abe273e6a0176c581caf5",
+        "prompt": "The S3 sink can combine many messages into one file and report their offsets together at rotation. Waiting for one completion per Add now stalls this route. Make Wait return immediately for queue-to-S3 only, keep real waiting for ordinary queues and stop pushing after a parse error.",
+        "checks": [
+          "Submit several inputs and withhold the rotation result. S3 Wait returns before rotation. One later result containing multiple offsets reaches the callback once, without an early acknowledgment.",
+          "Prove that ordinary Wait still blocks until completion. Retire obsolete per-input S3 completion accounting and update its callers and tests.",
+          "Queue a successful parse behind a failing one. The second batch never reaches the sink, Done fires, Close terminates and the original parse cause survives."
+        ],
+        "paths": [
+          "pkg/parsequeue/queue_to_s3/parsequeue.go",
+          "pkg/parsequeue/queue_to_s3/waitable_parsequeue.go",
+          "pkg/providers/kafka/partition_source.go",
+          "pkg/providers/ydb/topics/source/topicapi/partition_source.go"
+        ],
+        "tests": [
+          "pkg/parsequeue/queue_to_s3/parsequeue_test.go"
+        ],
+        "package": "pkg/parsequeue/queue_to_s3"
+      }
+    ]
+  },
+  {
+    "id": "L01",
+    "base": "d6dcc63be5f4f407106b4398ba8a15d600bfe612",
+    "steps": [
+      {
+        "head": "7eb6f730ef8c14a8363503af751eb198fc48148c",
+        "prompt": "Add a compact stack trace to pkg/errors for grouping failures. For errors wrapped with the project's xerrors, return dot-separated function or receiver.method names from the original failure outwards. Omit package paths and CategorizedErrorf. Return an empty string when no trace exists. Add local tests.",
+        "checks": [
+          "Wrap a plain error in Original, Middle and a test function. Expect Original.Middle.TestName with the actual test name. Methods keep their receiver, with no package paths or category helper.",
+          "Nil and errors without frames give empty text. Existing status message conversion still returns the previous category, code and message.",
+          "The trace operation can run without configuring a logger, transfer or provider. No new transport is needed to extract names."
+        ],
+        "paths": [
+          "pkg/errors/to_transfer_status_message.go",
+          "pkg/errors/traceback.go"
+        ],
+        "tests": [
+          "pkg/errors/traceback_test.go"
+        ],
+        "package": "pkg/errors"
+      },
+      {
+        "head": "3b1036428ebecbc0075b6c3724dfcb6cebdc4f63",
+        "prompt": "Harden that trace extraction against deep chains, cyclic Unwrap implementations and empty frame lists. Keep normal output unchanged and cover these cases without relying on stack exhaustion.",
+        "checks": [
+          "A self-wrapping error and a two-node cycle terminate within a bounded test. A very deep chain cannot exhaust the call stack.",
+          "An empty frame list contributes no name and does not hide a wrapped frame. Rerun the receiver and package-free trace examples.",
+          "Check that traversal stops even if a wrapper cannot contribute a frame. Avoid building a second stack traversal in callers."
+        ],
+        "paths": [
+          "pkg/errors/traceback.go"
+        ],
+        "tests": [
+          "pkg/errors/traceback_test.go"
+        ],
+        "package": "pkg/errors"
+      },
+      {
+        "head": "f84cf5736b3799e7e50e1e5fb4b50435c7f82c4b",
+        "prompt": "Report failed local synchronous tasks through a shared fatal error logger. Include the compact trace, original error, transfer ID, source and destination types, category and code. Use internal and unspecified when absent. Leave the operation result unchanged. Test without a live logging service.",
+        "checks": [
+          "Observe a failed task through a recording logger. For a wrapped, coded source error check all labels, source and destination orientation, and the original cause.",
+          "A plain error gets both defaults. A successful task has no fatal entry. FinishOperation receives the same result exactly once.",
+          "Lookup of the code and category agrees with status conversion. The runtime supplies transfer context without parsing the error itself."
+        ],
+        "paths": [
+          "pkg/errors/fatal_errors.go",
+          "pkg/runtime/local/task_sync_runtime.go"
+        ],
+        "tests": [
+          "pkg/errors/traceback_test.go",
+          "pkg/errors/to_transfer_status_message_test.go"
+        ],
+        "package": "pkg/errors"
+      },
+      {
+        "head": "97cf81ebcc192d163c8be51263a596ee98850b27",
+        "prompt": "For a known fatal code, use the code ID as the log message so equivalent failures group together across call sites. Keep the compact trace for unspecified failures.",
+        "checks": [
+          "Two different callers wrapping the same code emit the same message and retain distinct original errors.",
+          "An explicitly unspecified error and an uncoded traced error use the short trace. Do not lose category, transfer or endpoint labels.",
+          "Check structured code and message selection together. A coded failure with no stack frames still has a useful message."
+        ],
+        "paths": [
+          "pkg/errors/fatal_errors.go"
+        ],
+        "tests": [
+          "pkg/errors/traceback_test.go",
+          "pkg/errors/to_transfer_status_message_test.go"
+        ],
+        "package": "pkg/errors"
+      },
+      {
+        "head": "755cdf6c57774752790cd0c14048ca8a090e3659",
+        "prompt": "A task may return a multierr containing independent failures. Log one fatal record per constituent, each with its own code, category and cause. Keep a single record for an ordinary error.",
+        "checks": [
+          "Combine a coded source error and an uncoded destination error. Expect two records, no aggregate duplicate and no code leaking into the second record.",
+          "Each constituent follows the existing message selection rules. Both records carry the original transfer context.",
+          "Check the operation completion once for the whole task. Splitting log records must leave the returned aggregate and its causes intact."
+        ],
+        "paths": [
+          "pkg/errors/fatal_errors.go"
+        ],
+        "tests": [
+          "pkg/errors/traceback_test.go",
+          "pkg/errors/to_transfer_status_message_test.go"
+        ],
+        "package": "pkg/errors"
+      },
+      {
+        "head": "1ad204fb8779bd73e220b1f73523af4cb80f0e32",
+        "prompt": "Route fatal records to a dedicated logger that can be configured independently of normal logging. Disabled fatal logging must be safe. Keep this change local to the logging boundary and its callers.",
+        "checks": [
+          "Configure separate recording loggers. A two-error aggregate produces exactly two fatal entries on the dedicated destination. Routine output stays on its existing destination.",
+          "With fatal logging disabled, a failed task still reaches FinishOperation. Teardown remains safe with no configured exporter.",
+          "The trace and classification code does not depend on transport settings. Recheck the previously specified labels and grouping keys."
+        ],
+        "paths": [
+          "pkg/errors/fatal_errors.go",
+          "internal/logger/otel_log.go"
+        ],
+        "tests": [
+          "pkg/errors/traceback_test.go",
+          "pkg/errors/to_transfer_status_message_test.go"
+        ],
+        "package": "pkg/errors"
+      },
+      {
+        "head": "9998bd9c1efd51793390b463ef44c9611bedee10",
+        "prompt": "Some errors contain slices and a misbehaving error can panic during logging. Make fatal reporting safe for both cases and emit a best-effort internal diagnostic if formatting panics.",
+        "checks": [
+          "Pass a non-comparable error value through trace extraction. The call terminates without a map-key panic and retains available frames.",
+          "Use a test double that panics while the error is inspected. The diagnostic carries transfer context, internal category and unspecified code. Completion still sees the original task failure.",
+          "Keep recovery local to reporting. Recheck cycle termination and normal per-cause logging without extra fallback records."
+        ],
+        "paths": [
+          "pkg/errors/fatal_errors.go",
+          "pkg/errors/traceback.go"
+        ],
+        "tests": [
+          "pkg/errors/traceback_test.go",
+          "pkg/errors/to_transfer_status_message_test.go"
+        ],
+        "package": "pkg/errors"
+      },
+      {
+        "head": "99d4ca23570fcca6a9b9e6f39e7aef79dbcede47",
+        "prompt": "Make registered error codes useful for user guidance. Support a short description and several labeled documentation links per code. Classify PostgreSQL login failures 28P01 and 28000 as generic.invalid_credentials and DNS lookup failures as postgres.dns_resolution_failed. Expose the code through transfer status.",
+        "checks": [
+          "Look up two links in registration order and one short description. Metadata for an unknown code is rejected and a registered code with no guidance has no invented defaults.",
+          "Wrap a typed login or DNS failure in a source error. Verify its public status code and fatal grouping key agree and the underlying cause can still be found.",
+          "Keep code ownership unambiguous. Existing postgres.no_primary_key and unspecified registrations must neither disappear nor panic at startup."
+        ],
+        "paths": [
+          "pkg/errors/coded/registry.go",
+          "pkg/errors/codes/error_codes.go",
+          "pkg/errors/fatal_errors.go",
+          "pkg/errors/to_transfer_status_message.go",
+          "pkg/providers/postgres/client.go"
+        ],
+        "tests": [
+          "pkg/errors/traceback_test.go",
+          "pkg/errors/to_transfer_status_message_test.go",
+          "pkg/providers/postgres/tests/coded_errors_test.go"
+        ],
+        "package": "pkg/errors"
+      },
+      {
+        "head": "9cf71c7dba62d008b15cd4fb382b417cc19e003b",
+        "prompt": "The short trace is sometimes empty for a categorized PostgreSQL connection failure wrapped by the pool, storage and source layers. Recover the useful frames even when wrappers repeat the same text. Keep a finite traversal bound.",
+        "checks": [
+          "Wrap a plain database error with xerrors at three levels, then categorize it as source. The fallback message is nonempty and contains no category helper.",
+          "Use different wrapper types with identical messages and ensure the deeper trace survives. Repeat the self-cycle, non-comparable and empty-frame tests.",
+          "Detailed cause text must not replace the grouping key. Coded errors still group by ID on the dedicated logger."
+        ],
+        "paths": [
+          "pkg/errors/traceback.go"
+        ],
+        "tests": [
+          "pkg/errors/traceback_test.go",
+          "pkg/errors/to_transfer_status_message_test.go"
+        ],
+        "package": "pkg/errors"
+      },
+      {
+        "head": "bc27cec9c5f3c8d9bcdfbe7bf7036e059747919c",
+        "prompt": "PostgreSQL and the HA connector need to recognize the same wrapped driver failures. Consolidate SQLSTATE recognition in a shared PostgreSQL error package and migrate its callers. Preserve existing behavior and recognize 53300 as postgres.too_many_connections.",
+        "checks": [
+          "Test a wrapped driver error, a plain error with a number in its message and nil. Only the typed matching SQLSTATE is recognized.",
+          "Trace the ordinary client and HA host probes. Both distinguish login failures from unavailable hosts and can share classification without a provider import cycle.",
+          "Recheck prior invalid-credential, DNS and primary-key codes. The client keeps connection-specific context, and status retains the original cause chain."
+        ],
+        "paths": [
+          "pkg/errors/codes/error_codes.go",
+          "pkg/pgha/pg.go",
+          "pkg/providers/postgres/client.go",
+          "pkg/providers/postgres/pgerrors/pgerrors.go"
+        ],
+        "tests": [
+          "pkg/errors/traceback_test.go",
+          "pkg/errors/to_transfer_status_message_test.go",
+          "pkg/providers/postgres/client_test.go"
+        ],
+        "package": "pkg/errors"
+      },
+      {
+        "head": "3bc46a85a13c102e7ae7f95ed7d9e0f3d0e8e634",
+        "prompt": "If a PostgreSQL login targets a missing database (3D000), report it in the existing invalid-credentials bucket for now. Apply this to both a direct connection and the case where every HA host probe failed.",
+        "checks": [
+          "Test a wrapped 3D000 at the direct login boundary and a failed host list containing 3D000 plus a network error. Both expose generic.invalid_credentials.",
+          "An available host still allows connection. An all-network failure is distinct and unrelated 53300 errors retain their prior handling.",
+          "The two routes share their SQLSTATE definition. This policy concerns login, so query errors must not be relabeled globally."
+        ],
+        "paths": [
+          "pkg/pgha/pg.go",
+          "pkg/providers/postgres/client.go",
+          "pkg/providers/postgres/pgerrors/pgerrors.go"
+        ],
+        "tests": [
+          "pkg/errors/traceback_test.go",
+          "pkg/errors/to_transfer_status_message_test.go",
+          "pkg/providers/postgres/client_test.go"
+        ],
+        "package": "pkg/errors"
+      },
+      {
+        "head": "ecfae8da90352c540d9ae3183c87647c662c3900",
+        "prompt": "Give PostgreSQL replication users distinct failures for a missing slot, insufficient privileges to use a replication slot and other slot creation failures. Preserve the existing fatal behavior for a missing slot.",
+        "checks": [
+          "A negative existence check yields postgres.replication_slot_not_exist. An error performing that check must not become a missing-slot diagnosis.",
+          "A permission denial specific to using replication slots and an unrelated creation error have distinct codes. Both retain the driver cause and creation context.",
+          "Run these failures through status conversion. Their grouping keys distinguish the three conditions without changing successful creation or login classification."
+        ],
+        "paths": [
+          "pkg/errors/codes/error_codes.go",
+          "pkg/providers/postgres/slot.go",
+          "pkg/providers/postgres/source_wrapper.go"
+        ],
+        "tests": [
+          "pkg/errors/traceback_test.go",
+          "pkg/errors/to_transfer_status_message_test.go",
+          "pkg/providers/postgres/tests/slot_test.go"
+        ],
+        "package": "pkg/errors"
+      },
+      {
+        "head": "8143d85e05315c62a5b673ca22cf75d5d778d062",
+        "prompt": "Improve PostgreSQL connection diagnostics. Recognize wrapped x509 certificate verification failures as postgres.ssl_verify_failed and handle a 53300 failure during base type initialization. Also allow attaching a code to an existing error without rewriting its message.",
+        "checks": [
+          "Certificate verification errors from both supported message forms are coded. A DNS failure still has its own code, and an unrelated connection error keeps its cause.",
+          "Inject 53300 while loading base types and verify postgres.too_many_connections reaches the caller. A successful initialization is unchanged.",
+          "Attaching a code preserves the original message and supports unwrapping to the same error. Test the public conversion path as well as code lookup."
+        ],
+        "paths": [
+          "pkg/errors/coded/error.go",
+          "pkg/errors/codes/error_codes.go",
+          "pkg/providers/postgres/client.go",
+          "pkg/providers/postgres/conn.go"
+        ],
+        "tests": [
+          "pkg/errors/traceback_test.go",
+          "pkg/errors/to_transfer_status_message_test.go",
+          "pkg/providers/postgres/tests/coded_errors_test.go"
+        ],
+        "package": "pkg/errors"
+      },
+      {
+        "head": "e66551543d98d055e263826ce549634da5ab7cf8",
+        "prompt": "Include labels.folder_id in fatal reporting for local synchronous tasks and terminal replication failures. Use the affected transfer's folder, including in the fallback diagnostic when reporting fails.",
+        "checks": [
+          "Record failures for two transfers with different folders. Every constituent of a multierr has the matching folder and transfer ID. No value leaks between calls.",
+          "Check terminal and retryable replication attempts separately. Only the terminal failure generates a fatal entry, with source and destination still in the correct order.",
+          "The panic diagnostic also carries folder ID. Keep code selection, category defaults, original result, and dedicated routing intact."
+        ],
+        "paths": [
+          "pkg/errors/fatal_errors.go",
+          "pkg/runtime/local/replication.go",
+          "pkg/runtime/local/task_sync_runtime.go"
+        ],
+        "tests": [
+          "pkg/errors/traceback_test.go",
+          "pkg/errors/to_transfer_status_message_test.go"
+        ],
+        "package": "pkg/errors"
+      },
+      {
+        "head": "3abd79fb02632aa1b42db04e67c97bf43b243f62",
+        "prompt": "The short trace now contains stray dots for Go generics. Render a generic function like toSignedInt[...] as toSignedInt, preserving the existing method format.",
+        "checks": [
+          "Use both a generic function recorded by xerrors and a qualified name ending in strictify.toSignedInt[...]. Neither includes the type placeholder or an empty name.",
+          "The original receiver.method ordering and Unicode names survive. Omit the category helper and retain a useful fallback after repeated wrapping.",
+          "A coded generic failure still groups by code. No second name parser is needed in the fatal logger."
+        ],
+        "paths": [
+          "pkg/errors/traceback.go"
+        ],
+        "tests": [
+          "pkg/errors/traceback_test.go",
+          "pkg/errors/to_transfer_status_message_test.go"
+        ],
+        "package": "pkg/errors"
+      },
+      {
+        "head": "a92f7c7d04b9e687faa05ace6bde85271cc1f883",
+        "prompt": "Refine the missing-slot diagnosis. On Aurora, check once more after the existing pause. If the slot is genuinely absent and pg_tm_aux tracking is unavailable, emit a distinct fatal code. Keep the existing missing-slot code for tracked slots.",
+        "checks": [
+          "Simulate an Aurora check returning absent then present. The worker continues without a fatal report. A failed second lookup preserves its cause and is never treated as confirmed absence.",
+          "On confirmed absence, an untracked slot reports postgres.replication_slot_not_exist_no_tm_aux. A tracked slot retains postgres.replication_slot_not_exist.",
+          "Other sources use one existence check. Preserve the distinction between creation, permission and lookup errors. Exercise the retry without a real minute-long delay."
+        ],
+        "paths": [
+          "pkg/errors/codes/error_codes.go",
+          "pkg/providers/postgres/source_wrapper.go"
+        ],
+        "tests": [
+          "pkg/errors/traceback_test.go",
+          "pkg/errors/to_transfer_status_message_test.go",
+          "pkg/providers/postgres/tests/slot_test.go"
+        ],
+        "package": "pkg/errors"
+      },
+      {
+        "head": "0129855fb6b9d9e07dad6cf9f7727b92eb4bc317",
+        "prompt": "A failed secondary snapshot worker currently loses its code and category when its error travels through the coordinator. Preserve them in the main worker's aggregated error and resulting transfer status. Older workers still provide only text.",
+        "checks": [
+          "Round-trip a wrapped coded source failure through the operation worker state. Aggregation keeps the code, category, worker index, operation ID and human-readable context.",
+          "Combine two failed workers and one success. Include both failures, omit the success and do not invent a specific code for absent or unspecified metadata. An all-success input yields no error.",
+          "Exercise serialization or coordinator storage and then status conversion. The fatal reporter should read the recovered metadata through the normal error contract."
+        ],
+        "paths": [
+          "pkg/errors/categories/category.go",
+          "pkg/errors/categorized.go",
+          "pkg/abstract/coordinator/coordinator_inmemory.go",
+          "pkg/abstract/model/transfer_operation_worker.go",
+          "pkg/abstract/model/transfer_operation_worker_funcs.go"
+        ],
+        "tests": [
+          "pkg/errors/traceback_test.go",
+          "pkg/errors/to_transfer_status_message_test.go",
+          "pkg/abstract/model/transfer_operation_worker_funcs_test.go",
+          "pkg/abstract/coordinator/coordinator_inmemory_test.go"
+        ],
+        "package": "pkg/errors"
+      },
+      {
+        "head": "39210a8405a8d70498105940af267e94f9099138",
+        "prompt": "Classify PostgreSQL DDL application failures. Distinguish insufficient privileges (42501), an undefined object (42704) and lock timeout (55P03). Retry only the lock timeout up to twice at 15-second intervals, without replaying earlier successful commands.",
+        "checks": [
+          "Drive the async sink with success, lock timeout, success. Only the blocked command is retried and processing resumes in order. Check the call count using a controlled clock or retry interval.",
+          "Persistent contention makes three attempts and reports postgres.ddl_lock_timeout. Permission and missing-object errors make one attempt and report postgres.ddl_permission_denied and postgres.ddl_undefined_object respectively.",
+          "Retain prior already-applied exceptions, command context and underlying causes. Verify that a wrapped DDL code survives worker aggregation and status conversion."
+        ],
+        "paths": [
+          "pkg/errors/codes/error_codes.go",
+          "pkg/providers/postgres/pg_dump.go",
+          "pkg/providers/postgres/pgerrors/pgerrors.go"
+        ],
+        "tests": [
+          "pkg/errors/traceback_test.go",
+          "pkg/errors/to_transfer_status_message_test.go",
+          "pkg/providers/postgres/tests/pg_dump_apply_test.go"
+        ],
+        "package": "pkg/errors"
+      },
+      {
+        "head": "f7f2521f7ba07356911518fc778d97fd486983a6",
+        "prompt": "For PostgreSQL snapshot failures due to too many connections, tell the user when their role limit is below the requested parallelism. Include the role limit, worker count and threads per worker. If the diagnosis cannot be confirmed, retain the original failure.",
+        "checks": [
+          "For two workers with three threads each and a limit of five, report postgres.connection_limit_too_low and both factors. At a limit of six, unlimited or unknown, keep the original code.",
+          "Cover both ordinary and DBLog snapshot paths, including wrapped SQLSTATE 53300 and an already coded connection failure. Other errors trigger no diagnostic query.",
+          "Failure to open the diagnostic connection or read the limit preserves the first cause. Release any acquired resource and keep folder and category labels in fatal reporting."
+        ],
+        "paths": [
+          "pkg/errors/codes/error_codes.go",
+          "pkg/providers/postgres/provider.go"
+        ],
+        "tests": [
+          "pkg/errors/traceback_test.go",
+          "pkg/errors/to_transfer_status_message_test.go",
+          "pkg/providers/postgres/tests/coded_errors_test.go"
+        ],
+        "package": "pkg/errors"
+      },
+      {
+        "head": "e13c7b1e34e623024e95ebbaae86e7790957673c",
+        "prompt": "Give a missing PostgreSQL database its own postgres.database_not_found code instead of treating 3D000 as bad credentials. Apply this across connection and HA paths. Also recognize query lock timeouts as postgres.lock_timeout and preserve any more specific code already attached.",
+        "checks": [
+          "Test direct login and failed multi-host probes containing 3D000 alongside bad credentials. Missing database wins. A wrong password alone still has the previous credential code.",
+          "An uncoded wrapped 55P03 receives the general lock code. An already coded DDL lock timeout keeps its specific code and retry budget. Nil and unknown errors pass through unchanged.",
+          "Recheck 53300 at initial connection and during snapshot diagnostics. Trace the updated database code through worker state and a fatal log, and replace only obsolete 3D000 expectations."
+        ],
+        "paths": [
+          "pkg/errors/codes/error_codes.go",
+          "pkg/pgha/pg.go",
+          "pkg/providers/postgres/client.go",
+          "pkg/providers/postgres/pgerrors/coded.go"
+        ],
+        "tests": [
+          "pkg/errors/traceback_test.go",
+          "pkg/errors/to_transfer_status_message_test.go",
+          "pkg/providers/postgres/pgerrors/coded_test.go"
+        ],
+        "package": "pkg/errors"
+      },
+      {
+        "head": "4840bc986c8d6156e993cda58cf640b4cd2898c7",
+        "prompt": "Distinguish denied PostgreSQL database access from a wrong password. Treat a login 42501 and Odyssey's 'user blocked' 28000 as generic.database_access_denied. Prefer an explicit denial over a bad password across failed host probes. Keep query-time privilege errors distinct.",
+        "checks": [
+          "Exercise direct login and both host orders for 28P01 plus an explicit denial. Recognize Odyssey's plain and prefixed blocked-user messages. Ordinary 28000 and 28P01 remain generic.invalid_credentials.",
+          "An ordinary query-time 42501 must not look like a login denial. DDL permission errors keep their specific code, missing databases retain their revised priority and unrelated network failures are unchanged.",
+          "Follow one wrapped failure through aggregation, status and the dedicated fatal logger. Verify one record per failed worker, preserved category and folder, and the same grouping code as in the status. Rerun the early trace, cycle and shutdown cases."
+        ],
+        "paths": [
+          "pkg/errors/codes/error_codes.go",
+          "pkg/pgha/pg.go",
+          "pkg/providers/postgres/client.go",
+          "pkg/providers/postgres/pgerrors/coded.go"
+        ],
+        "tests": [
+          "pkg/errors/traceback_test.go",
+          "pkg/errors/to_transfer_status_message_test.go",
+          "pkg/providers/postgres/pgerrors/coded_test.go"
+        ],
+        "package": "pkg/errors"
+      }
+    ]
+  }
+]
