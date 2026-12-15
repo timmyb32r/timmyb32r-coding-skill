@@ -19,9 +19,10 @@ PROBE = """
   }
 
   try {
-    function chooseLanguage(language) {
-      document.querySelector('#language-picker input[value="' + language + '"]').click();
-      check(document.documentElement.lang === language, 'document language');
+    const picker = document.getElementById('language-picker');
+    function toggleLanguage(target, expected) {
+      target.click();
+      check(document.documentElement.lang === expected, 'Expected language ' + expected);
     }
 
     check(document.documentElement.lang === 'en', 'English is the default');
@@ -42,7 +43,7 @@ PROBE = """
       item.querySelector('summary').click();
     }
     const original = sample.querySelector('pre').textContent;
-    chooseLanguage('ru');
+    toggleLanguage(picker.querySelector('[lang="en"]'), 'ru');
     check(document.querySelector('#d11 .case[open] .answer[open]') === answer, 'ответ при смене языка');
     check(sample.querySelector('pre').textContent === original, 'исходный код при смене языка');
     check(document.querySelector('h1').textContent === 'Как я пишу код', 'Russian title');
@@ -105,7 +106,16 @@ PROBE = """
     check(visible().length === all.length, 'сброс');
     check(values.offsetHeight > 0, 'возврат списка ценностей после сброса');
     search('D27', 'i04', ['i04.2']);
-    chooseLanguage('en');
+    toggleLanguage(picker.querySelector('[lang="ru"]'), 'en');
+    const bounds = picker.getBoundingClientRect();
+    for (const x of [bounds.left + 2, bounds.left + bounds.width / 2, bounds.right - 2]) {
+      for (const language of ['ru', 'en']) {
+        const target = document.elementFromPoint(x, bounds.top + bounds.height / 2);
+        check(picker.contains(target), 'The entire language switch must be clickable');
+        target.dispatchEvent(new MouseEvent('click', {bubbles: true}));
+        check(document.documentElement.lang === language, 'Repeated click at ' + x);
+      }
+    }
     check(document.getElementById('d11.2'), 'anchors survive language switching');
     check(document.getElementById('source').options.length === 4,
           'source options are not duplicated');

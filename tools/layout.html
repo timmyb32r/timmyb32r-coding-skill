@@ -99,19 +99,19 @@ html{scroll-padding-top:72px}
 .toolbar{position:sticky;top:0;z-index:3;background:var(--paper);border-bottom:1px solid var(--line)}
 .toolbar-row{width:min(1360px,94%);margin:auto;min-height:68px;display:flex;align-items:center;justify-content:space-between;gap:8px}
 .brand{color:var(--accent);display:flex;align-items:center;gap:10px;font-size:16px;letter-spacing:-.02em;font-weight:700;text-decoration:none}
-#language-picker{display:grid;grid-template-columns:1fr 1fr;position:relative;background:#e6ede8;padding:4px;border-radius:28px;box-shadow:inset 0 0 0 1px #d5dfd9}
+#language-picker{appearance:none;border:0;font:inherit;cursor:pointer;display:grid;grid-template-columns:1fr 1fr;position:relative;background:#e6ede8;padding:4px;border-radius:28px;box-shadow:inset 0 0 0 1px #d5dfd9}
 #language-picker::before{content:"";position:absolute;inset:4px auto 4px 4px;width:calc(50% - 4px);border-radius:24px;background:white;box-shadow:0 1px 5px #163c3026,0 0 0 1px #163c3012;transition:transform .2s ease}
 html[lang=ru] #language-picker::before{transform:translateX(100%)}
-#language-picker label{position:relative;display:flex;align-items:center;justify-content:center;gap:8px;padding:0 14px;min-height:36px;font-size:13px;font-weight:700;color:var(--muted);cursor:pointer}
-#language-picker label:has(:checked),#language-picker label:hover{color:var(--accent)}
-#language-picker input{position:absolute;inset:-4px 0;width:100%;height:44px;margin:0;opacity:0;cursor:pointer}
-#language-picker label:has(:focus-visible),summary:focus-visible{outline:3px solid #278370;outline-offset:2px;border-radius:8px}
+#language-picker span{position:relative;display:flex;align-items:center;justify-content:center;gap:8px;padding:0 14px;min-height:36px;font-size:13px;font-weight:700;color:var(--muted)}
+html[lang=en] #language-picker [lang=en],html[lang=ru] #language-picker [lang=ru]{color:var(--accent)}
+#language-picker:focus-visible,summary:focus-visible{outline:3px solid #278370;outline-offset:2px}
+summary:focus-visible{border-radius:8px}
 #language-picker svg{width:21px;border-radius:3px;box-shadow:0 0 0 1px #142b2121}
 html[lang=en] :is(.brand,.cases summary) span[lang=ru]:not(.prompt),
 html[lang=ru] :is(.brand,.cases summary) span[lang=en]:not(.prompt){display:none}
 @media(min-width:1021px){aside{padding-right:14px;top:69px;max-height:calc(100vh - 69px)}main{padding-top:32px}}
-@media(max-width:1020px){.toolbar-row{width:min(92%,840px);min-height:60px}aside{padding-top:10px}}
-@media(max-width:480px){.brand{font-size:14px;gap:6px}#language-picker label{padding:0 9px;gap:5px}}
+@media(max-width:1020px){.toolbar-row{width:min(92%,840px,100% - 36px);min-height:60px}aside{padding-top:10px}}
+@media(max-width:480px){.brand{font-size:14px;gap:6px}#language-picker span{padding:0 9px;gap:5px}}
 @media(prefers-reduced-motion:reduce){#language-picker::before{transition:none}}
 
 .cases{margin-top:16px;font-size:15px;overflow-wrap:anywhere}
@@ -150,14 +150,14 @@ html[lang=ru] :is(.brand,.cases summary) span[lang=en]:not(.prompt){display:none
       <svg aria-hidden="true" width="23" height="23" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"><path d="M12 6Q8 3 2 5v14q6-2 10 1 4-3 10-1V5q-6-2-10 1v14"/></svg>
       <span lang="en">Code guide</span><span lang="ru">Справочник</span>
     </a>
-    <div id="language-picker" role="radiogroup" aria-label="Guide language">
-      <label lang="en"><input type="radio" name="guide-language" autocomplete="off" value="en" aria-label="English" checked>
+    <button id="language-picker" type="button" aria-label="Switch to Russian">
+      <span lang="en">
         <svg aria-hidden="true" viewBox="0 0 30 20"><path fill="#18376a" d="M0 0h30v20H0z"/><path stroke="white" stroke-width="4" d="m0 0 30 20M0 20 30 0"/><path stroke="#cd243b" stroke-width="1.5" d="m-1 0 14 9.33M17 10.67 31 20M1 20 15 10M15 10 29 0"/><path stroke="white" stroke-width="7" d="M15 0v20M0 10h30"/><path stroke="#cd243b" stroke-width="4" d="M15 0v20M0 10h30"/></svg>EN
-      </label>
-      <label lang="ru"><input type="radio" name="guide-language" autocomplete="off" value="ru" aria-label="Русский">
+      </span>
+      <span lang="ru">
         <svg aria-hidden="true" viewBox="0 0 30 20"><path fill="white" d="M0 0h30v20H0z"/><path fill="#16469c" d="M0 6.67h30V14H0z"/><path fill="#d6343b" d="M0 13.33h30V20H0z"/></svg>RU
-      </label>
-    </div>
+      </span>
+    </button>
   </div>
 </div>
 <div class="wrapper" lang="ru" data-count="Показано {shown} из {total}" data-scroll="Код можно прокрутить по горизонтали">
@@ -303,8 +303,12 @@ if (alternateLanguage) {
   const toolbar = document.querySelector('.toolbar');
   const picker = document.getElementById('language-picker');
   toolbar.hidden = false;
-  picker.onchange = event => {
-    if (event.target.value === guideView.lang) return;
+  picker.onkeydown = event => {
+    if (event.key !== 'ArrowLeft' && event.key !== 'ArrowRight') return;
+    event.preventDefault();
+    if (!event.repeat) picker.click();
+  };
+  picker.onclick = () => {
     const oldView = guideView;
     const panel = Array.from(oldView.querySelectorAll('.cases[open]')).find(item => {
       const area = item.getBoundingClientRect();
@@ -317,7 +321,7 @@ if (alternateLanguage) {
     alternateLanguage.content.append(oldView);
     document.documentElement.lang = guideView.lang;
     document.title = languageTitles[guideView.lang];
-    picker.setAttribute('aria-label', guideView.lang === 'en' ? 'Guide language' : 'Язык справочника');
+    picker.setAttribute('aria-label', guideView.lang === 'en' ? 'Switch to Russian' : 'Переключить на английский');
     // Keep the original task wording, open answers and scrollable code in both views.
     for (const cases of oldView.querySelectorAll('.cases')) {
       document.getElementById(cases.closest('article').id).append(cases);
