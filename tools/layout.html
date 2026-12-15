@@ -107,8 +107,8 @@ html[lang=en] #language-picker [lang=en],html[lang=ru] #language-picker [lang=ru
 #language-picker:focus-visible,summary:focus-visible{outline:3px solid #278370;outline-offset:2px}
 summary:focus-visible{border-radius:8px}
 #language-picker svg{width:21px;border-radius:3px;box-shadow:0 0 0 1px #142b2121}
-html[lang=en] :is(.brand,.cases summary) span[lang=ru]:not(.prompt),
-html[lang=ru] :is(.brand,.cases summary) span[lang=en]:not(.prompt){display:none}
+html[lang=en] :is(.brand,.cases) span[lang=ru],
+html[lang=ru] :is(.brand,.cases) span[lang=en]{display:none}
 @media(min-width:1021px){aside{padding-right:14px;top:69px;max-height:calc(100vh - 69px)}main{padding-top:32px}}
 @media(max-width:1020px){.toolbar-row{width:min(92%,840px,100% - 36px);min-height:60px}aside{padding-top:10px}}
 @media(max-width:480px){.brand{font-size:14px;gap:6px}#language-picker span{padding:0 9px;gap:5px}}
@@ -322,7 +322,7 @@ if (alternateLanguage) {
     document.documentElement.lang = guideView.lang;
     document.title = languageTitles[guideView.lang];
     picker.setAttribute('aria-label', guideView.lang === 'en' ? 'Switch to Russian' : 'Переключить на английский');
-    // Keep the original task wording, open answers and scrollable code in both views.
+    // Move the same panels so open tasks and answers survive a language change.
     for (const cases of oldView.querySelectorAll('.cases')) {
       document.getElementById(cases.closest('article').id).append(cases);
     }

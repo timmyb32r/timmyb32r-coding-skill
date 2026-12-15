@@ -39,3 +39,41 @@ class GuideCasesTest(unittest.TestCase):
         self.assertIn(f"<pre><code>{escape(code)}</code></pre>", markup)
         self.assertIn("x &lt; amount", markup)
         self.assertNotIn("<script>", markup)
+
+    def test_every_practice_case_has_both_prompts_and_criteria(self):
+        for suite, count in (("history", 404), ("synthetic", 884)):
+            tasks = self.html.split(f'data-suite="{suite}"')[1:]
+            self.assertEqual(len(tasks), count)
+            for task in tasks:
+                prompt = task.split('<span class="prompt">', 1)[1].split('</summary>', 1)[0]
+                criterion = task.split('<p>', 1)[1].split('</p>', 1)[0]
+                for text in (prompt, criterion):
+                    self.assertIn('<span lang="en">', text)
+                    self.assertRegex(text, r'<span lang="ru">.*[а-яА-ЯёЁ]')
+
+    def test_translation_tracks_input_and_criterion(self):
+        renderer = runpy.run_path(str(ROOT / "tools/guide_cases.py"))
+        task = {"input": "A test\n# Close file", "expect": "Close it"}
+        entry = {
+            "source_sha256": renderer["source_digest"](task),
+            "prompt": "Задание",
+            "expect": "Закрой файл",
+            "notes": {"Close file": "Закрыть файл"},
+        }
+        localize = renderer["translate_case"]
+        for field in ("input", "expect"):
+            with self.assertRaisesRegex(ValueError, "example"):
+                localize("example", {**task, field: "Changed"}, {"example": entry})
+        for invalid in ({}, {"prompt": "English"}, {"expect": ""}, {"notes": {"absent": "нет"}}):
+            with self.assertRaisesRegex(ValueError, "example"):
+                localize("example", task, {"example": {**entry, **invalid} if invalid else {}})
+
+    def test_translated_text_is_inert(self):
+        renderer = runpy.run_path(str(ROOT / "tools/guide_cases.py"))
+        injection = 'Пример <script>1</script>'
+        markup = renderer["render_case"](
+            "history", "A test\n# Example", "Check",
+            translation={"prompt": injection, "expect": injection, "notes": {"Example": injection}},
+        )
+        self.assertNotIn("<script>", markup)
+        self.assertEqual(markup.count(escape(injection)), 3)

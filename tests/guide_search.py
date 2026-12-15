@@ -42,9 +42,22 @@ PROBE = """
       check(!item.open, 'Case details should initially be closed');
       item.querySelector('summary').click();
     }
+    const practice = panel.querySelector('.case[data-suite="history"]');
+    practice.open = true;
+    practice.querySelector('.answer').open = true;
+    const prompt = practice.querySelector('.prompt');
+    const criterion = practice.querySelector('.answer p');
+    const englishPrompt = prompt.innerText;
+    const englishCriterion = criterion.innerText;
+    const practiceCode = practice.querySelector('pre').innerText;
+    check(englishPrompt.includes('taxes') && englishCriterion.includes('invoice'), 'English case');
     const original = sample.querySelector('pre').textContent;
     toggleLanguage(picker.querySelector('[lang="en"]'), 'ru');
-    check(document.querySelector('#d11 .case[open] .answer[open]') === answer, 'ответ при смене языка');
+    check(practice.open && practice.querySelector('.answer').open, 'раскрытое задание');
+    check(prompt.innerText.includes('налог') && !prompt.innerText.includes('taxes'), 'условие по-русски');
+    check(criterion.innerText.includes('сумму') && !criterion.innerText.includes('invoice'), 'критерий по-русски');
+    check(practice.querySelector('pre').innerText === practiceCode, 'код задания не изменился');
+    check(sample.open && answer.open, 'ответ при смене языка');
     check(sample.querySelector('pre').textContent === original, 'исходный код при смене языка');
     check(document.querySelector('h1').textContent === 'Как я пишу код', 'Russian title');
     const input = document.getElementById('query');
@@ -107,6 +120,8 @@ PROBE = """
     check(values.offsetHeight > 0, 'возврат списка ценностей после сброса');
     search('D27', 'i04', ['i04.2']);
     toggleLanguage(picker.querySelector('[lang="ru"]'), 'en');
+    check(prompt.innerText === englishPrompt && criterion.innerText === englishCriterion,
+          'Original English case restored');
     const bounds = picker.getBoundingClientRect();
     for (const x of [bounds.left + 2, bounds.left + bounds.width / 2, bounds.right - 2]) {
       for (const language of ['ru', 'en']) {
