@@ -15,4 +15,4 @@ description: "Apply Timmy’s adaptation of Ousterhout to modules, contracts and
 
 [Выбор решения](references/core.md) · [границы](references/boundaries.md) · [ошибки](references/errors.md) · [читаемость](references/reading.md). Язык — [Go](references/go.md), [C++](references/cpp.md), [Java](references/java.md), [Rust](references/rust.md) или [иной язык](references/other.md). Читай профиль раз за ход.
 
-Заверши ход [независимым ревью](../timmy-code-style/references/review.md). Одна проверка на оба скилла. Ревьюер не делегирует.
+Заверши ход [независимым ревью](../timmy-code-style/references/review.md). Единый протокол на оба скилла. Ревьюеры не делегируют.

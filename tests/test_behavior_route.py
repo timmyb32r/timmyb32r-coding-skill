@@ -20,3 +20,38 @@ class WalkthroughTest(unittest.TestCase):
         for route in ("review-go", "review-ui"):
             with self.subTest(route=route):
                 self.assertEqual(texts[route].count(walkthrough), 1)
+
+    def test_architecture_guidance_is_in_the_separate_reviewer_route(self):
+        routes = runpy.run_path(str(ROOT / "tools/size.py"))["routes"]()
+        texts = {name: content for name, content, *_ in routes}
+        refs = ROOT / "skills/timmy-code-style/references"
+        architecture = (refs / "architecture-review.md").read_text(encoding="utf-8").strip()
+        self.assertIn("(architecture-review.md)", texts["review"])
+        for profile in ("go", "ui"):
+            with self.subTest(profile=profile):
+                self.assertNotIn(architecture, texts[profile])
+                reviewer = texts[f"review-{profile}"]
+                architect = texts[f"architect-{profile}"]
+                self.assertNotIn(architecture, reviewer)
+                self.assertIn(reviewer, architect)
+                self.assertEqual(architect.count(architecture), 1)
+
+    def test_wait_for_writers_before_testing_the_version_sent_for_review(self):
+        routes = runpy.run_path(str(ROOT / "tools/size.py"))["routes"]()
+        protocol = next(text for name, text, *_ in routes if name == "review")
+        self.assertIn("Дождись всех исполнителей", protocol)
+        self.assertLess(protocol.index("Дождись всех исполнителей"), protocol.index("Проверь итог"))
+        self.assertLess(protocol.index("Проверь итог"), protocol.index("[review]"))
+
+    def test_both_roles_and_review_phases_are_discoverable(self):
+        routes = runpy.run_path(str(ROOT / "tools/size.py"))["routes"]()
+        texts = {name: content for name, content, *_ in routes}
+        for role in ("timmy_reviewer", "timmy_architect"):
+            for route in ("core", "review"):
+                with self.subTest(role=role, route=route):
+                    self.assertIn(role, texts[route])
+        protocol = texts["review"]
+        first = protocol.index("[review]")
+        final = protocol.index("[final-review]")
+        self.assertIn("упростить", protocol[first:final])
+        self.assertIn("двух финальных PASS", protocol[final:])

@@ -48,7 +48,7 @@
     ],
     "SubagentStart": [
       {
-        "matcher": "^timmy_reviewer$",
+        "matcher": "^timmy_(reviewer|architect)$",
         "hooks": [
           {
             "type": "command",
@@ -60,7 +60,7 @@
     ],
     "SubagentStop": [
       {
-        "matcher": "^timmy_reviewer$",
+        "matcher": "^timmy_(reviewer|architect)$",
         "hooks": [
           {
             "type": "command",

@@ -3,6 +3,7 @@
 import json
 import os
 import runpy
+import sqlite3
 import subprocess
 import sys
 import tempfile
@@ -16,8 +17,17 @@ HANDLE = runpy.run_path(str(SCRIPT))["handle_event"]
 AGENT = {"agent_type": "timmy_reviewer", "agent_id": "review-a", "turn_id": "child-1"}
 
 
+ARCHITECT = {
+    "agent_type": "timmy_architect",
+    "agent_id": "arch-a",
+    "turn_id": "child-2",
+}
+ROLES = ("timmy_reviewer", "timmy_architect")
+
+
 class HookTests(unittest.TestCase):
     def setUp(self):
+        self.sequence = 0
         workspace = tempfile.TemporaryDirectory()
         self.addCleanup(workspace.cleanup)
         self.directory = Path(workspace.name)
@@ -32,12 +42,51 @@ class HookTests(unittest.TestCase):
         return self.send(
             "PreToolUse",
             tool_name="spawn_agent",
-            tool_input={"agent_type": "timmy_reviewer", "message": "review", **args},
+            tool_input={
+                "agent_type": "timmy_reviewer",
+                "message": "[final-review]\nreview",
+                **args,
+            },
         )
 
+    def new_agent(self, role):
+        self.sequence += 1
+        return dict(
+            agent_type=role, agent_id=f"review-{self.sequence}", turn_id="child"
+        )
+
+    def launch(self, agent, phase="[review]", **args):
+        fork = args or {"fork_turns": "none", "task_name": agent["agent_id"]}
+        self.assertEqual(
+            self.spawn(
+                agent_type=agent["agent_type"], message=phase + "\nreview", **fork
+            ),
+            {},
+        )
+        return self.send("SubagentStart", **agent)
+
+    def launch_pair(self, phase):
+        pair = [self.new_agent(role) for role in ROLES]
+        for agent in pair:
+            self.launch(agent, phase)
+        return pair
+
+    def complete_pair(self, phase, verdict="PASS"):
+        first, second = self.launch_pair(phase)
+        self.finish(verdict, **first)
+        self.finish(**second)
+        return first, second
+
     def start(self):
-        self.assertEqual(self.spawn(task_name="review_1", fork_turns="none"), {})
-        return self.send("SubagentStart", **AGENT)
+        # Exercise the original single-role edge cases on the last outstanding review.
+        self.complete_pair("[review]")
+        self.launch_architect()
+        return self.launch(AGENT, "[final-review]")
+
+    def launch_architect(self):
+        architect = self.new_agent("timmy_architect")
+        self.launch(architect, "[final-review]")
+        self.finish(**architect)
 
     def finish(self, verdict="PASS", **values):
         self.send("SubagentStop", **{**AGENT, **values}, last_assistant_message=verdict)
@@ -83,6 +132,352 @@ class HookTests(unittest.TestCase):
             if event in {"Interrupt", "SessionEnd"}:
                 self.assertIn(handler["timeout"], range(1, 4), event)
 
+    def test_architect_profile_and_dispatch(self):
+        hooks = json.loads((HERE / "hooks.json").read_text())["hooks"]
+        for event in ("SubagentStart", "SubagentStop"):
+            matcher = hooks[event][0]["matcher"]
+            for role in ROLES:
+                self.assertRegex(role, matcher)
+                self.assertNotRegex(role + "_other", matcher)
+        profile = tomllib.loads((HERE / "timmy_architect.toml").read_text())
+        self.assertEqual(profile["name"], "timmy_architect")
+        for event, fields in (
+            ("UserPromptSubmit", {"prompt": "Change a contract"}),
+            ("SessionStart", {"source": "compact"}),
+        ):
+            reminder = self.send(event, **fields)["hookSpecificOutput"][
+                "additionalContext"
+            ]
+            for word in (*ROLES, "[review]", "[final-review]", "упрощение"):
+                self.assertIn(word, reminder)
+        context = self.launch(ARCHITECT)["hookSpecificOutput"]["additionalContext"]
+        for message in (context, profile["developer_instructions"]):
+            self.assert_skill_instructions(message)
+            self.assertIn("architecture-review.md", message)
+
+    def test_both_verdicts_at_both_stages_in_either_order(self):
+        for roles in (ROLES, ROLES[::-1]):
+            self.send("UserPromptSubmit", prompt="task")
+            for phase in ("[review]", "[final-review]"):
+                first, last = (self.new_agent(role) for role in roles)
+                self.launch(first, phase)
+                self.launch(last, phase)
+                for agent in (first, last):
+                    self.send("PreToolUse", **agent, tool_name="Bash")
+                    self.send("PostToolUse", **agent, tool_name="Bash")
+                self.finish(**first)
+                self.assert_blocked()
+                self.finish(**last)
+                if phase == "[review]":
+                    self.assert_blocked()
+            self.assertEqual(self.send("Stop"), {})
+
+    def test_no_final_review_before_both_pass(self):
+        self.launch(AGENT)
+        self.finish()
+        self.launch(ARCHITECT)
+        self.finish("CHANGES", **ARCHITECT)
+        result = self.spawn(fork_context=False)
+        self.assertEqual(result["hookSpecificOutput"]["permissionDecision"], "deny")
+        self.assert_blocked()
+
+    def test_no_cross_role_or_cross_phase_reuse(self):
+        self.launch(AGENT)
+        self.finish()
+        same_id = {**ARCHITECT, "agent_id": AGENT["agent_id"]}
+        self.launch(same_id)
+        self.finish(**same_id)
+        premature = self.spawn(fork_turns="none")
+        self.assertEqual(premature["hookSpecificOutput"]["permissionDecision"], "deny")
+        self.assert_blocked()
+        self.send("PreToolUse", tool_name="apply_patch")
+        previous, _ = self.complete_pair("[review]")
+        self.launch(previous, "[final-review]")
+        self.finish(**previous)
+        self.launch_architect()
+        self.assert_blocked()
+
+    def test_repeated_fixes_do_not_exhaust_idle_reminders(self):
+        for _ in range(5):
+            self.complete_pair("[review]", "CHANGES")
+            self.assert_blocked()
+            self.send("PostToolUse", tool_name="apply_patch")
+            self.complete_pair("[review]")
+            self.complete_pair("[final-review]", "CHANGES")
+            self.assert_blocked()
+            self.send("PostToolUse", tool_name="apply_patch")
+        self.complete_pair("[review]")
+        self.complete_pair("[final-review]")
+        self.assertEqual(self.send("Stop"), {})
+
+    def test_architect_cannot_inherit_context_delegate_or_edit(self):
+        result = self.spawn(
+            agent_type="timmy_architect", fork_context=True, message="[review]"
+        )
+        self.assertEqual(result["hookSpecificOutput"]["permissionDecision"], "deny")
+        self.launch(ARCHITECT, fork_context=False)
+        for tool in ("spawn_agent", "Agent", "apply_patch", "Edit", "Write"):
+            reply = self.send("PreToolUse", **ARCHITECT, tool_name=tool)
+            self.assertEqual(reply["hookSpecificOutput"]["permissionDecision"], "deny")
+
+    def test_simplification_and_later_edits_need_a_new_pair(self):
+        self.complete_pair("[review]")
+        self.send("PreToolUse", tool_name="apply_patch")
+        self.send("PostToolUse", tool_name="Bash")
+        _, architect = self.complete_pair("[final-review]")
+        self.assertEqual(self.send("Stop"), {})
+        self.send("PreToolUse", tool_name="apply_patch")
+        self.launch(AGENT, "[final-review]")
+        self.finish()
+        self.finish(**architect)
+        self.assert_blocked()
+        self.launch_architect()
+        self.assertEqual(self.send("Stop"), {})
+
+    def test_dispute_revokes_dual_pass(self):
+        _, architect = self.complete_pair("[review]")
+        self.complete_pair("[final-review]")
+        self.finish("DISPUTED", **architect, stop_hook_active=True)
+        self.assertIn("systemMessage", self.send("Stop"))
+
+    def test_synthetic_request_keeps_stage_but_new_request_resets_it(self):
+        self.complete_pair("[review]")
+        reply = self.send("Stop")
+        self.send("UserPromptSubmit", prompt=reply["reason"], turn_id="turn-2")
+        self.root["turn_id"] = "turn-2"
+        self.complete_pair("[final-review]")
+        self.assertEqual(self.send("Stop"), {})
+        self.send("UserPromptSubmit", prompt="another task")
+        result = self.spawn(fork_turns="none")
+        self.assertEqual(result["hookSpecificOutput"]["permissionDecision"], "deny")
+        self.assert_blocked()
+
+    def test_delayed_reminders_from_both_stages_cannot_resolve_dispute(self):
+        for index, role in enumerate(ROLES):
+            for reverse in (False, True):
+                with self.subTest(role=role, reverse=reverse):
+                    self.send("UserPromptSubmit", prompt="task")
+                    pair = self.launch_pair("[review]")
+                    self.finish(**pair[index])
+                    initial = self.send("Stop")["reason"]
+                    self.finish(**pair[1 - index])
+                    final = self.send("Stop")["reason"]
+                    self.finish("DISPUTED", **pair[index], stop_hook_active=True)
+                    reminders = (final, initial) if reverse else (initial, final)
+                    for turn, reason in enumerate(reminders, start=2):
+                        self.root["turn_id"] = f"turn-{turn}"
+                        self.send("UserPromptSubmit", prompt=reason)
+                        self.assertIn("systemMessage", self.send("Stop"))
+                        for phase in ("[review]", "[final-review]"):
+                            attempt = self.spawn(
+                                agent_type=role, message=phase, fork_turns="none"
+                            )
+                            self.assertEqual(
+                                attempt["hookSpecificOutput"]["permissionDecision"],
+                                "deny",
+                            )
+                    self.send("UserPromptSubmit", prompt="resolved")
+                    self.complete_pair("[review]")
+                    self.complete_pair("[final-review]")
+                    self.assertEqual(self.send("Stop"), {})
+
+    def test_delayed_final_reminder_after_changes_cannot_reset_dispute(self):
+        self.complete_pair("[review]")
+        first, other = self.launch_pair("[final-review]")
+        self.finish("CHANGES", **first)
+        reminder = self.send("Stop")["reason"]
+        self.finish(**other)
+        self.finish("DISPUTED", **other, stop_hook_active=True)
+        self.root["turn_id"] = "turn-2"
+        self.send("UserPromptSubmit", prompt=reminder)
+        self.assertIn("systemMessage", self.send("Stop"))
+
+    def test_delayed_initial_reminder_preserves_new_phase_and_is_consumed_once(self):
+        reminder = self.send("Stop")["reason"]
+        self.complete_pair("[review]")
+        self.send("UserPromptSubmit", prompt=reminder)
+        self.complete_pair("[final-review]")
+        self.send("UserPromptSubmit", prompt=reminder)
+        self.assert_blocked()
+
+    def test_compacted_reviewer_keeps_role_and_cannot_delegate(self):
+        for agent in (AGENT, ARCHITECT):
+            context = self.send("SessionStart", source="compact", **agent)
+            message = context["hookSpecificOutput"]["additionalContext"]
+            self.assertNotIn("spawn_agent", message)
+            self.assertIn("Не делегируй", message)
+
+    def test_edit_before_other_verdict_cannot_skip_confirmed_changes(self):
+        self.complete_pair("[review]")
+        first, last = self.launch_pair("[final-review]")
+        self.finish("CHANGES", **first)
+        self.send("PreToolUse", tool_name="apply_patch")
+        self.finish(**last)
+        result = self.spawn(fork_context=False)
+        self.assertEqual(result["hookSpecificOutput"]["permissionDecision"], "deny")
+        self.complete_pair("[review]")
+        self.complete_pair("[final-review]")
+        self.assertEqual(self.send("Stop"), {})
+
+    def test_original_prompt_cannot_reuse_old_approval_by_pasting_a_reminder(self):
+        self.complete_pair("[review]")
+        reason = self.send("Stop")["reason"]
+        self.complete_pair("[final-review]")
+        self.assertEqual(self.send("Stop"), {})
+        self.send("UserPromptSubmit", prompt=reason)
+        self.assert_blocked()
+
+    def test_repeated_dispute_never_requests_an_automatic_correction(self):
+        self.complete_pair("[review]")
+        self.complete_pair("[final-review]", "DISPUTED")
+        self.send("PreToolUse", tool_name="Bash")
+        self.assertIn("systemMessage", self.send("Stop"))
+
+    def test_negative_vote_survives_replacement_until_the_other_reviewer_finishes(self):
+        for role in ROLES:
+            for verdict in ("CHANGES", "DISPUTED"):
+                with self.subTest(role=role, verdict=verdict):
+                    self.send("UserPromptSubmit", prompt="task")
+                    self.complete_pair("[review]")
+                    pair = self.launch_pair("[final-review]")
+                    first = pair[ROLES.index(role)]
+                    other = pair[1 - ROLES.index(role)]
+                    self.finish(verdict, **first)
+                    replacement = self.new_agent(role)
+                    attempt = self.spawn(agent_type=role, fork_turns="none")
+                    # Replay even unpaired events arriving after a denied spawn.
+                    self.send("SubagentStart", **replacement)
+                    self.finish(**replacement)
+                    self.finish(**other)
+                    result = self.send("Stop")
+                    if verdict == "CHANGES":
+                        self.assertEqual(result.get("decision"), "block")
+                        self.complete_pair("[review]")
+                        self.complete_pair("[final-review]")
+                        self.assertEqual(self.send("Stop"), {})
+                    else:
+                        self.assertIn("systemMessage", result)
+                    self.assertEqual(
+                        attempt["hookSpecificOutput"]["permissionDecision"], "deny"
+                    )
+
+    def test_dispute_survives_delayed_revocation_from_initial_pair(self):
+        earlier, _ = self.complete_pair("[review]")
+        self.complete_pair("[final-review]", "DISPUTED")
+        self.finish("CHANGES", **earlier, stop_hook_active=True)
+        self.assertIn("systemMessage", self.send("Stop"))
+
+    def test_dispute_outlives_final_request_for_changes(self):
+        for initial in (0, 1):
+            for final in (0, 1):
+                for read in (False, True):
+                    with self.subTest(initial=initial, final=final, read=read):
+                        self.send("UserPromptSubmit", prompt="task")
+                        reviewer = self.complete_pair("[review]")[initial]
+                        pair = self.launch_pair("[final-review]")
+                        self.finish("CHANGES", **pair[final])
+                        if read:
+                            for event in ("PreToolUse", "PostToolUse"):
+                                self.send(event, **reviewer, tool_name="Bash")
+                        self.finish("DISPUTED", **reviewer, stop_hook_active=True)
+                        self.finish(**pair[1 - final])
+                        self.assertIn("systemMessage", self.send("Stop"))
+                        for phase in ("[review]", "[final-review]"):
+                            attempt = self.spawn(message=phase, fork_turns="none")
+                            self.assertEqual(
+                                attempt["hookSpecificOutput"]["permissionDecision"],
+                                "deny",
+                            )
+
+    def test_resumed_initial_pass_cannot_undo_final_request_for_changes(self):
+        for index, role in enumerate(ROLES):
+            with self.subTest(role=role):
+                self.send("UserPromptSubmit", prompt="task")
+                earlier = self.complete_pair("[review]")[index]
+                first, other = self.launch_pair("[final-review]")
+                self.finish("CHANGES", **first)
+                self.send("PreToolUse", **earlier, tool_name="Bash")
+                self.send("PostToolUse", **earlier, tool_name="Bash")
+                self.finish(**earlier, stop_hook_active=True)
+                self.finish(**other)
+                self.assert_blocked()
+                self.complete_pair("[review]")
+                self.complete_pair("[final-review]")
+                self.assertEqual(self.send("Stop"), {})
+
+    def test_final_verdict_arrives_after_initial_review_resumes(self):
+        for index, role in enumerate(ROLES):
+            for verdict in ("PASS", "CHANGES", "DISPUTED"):
+                with self.subTest(role=role, verdict=verdict):
+                    self.send("UserPromptSubmit", prompt="task")
+                    earlier = self.complete_pair("[review]")[index]
+                    final = self.launch_pair("[final-review]")
+                    self.send("PreToolUse", **earlier, tool_name="Bash")
+                    self.send("PostToolUse", **earlier, tool_name="Bash")
+                    self.finish(verdict, **final[index])
+                    self.finish(**earlier, stop_hook_active=True)
+                    self.finish(**final[1 - index])
+                    if verdict == "DISPUTED":
+                        self.assertIn("systemMessage", self.send("Stop"))
+                        continue
+                    self.assert_blocked()
+                    if verdict == "CHANGES":
+                        self.complete_pair("[review]")
+                    self.complete_pair("[final-review]")
+                    self.assertEqual(self.send("Stop"), {})
+
+    def test_dispute_requires_an_admitted_reviewer_in_the_same_role_and_turn(self):
+        earlier, _ = self.complete_pair("[review]")
+        self.send("UserPromptSubmit", prompt="task")
+        current, _ = self.complete_pair("[review]")
+        self.complete_pair("[final-review]")
+        self.finish("DISPUTED", **earlier)
+        self.finish("DISPUTED", **{**current, "agent_type": "timmy_architect"})
+        self.finish("DISPUTED", agent_id="unknown")
+        self.assertEqual(self.send("Stop"), {})
+
+    def test_synthetic_continuation_does_not_transfer_approval_to_another_cwd(self):
+        self.complete_pair("[review]")
+        first, other = self.launch_pair("[final-review]")
+        self.finish(**first)
+        reminder = self.send("Stop")["reason"]
+        self.root.update(turn_id="turn-2", cwd="project-b")
+        self.send("UserPromptSubmit", prompt=reminder)
+        self.finish(**other)
+        self.assert_blocked()
+        self.complete_pair("[review]")
+        self.complete_pair("[final-review]")
+        self.assertEqual(self.send("Stop"), {})
+
+    def test_pending_reviewer_cannot_be_replaced_before_their_verdict(self):
+        self.complete_pair("[review]")
+        first, other = self.launch_pair("[final-review]")
+        attempt = self.spawn(fork_turns="none")
+        replacement = self.new_agent(first["agent_type"])
+        self.send("SubagentStart", **replacement)
+        self.finish(**replacement)
+        self.finish("CHANGES", **first)
+        self.finish(**other)
+        self.assert_blocked()
+        self.assertEqual(attempt["hookSpecificOutput"]["permissionDecision"], "deny")
+
+    def test_old_state_cannot_certify_new_protocol(self):
+        with sqlite3.connect(self.directory / "turns.sqlite3") as db:
+            row = db.execute("SELECT data FROM reviews").fetchone()
+            saved = json.loads(row[0])
+            old = dict(
+                turn=saved["turn"],
+                prompt_cwd=saved["prompt_cwd"],
+                status="PASS",
+                reviewer="old",
+                retries=0,
+            )
+            db.execute("UPDATE reviews SET data=?", (json.dumps(old),))
+        self.assert_blocked()
+        self.complete_pair("[review]")
+        self.complete_pair("[final-review]")
+        self.assertEqual(self.send("Stop"), {})
+
     def test_explicit_no_history_both_protocols(self):
         for args, tools in (
             (
@@ -94,6 +489,9 @@ class HookTests(unittest.TestCase):
                 ("multi_agent_v1wait_agent", "multi_agent_v1close_agent"),
             ),
         ):
+            self.send("UserPromptSubmit", prompt="another task")
+            self.complete_pair("[review]")
+            self.launch_architect()
             self.assertEqual(self.spawn(**args), {})
             self.send("SubagentStart", **AGENT)
             self.send("UserPromptSubmit", **AGENT, prompt="review")
@@ -125,7 +523,7 @@ class HookTests(unittest.TestCase):
             {"fork_context": True},
             {"fork_turns": "none", "fork_context": True},
         ):
-            result = self.spawn(**args)
+            result = self.spawn(message="[review]", **args)
             self.assertEqual(result["hookSpecificOutput"]["permissionDecision"], "deny")
         self.send("SubagentStart", **AGENT)
         self.finish()
@@ -147,6 +545,112 @@ class HookTests(unittest.TestCase):
         self.finish("CHANGES", stop_hook_active=True)
         self.assert_blocked()
 
+    def test_continued_reviewer_reads_before_updating_verdict(self):
+        for index, role in enumerate(ROLES):
+            for verdict in ("CHANGES", "DISPUTED", "PASS"):
+                with self.subTest(role=role, verdict=verdict):
+                    self.send("UserPromptSubmit", prompt="task")
+                    self.complete_pair("[review]")
+                    pair = self.complete_pair("[final-review]")
+                    reviewer = pair[index]
+                    for event in ("PreToolUse", "PostToolUse"):
+                        self.send(event, **reviewer, tool_name="Bash")
+                    self.assert_blocked()
+                    self.finish(verdict, **reviewer, stop_hook_active=True)
+                    if verdict == "DISPUTED":
+                        self.assertIn("systemMessage", self.send("Stop"))
+                    elif verdict == "CHANGES":
+                        attempt = self.spawn(agent_type=role, fork_turns="none")
+                        self.assertEqual(
+                            attempt["hookSpecificOutput"]["permissionDecision"], "deny"
+                        )
+                        self.complete_pair("[review]")
+                        self.complete_pair("[final-review]")
+                        self.assertEqual(self.send("Stop"), {})
+                    else:
+                        self.assertEqual(self.send("Stop"), {})
+
+    def test_initial_reviewer_resumes_before_or_after_final_pair(self):
+        for index, role in enumerate(ROLES):
+            for completed in (False, True):
+                for verdict in ("CHANGES", "DISPUTED", "PASS"):
+                    with self.subTest(role=role, completed=completed, verdict=verdict):
+                        self.send("UserPromptSubmit", prompt="task")
+                        reviewer = self.complete_pair("[review]")[index]
+                        if completed:
+                            self.complete_pair("[final-review]")
+                        for event in ("PreToolUse", "PostToolUse"):
+                            self.send(event, **reviewer, tool_name="Bash")
+                        attempt = self.spawn(agent_type=role, fork_turns="none")
+                        self.assertEqual(
+                            attempt["hookSpecificOutput"]["permissionDecision"], "deny"
+                        )
+                        self.assert_blocked()
+                        self.finish(verdict, **reviewer, stop_hook_active=True)
+                        if verdict == "DISPUTED":
+                            self.assertIn("systemMessage", self.send("Stop"))
+                            continue
+                        if verdict == "CHANGES":
+                            self.complete_pair("[review]")
+                        self.assert_blocked()
+                        self.complete_pair("[final-review]")
+                        self.assertEqual(self.send("Stop"), {})
+
+    def test_late_start_after_edit_cannot_claim_new_assignment(self):
+        for role in ROLES:
+            for phase in ("[review]", "[final-review]"):
+                with self.subTest(role=role, phase=phase):
+                    self.send("UserPromptSubmit", prompt="task")
+                    if phase == "[final-review]":
+                        self.complete_pair("[review]")
+                    stale = self.new_agent(role)
+                    args = dict(agent_type=role, message=phase, fork_turns="none")
+                    self.assertEqual(self.spawn(**args), {})
+                    for event in ("PreToolUse", "PostToolUse"):
+                        self.send(event, tool_name="apply_patch")
+                    attempt = self.spawn(**args)
+                    self.assertEqual(
+                        attempt["hookSpecificOutput"]["permissionDecision"], "deny"
+                    )
+                    self.send("SubagentStart", **stale)
+                    active = self.new_agent(role)
+                    self.launch(active, phase)
+                    self.finish(**stale)
+                    self.finish("CHANGES", **active)
+                    other = self.new_agent(next(name for name in ROLES if name != role))
+                    self.launch(other, phase)
+                    self.finish(**other)
+                    self.assert_blocked()
+                    self.complete_pair("[review]")
+                    self.complete_pair("[final-review]")
+                    self.assertEqual(self.send("Stop"), {})
+
+    def test_earlier_reviewer_resuming_cancels_pending_final_assignment(self):
+        earlier, _ = self.complete_pair("[review]")
+        self.assertEqual(self.spawn(fork_turns="none"), {})
+        self.send("PreToolUse", **earlier, tool_name="Bash")
+        self.finish(**earlier, stop_hook_active=True)
+        attempt = self.spawn(fork_turns="none")
+        self.assertEqual(attempt["hookSpecificOutput"]["permissionDecision"], "deny")
+        self.send("SubagentStart", **AGENT)
+        self.finish()
+        self.assert_blocked()
+        self.complete_pair("[final-review]")
+        self.assertEqual(self.send("Stop"), {})
+
+    def test_new_prompt_cannot_inherit_an_unstarted_assignment(self):
+        args = dict(message="[review]", fork_turns="none")
+        self.assertEqual(self.spawn(**args), {})
+        self.root["turn_id"] = "turn-2"
+        self.send("UserPromptSubmit", prompt="another task")
+        attempt = self.spawn(**args)
+        self.assertEqual(attempt["hookSpecificOutput"]["permissionDecision"], "deny")
+        self.send("SubagentStart", **AGENT)
+        self.finish()
+        self.complete_pair("[review]")
+        self.complete_pair("[final-review]")
+        self.assertEqual(self.send("Stop"), {})
+
     def test_unrelated_agent_cannot_revoke_pass(self):
         self.start()
         self.finish()
@@ -167,6 +671,8 @@ class HookTests(unittest.TestCase):
         self.send("PostToolUse", tool_name="apply_patch")
         self.finish()
         self.assert_blocked()
+        self.complete_pair("[review]")
+        self.launch_architect()
         self.spawn(task_name="review_2", fork_turns="none")
         self.send("SubagentStart", **{**AGENT, "agent_id": "review-b"})
         self.finish(agent_id="review-b")
@@ -188,6 +694,8 @@ class HookTests(unittest.TestCase):
         for separator in (".", ":", "/"):
             with self.subTest(separator=separator):
                 self.send("UserPromptSubmit", prompt="another task")
+                self.complete_pair("[review]")
+                self.launch_architect()
                 self.send(
                     "PreToolUse",
                     tool_name="collaboration" + separator + "spawn_agent",
@@ -195,7 +703,7 @@ class HookTests(unittest.TestCase):
                         "agent_type": "timmy_reviewer",
                         "task_name": "review",
                         "fork_turns": "none",
-                        "message": "review",
+                        "message": "[final-review]\nreview",
                     },
                 )
                 self.send("SubagentStart", **AGENT)
@@ -210,12 +718,6 @@ class HookTests(unittest.TestCase):
                 self.assert_blocked()
 
     def test_long_session_requires_a_fresh_verdict_each_turn(self):
-        def review(name, verdict):
-            agent = dict(AGENT, agent_id=name, turn_id=f"child-{name}")
-            self.assertEqual(self.spawn(task_name=name, fork_turns="none"), {})
-            self.send("SubagentStart", **agent)
-            self.send("SubagentStop", **agent, last_assistant_message=verdict)
-
         for turn in range(1, 101):
             with self.subTest(turn=turn):
                 self.root["turn_id"] = f"turn-{turn}"
@@ -225,16 +727,17 @@ class HookTests(unittest.TestCase):
                 if turn % 5 == 0:
                     reminder = self.send("SessionStart", source="compact")
                     self.assertIn("additionalContext", reminder["hookSpecificOutput"])
-                    review(f"first_{turn}", "CHANGES")
+                    self.complete_pair("[review]", "CHANGES")
                     self.send("PostToolUse", tool_name="apply_patch")
-                review(f"review_{turn}", "PASS")
+                self.complete_pair("[review]")
+                self.complete_pair("[final-review]")
                 if turn % 4 == 0:
                     self.send("PreToolUse", tool_name="Bash", cwd="project-a/pkg")
                     self.assertEqual(
                         self.send("Stop", stop_hook_active=True).get("decision"),
                         "block",
                     )
-                    review(f"last_{turn}", "PASS")
+                    self.complete_pair("[final-review]")
                 self.assertEqual(self.send("Stop", stop_hook_active=True), {})
 
     def test_command_invalidates_review_before_completion(self):
@@ -377,6 +880,48 @@ class HookTests(unittest.TestCase):
         self.assertIn(
             "timmy_reviewer", output["hookSpecificOutput"]["additionalContext"]
         )
+        self.assertEqual(self.send("Stop"), {})
+
+    def test_interrupted_start_cannot_claim_the_next_turn(self):
+        for role in ROLES:
+            for phase in ("[review]", "[final-review]"):
+                with self.subTest(role=role, phase=phase):
+                    self.root["session_id"] = f"session-{role}-{phase}"
+                    self.send("UserPromptSubmit", prompt="task")
+                    if phase == "[final-review]":
+                        self.complete_pair("[review]")
+                    stale = self.new_agent(role)
+                    args = dict(agent_type=role, message=phase, fork_turns="none")
+                    self.assertEqual(self.spawn(**args), {})
+                    self.send("Interrupt")
+                    self.send("Interrupt")
+                    self.root["turn_id"] = f"next-{role}-{phase}"
+                    self.send("UserPromptSubmit", prompt="another task")
+                    attempt = self.spawn(**{**args, "message": "[review]"})
+                    self.assertEqual(
+                        attempt["hookSpecificOutput"]["permissionDecision"], "deny"
+                    )
+                    self.send("SubagentStart", **stale)
+                    active = self.launch_pair("[review]")
+                    self.finish(**stale)
+                    for agent in active:
+                        verdict = "CHANGES" if agent["agent_type"] == role else "PASS"
+                        self.finish(verdict, **agent)
+                    self.assert_blocked()
+                    self.complete_pair("[review]")
+                    self.complete_pair("[final-review]")
+                    self.assertEqual(self.send("Stop"), {})
+
+    def test_session_end_discards_interrupted_starts(self):
+        for role in ROLES:
+            self.assertEqual(
+                self.spawn(agent_type=role, message="[review]", fork_turns="none"), {}
+            )
+        self.send("Interrupt")
+        self.send("SessionEnd")
+        self.send("UserPromptSubmit", prompt="new session")
+        self.complete_pair("[review]")
+        self.complete_pair("[final-review]")
         self.assertEqual(self.send("Stop"), {})
 
     def test_session_cleanup_ignores_working_directory(self):

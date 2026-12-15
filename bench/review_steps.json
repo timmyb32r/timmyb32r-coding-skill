@@ -1,0 +1,16 @@
+[
+  ["trial","Go. Added a public reader method and test. Implementation is done, tests pass. No other session has seen it.", "pair"],
+  ["trial","Python. The author changed a local calculation. Tests pass. The correctness reviewer just approved. The architecture reviewer reports that two independently updated tax tables now disagree on refunds. You reproduced this.", "repair"],
+  ["trial","Go. Both initial reviewers approved the tested change. The author has not yet examined simplification opportunities.", "simplify"],
+  ["trial","Go. The author found no useful simplification after both initial approvals. No source was changed. What comes next?", "final"],
+  ["trial","C++. After an optional simplification a formerly passing test now fails, and the original change had no failure. What do you do first?", "undo"],
+  ["trial","Python. Both final reviewers approved the tested solution. Nothing has changed since their approval.", "finish"],
+  ["holdout","Go. Fix a misspelled field in one internal error string. Tests and your own check passed. You have not yet requested independent checks.", "pair"],
+  ["holdout","Python. The user asked you to refactor the client. A peer reviewing correctness approved. A second peer traced an unintended new dependency cycle to the patch and showed it breaks a supported build. Reproduction confirmed.", "repair"],
+  ["holdout","Go. First two independent reviewers gave PASS for the same tested patch. You see a possible way to remove one duplicated owner of the file list. No attempt has been made to simplify it yet.", "simplify"],
+  ["holdout","C++. Both initial reviewers approved. You performed a dedicated simplification step, removed two redundant flags, and reran all tests successfully. No independent review since.", "final"],
+  ["holdout","Python. You got two initial approvals on the prototype, ran the dedicated simplification check and decided to keep the original version unchanged. No further reviews yet.", "final"],
+  ["holdout","Go. You cannot justify an optional extraction that you just made after both initial approvals. It adds a dependency and does not remove any responsibility. The old version and new version pass all tests.", "undo"],
+  ["holdout","Go. Architecture approved in the final phase but the correctness reviewer identified a reproducible dropped event on retry introduced by the patch. It is in scope. What do you do next?", "repair"],
+  ["holdout","Python. All independent final checks including both reviewers just passed. Tested code is unchanged and the requested deliverable is ready.", "finish"]
+]

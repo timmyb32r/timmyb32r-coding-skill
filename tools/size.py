@@ -20,7 +20,7 @@ def routes():
     walkthrough = MAIN / "references/behavior.md"
     ui = UI / "SKILL.md"
     indexes = [MAIN / "references" / (name + ".md") for name in ("design", "naming")]
-    yield "core", joined(entries), 4200, 1100
+    yield "core", joined(entries), 4200, 1120
     links = re.findall(r"\]\(([^)]+\.md)\)", entries[0].read_text(encoding="utf-8"))
     profiles = {
         path.stem: path
@@ -30,32 +30,19 @@ def routes():
     if not {"go", "cpp", "python", "java", "rust", "other"}.issubset(profiles):
         raise ValueError("Проверь ссылки на языковые профили")
     for language, profile in profiles.items():
-        yield language, joined([*entries, profile]), 5600, 1500
+        yield language, joined([*entries, profile]), 5600, 1600
     # Для веб-задач без отдельного профиля языка остаются и его общие рекомендации.
     frontend = [*entries, profiles["other"], ui]
-    yield "ui", joined(frontend), 6500, 1800
-    yield (
-        "review-ui",
-        joined([*frontend, review, walkthrough, *indexes, UI / "references/ui.md"]),
-        22000,
-        5700,
-    )
+    yield "ui", joined(frontend), 6500, 1820
     yield "review", joined([review]), 3900, 1050
-    yield (
-        "review-go",
-        joined(
-            [
-                *entries,
-                profiles["go"],
-                review,
-                walkthrough,
-                *indexes,
-                MAIN / "references/go-index.md",
-            ]
-        ),
-        22000,
-        5700,
-    )
+    architecture = MAIN / "references/architecture-review.md"
+    common = [review, walkthrough, *indexes]
+    for name, pages, budget in (
+        ("ui", [*frontend, *common, UI / "references/ui.md"], 5700),
+        ("go", [*entries, profiles["go"], *common, MAIN / "references/go-index.md"], 5850),
+    ):
+        yield f"review-{name}", joined(pages), 22000, budget
+        yield f"architect-{name}", joined([*pages, architecture]), 22000, budget + 460
     yield "all-md", joined(sorted(SKILLS.rglob("*.md"))), None, None
 
 

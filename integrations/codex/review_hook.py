@@ -7,11 +7,14 @@ import re
 import sqlite3
 import sys
 from contextlib import closing
-from dataclasses import asdict, dataclass
+from dataclasses import asdict, dataclass, field
 from pathlib import Path
 
-ROLE = "timmy_reviewer"
-MAX_RETRIES = 2
+REVIEWER_ROLE = "timmy_reviewer"
+ARCHITECT_ROLE = "timmy_architect"
+INITIAL = "[review]"
+FINAL = "[final-review]"
+MAX_IDLE_REMINDERS = 2
 UI_SKILL = (
     "Только для задач по UI или фронтенду заново открой и примени timmy-ui/SKILL.md."
 )
@@ -28,22 +31,40 @@ REMINDER = (
     "Выполни проверки текущего этапа. Назови ревьюеру и пользователю "
     "отложенный тест и этап запуска. "
     "Устрани причину сбоя, не ослабляя тест. "
-    "Вызови spawn_agent с agent_type=timmy_reviewer "
+    "Открой timmy-code-style/references/review.md. "
+    "Запусти параллельно двух независимых ревьюеров. "
+    "Для корректности укажи agent_type=timmy_reviewer, для архитектуры agent_type=timmy_architect. "
+    "Для каждого вызови spawn_agent без истории "
     "(v2 — новый task_name и fork_turns=none, v1 — fork_context=false). "
-    "В message передай задачу, ограничения, точную область правки, имена тестов и итоги запуска "
-    "либо причину блокировки. Для локальной правки укажи затронутый вызов и какие контракты сохранены. "
-    "Без agent_type сообщи, что хук не может подтвердить ревью. "
-    "Дождись ответа. После правок повтори проверки и ревью. "
-    "При споре назови риск. Не объявляй непроверенное готовым."
+    f"Начни каждое message строкой {INITIAL}. Передай задачу, ограничения, все изменения, "
+    "имена тестов и итоги запуска либо причину блокировки. Дождись обоих ответов. "
+    "Исправь подтверждённое, повтори тесты и проверь новой парой до двух PASS на одной версии. "
+    "Отдельно рассмотри упрощение, сохрани поведение и повтори тесты после правок. "
+    f"Даже без упрощения вызови новую пару с первой строкой {FINAL}. "
+    "При замечаниях повтори цикл. При тупике назови спор и риск. "
+    "Без agent_type сообщи, что хук не может подтвердить ревью."
 )
-FOLLOWUP = "Нет актуального независимого ревью. " + REMINDER
+FOLLOWUP = {
+    INITIAL: REMINDER + f" Текущий этап — {INITIAL}.",
+    FINAL: REMINDER + f" Текущий этап — {FINAL}. Нужны два свежих PASS.",
+}
 UNVERIFIED = "Ревью не подтверждено. Автоповторы остановлены. Нужна ручная проверка."
-REVIEWER = (
+DISPUTE_MESSAGE = (
+    "Ревью не завершено. Сообщи пользователю предмет спора или помеху "
+    "и что осталось непроверенным."
+)
+REVIEW_INSTRUCTIONS = (
     "Проверяй только чтением. Заново открой timmy-code-style/SKILL.md, "
     "timmy-posd/SKILL.md и timmy-code-style/references/review.md. "
     f"{UI_SKILL} Не делегируй. "
     "Первая строка ответа без разметки — PASS, CHANGES или DISPUTED."
 )
+ROLES = {
+    REVIEWER_ROLE: REVIEW_INSTRUCTIONS,
+    ARCHITECT_ROLE: REVIEW_INSTRUCTIONS
+    + " Следуй timmy-code-style/references/architecture-review.md. "
+    "Отдели дефекты от предложений по упрощению.",
+}
 
 
 def digest(value: str) -> str:
@@ -69,47 +90,108 @@ def deny(reason: str) -> dict:
 
 
 @dataclass
+class Check:
+    status: str = "OPEN"
+    reviewer: str = ""
+
+
+@dataclass
 class Review:
     turn: str = ""
     prompt_cwd: str = ""
-    status: str = "OPEN"
-    reviewer: str = ""
-    retries: int = 0
+    idle_reminders: int = 0
+    pending_reminders: dict[str, int] = field(default_factory=dict)
+    skip: bool = False
+    disputed: bool = False
+    seen: dict[str, str] = field(default_factory=dict)
+    cancelled_starts: list[str] = field(default_factory=list)
+    first_pass: dict[str, str] = field(default_factory=dict)
+    checks: dict[str, Check] = field(default_factory=dict)
+
+    @classmethod
+    def load(cls, data: str):
+        saved = json.loads(data)
+        if "checks" not in saved:
+            # A verdict from the previous single-reviewer hook is insufficient.
+            return cls(saved["turn"], saved["prompt_cwd"], saved["retries"])
+        if saved["first_pass"] and saved["first_pass"].keys() != ROLES.keys():
+            raise ValueError("Incomplete review pair")
+        checks = saved.pop("checks")
+        return cls(
+            **saved, checks={role: Check(**item) for role, item in checks.items()}
+        )
+
+    @property
+    def phase(self):
+        return FINAL if self.first_pass else INITIAL
+
+    def discard_round(self):
+        # PreToolUse has no agent ID. Drain cancelled starts before reusing a role.
+        for role, check in self.checks.items():
+            if check.status == "ARMED":
+                self.cancelled_starts.append(role)
+            if check.status == "CHANGES":
+                self.first_pass.clear()
+        self.checks.clear()
+
+    def resume_check(self, role: str, agent: str) -> Check | None:
+        if self.first_pass.get(role) == agent:
+            # Final approvals depend on the initial pair still agreeing.
+            self.discard_round()
+            self.checks = {
+                name: Check("PASS", reviewer)
+                for name, reviewer in self.first_pass.items()
+            }
+            self.first_pass.clear()
+        check = self.checks.get(role)
+        if check and check.reviewer == agent:
+            return check
+        return None
 
     def submit(self, event: dict, turn: str) -> dict:
         if event.get("agent_id") or event.get("agent_type"):
             return {}
         prompt = event.get("prompt") or ""
         self.turn = turn
-        self.prompt_cwd = digest(event["cwd"])
-        if prompt != FOLLOWUP:
-            self.retries = 0
-        self.reviewer = ""
-        if prompt.partition("\n")[0].strip() == "[no-changes]":
-            self.status = "SKIP"
+        prompt_cwd = digest(event["cwd"])
+        # A client can resubmit Stop's reason after a reviewer changed the phase.
+        if self.prompt_cwd == prompt_cwd:
+            for phase, count in self.pending_reminders.items():
+                if count and prompt == FOLLOWUP[phase]:
+                    self.pending_reminders[phase] -= 1
+                    message = DISPUTE_MESSAGE if self.disputed else FOLLOWUP[self.phase]
+                    return context("UserPromptSubmit", message)
+        self.pending_reminders.clear()
+        self.prompt_cwd = prompt_cwd
+        self.idle_reminders = 0
+        self.disputed = False
+        self.seen.clear()
+        self.first_pass.clear()
+        self.discard_round()
+        self.skip = prompt.partition("\n")[0].strip() == "[no-changes]"
+        if self.skip:
             return context(
                 "UserPromptSubmit",
                 "Режим без правок. При работе инструментами потребуется ревью.",
             )
-        self.status = "OPEN"
         return context("UserPromptSubmit", REMINDER)
 
     def before_tool(self, event: dict, turn: str, tool: str) -> dict:
-        if event.get("agent_type") == ROLE and tool in {
+        if event.get("agent_type") in ROLES and tool in {
             "spawn_agent",
             "Agent",
             "apply_patch",
             "Edit",
             "Write",
         }:
-            return deny(REVIEWER)
+            return deny(ROLES[event["agent_type"]])
         # A long-running command can change files before PostToolUse arrives.
         if tool in {"Bash", "apply_patch", "Edit", "Write"}:
             return self.record_tool_use(event, tool)
         if tool not in {"spawn_agent", "Agent"}:
             return {}
         args = event.get("tool_input")
-        if not isinstance(args, dict) or args.get("agent_type") != ROLE:
+        if not isinstance(args, dict) or args.get("agent_type") not in ROLES:
             return {}
         if event.get("agent_id") or event.get("agent_type") or self.turn != turn:
             return deny("Ревью запрашивает основной агент текущего хода.")
@@ -117,13 +199,21 @@ class Review:
         clean = (args.get("fork_turns") == "none" and "fork_context" not in args) or (
             args.get("fork_context") is False and "fork_turns" not in args
         )
-        self.status = "OPEN"
-        self.reviewer = ""
         if not clean:
             return deny(
                 "Запусти без истории. Задай fork_turns=none или fork_context=false."
             )
-        self.status = "ARMED"
+        if (args.get("message") or "").partition("\n")[0].strip() != self.phase:
+            return deny(f"Ожидается новая пара. Начни message строкой {self.phase}.")
+        role = args["agent_type"]
+        if self.disputed:
+            return deny("Остановись и сообщи пользователю о споре или помехе.")
+        if role in self.cancelled_starts:
+            return deny("Дождись SubagentStart прежнего запуска этой роли.")
+        if role in self.checks and self.checks[role].status != "OPEN":
+            return deny("Эта роль уже участвует в раунде. Дождись обоих ответов.")
+        self.skip = False
+        self.checks[role] = Check("ARMED")
         return {}
 
     def record_tool_use(self, event: dict, tool: str) -> dict:
@@ -140,48 +230,95 @@ class Review:
             "update_plan",
         }:
             return {}
-        if event.get("agent_type") == ROLE and tool == "Bash" and event.get("agent_id"):
-            if self.status == "CHECKING" and self.reviewer == digest(event["agent_id"]):
+        if self.disputed:
+            return {}
+        role = event.get("agent_type")
+        if tool == "Bash" and role in ROLES and event.get("agent_id"):
+            check = self.resume_check(role, digest(event["agent_id"]))
+            if check:
+                check.status = "CHECKING"
                 return {}
-        # A shell command can write through an arbitrary executable. Recheck even after tests.
-        self.status = "OPEN"
-        self.reviewer = ""
+        self.skip = False
+        self.discard_round()
         return {}
 
     def child(self, event: dict, name: str) -> dict:
-        if event.get("agent_type") != ROLE:
+        role = event.get("agent_type")
+        if role not in ROLES:
             return {}
         agent = digest(event["agent_id"])
+        check = self.checks.get(role)
         if name == "SubagentStart":
-            self.reviewer = agent if self.status == "ARMED" else ""
-            self.status = "CHECKING" if self.reviewer else "OPEN"
-            return context(name, REVIEWER)
-        if self.reviewer != agent:
-            return {}
+            if role in self.cancelled_starts:
+                self.cancelled_starts.remove(role)
+                self.seen.setdefault(agent, "")
+            elif check and check.status == "ARMED" and agent not in self.seen:
+                self.seen[agent] = role
+                self.checks[role] = Check("CHECKING", agent)
+            elif check and check.status == "ARMED":
+                self.checks.pop(role)
+            return context(name, ROLES[role])
         line = (event.get("last_assistant_message") or "").partition("\n")[0].strip()
-        self.status = line if line in {"PASS", "CHANGES", "DISPUTED"} else "OPEN"
-        # Another SubagentStop hook can continue this reviewer and revoke its PASS.
-        if self.status != "PASS":
-            self.reviewer = ""
+        # A dispute concerns the whole task. Invalidating approvals or changing
+        # phases cannot resolve it. Only a new user request can do that.
+        if self.disputed or self.seen.get(agent) != role:
+            return {}
+        if line == "DISPUTED":
+            self.disputed = True
+            return {}
+        if line == "PASS" and self.first_pass.get(role) == agent:
+            return {}
+        check = self.resume_check(role, agent)
+        if check:
+            check.status = line if line in {"PASS", "CHANGES"} else "OPEN"
+            if check.status != "PASS":
+                check.reviewer = ""
+            self.complete_round()
+        elif line == "CHANGES":
+            # A reviewer from a superseded pair may still report a defect.
+            # Only a fresh initial pair can approve the correction.
+            self.discard_round()
+            self.first_pass.clear()
         return {}
+
+    def complete_round(self):
+        if self.checks.keys() != ROLES.keys():
+            return
+        statuses = {check.status for check in self.checks.values()}
+        if not statuses <= {"PASS", "CHANGES"}:
+            return
+        self.idle_reminders = 0
+        if "CHANGES" in statuses:
+            self.discard_round()
+        elif self.phase == INITIAL:
+            self.first_pass = {
+                role: check.reviewer for role, check in self.checks.items()
+            }
+            self.discard_round()
 
     def stop(self, event: dict, turn: str) -> dict:
         if event.get("agent_id") or event.get("agent_type"):
             return {}
         if self.turn != turn or self.prompt_cwd != digest(event["cwd"]):
             return {"systemMessage": UNVERIFIED}
-        if self.status in {"PASS", "SKIP"}:
+        if self.disputed:
+            return {"systemMessage": DISPUTE_MESSAGE}
+        if self.skip:
             return {}
-        if self.status == "DISPUTED":
-            return {
-                "systemMessage": "Ревьювер указал на нерешённый спор. Сверь доводы перед принятием правки."
-            }
-        if self.retries >= MAX_RETRIES or (
-            event.get("stop_hook_active") and not self.retries
+        statuses = {check.status for check in self.checks.values()}
+        if (
+            self.phase == FINAL
+            and self.checks.keys() == ROLES.keys()
+            and statuses == {"PASS"}
         ):
+            self.pending_reminders.clear()
+            return {}
+        if self.idle_reminders >= MAX_IDLE_REMINDERS:
             return {"systemMessage": UNVERIFIED}
-        self.retries += 1
-        return {"decision": "block", "reason": FOLLOWUP}
+        self.idle_reminders += 1
+        phase = self.phase
+        self.pending_reminders[phase] = self.pending_reminders.get(phase, 0) + 1
+        return {"decision": "block", "reason": FOLLOWUP[phase]}
 
     def handle(self, event: dict) -> dict:
         name = event["hook_event_name"]
@@ -203,7 +340,9 @@ class Review:
 def handle_event(event: dict, directory: Path) -> dict:
     name = event["hook_event_name"]
     if name == "SessionStart":
-        return context(name, REMINDER) if event.get("source") == "compact" else {}
+        if event.get("source") != "compact":
+            return {}
+        return context(name, ROLES.get(event.get("agent_type"), REMINDER))
     # Tool events can report the command's cwd instead of the prompt's cwd.
     key = digest(event["session_id"])
     directory.mkdir(mode=0o700, parents=True, exist_ok=True)
@@ -217,12 +356,18 @@ def handle_event(event: dict, directory: Path) -> dict:
         db.execute(
             "CREATE TABLE IF NOT EXISTS reviews (key TEXT PRIMARY KEY, data TEXT)"
         )
-        if name in {"SessionEnd", "Interrupt"}:
+        if name == "SessionEnd":
             db.execute("DELETE FROM reviews WHERE key=?", (key,))
             return {}
         row = db.execute("SELECT data FROM reviews WHERE key=?", (key,)).fetchone()
-        review = Review(**json.loads(row[0])) if row else Review()
-        result = review.handle(event)
+        review = Review.load(row[0]) if row else Review()
+        if name == "Interrupt":
+            # A requested subagent can still start after its parent turn ends.
+            review.discard_round()
+            review = Review(cancelled_starts=review.cancelled_starts)
+            result = {}
+        else:
+            result = review.handle(event)
         db.execute(
             "REPLACE INTO reviews VALUES (?, ?)", (key, json.dumps(asdict(review)))
         )
