@@ -383,6 +383,11 @@ def render_guide(topics, cards, root=ROOT, *, notes, bilingual=True):
     aliases = RULEBOOK["aliases"](root, cards)
     if not bilingual:
         return READER["render"](topics, cards, layout, notes, aliases)
+    results = json.loads((root / "benchmark/try01/results.json").read_text(encoding="utf-8"))
+    render_leaderboard = runpy.run_path(str(tools / "leaderboard.py"))["render_leaderboard"]
+    if layout.count("<!-- leaderboard -->") != 1:
+        raise ValueError("Проверь шаблон рейтинга")
+    layout = layout.replace("<!-- leaderboard -->", render_leaderboard(results))
     translations = json.loads((tools / "guide.en.json").read_text(encoding="utf-8"))
     english_layout = (tools / "layout.en.html").read_text(encoding="utf-8")
     return READER["render"](

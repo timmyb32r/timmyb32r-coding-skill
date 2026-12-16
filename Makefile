@@ -14,12 +14,16 @@ all:
 install:
 	@sh install.sh
 
-check: all check-generated
+check: all check-generated check-try01
 	$(PY) tests/repair/experiment.py check
 	$(PY) -m unittest discover -s tests
 	$(PY) integrations/codex/test_hooks.py
 	$(PY) bench/experiment.py score
 	$(PY) tools/privacy.py --local-ide
+
+.PHONY: check-try01
+check-try01: check-python
+	$(PY) -m unittest discover -s benchmark/try01
 
 # Quick feedback during rule edits. The complete gate remains make check.
 check-fast: check-generated

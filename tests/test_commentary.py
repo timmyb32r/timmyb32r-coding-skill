@@ -14,7 +14,7 @@ class CommentaryTest(unittest.TestCase):
     def test_values_link_to_rules_before_the_first_chapter(self):
         topics, cards, _, notes = BUILD["from_source"](ROOT, check_code=False)
         html = BUILD["render_guide"](topics, cards, notes=notes)
-        headers = re.findall(r"<header>(.*?)</header>", html, re.S)
+        headers = re.findall(r"<main>\s*<header>(.*?)</header>", html, re.S)
         self.assertEqual(len(headers), 2)
         targets_by_language = []
         for header in headers:

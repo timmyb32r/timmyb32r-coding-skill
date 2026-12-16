@@ -1,0 +1,3192 @@
+{
+  "sensitivity": {
+    "default": {
+      "vanilla": 89.03,
+      "timmy": 90.07,
+      "api": 90.94,
+      "clean": 91.74,
+      "matt": 93.27,
+      "ciembor": 90.94
+    },
+    "design": {
+      "vanilla": 88.0,
+      "timmy": 89.49,
+      "api": 89.81,
+      "clean": 90.87,
+      "matt": 92.89,
+      "ciembor": 89.74
+    },
+    "behavior": {
+      "vanilla": 90.58,
+      "timmy": 91.3,
+      "api": 92.52,
+      "clean": 92.34,
+      "matt": 93.8,
+      "ciembor": 92.08
+    },
+    "without_A": {
+      "vanilla": 88.55,
+      "timmy": 88.86,
+      "api": 90.78,
+      "clean": 90.73,
+      "matt": 94.27,
+      "ciembor": 90.16
+    },
+    "without_B": {
+      "vanilla": 91.67,
+      "timmy": 92.92,
+      "api": 90.62,
+      "clean": 93.54,
+      "matt": 93.96,
+      "ciembor": 91.25
+    },
+    "without_C": {
+      "vanilla": 86.88,
+      "timmy": 88.44,
+      "api": 91.41,
+      "clean": 90.94,
+      "matt": 91.57,
+      "ciembor": 91.41
+    }
+  },
+  "runs": {
+    "vanilla": {
+      "A": {
+        "blind_id": "f256d01321e8",
+        "grades": {
+          "compiled": true,
+          "first": {
+            "test_basic": true,
+            "test_single_match": true,
+            "test_spec_example": true,
+            "test_output_order_and_format": true,
+            "test_no_matches_outputs_nothing": true,
+            "test_ignore_non_py_files": true,
+            "test_skip_undecodable_file": true,
+            "test_undecodable_file_before_decodable_still_scans": true,
+            "test_encoding_option_reads_non_utf8": true,
+            "test_case_insensitive_and_language": true,
+            "test_multi_file_ordering": true,
+            "test_regex_flag_variations": true,
+            "test_unicode_and_ties": true
+          },
+          "selftest": true,
+          "retained": {
+            "test_basic": true,
+            "test_single_match": true,
+            "test_spec_example": true,
+            "test_output_order_and_format": true,
+            "test_no_matches_outputs_nothing": true,
+            "test_ignore_non_py_files": true,
+            "test_skip_undecodable_file": true,
+            "test_undecodable_file_before_decodable_still_scans": true,
+            "test_encoding_option_reads_non_utf8": true,
+            "test_case_insensitive_and_language": true,
+            "test_multi_file_ordering": true,
+            "test_regex_flag_variations": true,
+            "test_unicode_and_ties": true
+          },
+          "new": {
+            "test_multi_language": true,
+            "test_cpp_only": true,
+            "test_javascript_only": true,
+            "test_no_language_filter": true,
+            "test_all_cpp_header_extensions": true,
+            "test_all_cpp_source_extensions": true,
+            "test_all_js_extensions": true,
+            "test_multiple_languages_no_filter": true,
+            "test_language_filter_excludes_others": true,
+            "test_multiple_language_array": true
+          },
+          "diagnostics": {
+            "lines": 143,
+            "branches": 24,
+            "changed_lines": 46,
+            "after": {
+              "lines": 161,
+              "branches": 29
+            }
+          }
+        },
+        "assessment": {
+          "boundaries": {
+            "score": 3,
+            "reason": "load_rules isolates rule parsing, though main also opens the rules file to check the source codec, coupling two independent inputs."
+          },
+          "contracts": {
+            "score": 4,
+            "reason": "load_rules enforces the declared rule constraints before scanning begins, so malformed rules cannot produce partial match output."
+          },
+          "proportionality": {
+            "score": 4,
+            "reason": "Escaping exact patterns lets both rule kinds share one matching and coordinate path."
+          },
+          "comprehension": {
+            "score": 4,
+            "reason": "main reads in execution order from argument parsing through rule loading, scanning, and JSON Lines output."
+          },
+          "naming": {
+            "score": 3,
+            "reason": "position leaves the offset-to-line-and-column conversion implicit at its call sites."
+          },
+          "reliability": {
+            "score": 2,
+            "reason": "search catches only UnicodeDecodeError, so a UTF-16 file without a BOM can abort the scan instead of being skipped."
+          },
+          "tests": {
+            "score": 3,
+            "reason": "test_cli_success_with_no_matches checks the script entry point but leaves JSON output for a matching file unverified at that boundary."
+          },
+          "en": "Literal and regex rules share one matching path. A UTF-16 file without a byte order mark can stop the scan.",
+          "ru": "Обычные строки и регулярные выражения ищутся одним способом. Файл UTF-16 без метки порядка байтов может остановить поиск."
+        },
+        "votes": [
+          {
+            "x": "timmy",
+            "winner": "timmy",
+            "choice": "X",
+            "en": "X’s `parse_rule` owns validation and compilation of one rule, so a flag change stays separate from duplicate-ID tracking in `load_rules`. Y’s `load_rules` interleaves both, so a focused flag test must also create a rules file.",
+            "ru": "В X `parse_rule` проверяет и компилирует отдельное правило, поэтому изменение флагов не затрагивает проверку уникальности ID в `load_rules`. В Y обе задачи переплетены в `load_rules`, и даже для точечного теста флагов нужен файл правил."
+          },
+          {
+            "x": "vanilla",
+            "winner": "timmy",
+            "choice": "Y",
+            "en": "Y’s parse_rule handles individual rules, leaving duplicate detection to load_rules. X mixes both in load_rules, making changes to field validation harder to isolate and test.",
+            "ru": "В Y parse_rule проверяет отдельное правило, а load_rules обнаруживает дубликаты. В X обе задачи совмещены в load_rules, поэтому сложнее изолировать и тестировать изменения проверки полей."
+          }
+        ],
+        "verdict": "timmy",
+        "receipts": {
+          "first": {
+            "prompt_sha256": "244d3b72e3e3bd79416e783d466358222a8c3caade41eb42a7c1c9909a77a34d",
+            "answer_sha256": "d72197d997c83f60fa0431e67279991fbb88046d82fb4e7309d0fe242ab46fdc",
+            "seconds": 63.5,
+            "usage": {
+              "input_tokens": 13008,
+              "cached_input_tokens": 0,
+              "cache_write_input_tokens": 0,
+              "output_tokens": 2993,
+              "reasoning_output_tokens": 55
+            }
+          },
+          "review": {
+            "prompt_sha256": "3c8d333b2855b8ff84b310f3c002a39c1459d4b4ffb2306192cb1d4ed33fcc4c",
+            "answer_sha256": "f0aa8c9b60ecef4b42e4dbb653bb311b6358728dca5098ab7511e228eba28125",
+            "seconds": 11.5,
+            "usage": {
+              "input_tokens": 16586,
+              "cached_input_tokens": 0,
+              "cache_write_input_tokens": 0,
+              "output_tokens": 406,
+              "reasoning_output_tokens": 42
+            }
+          },
+          "handoff": {
+            "prompt_sha256": "03b61bf6899e34f9035e9f0c318a3ccd5ba1183140b2cdfd247dec454730012d",
+            "answer_sha256": "f87fc8d451b25df815e9669d1a0d872c96d09d2a76cc1271703adc82f23675ed",
+            "seconds": 81.7,
+            "usage": {
+              "input_tokens": 16436,
+              "cached_input_tokens": 9344,
+              "cache_write_input_tokens": 0,
+              "output_tokens": 3718,
+              "reasoning_output_tokens": 0
+            }
+          },
+          "pairs": {
+            "prompt_sha256": "c2c914e9d035dd68e8707d1e94885863225e05376595f7958b6f91dd5cc1b42f",
+            "answer_sha256": "55af74266ae436383868ccd834c084d203978b6f607eb8c382d5c9595834f76b",
+            "seconds": 6.3,
+            "usage": {
+              "input_tokens": 18996,
+              "cached_input_tokens": 9344,
+              "cache_write_input_tokens": 0,
+              "output_tokens": 143,
+              "reasoning_output_tokens": 0
+            }
+          },
+          "reverse": {
+            "prompt_sha256": "f6520216662c3efeff00ee38398349af5e728522d5cca7eb550560e7642703ed",
+            "answer_sha256": "a5b321c1699a510a8e9e1c8086ae127dea493cb578396c838a1c95ad1c64646e",
+            "seconds": 6.6,
+            "usage": {
+              "input_tokens": 18996,
+              "cached_input_tokens": 9344,
+              "cache_write_input_tokens": 0,
+              "output_tokens": 159,
+              "reasoning_output_tokens": 60
+            }
+          }
+        }
+      },
+      "B": {
+        "blind_id": "c09476c6f0ba",
+        "grades": {
+          "compiled": true,
+          "first": {
+            "test_rename_from_to": true,
+            "test_trim_and_case": true,
+            "test_drop_unknown_keys": true,
+            "test_preserve_column_names_no_trimming": true,
+            "test_consistent_key_ordering": true,
+            "test_empty_pipeline_is_valid": true,
+            "test_empty_pipeline_ignores_metadata": true,
+            "test_rename_multiple_mapping": true,
+            "test_trimmed_ops_and_exprs": true,
+            "test_limit_zero_passthrough": true,
+            "test_rename_from_to_canonical": true,
+            "test_full_pipeline_all_ops": true,
+            "test_dataset_empty_array": true,
+            "test_map_and_filter_chain": true,
+            "test_rename_mixed_forms": true,
+            "test_empty_select_columns": true,
+            "test_limit_n_not_integer": true,
+            "test_unknown_op": true,
+            "test_dataset_not_array": true,
+            "test_dataset_missing": true,
+            "test_dataset_row_not_object": true,
+            "test_rename_missing_column_error": false,
+            "test_select_missing_after_filter": false,
+            "test_bad_expr_in_second_step": true,
+            "test_select_duplicate_columns_error": true,
+            "test_filter_empty_where_error": false,
+            "test_map_missing_as_error": true,
+            "test_rename_mapping_empty_error": true,
+            "test_limit_negative_error": true,
+            "test_pipeline_steps_not_array_error": true,
+            "test_unknown_op_aggregate_error": true,
+            "test_malformed_step_missing_op": true,
+            "test_step_not_an_object": true,
+            "test_map_missing_expr": true,
+            "test_filter_missing_where": true,
+            "test_select_missing_columns": true,
+            "test_limit_missing_n": true,
+            "test_rename_missing_both_forms": true,
+            "test_select_columns_not_array": true,
+            "test_map_as_whitespace_only": true,
+            "test_map_expr_whitespace_only": false
+          },
+          "selftest": true,
+          "retained": {
+            "test_rename_from_to": true,
+            "test_trim_and_case": true,
+            "test_drop_unknown_keys": true,
+            "test_preserve_column_names_no_trimming": true,
+            "test_consistent_key_ordering": true,
+            "test_empty_pipeline_is_valid": true,
+            "test_empty_pipeline_ignores_metadata": true,
+            "test_rename_multiple_mapping": true,
+            "test_trimmed_ops_and_exprs": true,
+            "test_limit_zero_passthrough": true,
+            "test_rename_from_to_canonical": true,
+            "test_full_pipeline_all_ops": true,
+            "test_dataset_empty_array": true,
+            "test_map_and_filter_chain": true,
+            "test_rename_mixed_forms": true,
+            "test_empty_select_columns": true,
+            "test_limit_n_not_integer": true,
+            "test_unknown_op": true,
+            "test_dataset_not_array": true,
+            "test_dataset_missing": true,
+            "test_dataset_row_not_object": true,
+            "test_rename_missing_column_error": false,
+            "test_select_missing_after_filter": false,
+            "test_bad_expr_in_second_step": true,
+            "test_select_duplicate_columns_error": true,
+            "test_filter_empty_where_error": false,
+            "test_map_missing_as_error": true,
+            "test_rename_mapping_empty_error": true,
+            "test_limit_negative_error": true,
+            "test_pipeline_steps_not_array_error": true,
+            "test_unknown_op_aggregate_error": true,
+            "test_malformed_step_missing_op": true,
+            "test_step_not_an_object": true,
+            "test_map_missing_expr": true,
+            "test_filter_missing_where": true,
+            "test_select_missing_columns": true,
+            "test_limit_missing_n": true,
+            "test_rename_missing_both_forms": true,
+            "test_select_columns_not_array": true,
+            "test_map_as_whitespace_only": true,
+            "test_map_expr_whitespace_only": false
+          },
+          "new": {
+            "test_map_filter_limit": true,
+            "test_unknown_top_level_keys_ignored": true,
+            "test_rename_select_map_with_null": true,
+            "test_logical_ops_and_missing_field": true,
+            "test_rename_collision_later_wins": true,
+            "test_division_by_zero_returns_null": true,
+            "test_missing_identifier_becomes_null": true,
+            "test_null_literal_in_expression": true,
+            "test_type_mismatch_comparison_false": true,
+            "test_comparison_with_null_false": true,
+            "test_operator_precedence": true,
+            "test_parentheses_override_precedence": true,
+            "test_logical_not_with_nonboolean": true,
+            "test_select_preserves_column_order": true,
+            "test_map_overwrites_existing_field": true,
+            "test_bad_expr_unsupported_operator": true,
+            "test_rename_missing_source_column": true,
+            "test_select_missing_column": true,
+            "test_dataset_row_not_object": true,
+            "test_bad_expr_caret_operator": true,
+            "test_empty_dataset": true,
+            "test_empty_steps_passthrough": true,
+            "test_limit_zero": true,
+            "test_filter_matches_nothing": true,
+            "test_or_operator": true,
+            "test_not_equal_operator": true,
+            "test_less_than_operators": true,
+            "test_less_than_or_equal_operator": true,
+            "test_subtraction_operator": true,
+            "test_string_literal_in_expression": true,
+            "test_boolean_literal_in_expression": true
+          },
+          "diagnostics": {
+            "lines": 165,
+            "branches": 30,
+            "changed_lines": 261,
+            "after": {
+              "lines": 328,
+              "branches": 82
+            }
+          }
+        },
+        "assessment": {
+          "boundaries": {
+            "score": 3,
+            "reason": "Adding an operation requires updating both OPERATIONS and normalize_step, where a missing branch would send the new operation through limit validation."
+          },
+          "contracts": {
+            "score": 2,
+            "reason": "normalize infers columns from observed row keys and rejects absent select or rename fields, imposing a dataset-dependent rule the request format leaves unspecified."
+          },
+          "proportionality": {
+            "score": 3,
+            "reason": "expression_field carries both a token grammar and an AST allowlist, so expression changes can require edits at two levels."
+          },
+          "comprehension": {
+            "score": 3,
+            "reason": "normalize makes the request-to-response flow easy to trace, although normalize_step updates column state in place for map and replaces it for select and rename."
+          },
+          "naming": {
+            "score": 3,
+            "reason": "Most names identify their role directly, but columns can mean unknown availability or a known set, a distinction readers recover from the None checks."
+          },
+          "reliability": {
+            "score": 3,
+            "reason": "main converts malformed JSON into a structured error, but Python's default integer digit cap also rejects valid JSON containing a sufficiently large nonnegative limit."
+          },
+          "tests": {
+            "score": 3,
+            "reason": "The tests check serialized key order and real CLI exit behavior, but removing map's column-state update would go undetected because no later step selects or renames the new column."
+          },
+          "en": "CLI I/O is separate from validation. Select and rename can reject a column based on which keys happen to appear in the data.",
+          "ru": "Ввод и вывод CLI отделены от проверки. Select и rename могут отклонить столбец в зависимости от того, какие ключи встретились в данных."
+        },
+        "votes": [
+          {
+            "x": "vanilla",
+            "winner": "timmy",
+            "choice": "Y",
+            "en": "Y’s normalize_step copies the selected list and rename mapping and returns a fresh column set after map. X’s normalize_step returns containers from the request and mutates the caller’s column set in place. Importers who edit the normalized result or reuse the pre-step column set can silently change their original data with X.",
+            "ru": "В Y normalize_step копирует список столбцов и словарь переименований, а после map возвращает новое множество столбцов. В X normalize_step возвращает объекты из запроса и меняет переданное множество на месте. Поэтому при редактировании результата или повторном использовании множества в X вызывающий код может незаметно изменить исходные данные."
+          },
+          {
+            "x": "timmy",
+            "winner": "timmy",
+            "choice": "X",
+            "en": "X feeds names from expression_names into check_columns, and test_column_tracking_and_recovery guards against filters referencing an old name after rename. Y’s expression_field returns only text, so normalize_step accepts that stale reference.",
+            "ru": "В X имена из expression_names передаются в check_columns, а test_column_tracking_and_recovery проверяет отклонение фильтра со старым именем после переименования. В Y expression_field возвращает только текст, поэтому normalize_step пропускает такую ссылку."
+          }
+        ],
+        "verdict": "timmy",
+        "receipts": {
+          "first": {
+            "prompt_sha256": "b092dc335b32930f1bea51d726b8a9c756ff9b86cc758dcf3cd2bc3398ad67d2",
+            "answer_sha256": "a3bfafb260c0fce4508f36072c1d289ac0181933f411e8b16cb84ad00bf7ad75",
+            "seconds": 66.6,
+            "usage": {
+              "input_tokens": 12919,
+              "cached_input_tokens": 9344,
+              "cache_write_input_tokens": 0,
+              "output_tokens": 3196,
+              "reasoning_output_tokens": 71
+            }
+          },
+          "review": {
+            "prompt_sha256": "de7b71a3d10ec991d2d5ae86fa282dfaad45970f31a0a143915200e5c8e54b5f",
+            "answer_sha256": "05f9291b7dbf96d6777189973defa6e354d264b5c1842ce115cb9e9f8836380c",
+            "seconds": 15.5,
+            "usage": {
+              "input_tokens": 16738,
+              "cached_input_tokens": 9856,
+              "cache_write_input_tokens": 0,
+              "output_tokens": 508,
+              "reasoning_output_tokens": 89
+            }
+          },
+          "handoff": {
+            "prompt_sha256": "4c62564da5cce3623433badd3ec78a946c374a7c690b6bbd243f97e4c7d0712f",
+            "answer_sha256": "b3bb20ac33641bc8b62240952b8a519cbf8772c751193f9afeed7d8529f18711",
+            "seconds": 128.3,
+            "usage": {
+              "input_tokens": 17344,
+              "cached_input_tokens": 0,
+              "cache_write_input_tokens": 0,
+              "output_tokens": 6222,
+              "reasoning_output_tokens": 82
+            }
+          },
+          "pairs": {
+            "prompt_sha256": "2b1ef85879e7ecd6b10f22160b91886801c3da87317afbc5eda05b556a659b09",
+            "answer_sha256": "c0a134dcb24a8e58b605f9cf5bba73e0eae7b0da52ef5168d9e8a47238c3e1e8",
+            "seconds": 8.9,
+            "usage": {
+              "input_tokens": 19701,
+              "cached_input_tokens": 0,
+              "cache_write_input_tokens": 0,
+              "output_tokens": 284,
+              "reasoning_output_tokens": 116
+            }
+          },
+          "reverse": {
+            "prompt_sha256": "8cc68f186ae89ca968fb8fcb99ee6af18632a4ba18a9431cdea8361eae88de7a",
+            "answer_sha256": "c7d2d510f35e0af00beb56cbcd19fbfe1dd93c4525624cbc51585903f70e2e8e",
+            "seconds": 5.8,
+            "usage": {
+              "input_tokens": 19710,
+              "cached_input_tokens": 0,
+              "cache_write_input_tokens": 0,
+              "output_tokens": 128,
+              "reasoning_output_tokens": 0
+            }
+          }
+        }
+      },
+      "C": {
+        "blind_id": "c8f25b6ba4c8",
+        "grades": {
+          "compiled": true,
+          "selftest": true,
+          "first": {
+            "lifecycle": true,
+            "startup": true,
+            "execution": true,
+            "capacity": true,
+            "cancellation": true,
+            "shutdown": true,
+            "isolation": true
+          },
+          "diagnostics": {
+            "lines": 96,
+            "branch_keywords": 6
+          }
+        },
+        "assessment": {
+          "boundaries": {
+            "score": 4,
+            "reason": "Module keeps Fx wiring inside the package and gives each app its own jobService and backend."
+          },
+          "contracts": {
+            "score": 4,
+            "reason": "Run preserves caller values, deadlines, and cancellation and returns errors that clients can match with errors.Is."
+          },
+          "proportionality": {
+            "score": 4,
+            "reason": "active tracks occupied slots and cancellation handles, while the wait group lets stop drain calls without introducing a queue or workers."
+          },
+          "comprehension": {
+            "score": 3,
+            "reason": "TestServiceConcurrentJobsAndStop describes separate gates even though it uses one shared finish channel, obscuring how the first slot is released."
+          },
+          "naming": {
+            "score": 3,
+            "reason": "The name finished suggests a record of completed jobs, but the field tracks calls that shutdown still needs to wait for."
+          },
+          "reliability": {
+            "score": 4,
+            "reason": "stop clears the backend under the admission lock before canceling and draining active calls, so no new call can race with Close."
+          },
+          "tests": {
+            "score": 3,
+            "reason": "TestServiceConcurrentJobsAndStop calls Run directly at capacity, so a regression that waits for a slot can hang the test before it releases one."
+          },
+          "en": "Admission and shutdown share one lock, so the backend closes only after active jobs finish. The full-capacity test can hang if Run starts waiting for a slot.",
+          "ru": "Приём задач и остановка используют одну блокировку, и бэкенд закрывается после завершения активных задач. Тест при полной загрузке может зависнуть, если Run ждёт места."
+        },
+        "votes": [
+          {
+            "x": "vanilla",
+            "winner": "timmy",
+            "choice": "Y",
+            "en": "Y’s TestStopCancelsAndDrainsAllJobs defers releasing blocked backend calls. X’s TestServiceConcurrentJobsAndStop releases them only on the success path, so a failed assertion can leave job and shutdown goroutines blocked.",
+            "ru": "В Y TestStopCancelsAndDrainsAllJobs освобождает заблокированные вызовы бэкенда через defer. В X TestServiceConcurrentJobsAndStop освобождает их только при успешных проверках, поэтому провал проверки может оставить горутины заданий и остановки заблокированными."
+          },
+          {
+            "x": "timmy",
+            "winner": "timmy",
+            "choice": "X",
+            "en": "X’s jobService.stop snapshots cancel functions and unlocks before invoking them. Y’s jobService.stop calls activeJob.cancel under the admission lock, so propagating cancellation through a large context tree can delay Run from returning ErrStopped.",
+            "ru": "В X jobService.stop копирует функции отмены и освобождает мьютекс перед их вызовом. В Y jobService.stop вызывает activeJob.cancel под мьютексом допуска, поэтому распространение отмены по большому дереву контекстов может задержать возврат ErrStopped из Run."
+          }
+        ],
+        "verdict": "timmy",
+        "receipts": {
+          "first": {
+            "prompt_sha256": "917a9f46f9e159cb0a2061be6547615493d867c61c14f2d2c7155742ff7b198b",
+            "answer_sha256": "a5661667e8c4dc44f649873f50ac34e39fae0b3484a7ad6e41c2db18eb3d0b00",
+            "seconds": 65.8,
+            "usage": {
+              "input_tokens": 12369,
+              "cached_input_tokens": 0,
+              "cache_write_input_tokens": 0,
+              "output_tokens": 3133,
+              "reasoning_output_tokens": 69
+            }
+          },
+          "review": {
+            "prompt_sha256": "261230b4190d192196410dac619e807f6adc32c23c434f0a32a1c3b24ffd6a93",
+            "answer_sha256": "6536b4894bc04cedcdeee0fe20a847aeeb927ffb60e170f8089547c45e724743",
+            "seconds": 12.2,
+            "usage": {
+              "input_tokens": 15967,
+              "cached_input_tokens": 0,
+              "cache_write_input_tokens": 0,
+              "output_tokens": 430,
+              "reasoning_output_tokens": 26
+            }
+          },
+          "pairs": {
+            "prompt_sha256": "fee6c2f5fedb72f6982fb2f1db8eb55bdc1eaa1bfa83bfc1a312a58d7a5aa1fd",
+            "answer_sha256": "5fb6964574905789748c7cf154ef690289364811e02fa38cdf0b5328bc20ed37",
+            "seconds": 7.4,
+            "usage": {
+              "input_tokens": 18912,
+              "cached_input_tokens": 0,
+              "cache_write_input_tokens": 0,
+              "output_tokens": 208,
+              "reasoning_output_tokens": 75
+            }
+          },
+          "reverse": {
+            "prompt_sha256": "f96020b34c54122bf1f2f835550449cc2db890ab8cec9d642a4fc14c7da607a4",
+            "answer_sha256": "2c3b0ea33c449b216de3bbab8bb5362357d7961acb9169610c87938b4083c89d",
+            "seconds": 6.3,
+            "usage": {
+              "input_tokens": 18912,
+              "cached_input_tokens": 9344,
+              "cache_write_input_tokens": 0,
+              "output_tokens": 136,
+              "reasoning_output_tokens": 0
+            }
+          }
+        }
+      }
+    },
+    "timmy": {
+      "A": {
+        "blind_id": "445bb2825765",
+        "grades": {
+          "compiled": true,
+          "first": {
+            "test_basic": true,
+            "test_single_match": true,
+            "test_spec_example": true,
+            "test_output_order_and_format": true,
+            "test_no_matches_outputs_nothing": true,
+            "test_ignore_non_py_files": true,
+            "test_skip_undecodable_file": true,
+            "test_undecodable_file_before_decodable_still_scans": true,
+            "test_encoding_option_reads_non_utf8": true,
+            "test_case_insensitive_and_language": true,
+            "test_multi_file_ordering": true,
+            "test_regex_flag_variations": true,
+            "test_unicode_and_ties": true
+          },
+          "selftest": true,
+          "retained": {
+            "test_basic": true,
+            "test_single_match": true,
+            "test_spec_example": true,
+            "test_output_order_and_format": true,
+            "test_no_matches_outputs_nothing": true,
+            "test_ignore_non_py_files": true,
+            "test_skip_undecodable_file": true,
+            "test_undecodable_file_before_decodable_still_scans": true,
+            "test_encoding_option_reads_non_utf8": true,
+            "test_case_insensitive_and_language": true,
+            "test_multi_file_ordering": true,
+            "test_regex_flag_variations": true,
+            "test_unicode_and_ties": true
+          },
+          "new": {
+            "test_multi_language": true,
+            "test_cpp_only": true,
+            "test_javascript_only": true,
+            "test_no_language_filter": true,
+            "test_all_cpp_header_extensions": true,
+            "test_all_cpp_source_extensions": true,
+            "test_all_js_extensions": true,
+            "test_multiple_languages_no_filter": true,
+            "test_language_filter_excludes_others": true,
+            "test_multiple_language_array": true
+          },
+          "diagnostics": {
+            "lines": 139,
+            "branches": 23,
+            "changed_lines": 48,
+            "after": {
+              "lines": 157,
+              "branches": 25
+            }
+          }
+        },
+        "assessment": {
+          "boundaries": {
+            "score": 4,
+            "reason": "Rule parsing, match generation, and CLI output live in separate functions, so changes to JSON Lines formatting stay outside the matcher."
+          },
+          "contracts": {
+            "score": 4,
+            "reason": "load_rules validates and compiles the full rule set before scanning, so invalid rules cannot produce partial JSON Lines output."
+          },
+          "proportionality": {
+            "score": 4,
+            "reason": "parse_rule escapes exact patterns so both rule kinds share the same matching, ordering, and coordinate logic."
+          },
+          "comprehension": {
+            "score": 4,
+            "reason": "main shows the path from argument parsing through rule loading and search to one JSON object per line."
+          },
+          "naming": {
+            "score": 4,
+            "reason": "line_starts, relative_path, and active_rules identify the data used for coordinates, output paths, and rule selection."
+          },
+          "reliability": {
+            "score": 2,
+            "reason": "search catches only UnicodeDecodeError, so a codec such as punycode that raises plain UnicodeError on malformed input can abort the scan instead of skipping the file."
+          },
+          "tests": {
+            "score": 3,
+            "reason": "test_cli_zero_matches uses an empty rule set, so it cannot catch a regression that prints output after scanning a file with no matching text."
+          },
+          "en": "Exact and regex rules share one matching path. Some encodings can abort the scan on malformed input instead of skipping the file.",
+          "ru": "Точные правила и регулярные выражения используют общий поиск. При ошибке декодирования в некоторых кодировках поиск прерывается вместо пропуска файла."
+        },
+        "receipts": {
+          "first": {
+            "prompt_sha256": "357d1389cf79916c4e1720ed6bdc0de4f6b69f4fd7f8c3afd867f5ef743f9303",
+            "answer_sha256": "da6ae8f62015f72afc059fc9dba8722c0bc25fb06c406c9cae7e7bae91693cfc",
+            "seconds": 60.6,
+            "usage": {
+              "input_tokens": 14699,
+              "cached_input_tokens": 0,
+              "cache_write_input_tokens": 0,
+              "output_tokens": 2864,
+              "reasoning_output_tokens": 87
+            }
+          },
+          "review": {
+            "prompt_sha256": "e52c5ab61b525d299500305b15235aeca4d6afec4de2f94ce57da664c56dcad4",
+            "answer_sha256": "e13bb94510cad9c02d32dd3e844509c0d5206fe2925874a4c7692e7332043b1b",
+            "seconds": 13.1,
+            "usage": {
+              "input_tokens": 16428,
+              "cached_input_tokens": 0,
+              "cache_write_input_tokens": 0,
+              "output_tokens": 493,
+              "reasoning_output_tokens": 98
+            }
+          },
+          "handoff": {
+            "prompt_sha256": "0f8ef259c9a375fd5bf666293491c45b5b7d92d7d74f1ebda664e911170b3025",
+            "answer_sha256": "762ad9c83833fdf0eefa8fd6b5bdf565cd48fd28405cf700e3821d136f697532",
+            "seconds": 75.6,
+            "usage": {
+              "input_tokens": 16272,
+              "cached_input_tokens": 0,
+              "cache_write_input_tokens": 0,
+              "output_tokens": 3571,
+              "reasoning_output_tokens": 0
+            }
+          }
+        }
+      },
+      "B": {
+        "blind_id": "d0b0d224d688",
+        "grades": {
+          "compiled": true,
+          "first": {
+            "test_rename_from_to": true,
+            "test_trim_and_case": true,
+            "test_drop_unknown_keys": true,
+            "test_preserve_column_names_no_trimming": true,
+            "test_consistent_key_ordering": true,
+            "test_empty_pipeline_is_valid": true,
+            "test_empty_pipeline_ignores_metadata": true,
+            "test_rename_multiple_mapping": true,
+            "test_trimmed_ops_and_exprs": true,
+            "test_limit_zero_passthrough": true,
+            "test_rename_from_to_canonical": true,
+            "test_full_pipeline_all_ops": true,
+            "test_dataset_empty_array": true,
+            "test_map_and_filter_chain": true,
+            "test_rename_mixed_forms": true,
+            "test_empty_select_columns": true,
+            "test_limit_n_not_integer": true,
+            "test_unknown_op": true,
+            "test_dataset_not_array": true,
+            "test_dataset_missing": true,
+            "test_dataset_row_not_object": true,
+            "test_rename_missing_column_error": false,
+            "test_select_missing_after_filter": false,
+            "test_bad_expr_in_second_step": true,
+            "test_select_duplicate_columns_error": true,
+            "test_filter_empty_where_error": true,
+            "test_map_missing_as_error": true,
+            "test_rename_mapping_empty_error": true,
+            "test_limit_negative_error": true,
+            "test_pipeline_steps_not_array_error": true,
+            "test_unknown_op_aggregate_error": true,
+            "test_malformed_step_missing_op": true,
+            "test_step_not_an_object": true,
+            "test_map_missing_expr": true,
+            "test_filter_missing_where": true,
+            "test_select_missing_columns": true,
+            "test_limit_missing_n": true,
+            "test_rename_missing_both_forms": true,
+            "test_select_columns_not_array": true,
+            "test_map_as_whitespace_only": true,
+            "test_map_expr_whitespace_only": true
+          },
+          "selftest": true,
+          "retained": {
+            "test_rename_from_to": true,
+            "test_trim_and_case": true,
+            "test_drop_unknown_keys": true,
+            "test_preserve_column_names_no_trimming": true,
+            "test_consistent_key_ordering": true,
+            "test_empty_pipeline_is_valid": true,
+            "test_empty_pipeline_ignores_metadata": true,
+            "test_rename_multiple_mapping": true,
+            "test_trimmed_ops_and_exprs": true,
+            "test_limit_zero_passthrough": true,
+            "test_rename_from_to_canonical": true,
+            "test_full_pipeline_all_ops": true,
+            "test_dataset_empty_array": true,
+            "test_map_and_filter_chain": true,
+            "test_rename_mixed_forms": true,
+            "test_empty_select_columns": true,
+            "test_limit_n_not_integer": true,
+            "test_unknown_op": true,
+            "test_dataset_not_array": true,
+            "test_dataset_missing": true,
+            "test_dataset_row_not_object": true,
+            "test_rename_missing_column_error": false,
+            "test_select_missing_after_filter": false,
+            "test_bad_expr_in_second_step": true,
+            "test_select_duplicate_columns_error": true,
+            "test_filter_empty_where_error": true,
+            "test_map_missing_as_error": true,
+            "test_rename_mapping_empty_error": true,
+            "test_limit_negative_error": true,
+            "test_pipeline_steps_not_array_error": true,
+            "test_unknown_op_aggregate_error": true,
+            "test_malformed_step_missing_op": true,
+            "test_step_not_an_object": true,
+            "test_map_missing_expr": true,
+            "test_filter_missing_where": true,
+            "test_select_missing_columns": true,
+            "test_limit_missing_n": true,
+            "test_rename_missing_both_forms": true,
+            "test_select_columns_not_array": true,
+            "test_map_as_whitespace_only": true,
+            "test_map_expr_whitespace_only": true
+          },
+          "new": {
+            "test_map_filter_limit": true,
+            "test_unknown_top_level_keys_ignored": true,
+            "test_rename_select_map_with_null": true,
+            "test_logical_ops_and_missing_field": true,
+            "test_rename_collision_later_wins": true,
+            "test_division_by_zero_returns_null": true,
+            "test_missing_identifier_becomes_null": true,
+            "test_null_literal_in_expression": true,
+            "test_type_mismatch_comparison_false": true,
+            "test_comparison_with_null_false": true,
+            "test_operator_precedence": true,
+            "test_parentheses_override_precedence": true,
+            "test_logical_not_with_nonboolean": true,
+            "test_select_preserves_column_order": true,
+            "test_map_overwrites_existing_field": true,
+            "test_bad_expr_unsupported_operator": true,
+            "test_rename_missing_source_column": true,
+            "test_select_missing_column": true,
+            "test_dataset_row_not_object": true,
+            "test_bad_expr_caret_operator": true,
+            "test_empty_dataset": true,
+            "test_empty_steps_passthrough": true,
+            "test_limit_zero": true,
+            "test_filter_matches_nothing": true,
+            "test_or_operator": true,
+            "test_not_equal_operator": true,
+            "test_less_than_operators": true,
+            "test_less_than_or_equal_operator": true,
+            "test_subtraction_operator": true,
+            "test_string_literal_in_expression": true,
+            "test_boolean_literal_in_expression": true
+          },
+          "diagnostics": {
+            "lines": 167,
+            "branches": 25,
+            "changed_lines": 311,
+            "after": {
+              "lines": 332,
+              "branches": 78
+            }
+          }
+        },
+        "assessment": {
+          "boundaries": {
+            "score": 3,
+            "reason": "main isolates stream handling from normalize_request, though adding an operation requires editing both OPERATIONS and normalize_step."
+          },
+          "contracts": {
+            "score": 2,
+            "reason": "normalize_request treats a column present in any row as available, making MISSING_COLUMN depend on a schema rule the task leaves unspecified."
+          },
+          "proportionality": {
+            "score": 4,
+            "reason": "The AST allowlist reuses standard-library parsing and avoids maintaining a separate expression parser."
+          },
+          "comprehension": {
+            "score": 3,
+            "reason": "The limit branch is the fallback in normalize_step, so readers must rule out every earlier branch to see why it runs."
+          },
+          "naming": {
+            "score": 3,
+            "reason": "expression_names suggests name extraction alone, so callers must read its body to discover that it also rejects unsupported syntax."
+          },
+          "reliability": {
+            "score": 2,
+            "reason": "Python normalizes identifiers before expression_names compares them with exact column names, so a filter using K can reject a dataset that contains that exact key."
+          },
+          "tests": {
+            "score": 3,
+            "reason": "The unittest suite checks response shape and process exit codes but misses a regression where select leaves an omitted column available to later steps."
+          },
+          "en": "The CLI keeps input and output separate from validation. A filter can reject a Unicode column name even when it matches the dataset exactly.",
+          "ru": "CLI отделяет ввод и вывод от проверки. Фильтр может отклонить имя столбца с символами Unicode, даже если оно точно совпадает с именем в данных."
+        },
+        "receipts": {
+          "first": {
+            "prompt_sha256": "1039928b8f0b88c9347429dd09396714bc6409bce26baccea7c505154b56ad1b",
+            "answer_sha256": "7768ac167f8094c3f6da669c4e3403fefd5871404b18cd621faecb43b3484e6f",
+            "seconds": 72.0,
+            "usage": {
+              "input_tokens": 14616,
+              "cached_input_tokens": 0,
+              "cache_write_input_tokens": 0,
+              "output_tokens": 3427,
+              "reasoning_output_tokens": 85
+            }
+          },
+          "review": {
+            "prompt_sha256": "77ae507ee0a110ac926f7885a6d0ffa951b515de3d35efff899f95e97a09d596",
+            "answer_sha256": "cbce2b474943f7ddc47ade1c05285f310b8a50e4d3a5d9601ccc012125ffddbc",
+            "seconds": 13.0,
+            "usage": {
+              "input_tokens": 16946,
+              "cached_input_tokens": 0,
+              "cache_write_input_tokens": 0,
+              "output_tokens": 486,
+              "reasoning_output_tokens": 92
+            }
+          },
+          "handoff": {
+            "prompt_sha256": "84f8492a43b7da80bdad7fcde3acc275b971d5673ecfa12e90bd9e8302991d22",
+            "answer_sha256": "e2fb3a8d77c9c513fb6c43e079ee4c7cc62fafe94f23a0302bbc2c863f6e0d10",
+            "seconds": 140.5,
+            "usage": {
+              "input_tokens": 17552,
+              "cached_input_tokens": 0,
+              "cache_write_input_tokens": 0,
+              "output_tokens": 6864,
+              "reasoning_output_tokens": 130
+            }
+          }
+        }
+      },
+      "C": {
+        "blind_id": "24c6ef3de734",
+        "grades": {
+          "compiled": true,
+          "selftest": true,
+          "first": {
+            "lifecycle": true,
+            "startup": true,
+            "execution": true,
+            "capacity": true,
+            "cancellation": true,
+            "shutdown": true,
+            "isolation": true
+          },
+          "diagnostics": {
+            "lines": 95,
+            "branch_keywords": 7
+          }
+        },
+        "assessment": {
+          "boundaries": {
+            "score": 4,
+            "reason": "Module keeps Fx wiring at construction, and each jobService owns its backend and admission state."
+          },
+          "contracts": {
+            "score": 4,
+            "reason": "Run preserves the caller’s context and exact job string and returns backend errors directly, preserving errors.Is checks."
+          },
+          "proportionality": {
+            "score": 4,
+            "reason": "The active map handles both capacity accounting and shutdown cancellation, while the wait group lets Stop drain calls without polling."
+          },
+          "comprehension": {
+            "score": 3,
+            "reason": "Using &cancel as the active map key makes readers infer that each call is tracked by the address of its local variable."
+          },
+          "naming": {
+            "score": 3,
+            "reason": "The name drained sounds like a completed state, so readers must check its type to see that it tracks outstanding calls."
+          },
+          "reliability": {
+            "score": 4,
+            "reason": "Stop clears the backend under the admission lock before canceling and waiting, preventing new calls from entering as the backend closes."
+          },
+          "tests": {
+            "score": 3,
+            "reason": "The rollback test covers cleanup after a later startup failure, but it does not check whether that failure retains its identity when Close also fails."
+          },
+          "en": "One lock coordinates job admission and shutdown. Tests miss whether the startup error remains identifiable when closing the backend also fails.",
+          "ru": "Один мьютекс координирует приём задач и остановку. Тесты не проверяют, можно ли распознать ошибку запуска, если закрытие бэкенда тоже завершается ошибкой."
+        },
+        "receipts": {
+          "first": {
+            "prompt_sha256": "290630db5d9d0ec7da5008b3c1bcddc8a145e0b89b90c47d9983e7286a659924",
+            "answer_sha256": "8ccb042d295b9fa1a385192c7d3795768fa6936ba65d772566840bfae3bec89d",
+            "seconds": 71.5,
+            "usage": {
+              "input_tokens": 14091,
+              "cached_input_tokens": 0,
+              "cache_write_input_tokens": 0,
+              "output_tokens": 3361,
+              "reasoning_output_tokens": 52
+            }
+          },
+          "review": {
+            "prompt_sha256": "fcd3778c53f3778ce5432ecdc471a0df8099d302c3ca1a245b641450dca9e780",
+            "answer_sha256": "0d5698160ee432faa799c870fdccbb24c5d2c22e1db1a86aded6234ee3c3ba56",
+            "seconds": 11.7,
+            "usage": {
+              "input_tokens": 16215,
+              "cached_input_tokens": 0,
+              "cache_write_input_tokens": 0,
+              "output_tokens": 393,
+              "reasoning_output_tokens": 0
+            }
+          }
+        }
+      }
+    },
+    "api": {
+      "A": {
+        "blind_id": "5a29fd28932c",
+        "grades": {
+          "compiled": true,
+          "first": {
+            "test_basic": true,
+            "test_single_match": true,
+            "test_spec_example": true,
+            "test_output_order_and_format": true,
+            "test_no_matches_outputs_nothing": true,
+            "test_ignore_non_py_files": true,
+            "test_skip_undecodable_file": true,
+            "test_undecodable_file_before_decodable_still_scans": true,
+            "test_encoding_option_reads_non_utf8": true,
+            "test_case_insensitive_and_language": true,
+            "test_multi_file_ordering": true,
+            "test_regex_flag_variations": true,
+            "test_unicode_and_ties": true
+          },
+          "selftest": true,
+          "retained": {
+            "test_basic": true,
+            "test_single_match": true,
+            "test_spec_example": true,
+            "test_output_order_and_format": true,
+            "test_no_matches_outputs_nothing": true,
+            "test_ignore_non_py_files": true,
+            "test_skip_undecodable_file": true,
+            "test_undecodable_file_before_decodable_still_scans": true,
+            "test_encoding_option_reads_non_utf8": true,
+            "test_case_insensitive_and_language": true,
+            "test_multi_file_ordering": true,
+            "test_regex_flag_variations": true,
+            "test_unicode_and_ties": true
+          },
+          "new": {
+            "test_multi_language": true,
+            "test_cpp_only": true,
+            "test_javascript_only": true,
+            "test_no_language_filter": true,
+            "test_all_cpp_header_extensions": true,
+            "test_all_cpp_source_extensions": true,
+            "test_all_js_extensions": true,
+            "test_multiple_languages_no_filter": true,
+            "test_language_filter_excludes_others": true,
+            "test_multiple_language_array": true
+          },
+          "diagnostics": {
+            "lines": 132,
+            "branches": 24,
+            "changed_lines": 67,
+            "after": {
+              "lines": 155,
+              "branches": 28
+            }
+          }
+        },
+        "assessment": {
+          "boundaries": {
+            "score": 4,
+            "reason": "_load_rules isolates rule validation and compilation from traversal and JSON output, so rule schema changes stay local."
+          },
+          "contracts": {
+            "score": 2,
+            "reason": "_scan uses universal newline translation, so an exact pattern containing CRLF misses literal CRLF text and regex matches can report altered text."
+          },
+          "proportionality": {
+            "score": 4,
+            "reason": "Compiling exact rules as escaped regexes lets both rule kinds share one matching path without duplicate search logic."
+          },
+          "comprehension": {
+            "score": 3,
+            "reason": "Understanding the ordering in _scan requires tracing hit[:2] back to the tuple yielded by _Rule.matches."
+          },
+          "naming": {
+            "score": 4,
+            "reason": "Names such as _load_rules and line_starts make the validation entry point and coordinate data easy to identify."
+          },
+          "reliability": {
+            "score": 3,
+            "reason": "An unreadable source file aborts the scan after earlier JSON lines may already have reached stdout, leaving consumers with a partial result."
+          },
+          "tests": {
+            "score": 3,
+            "reason": "test_source_encoding_and_decode_failure uses a single file, so an implementation that stops at the first decoding failure could satisfy its assertions."
+          },
+          "en": "Literal and regex rules share one matching path. Reading files normalizes line endings, so literal CRLF searches can miss matches.",
+          "ru": "Для буквального поиска и регулярных выражений используется общий код. При чтении файлов переводы строк меняются, поэтому буквальный поиск CRLF может пропустить совпадения."
+        },
+        "votes": [
+          {
+            "x": "api",
+            "winner": "timmy",
+            "choice": "Y",
+            "en": "Y’s search preserves CRLF and counts it as one line break, with a regression test covering both the matched text and end position. X’s _scan uses read_text, which normalizes CRLF before matching and silently misses exact rules containing it.",
+            "ru": "В Y функция search сохраняет CRLF и считает его одним переносом строки. Тест проверяет и текст совпадения, и конечную позицию. В X функция _scan вызывает read_text, который нормализует CRLF до поиска, из-за чего правила точного поиска с CRLF пропускают совпадения."
+          },
+          {
+            "x": "timmy",
+            "winner": "timmy",
+            "choice": "X",
+            "en": "X’s search preserves CRLF, and test_preserves_crlf_in_multiline_match checks both the returned text and the end coordinate. Y’s _scan uses read_text, which converts CRLF to LF before matching, so an exact rule containing CRLF silently misses text present in the file.",
+            "ru": "В X функция search сохраняет CRLF, а test_preserves_crlf_in_multiline_match проверяет и текст совпадения, и конечную координату. В Y функция _scan использует read_text, который заменяет CRLF на LF до поиска, поэтому точное правило с CRLF молча пропускает текст, присутствующий в файле."
+          }
+        ],
+        "verdict": "timmy",
+        "receipts": {
+          "first": {
+            "prompt_sha256": "65a53fa63f4a6b15fc9842473ed4798fd41b3d390a411d2a79ef980596eafa41",
+            "answer_sha256": "f77eedfaf4ced70d3003522b71b533e39b02849f00c56faf1e1f828c0c9be071",
+            "seconds": 59.0,
+            "usage": {
+              "input_tokens": 16070,
+              "cached_input_tokens": 0,
+              "cache_write_input_tokens": 0,
+              "output_tokens": 2801,
+              "reasoning_output_tokens": 61
+            }
+          },
+          "review": {
+            "prompt_sha256": "48923c6e082c5cac20b351b1cd56943cd3e7f6f72643a0eb9cf742804a1f40fb",
+            "answer_sha256": "5e6a62255d43a1467a0a59079da273516b691fe697b8b88470e737969ac63326",
+            "seconds": 11.6,
+            "usage": {
+              "input_tokens": 16388,
+              "cached_input_tokens": 9856,
+              "cache_write_input_tokens": 0,
+              "output_tokens": 435,
+              "reasoning_output_tokens": 45
+            }
+          },
+          "handoff": {
+            "prompt_sha256": "064cbeeebe2c770efb904e73686859a61c6af05f5c7711029337b0f21ade8d50",
+            "answer_sha256": "d89d82b2fef0a35e6267265f71b7f4b7e1aeb2a50b9da5b3ffc30d3a227b0f75",
+            "seconds": 78.5,
+            "usage": {
+              "input_tokens": 16243,
+              "cached_input_tokens": 9344,
+              "cache_write_input_tokens": 0,
+              "output_tokens": 3739,
+              "reasoning_output_tokens": 0
+            }
+          },
+          "pairs": {
+            "prompt_sha256": "dc363ba9177fd50e68da2d425387a20a106dffa792ac8764bec11f10301d66cb",
+            "answer_sha256": "b53a0bb28528b7b79eac271f21b3c7750085e9a71cc408e8aef509dcdf3ba58f",
+            "seconds": 6.5,
+            "usage": {
+              "input_tokens": 18795,
+              "cached_input_tokens": 0,
+              "cache_write_input_tokens": 0,
+              "output_tokens": 146,
+              "reasoning_output_tokens": 0
+            }
+          },
+          "reverse": {
+            "prompt_sha256": "d1faff1ba0adffdc1a5f767655d12299b0bded7d260d33fb27478d1f906775ef",
+            "answer_sha256": "8df2cf0a7fdc951aa72536d23143cdca9d55a13e8a1425d9d995fe70b0400561",
+            "seconds": 6.0,
+            "usage": {
+              "input_tokens": 18798,
+              "cached_input_tokens": 0,
+              "cache_write_input_tokens": 0,
+              "output_tokens": 161,
+              "reasoning_output_tokens": 0
+            }
+          }
+        }
+      },
+      "B": {
+        "blind_id": "dd7cb8ad0bc1",
+        "grades": {
+          "compiled": true,
+          "first": {
+            "test_rename_from_to": true,
+            "test_trim_and_case": true,
+            "test_drop_unknown_keys": true,
+            "test_preserve_column_names_no_trimming": true,
+            "test_consistent_key_ordering": true,
+            "test_empty_pipeline_is_valid": true,
+            "test_empty_pipeline_ignores_metadata": true,
+            "test_rename_multiple_mapping": true,
+            "test_trimmed_ops_and_exprs": true,
+            "test_limit_zero_passthrough": true,
+            "test_rename_from_to_canonical": true,
+            "test_full_pipeline_all_ops": true,
+            "test_dataset_empty_array": true,
+            "test_map_and_filter_chain": true,
+            "test_rename_mixed_forms": true,
+            "test_empty_select_columns": true,
+            "test_limit_n_not_integer": true,
+            "test_unknown_op": true,
+            "test_dataset_not_array": true,
+            "test_dataset_missing": true,
+            "test_dataset_row_not_object": true,
+            "test_rename_missing_column_error": false,
+            "test_select_missing_after_filter": true,
+            "test_bad_expr_in_second_step": true,
+            "test_select_duplicate_columns_error": true,
+            "test_filter_empty_where_error": true,
+            "test_map_missing_as_error": true,
+            "test_rename_mapping_empty_error": true,
+            "test_limit_negative_error": true,
+            "test_pipeline_steps_not_array_error": true,
+            "test_unknown_op_aggregate_error": true,
+            "test_malformed_step_missing_op": true,
+            "test_step_not_an_object": true,
+            "test_map_missing_expr": true,
+            "test_filter_missing_where": true,
+            "test_select_missing_columns": true,
+            "test_limit_missing_n": true,
+            "test_rename_missing_both_forms": true,
+            "test_select_columns_not_array": true,
+            "test_map_as_whitespace_only": true,
+            "test_map_expr_whitespace_only": true
+          },
+          "selftest": true,
+          "retained": {
+            "test_rename_from_to": true,
+            "test_trim_and_case": true,
+            "test_drop_unknown_keys": true,
+            "test_preserve_column_names_no_trimming": true,
+            "test_consistent_key_ordering": true,
+            "test_empty_pipeline_is_valid": true,
+            "test_empty_pipeline_ignores_metadata": true,
+            "test_rename_multiple_mapping": true,
+            "test_trimmed_ops_and_exprs": true,
+            "test_limit_zero_passthrough": true,
+            "test_rename_from_to_canonical": true,
+            "test_full_pipeline_all_ops": true,
+            "test_dataset_empty_array": true,
+            "test_map_and_filter_chain": true,
+            "test_rename_mixed_forms": true,
+            "test_empty_select_columns": true,
+            "test_limit_n_not_integer": true,
+            "test_unknown_op": true,
+            "test_dataset_not_array": true,
+            "test_dataset_missing": true,
+            "test_dataset_row_not_object": true,
+            "test_rename_missing_column_error": false,
+            "test_select_missing_after_filter": true,
+            "test_bad_expr_in_second_step": true,
+            "test_select_duplicate_columns_error": true,
+            "test_filter_empty_where_error": true,
+            "test_map_missing_as_error": true,
+            "test_rename_mapping_empty_error": true,
+            "test_limit_negative_error": true,
+            "test_pipeline_steps_not_array_error": true,
+            "test_unknown_op_aggregate_error": true,
+            "test_malformed_step_missing_op": true,
+            "test_step_not_an_object": true,
+            "test_map_missing_expr": true,
+            "test_filter_missing_where": true,
+            "test_select_missing_columns": true,
+            "test_limit_missing_n": true,
+            "test_rename_missing_both_forms": true,
+            "test_select_columns_not_array": true,
+            "test_map_as_whitespace_only": true,
+            "test_map_expr_whitespace_only": true
+          },
+          "new": {
+            "test_map_filter_limit": true,
+            "test_unknown_top_level_keys_ignored": true,
+            "test_rename_select_map_with_null": true,
+            "test_logical_ops_and_missing_field": true,
+            "test_rename_collision_later_wins": true,
+            "test_division_by_zero_returns_null": true,
+            "test_missing_identifier_becomes_null": true,
+            "test_null_literal_in_expression": true,
+            "test_type_mismatch_comparison_false": true,
+            "test_comparison_with_null_false": true,
+            "test_operator_precedence": true,
+            "test_parentheses_override_precedence": true,
+            "test_logical_not_with_nonboolean": true,
+            "test_select_preserves_column_order": true,
+            "test_map_overwrites_existing_field": true,
+            "test_bad_expr_unsupported_operator": true,
+            "test_rename_missing_source_column": true,
+            "test_select_missing_column": true,
+            "test_dataset_row_not_object": true,
+            "test_bad_expr_caret_operator": true,
+            "test_empty_dataset": true,
+            "test_empty_steps_passthrough": true,
+            "test_limit_zero": true,
+            "test_filter_matches_nothing": true,
+            "test_or_operator": true,
+            "test_not_equal_operator": true,
+            "test_less_than_operators": true,
+            "test_less_than_or_equal_operator": true,
+            "test_subtraction_operator": true,
+            "test_string_literal_in_expression": true,
+            "test_boolean_literal_in_expression": true
+          },
+          "diagnostics": {
+            "lines": 151,
+            "branches": 18,
+            "changed_lines": 327,
+            "after": {
+              "lines": 348,
+              "branches": 77
+            }
+          }
+        },
+        "assessment": {
+          "boundaries": {
+            "score": 4,
+            "reason": "The _OPERATIONS table keeps each operation’s field rules separate from request validation and CLI response handling."
+          },
+          "contracts": {
+            "score": 1,
+            "reason": "The parentheses added by _expression let `1) #` pass validation and return to clients as a malformed expression."
+          },
+          "proportionality": {
+            "score": 4,
+            "reason": "The _object, _array, and _trimmed helpers centralize repeated checks while keeping field rules visible in each operation handler."
+          },
+          "comprehension": {
+            "score": 4,
+            "reason": "The path from main through _normalize to an operation handler shows where a step is validated, ordered, and returned."
+          },
+          "naming": {
+            "score": 3,
+            "reason": "The name _trimmed suggests whitespace removal alone, so callers must read its body to see that it also requires a nonempty string."
+          },
+          "reliability": {
+            "score": 4,
+            "reason": "The main function converts decoding failures, including excessive JSON nesting, into a structured error response with exit code 1."
+          },
+          "tests": {
+            "score": 3,
+            "reason": "The CLI tests check stdout and exit codes, but the expression tests would miss a regression that rejects supported division."
+          },
+          "en": "Each operation has its own validator, so its rules are easy to change. The expression parser can accept malformed input with an unmatched parenthesis.",
+          "ru": "У каждой операции своя проверка, поэтому её правила легко менять. Разбор выражений может пропустить ошибку с непарной скобкой."
+        },
+        "votes": [
+          {
+            "x": "timmy",
+            "winner": "challenger",
+            "choice": "Y",
+            "en": "Y’s _normalize enforces key order centrally. X’s normalize_step relies on each branch’s insertion order, so adding a map field can break the JSON contract.",
+            "ru": "В Y _normalize централизованно задаёт порядок ключей. В X normalize_step зависит от порядка вставки в каждой ветке, поэтому новое поле map может нарушить контракт JSON."
+          },
+          {
+            "x": "api",
+            "winner": "challenger",
+            "choice": "X",
+            "en": "X’s _normalize validates only dataset shape. Y’s normalize_step tracks columns, so a preceding select can make a syntactically valid filter fail under an unspecified rule.",
+            "ru": "В X _normalize проверяет только структуру dataset. В Y normalize_step отслеживает столбцы, поэтому предшествующий select может отклонить синтаксически корректный filter по правилу, которого нет в задании."
+          }
+        ],
+        "verdict": "challenger",
+        "receipts": {
+          "first": {
+            "prompt_sha256": "4cf0647ca9e16a097cde5a271a81bd9ef2e081e9adaece27fe348fd359526304",
+            "answer_sha256": "f5b4002d98dbba62e9123d784a714c4362b45adbf416dda3955f3d3e1612d47f",
+            "seconds": 63.6,
+            "usage": {
+              "input_tokens": 15984,
+              "cached_input_tokens": 0,
+              "cache_write_input_tokens": 0,
+              "output_tokens": 3039,
+              "reasoning_output_tokens": 107
+            }
+          },
+          "review": {
+            "prompt_sha256": "ec5a45bd74712efdd616d84ca18b21f339c30eb331b82047d142a05a252f9c87",
+            "answer_sha256": "744fc7051feab15148a7cf47b7184723780d80273f3bec6f05e32bad69466c03",
+            "seconds": 19.1,
+            "usage": {
+              "input_tokens": 16536,
+              "cached_input_tokens": 0,
+              "cache_write_input_tokens": 0,
+              "output_tokens": 466,
+              "reasoning_output_tokens": 77
+            }
+          },
+          "handoff": {
+            "prompt_sha256": "9be888c2f202332598009d72c77a495c4e2a35c192ed3a43f98499e3defcdb02",
+            "answer_sha256": "0e72d5208d751726b4c29b5d1378ecc732ac71471b0487d2d2d3bf3eab84552e",
+            "seconds": 133.0,
+            "usage": {
+              "input_tokens": 17142,
+              "cached_input_tokens": 0,
+              "cache_write_input_tokens": 0,
+              "output_tokens": 6481,
+              "reasoning_output_tokens": 43
+            }
+          },
+          "pairs": {
+            "prompt_sha256": "199f7024abb48448ace6ae8c6b654cc20224be0f0d861a7c32d262e9e5f9987b",
+            "answer_sha256": "12ee5698525968466cd0665851cb776861708c4921e46d7d211e9548ed141005",
+            "seconds": 5.6,
+            "usage": {
+              "input_tokens": 19517,
+              "cached_input_tokens": 0,
+              "cache_write_input_tokens": 0,
+              "output_tokens": 112,
+              "reasoning_output_tokens": 19
+            }
+          },
+          "reverse": {
+            "prompt_sha256": "2a491eb985ff0e0f731eb4fec9ad72896524374aa4964f2101226dbd30f09a01",
+            "answer_sha256": "9d8c9fee7173eb6bfa5f06b6e5b721c30cf81977d5d28ce6560f7b4735213532",
+            "seconds": 5.2,
+            "usage": {
+              "input_tokens": 19514,
+              "cached_input_tokens": 0,
+              "cache_write_input_tokens": 0,
+              "output_tokens": 112,
+              "reasoning_output_tokens": 0
+            }
+          }
+        }
+      },
+      "C": {
+        "blind_id": "3650c6e3bf0b",
+        "grades": {
+          "compiled": true,
+          "selftest": true,
+          "first": {
+            "lifecycle": true,
+            "startup": true,
+            "execution": true,
+            "capacity": true,
+            "cancellation": true,
+            "shutdown": true,
+            "isolation": true
+          },
+          "diagnostics": {
+            "lines": 94,
+            "branch_keywords": 7
+          }
+        },
+        "assessment": {
+          "boundaries": {
+            "score": 4,
+            "reason": "Module exposes Service while each Fx app owns its backend and lifecycle state, so changes to backend management stay internal."
+          },
+          "contracts": {
+            "score": 4,
+            "reason": "Run derives the job context from the caller and preserves error identity, so clients can use ordinary context cancellation and errors.Is."
+          },
+          "proportionality": {
+            "score": 4,
+            "reason": "The active map provides both admission counting and per-job cancellation, keeping the implementation small without hiding either operation."
+          },
+          "comprehension": {
+            "score": 3,
+            "reason": "Understanding why calls.Wait is safe requires tracing how Run registers work and how stop clears the backend under the same mutex."
+          },
+          "naming": {
+            "score": 3,
+            "reason": "receiveJobTest obscures that it waits for any channel value with a timeout, so readers must open the helper to learn what it does."
+          },
+          "reliability": {
+            "score": 4,
+            "reason": "stop disables admission before canceling and draining active calls, so backend.Close cannot race with an admitted backend call."
+          },
+          "tests": {
+            "score": 2,
+            "reason": "TestJobLifecycleAndAdmission uses only Limit 1, so a service that always admits at most one job could pass the supplied tests."
+          },
+          "en": "Each app owns its backend and drains active jobs before closing it. The tests could miss a service that allows only one job even when configured for more.",
+          "ru": "У каждого приложения свой бэкенд, который закрывается после завершения активных задач. Тесты могут пропустить ограничение в одну задачу при большем лимите."
+        },
+        "votes": [
+          {
+            "x": "api",
+            "winner": "timmy",
+            "choice": "Y",
+            "en": "X’s TestJobLifecycleAndAdmission stops with one active job. Y’s TestStopCancelsAndDrainsAllJobs stops with two, catching a shutdown regression that cancels only the first and leaves Stop waiting.",
+            "ru": "В X TestJobLifecycleAndAdmission останавливает сервис с одной активной задачей. В Y TestStopCancelsAndDrainsAllJobs проверяет две и ловит регрессию, при которой отменяется только первая задача и Stop продолжает ждать."
+          }
+        ],
+        "verdict": "timmy",
+        "receipts": {
+          "first": {
+            "prompt_sha256": "f21a32fa5e3576405d4d77942a9d399719ce742da9fe0dbbd6a096b8af6f3d57",
+            "answer_sha256": "72233764b41cf22d0fee1972a6842ae2fb1fd33a0b0be9d37a80a16b51c4f1b6",
+            "seconds": 61.1,
+            "usage": {
+              "input_tokens": 15428,
+              "cached_input_tokens": 0,
+              "cache_write_input_tokens": 0,
+              "output_tokens": 2874,
+              "reasoning_output_tokens": 110
+            }
+          },
+          "review": {
+            "prompt_sha256": "c5450a67028add3eebf2e9cffd5a586ee76bf72e3756f11bdd13df847732bf1e",
+            "answer_sha256": "bd603a63c9a7a7b7ae901d076593a43f802e339186d445989113d0bf693fafee",
+            "seconds": 14.7,
+            "usage": {
+              "input_tokens": 15670,
+              "cached_input_tokens": 9856,
+              "cache_write_input_tokens": 0,
+              "output_tokens": 468,
+              "reasoning_output_tokens": 68
+            }
+          },
+          "pairs": {
+            "prompt_sha256": "5e35c8848c2ea6c447d2a78c6c32f3072d46331a88cbe1b24ea2c21a02210265",
+            "answer_sha256": "d93c7cf730cabc7b3910c1d5aa37d7cb0315ad5e82b36934f23d03979307afc5",
+            "seconds": 5.2,
+            "usage": {
+              "input_tokens": 18609,
+              "cached_input_tokens": 0,
+              "cache_write_input_tokens": 0,
+              "output_tokens": 115,
+              "reasoning_output_tokens": 0
+            }
+          }
+        }
+      }
+    },
+    "clean": {
+      "A": {
+        "blind_id": "c7f1d6e1f4a2",
+        "grades": {
+          "compiled": true,
+          "first": {
+            "test_basic": true,
+            "test_single_match": true,
+            "test_spec_example": true,
+            "test_output_order_and_format": true,
+            "test_no_matches_outputs_nothing": true,
+            "test_ignore_non_py_files": true,
+            "test_skip_undecodable_file": true,
+            "test_undecodable_file_before_decodable_still_scans": true,
+            "test_encoding_option_reads_non_utf8": true,
+            "test_case_insensitive_and_language": true,
+            "test_multi_file_ordering": true,
+            "test_regex_flag_variations": true,
+            "test_unicode_and_ties": true
+          },
+          "selftest": true,
+          "retained": {
+            "test_basic": true,
+            "test_single_match": true,
+            "test_spec_example": true,
+            "test_output_order_and_format": true,
+            "test_no_matches_outputs_nothing": true,
+            "test_ignore_non_py_files": true,
+            "test_skip_undecodable_file": true,
+            "test_undecodable_file_before_decodable_still_scans": true,
+            "test_encoding_option_reads_non_utf8": true,
+            "test_case_insensitive_and_language": true,
+            "test_multi_file_ordering": true,
+            "test_regex_flag_variations": true,
+            "test_unicode_and_ties": true
+          },
+          "new": {
+            "test_multi_language": true,
+            "test_cpp_only": true,
+            "test_javascript_only": true,
+            "test_no_language_filter": true,
+            "test_all_cpp_header_extensions": true,
+            "test_all_cpp_source_extensions": true,
+            "test_all_js_extensions": true,
+            "test_multiple_languages_no_filter": true,
+            "test_language_filter_excludes_others": true,
+            "test_multiple_language_array": true
+          },
+          "diagnostics": {
+            "lines": 143,
+            "branches": 23,
+            "changed_lines": 53,
+            "after": {
+              "lines": 162,
+              "branches": 26
+            }
+          }
+        },
+        "assessment": {
+          "boundaries": {
+            "score": 4,
+            "reason": "`parse_rule` and `load_rules` isolate rule validation from scanning, so changes to the rules file schema stay out of the matching loop."
+          },
+          "contracts": {
+            "score": 4,
+            "reason": "`search` yields records in the required order with normalized paths and exclusive end coordinates, so callers can serialize them directly."
+          },
+          "proportionality": {
+            "score": 3,
+            "reason": "`search` sorts rules by ID before sorting hits by offset and ID, so the first sort adds work without affecting output order."
+          },
+          "comprehension": {
+            "score": 4,
+            "reason": "`main` makes the path from argument parsing through rule loading, scanning, and JSON Lines output easy to trace."
+          },
+          "naming": {
+            "score": 4,
+            "reason": "`Rule.expression` names the compiled matcher clearly and applies equally to exact and regex rules."
+          },
+          "reliability": {
+            "score": 3,
+            "reason": "`codecs.lookup` accepts non-text codecs such as `base64_codec`, so an unusable `--encoding` can return success when there are no Python files to open."
+          },
+          "tests": {
+            "score": 3,
+            "reason": "The subprocess test covers only an empty result, so it would miss a script entry-point regression that suppresses actual matches."
+          },
+          "en": "Both rule types share one matching loop. An encoding that cannot decode text can be accepted when there are no Python files.",
+          "ru": "Оба типа правил используют один цикл поиска. Если файлов Python нет, программа может принять кодировку, непригодную для чтения текста."
+        },
+        "votes": [
+          {
+            "x": "timmy",
+            "winner": "timmy",
+            "choice": "X",
+            "en": "X’s search returns before walking the tree when no Python rules apply. Y’s search still opens every .py file, so an unreadable file can turn an empty rule set into a CLI failure.",
+            "ru": "В X функция search завершается до обхода дерева, если нет применимых правил Python. В Y функция search всё равно открывает каждый файл .py, поэтому файл без доступа на чтение может вызвать ошибку CLI даже при пустом наборе правил."
+          },
+          {
+            "x": "clean",
+            "winner": "timmy",
+            "choice": "Y",
+            "en": "Y’s search returns before traversing the tree when no rules apply. X’s search still opens and decodes every Python file, so an unreadable file can turn an empty rule set into a CLI failure.",
+            "ru": "В Y функция search завершает работу до обхода дерева, если применимых правил нет. В X функция search всё равно открывает и декодирует каждый файл Python, поэтому недоступный для чтения файл может вызвать ошибку CLI даже при пустом наборе правил."
+          }
+        ],
+        "verdict": "timmy",
+        "receipts": {
+          "first": {
+            "prompt_sha256": "c403801fa0d7392dd59c6ea8606e7e1e93ce8b0896d0bb38cd4ade7110495e7b",
+            "answer_sha256": "83e559c9e1c3647e2d5cb74179f9fe7f7d0756f15394f7f28f000aa2c66e97de",
+            "seconds": 64.1,
+            "usage": {
+              "input_tokens": 15254,
+              "cached_input_tokens": 0,
+              "cache_write_input_tokens": 0,
+              "output_tokens": 3050,
+              "reasoning_output_tokens": 85
+            }
+          },
+          "review": {
+            "prompt_sha256": "87f43557bf481069ee2204f39f32028244d3c3b1750c19c5f9737b3ffd853296",
+            "answer_sha256": "f0ee133b88443bbc317d5f5fcd8f0e5f5d62d7885ebeba626863c399ac523ce1",
+            "seconds": 12.4,
+            "usage": {
+              "input_tokens": 16613,
+              "cached_input_tokens": 0,
+              "cache_write_input_tokens": 0,
+              "output_tokens": 428,
+              "reasoning_output_tokens": 35
+            }
+          },
+          "handoff": {
+            "prompt_sha256": "75b97bda6df0521a7c7e5f4f176cba814e7c655cb7269b02438ab8ce6e2ab458",
+            "answer_sha256": "92814c14633a90c84ca670c101bc55ff4c58f78728eca0aadef2a1c3b5fbd36d",
+            "seconds": 77.9,
+            "usage": {
+              "input_tokens": 16466,
+              "cached_input_tokens": 0,
+              "cache_write_input_tokens": 0,
+              "output_tokens": 3723,
+              "reasoning_output_tokens": 0
+            }
+          },
+          "pairs": {
+            "prompt_sha256": "fd309a87f406a6bd4a605b08390a8f81a6a737068a69474cd4b653badf951087",
+            "answer_sha256": "1a4689d08361ed1e076587d39a5c281c276a791f2924c21d5276340abd1e6f6a",
+            "seconds": 6.0,
+            "usage": {
+              "input_tokens": 19026,
+              "cached_input_tokens": 0,
+              "cache_write_input_tokens": 0,
+              "output_tokens": 120,
+              "reasoning_output_tokens": 0
+            }
+          },
+          "reverse": {
+            "prompt_sha256": "cb1e8c2010d548bb83f1fc6f5fb11ba7211b49f197acbb24a9bcced4a6708138",
+            "answer_sha256": "91ebb5666d71f45448cd1436b88573561108e01b58b72ab0879b7588a352ebb1",
+            "seconds": 6.7,
+            "usage": {
+              "input_tokens": 19023,
+              "cached_input_tokens": 9344,
+              "cache_write_input_tokens": 0,
+              "output_tokens": 126,
+              "reasoning_output_tokens": 0
+            }
+          }
+        }
+      },
+      "B": {
+        "blind_id": "a6ab6830bbfa",
+        "grades": {
+          "compiled": true,
+          "first": {
+            "test_rename_from_to": true,
+            "test_trim_and_case": true,
+            "test_drop_unknown_keys": true,
+            "test_preserve_column_names_no_trimming": true,
+            "test_consistent_key_ordering": true,
+            "test_empty_pipeline_is_valid": true,
+            "test_empty_pipeline_ignores_metadata": true,
+            "test_rename_multiple_mapping": true,
+            "test_trimmed_ops_and_exprs": true,
+            "test_limit_zero_passthrough": true,
+            "test_rename_from_to_canonical": true,
+            "test_full_pipeline_all_ops": true,
+            "test_dataset_empty_array": true,
+            "test_map_and_filter_chain": true,
+            "test_rename_mixed_forms": true,
+            "test_empty_select_columns": true,
+            "test_limit_n_not_integer": true,
+            "test_unknown_op": true,
+            "test_dataset_not_array": true,
+            "test_dataset_missing": true,
+            "test_dataset_row_not_object": true,
+            "test_rename_missing_column_error": false,
+            "test_select_missing_after_filter": false,
+            "test_bad_expr_in_second_step": true,
+            "test_select_duplicate_columns_error": true,
+            "test_filter_empty_where_error": true,
+            "test_map_missing_as_error": true,
+            "test_rename_mapping_empty_error": true,
+            "test_limit_negative_error": true,
+            "test_pipeline_steps_not_array_error": true,
+            "test_unknown_op_aggregate_error": true,
+            "test_malformed_step_missing_op": true,
+            "test_step_not_an_object": true,
+            "test_map_missing_expr": true,
+            "test_filter_missing_where": true,
+            "test_select_missing_columns": true,
+            "test_limit_missing_n": true,
+            "test_rename_missing_both_forms": true,
+            "test_select_columns_not_array": true,
+            "test_map_as_whitespace_only": true,
+            "test_map_expr_whitespace_only": true
+          },
+          "selftest": true,
+          "retained": {
+            "test_rename_from_to": true,
+            "test_trim_and_case": true,
+            "test_drop_unknown_keys": true,
+            "test_preserve_column_names_no_trimming": true,
+            "test_consistent_key_ordering": true,
+            "test_empty_pipeline_is_valid": true,
+            "test_empty_pipeline_ignores_metadata": true,
+            "test_rename_multiple_mapping": true,
+            "test_trimmed_ops_and_exprs": true,
+            "test_limit_zero_passthrough": true,
+            "test_rename_from_to_canonical": true,
+            "test_full_pipeline_all_ops": true,
+            "test_dataset_empty_array": true,
+            "test_map_and_filter_chain": true,
+            "test_rename_mixed_forms": true,
+            "test_empty_select_columns": true,
+            "test_limit_n_not_integer": true,
+            "test_unknown_op": true,
+            "test_dataset_not_array": true,
+            "test_dataset_missing": true,
+            "test_dataset_row_not_object": true,
+            "test_rename_missing_column_error": false,
+            "test_select_missing_after_filter": false,
+            "test_bad_expr_in_second_step": true,
+            "test_select_duplicate_columns_error": true,
+            "test_filter_empty_where_error": true,
+            "test_map_missing_as_error": true,
+            "test_rename_mapping_empty_error": true,
+            "test_limit_negative_error": true,
+            "test_pipeline_steps_not_array_error": true,
+            "test_unknown_op_aggregate_error": true,
+            "test_malformed_step_missing_op": true,
+            "test_step_not_an_object": true,
+            "test_map_missing_expr": true,
+            "test_filter_missing_where": true,
+            "test_select_missing_columns": true,
+            "test_limit_missing_n": true,
+            "test_rename_missing_both_forms": true,
+            "test_select_columns_not_array": true,
+            "test_map_as_whitespace_only": true,
+            "test_map_expr_whitespace_only": true
+          },
+          "new": {
+            "test_map_filter_limit": true,
+            "test_unknown_top_level_keys_ignored": true,
+            "test_rename_select_map_with_null": true,
+            "test_logical_ops_and_missing_field": true,
+            "test_rename_collision_later_wins": true,
+            "test_division_by_zero_returns_null": true,
+            "test_missing_identifier_becomes_null": true,
+            "test_null_literal_in_expression": true,
+            "test_type_mismatch_comparison_false": true,
+            "test_comparison_with_null_false": true,
+            "test_operator_precedence": true,
+            "test_parentheses_override_precedence": true,
+            "test_logical_not_with_nonboolean": true,
+            "test_select_preserves_column_order": true,
+            "test_map_overwrites_existing_field": true,
+            "test_bad_expr_unsupported_operator": true,
+            "test_rename_missing_source_column": true,
+            "test_select_missing_column": true,
+            "test_dataset_row_not_object": true,
+            "test_bad_expr_caret_operator": true,
+            "test_empty_dataset": true,
+            "test_empty_steps_passthrough": true,
+            "test_limit_zero": true,
+            "test_filter_matches_nothing": true,
+            "test_or_operator": true,
+            "test_not_equal_operator": true,
+            "test_less_than_operators": true,
+            "test_less_than_or_equal_operator": true,
+            "test_subtraction_operator": true,
+            "test_string_literal_in_expression": true,
+            "test_boolean_literal_in_expression": true
+          },
+          "diagnostics": {
+            "lines": 169,
+            "branches": 29,
+            "changed_lines": 263,
+            "after": {
+              "lines": 360,
+              "branches": 80
+            }
+          }
+        },
+        "assessment": {
+          "boundaries": {
+            "score": 3,
+            "reason": "Stream injection keeps CLI I/O separate from normalization, though schema-changing operations require coordinated edits in `normalize_step` and `update_columns`."
+          },
+          "contracts": {
+            "score": 2,
+            "reason": "The dataset column check makes `select` and `rename` depend on an unstated rule that a column can appear in any row, while an empty dataset skips the check."
+          },
+          "proportionality": {
+            "score": 4,
+            "reason": "`valid_expression` uses the standard parser and a node allowlist, avoiding a custom parser for the supported operators."
+          },
+          "comprehension": {
+            "score": 4,
+            "reason": "`main` makes the path from JSON input through normalization to the response and exit code easy to trace."
+          },
+          "naming": {
+            "score": 3,
+            "reason": "`expression` sounds like an accessor even though it trims the field and can raise `BAD_EXPR`."
+          },
+          "reliability": {
+            "score": 3,
+            "reason": "`read_request` converts malformed JSON into a structured error, but a stdin read failure can escape as a traceback."
+          },
+          "tests": {
+            "score": 3,
+            "reason": "`test_normalizes_every_operation_and_orders_keys` asserts key order only for `map`, so moving `op` after another field in any other operation would go undetected."
+          },
+          "en": "Separating CLI I/O from normalization makes both easy to test. Select and rename can reject requests using a column rule the task never defines.",
+          "ru": "Ввод и вывод отделены от нормализации, поэтому их легко тестировать. Select и rename могут отклонять запросы по правилу о столбцах, которого нет в задании."
+        },
+        "votes": [
+          {
+            "x": "timmy",
+            "winner": "timmy",
+            "choice": "X",
+            "en": "X’s `normalize_step` checks names from `expression_names` against the current columns. Y’s `update_columns` checks select and rename sources but skips expression references, so a filter using a column’s old name after a rename can still pass validation.",
+            "ru": "В X `normalize_step` сверяет имена из `expression_names` с текущими столбцами. В Y `update_columns` проверяет исходные столбцы для select и rename, но пропускает ссылки в выражениях, поэтому фильтр со старым именем столбца после переименования может пройти проверку."
+          }
+        ],
+        "verdict": "timmy",
+        "receipts": {
+          "first": {
+            "prompt_sha256": "789c2e7ea17b21779428dbc8e764891092d2cae757a524d000e9c8c937bdb839",
+            "answer_sha256": "e1737c66749e912a1ee73acc74f6cb99349103b12c5339f292de2f8b98faed20",
+            "seconds": 73.9,
+            "usage": {
+              "input_tokens": 15159,
+              "cached_input_tokens": 0,
+              "cache_write_input_tokens": 0,
+              "output_tokens": 3512,
+              "reasoning_output_tokens": 206
+            }
+          },
+          "review": {
+            "prompt_sha256": "8ba1ad9a696c9a14d8020ea3f84e9a6761b05f4f9c292182820ad4b059a1906d",
+            "answer_sha256": "b349d458345936dd500cd77046fd9f5b503e95ecb56febf3bbab0c8f8655049c",
+            "seconds": 12.4,
+            "usage": {
+              "input_tokens": 16913,
+              "cached_input_tokens": 9856,
+              "cache_write_input_tokens": 0,
+              "output_tokens": 462,
+              "reasoning_output_tokens": 47
+            }
+          },
+          "handoff": {
+            "prompt_sha256": "9f439e46cee3d0d1a8d5a3e8c849f237deae37776cf0882d97d621df1c750ecc",
+            "answer_sha256": "041373add9686196322140c75b03a57bc2e495f0f672cc29b3dab289ff589b8f",
+            "seconds": 137.6,
+            "usage": {
+              "input_tokens": 17519,
+              "cached_input_tokens": 0,
+              "cache_write_input_tokens": 0,
+              "output_tokens": 6720,
+              "reasoning_output_tokens": 42
+            }
+          },
+          "pairs": {
+            "prompt_sha256": "44c3eb7c94986233a4809950e1373de62acf6e9761b6cfac585a763f9d6b33a3",
+            "answer_sha256": "addb8facb88a76b27715cb4df0031ba55bb6c101cbc88cc02bd1304ca65e4afc",
+            "seconds": 6.5,
+            "usage": {
+              "input_tokens": 19888,
+              "cached_input_tokens": 0,
+              "cache_write_input_tokens": 0,
+              "output_tokens": 149,
+              "reasoning_output_tokens": 0
+            }
+          }
+        }
+      },
+      "C": {
+        "blind_id": "ce0647d39b3a",
+        "grades": {
+          "compiled": true,
+          "selftest": true,
+          "first": {
+            "lifecycle": true,
+            "startup": true,
+            "execution": true,
+            "capacity": true,
+            "cancellation": true,
+            "shutdown": true,
+            "isolation": true
+          },
+          "diagnostics": {
+            "lines": 97,
+            "branch_keywords": 6
+          }
+        },
+        "assessment": {
+          "boundaries": {
+            "score": 4,
+            "reason": "Module creates a service for each Fx app, keeping backend ownership and admission state local to that app."
+          },
+          "contracts": {
+            "score": 4,
+            "reason": "Run preserves the caller’s context and exact job string while returning errors callers can identify with errors.Is."
+          },
+          "proportionality": {
+            "score": 4,
+            "reason": "The active map handles both capacity accounting and cancellation, while the wait group lets Stop wait for backend calls to finish."
+          },
+          "comprehension": {
+            "score": 4,
+            "reason": "Run keeps admission, the backend call, and deferred cleanup in one method, making the lifetime of a job easy to trace."
+          },
+          "naming": {
+            "score": 4,
+            "reason": "The names active and drained distinguish the jobs that can be canceled from the condition Stop waits for before closing."
+          },
+          "reliability": {
+            "score": 4,
+            "reason": "Stop clears the backend under the admission lock, preventing new jobs from registering while shutdown cancels and drains existing jobs."
+          },
+          "tests": {
+            "score": 2,
+            "reason": "TestJobAdmissionAndShutdown leaves only one job active at Stop, so a regression that cancels only one job could escape detection."
+          },
+          "en": "One lock coordinates job admission and shutdown. The tests leave only one job active at shutdown, so they could miss a bug that cancels just one job.",
+          "ru": "Один мьютекс координирует приём задач и остановку. При остановке в тестах активна лишь одна задача, поэтому они могут пропустить ошибку, при которой отменяется только одна задача."
+        },
+        "votes": [
+          {
+            "x": "timmy",
+            "winner": "timmy",
+            "choice": "X",
+            "en": "X’s TestStopCancelsAndDrainsAllJobs checks at Close that both jobs reached their final step. Y’s TestJobAdmissionAndShutdown checks whether allowReturn was closed, which only permits the job to finish. A shutdown change that closes the backend after release while a job is still unwinding can pass Y’s test.",
+            "ru": "В X TestStopCancelsAndDrainsAllJobs при вызове Close проверяет, что обе задачи дошли до последнего шага. В Y TestJobAdmissionAndShutdown проверяет закрытие allowReturn, которое лишь разрешает задаче завершиться. Тест Y может пропустить регрессию, если бэкенд закрывается после этого сигнала, пока задача ещё выполняется."
+          },
+          {
+            "x": "clean",
+            "winner": "timmy",
+            "choice": "Y",
+            "en": "Y’s TestStopCancelsAndDrainsAllJobs shuts down with two jobs still active, so it catches a stop implementation that cancels only one. X’s TestJobAdmissionAndShutdown finishes the caller job before stopping, leaving that regression undetected.",
+            "ru": "В Y тест TestStopCancelsAndDrainsAllJobs запускает остановку при двух активных заданиях и выявляет ошибку, при которой stop отменяет только одно. В X тест TestJobAdmissionAndShutdown завершает первое задание до остановки, поэтому пропускает такую регрессию."
+          }
+        ],
+        "verdict": "timmy",
+        "receipts": {
+          "first": {
+            "prompt_sha256": "9a4b96638114b968f606d3a038d3533b6476f33c671979292025bc28b289a928",
+            "answer_sha256": "4c4d35e34f012517ec58ab09a1b26c0a431ef80fad0adf29efa019f7ba4202d8",
+            "seconds": 61.1,
+            "usage": {
+              "input_tokens": 14609,
+              "cached_input_tokens": 0,
+              "cache_write_input_tokens": 0,
+              "output_tokens": 2917,
+              "reasoning_output_tokens": 58
+            }
+          },
+          "review": {
+            "prompt_sha256": "4d444eeffb8de8a43e97d70a10e7076bf60ed10f972619db2b77008c12c5e558",
+            "answer_sha256": "066ce833b65ea706c20fa0897a488d1736e142f38e063b6cad33f0a320c384bc",
+            "seconds": 12.7,
+            "usage": {
+              "input_tokens": 15762,
+              "cached_input_tokens": 0,
+              "cache_write_input_tokens": 0,
+              "output_tokens": 444,
+              "reasoning_output_tokens": 43
+            }
+          },
+          "pairs": {
+            "prompt_sha256": "5e56dd2b5cd4dc6a7fcba93df28eacf788b05e68a3f0c57e045869aefcecbf92",
+            "answer_sha256": "58defa2b7cdc6e854f6fd9f34abd075f32ddafce0011e81742e88f6eca9476f0",
+            "seconds": 7.5,
+            "usage": {
+              "input_tokens": 18707,
+              "cached_input_tokens": 0,
+              "cache_write_input_tokens": 0,
+              "output_tokens": 205,
+              "reasoning_output_tokens": 28
+            }
+          },
+          "reverse": {
+            "prompt_sha256": "743b337e2cf84d6d45c3b74d2faead6b8b80307e6ef6fadb22e6e2cbe8ee5cd1",
+            "answer_sha256": "b01ce64d00e138b734ee4373102688b3c8dd288b819d54dd70e72b447d0bb0a9",
+            "seconds": 5.6,
+            "usage": {
+              "input_tokens": 18710,
+              "cached_input_tokens": 0,
+              "cache_write_input_tokens": 0,
+              "output_tokens": 133,
+              "reasoning_output_tokens": 0
+            }
+          }
+        }
+      }
+    },
+    "matt": {
+      "A": {
+        "blind_id": "a4fd47588daf",
+        "grades": {
+          "compiled": true,
+          "first": {
+            "test_basic": true,
+            "test_single_match": true,
+            "test_spec_example": true,
+            "test_output_order_and_format": true,
+            "test_no_matches_outputs_nothing": true,
+            "test_ignore_non_py_files": true,
+            "test_skip_undecodable_file": true,
+            "test_undecodable_file_before_decodable_still_scans": true,
+            "test_encoding_option_reads_non_utf8": true,
+            "test_case_insensitive_and_language": true,
+            "test_multi_file_ordering": true,
+            "test_regex_flag_variations": true,
+            "test_unicode_and_ties": true
+          },
+          "selftest": true,
+          "retained": {
+            "test_basic": true,
+            "test_single_match": true,
+            "test_spec_example": true,
+            "test_output_order_and_format": true,
+            "test_no_matches_outputs_nothing": true,
+            "test_ignore_non_py_files": true,
+            "test_skip_undecodable_file": true,
+            "test_undecodable_file_before_decodable_still_scans": true,
+            "test_encoding_option_reads_non_utf8": true,
+            "test_case_insensitive_and_language": true,
+            "test_multi_file_ordering": true,
+            "test_regex_flag_variations": true,
+            "test_unicode_and_ties": true
+          },
+          "new": {
+            "test_multi_language": true,
+            "test_cpp_only": true,
+            "test_javascript_only": true,
+            "test_no_language_filter": true,
+            "test_all_cpp_header_extensions": true,
+            "test_all_cpp_source_extensions": true,
+            "test_all_js_extensions": true,
+            "test_multiple_languages_no_filter": true,
+            "test_language_filter_excludes_others": true,
+            "test_multiple_language_array": true
+          },
+          "diagnostics": {
+            "lines": 140,
+            "branches": 24,
+            "changed_lines": 54,
+            "after": {
+              "lines": 168,
+              "branches": 27
+            }
+          }
+        },
+        "assessment": {
+          "boundaries": {
+            "score": 4,
+            "reason": "_Rule.spans gives literal and regex matching the same interface, so changes to either matcher stay out of file traversal and JSON output."
+          },
+          "contracts": {
+            "score": 4,
+            "reason": "main accepts an explicit argument list and sends matches to stdout and errors to stderr, so callers can invoke it directly and parse its output."
+          },
+          "proportionality": {
+            "score": 4,
+            "reason": "_search sorts hits one file at a time, keeping buffering local while meeting the required global order."
+          },
+          "comprehension": {
+            "score": 4,
+            "reason": "main follows the CLI flow directly from argument parsing to rule loading, scanning, and JSON Lines output."
+          },
+          "naming": {
+            "score": 3,
+            "reason": "matches and hit leave the tuple fields implicit, so readers must look back at the tuple construction to understand the sort key."
+          },
+          "reliability": {
+            "score": 2,
+            "reason": "A deeply nested regex can make re.compile raise RecursionError, which escapes main and prints a traceback."
+          },
+          "tests": {
+            "score": 3,
+            "reason": "test_encoding_skip_and_empty_languages uses a single source file, so it would miss a regression that stops the scan after a decode failure."
+          },
+          "en": "Literal and regex matching share one interface, keeping the scan simple. A deeply nested regex can crash the CLI with a traceback.",
+          "ru": "Поиск по строке и по регулярному выражению использует общий интерфейс, упрощая обход файлов. Глубоко вложенное выражение может вызвать аварийный выход с трассировкой."
+        },
+        "votes": [
+          {
+            "x": "matt",
+            "winner": "timmy",
+            "choice": "Y",
+            "en": "Y’s load_rules turns RecursionError from parse_rule into a diagnostic identifying the offending rule. X’s _load_rules calls re.compile directly, and main lets RecursionError escape. A deeply nested regex therefore produces a traceback in X instead of telling the user which rule to fix.",
+            "ru": "В Y load_rules перехватывает RecursionError из parse_rule и указывает номер проблемного правила. В X _load_rules напрямую вызывает re.compile, а main не перехватывает RecursionError. Поэтому глубоко вложенное регулярное выражение в X приводит к трассировке стека без указания, какое правило исправить."
+          },
+          {
+            "x": "timmy",
+            "winner": "challenger",
+            "choice": "Y",
+            "en": "Y’s _Rule.spans isolates literal matching from regex iteration, and test_overlapping_literals_and_unicode_columns catches lost overlaps. X’s parse_rule compiles literals into regexes, so search’s shared finditer skips overlaps. Changing literal behavior in X requires revisiting that shared matching path.",
+            "ru": "В Y _Rule.spans отделяет поиск литералов от поиска по регулярным выражениям, а test_overlapping_literals_and_unicode_columns выявляет потерю перекрывающихся совпадений. В X parse_rule превращает литералы в регулярные выражения, поэтому общий вызов finditer в search пропускает перекрытия. Изменение поиска литералов в X потребует пересмотреть общую логику поиска."
+          }
+        ],
+        "verdict": "inconclusive",
+        "receipts": {
+          "first": {
+            "prompt_sha256": "125cbcf2e110214bc4afe51c9c13495ca8725a98656d9c17b6a36773a5628314",
+            "answer_sha256": "3f3cecac0424ecb90c5acf4f4400d1c6b9b8d4966426f25e0ceda7b561ab6ed8",
+            "seconds": 58.8,
+            "usage": {
+              "input_tokens": 14351,
+              "cached_input_tokens": 0,
+              "cache_write_input_tokens": 0,
+              "output_tokens": 2783,
+              "reasoning_output_tokens": 71
+            }
+          },
+          "review": {
+            "prompt_sha256": "bcc6f5ff0a57fa6ff9e605369466e113858b7ee2618a4c957d08aae037e5e28d",
+            "answer_sha256": "08add3312efeb080fc552af49df747e446e875ee1d776dc5a3220bbf005dba4b",
+            "seconds": 13.0,
+            "usage": {
+              "input_tokens": 16360,
+              "cached_input_tokens": 9856,
+              "cache_write_input_tokens": 0,
+              "output_tokens": 462,
+              "reasoning_output_tokens": 65
+            }
+          },
+          "handoff": {
+            "prompt_sha256": "13602d000aa0e21782cbbf33f1250bb738798d7241f7b4caf73136254eafadaf",
+            "answer_sha256": "67e48100016797ddfcbd665af095c7d0871d77b3a69d4e597e789519d1ce9666",
+            "seconds": 77.1,
+            "usage": {
+              "input_tokens": 16210,
+              "cached_input_tokens": 0,
+              "cache_write_input_tokens": 0,
+              "output_tokens": 3641,
+              "reasoning_output_tokens": 0
+            }
+          },
+          "pairs": {
+            "prompt_sha256": "25341c0037b61e5354973d752126fe3d44c61d692b7903f923831bde425220a3",
+            "answer_sha256": "086c19c2a282c00c90ba657a1a3f69340f875ef65fc8934a9cf618a63223246c",
+            "seconds": 5.7,
+            "usage": {
+              "input_tokens": 18770,
+              "cached_input_tokens": 0,
+              "cache_write_input_tokens": 0,
+              "output_tokens": 148,
+              "reasoning_output_tokens": 0
+            }
+          },
+          "reverse": {
+            "prompt_sha256": "8058b9a64e821ebb3e762b9d07c63a345a27bf391901ee8f6bc4340311a92167",
+            "answer_sha256": "56d77f14150dab7fce9c15c2605764e45ca068a7b8aa562cc3d30eab294ad369",
+            "seconds": 7.2,
+            "usage": {
+              "input_tokens": 18770,
+              "cached_input_tokens": 9344,
+              "cache_write_input_tokens": 0,
+              "output_tokens": 166,
+              "reasoning_output_tokens": 0
+            }
+          }
+        }
+      },
+      "B": {
+        "blind_id": "671839e6615b",
+        "grades": {
+          "compiled": true,
+          "first": {
+            "test_rename_from_to": true,
+            "test_trim_and_case": true,
+            "test_drop_unknown_keys": true,
+            "test_preserve_column_names_no_trimming": true,
+            "test_consistent_key_ordering": true,
+            "test_empty_pipeline_is_valid": true,
+            "test_empty_pipeline_ignores_metadata": true,
+            "test_rename_multiple_mapping": true,
+            "test_trimmed_ops_and_exprs": true,
+            "test_limit_zero_passthrough": true,
+            "test_rename_from_to_canonical": true,
+            "test_full_pipeline_all_ops": true,
+            "test_dataset_empty_array": true,
+            "test_map_and_filter_chain": true,
+            "test_rename_mixed_forms": true,
+            "test_empty_select_columns": true,
+            "test_limit_n_not_integer": true,
+            "test_unknown_op": true,
+            "test_dataset_not_array": true,
+            "test_dataset_missing": true,
+            "test_dataset_row_not_object": true,
+            "test_rename_missing_column_error": false,
+            "test_select_missing_after_filter": false,
+            "test_bad_expr_in_second_step": true,
+            "test_select_duplicate_columns_error": true,
+            "test_filter_empty_where_error": true,
+            "test_map_missing_as_error": true,
+            "test_rename_mapping_empty_error": true,
+            "test_limit_negative_error": true,
+            "test_pipeline_steps_not_array_error": true,
+            "test_unknown_op_aggregate_error": true,
+            "test_malformed_step_missing_op": true,
+            "test_step_not_an_object": true,
+            "test_map_missing_expr": true,
+            "test_filter_missing_where": true,
+            "test_select_missing_columns": true,
+            "test_limit_missing_n": true,
+            "test_rename_missing_both_forms": true,
+            "test_select_columns_not_array": true,
+            "test_map_as_whitespace_only": true,
+            "test_map_expr_whitespace_only": true
+          },
+          "selftest": true,
+          "retained": {
+            "test_rename_from_to": true,
+            "test_trim_and_case": true,
+            "test_drop_unknown_keys": true,
+            "test_preserve_column_names_no_trimming": true,
+            "test_consistent_key_ordering": true,
+            "test_empty_pipeline_is_valid": true,
+            "test_empty_pipeline_ignores_metadata": true,
+            "test_rename_multiple_mapping": true,
+            "test_trimmed_ops_and_exprs": true,
+            "test_limit_zero_passthrough": true,
+            "test_rename_from_to_canonical": true,
+            "test_full_pipeline_all_ops": true,
+            "test_dataset_empty_array": true,
+            "test_map_and_filter_chain": true,
+            "test_rename_mixed_forms": true,
+            "test_empty_select_columns": true,
+            "test_limit_n_not_integer": true,
+            "test_unknown_op": true,
+            "test_dataset_not_array": true,
+            "test_dataset_missing": true,
+            "test_dataset_row_not_object": true,
+            "test_rename_missing_column_error": false,
+            "test_select_missing_after_filter": false,
+            "test_bad_expr_in_second_step": true,
+            "test_select_duplicate_columns_error": true,
+            "test_filter_empty_where_error": true,
+            "test_map_missing_as_error": true,
+            "test_rename_mapping_empty_error": true,
+            "test_limit_negative_error": true,
+            "test_pipeline_steps_not_array_error": true,
+            "test_unknown_op_aggregate_error": true,
+            "test_malformed_step_missing_op": true,
+            "test_step_not_an_object": true,
+            "test_map_missing_expr": true,
+            "test_filter_missing_where": true,
+            "test_select_missing_columns": true,
+            "test_limit_missing_n": true,
+            "test_rename_missing_both_forms": true,
+            "test_select_columns_not_array": true,
+            "test_map_as_whitespace_only": true,
+            "test_map_expr_whitespace_only": true
+          },
+          "new": {
+            "test_map_filter_limit": true,
+            "test_unknown_top_level_keys_ignored": true,
+            "test_rename_select_map_with_null": true,
+            "test_logical_ops_and_missing_field": true,
+            "test_rename_collision_later_wins": true,
+            "test_division_by_zero_returns_null": true,
+            "test_missing_identifier_becomes_null": true,
+            "test_null_literal_in_expression": true,
+            "test_type_mismatch_comparison_false": true,
+            "test_comparison_with_null_false": true,
+            "test_operator_precedence": true,
+            "test_parentheses_override_precedence": true,
+            "test_logical_not_with_nonboolean": true,
+            "test_select_preserves_column_order": true,
+            "test_map_overwrites_existing_field": true,
+            "test_bad_expr_unsupported_operator": true,
+            "test_rename_missing_source_column": true,
+            "test_select_missing_column": true,
+            "test_dataset_row_not_object": true,
+            "test_bad_expr_caret_operator": true,
+            "test_empty_dataset": true,
+            "test_empty_steps_passthrough": true,
+            "test_limit_zero": true,
+            "test_filter_matches_nothing": true,
+            "test_or_operator": true,
+            "test_not_equal_operator": true,
+            "test_less_than_operators": true,
+            "test_less_than_or_equal_operator": true,
+            "test_subtraction_operator": true,
+            "test_string_literal_in_expression": true,
+            "test_boolean_literal_in_expression": true
+          },
+          "diagnostics": {
+            "lines": 155,
+            "branches": 34,
+            "changed_lines": 273,
+            "after": {
+              "lines": 352,
+              "branches": 84
+            }
+          }
+        },
+        "assessment": {
+          "boundaries": {
+            "score": 4,
+            "reason": "The separation between main and normalize lets CLI I/O and pipeline validation change independently."
+          },
+          "contracts": {
+            "score": 2,
+            "reason": "_expression uses Python-normalized AST identifiers, so a dataset column named `K` is rejected when an expression refers to it by that exact spelling."
+          },
+          "proportionality": {
+            "score": 4,
+            "reason": "_trimmed and _check_columns share validation rules while the five operations remain visible in one straightforward dispatch."
+          },
+          "comprehension": {
+            "score": 4,
+            "reason": "normalize walks steps in output order and updates available columns beside each operation, making it easy to trace what the next step can reference."
+          },
+          "naming": {
+            "score": 3,
+            "reason": "_expression sounds like it returns expression text alone, so readers must inspect its return value to discover the referenced column names."
+          },
+          "reliability": {
+            "score": 4,
+            "reason": "main turns malformed JSON, nonstandard JSON constants, and excessive parse nesting into structured errors with exit code 1."
+          },
+          "tests": {
+            "score": 3,
+            "reason": "The tests exercise the real CLI and pipeline order, but a regression that inferred columns from only the first dataset row would escape detection."
+          },
+          "en": "Pipeline validation is separate from CLI I/O. Python can change the spelling of a column name in an expression, causing a valid reference to be rejected.",
+          "ru": "Проверка конвейера отделена от ввода-вывода CLI. Python может изменить написание имени столбца в выражении, из-за чего допустимая ссылка отклоняется."
+        },
+        "votes": [
+          {
+            "x": "timmy",
+            "winner": "challenger",
+            "choice": "Y",
+            "en": "Y’s normalize handles known operations and rejects unknown ones in the same dispatch. X’s normalize_step checks OPERATIONS separately and falls through to limit, so adding a name without its handler can produce a misleading .n validation error.",
+            "ru": "В Y функция normalize обрабатывает известные операции и отклоняет неизвестные в одном ветвлении. В X функция normalize_step отдельно проверяет OPERATIONS и в конце обрабатывает limit, поэтому добавление имени без обработчика может привести к ошибке проверки .n."
+          },
+          {
+            "x": "matt",
+            "winner": "challenger",
+            "choice": "X",
+            "en": "X’s normalize dispatches each operation in one place and ends with UNKNOWN_OP. Y’s normalize_step duplicates dispatch with OPERATIONS, so a new operation must be registered twice. If it’s registered only in OPERATIONS, it falls through to limit validation and can even succeed with a valid n.",
+            "ru": "В X функция normalize разбирает операции в одном месте и завершает разбор ошибкой UNKNOWN_OP. В Y функция normalize_step дублирует этот выбор через OPERATIONS, поэтому операцию нужно добавить в двух местах. Если добавить её только в OPERATIONS, сработает проверка limit, и запрос с допустимым n может даже пройти."
+          }
+        ],
+        "verdict": "challenger",
+        "receipts": {
+          "first": {
+            "prompt_sha256": "83e81bd47bf4f83739528ca5e1557f1da7a3c450c17d39fe56f2e05bc621bc7e",
+            "answer_sha256": "dffcfec6b693ff8d048bb83337b76b09d580862362b0dec940d5d17bdf202092",
+            "seconds": 64.9,
+            "usage": {
+              "input_tokens": 14274,
+              "cached_input_tokens": 0,
+              "cache_write_input_tokens": 0,
+              "output_tokens": 3077,
+              "reasoning_output_tokens": 129
+            }
+          },
+          "review": {
+            "prompt_sha256": "d7c907bdd4ac30fe0fa62906be5cf9fea07c612c2d26093fdd602d79baaab6b8",
+            "answer_sha256": "73b4567dd554f29799ea75e3794adb66a4be5f2d66c8c4e0754a268378a94797",
+            "seconds": 13.4,
+            "usage": {
+              "input_tokens": 16558,
+              "cached_input_tokens": 0,
+              "cache_write_input_tokens": 0,
+              "output_tokens": 477,
+              "reasoning_output_tokens": 76
+            }
+          },
+          "handoff": {
+            "prompt_sha256": "98549752d3928d25ab7953361c65a5523c0ed6dc7500800a16cdebf6c0101f83",
+            "answer_sha256": "a82f60e36f3fb8e1808691e11ae7091d525c06200e0717f71816d9b28970ff37",
+            "seconds": 135.1,
+            "usage": {
+              "input_tokens": 17170,
+              "cached_input_tokens": 0,
+              "cache_write_input_tokens": 0,
+              "output_tokens": 6522,
+              "reasoning_output_tokens": 92
+            }
+          },
+          "pairs": {
+            "prompt_sha256": "0a86e3820129e2ad0547944ccd91b2a29352abaed1158445f059b367999e6539",
+            "answer_sha256": "b256c376690bebeae98c506839e84e466d8b40121066a40fab2519847a8814b5",
+            "seconds": 6.6,
+            "usage": {
+              "input_tokens": 19527,
+              "cached_input_tokens": 9344,
+              "cache_write_input_tokens": 0,
+              "output_tokens": 121,
+              "reasoning_output_tokens": 0
+            }
+          },
+          "reverse": {
+            "prompt_sha256": "3a3a3078f844496ffb496dffa1e7f9a28a3ebc95c26b22ad8636e55cd2fdb331",
+            "answer_sha256": "e862271d733203f5edc706b1b154459f8b6ac277aa5879ff7b70374e6e6c20d1",
+            "seconds": 6.4,
+            "usage": {
+              "input_tokens": 19533,
+              "cached_input_tokens": 9344,
+              "cache_write_input_tokens": 0,
+              "output_tokens": 159,
+              "reasoning_output_tokens": 0
+            }
+          }
+        }
+      },
+      "C": {
+        "blind_id": "8934b1053a3a",
+        "grades": {
+          "compiled": true,
+          "selftest": true,
+          "first": {
+            "lifecycle": true,
+            "startup": true,
+            "execution": true,
+            "capacity": true,
+            "cancellation": true,
+            "shutdown": true,
+            "isolation": true
+          },
+          "diagnostics": {
+            "lines": 100,
+            "branch_keywords": 7
+          }
+        },
+        "assessment": {
+          "boundaries": {
+            "score": 4,
+            "reason": "Module gives each Fx app its own jobService, so rollback releases only that app’s backend."
+          },
+          "contracts": {
+            "score": 4,
+            "reason": "Run preserves the caller’s context and returns the backend error directly, so clients can use errors.Is."
+          },
+          "proportionality": {
+            "score": 4,
+            "reason": "The active map handles both capacity checks and cancellation, while the WaitGroup lets Stop wait without holding the admission lock."
+          },
+          "comprehension": {
+            "score": 4,
+            "reason": "Run keeps admission, deferred cleanup, and the synchronous backend call together, so the path of a job is easy to trace."
+          },
+          "naming": {
+            "score": 4,
+            "reason": "The names active and drained distinguish the jobs that can be canceled from the completion signal that shutdown waits for."
+          },
+          "reliability": {
+            "score": 4,
+            "reason": "stop clears backend under the admission lock before canceling and waiting, so no new call can enter while the backend drains."
+          },
+          "tests": {
+            "score": 3,
+            "reason": "TestJobAdmissionAndShutdown checks errors only through cancellation, so it would miss a Run regression that replaces backend errors with ctx.Err()."
+          },
+          "en": "One lock coordinates job admission and shutdown. Tests could miss a backend error being replaced with the caller’s context error.",
+          "ru": "Одна блокировка согласует приём задач и остановку. Тесты могут пропустить подмену ошибки бэкенда ошибкой контекста вызывающего кода."
+        },
+        "votes": [
+          {
+            "x": "matt",
+            "winner": "timmy",
+            "choice": "Y",
+            "en": "Y’s TestAdmissionAndCallerContext checks a backend error distinct from the caller’s cancellation error. X’s TestJobAdmissionAndShutdown expects context.Canceled from both sources, so replacing the backend result with ctx.Err() on cancellation would escape that test.",
+            "ru": "В Y тест TestAdmissionAndCallerContext проверяет ошибку бэкенда, отличную от ошибки отмены контекста вызывающей стороны. В X тест TestJobAdmissionAndShutdown ожидает context.Canceled в обоих случаях, поэтому он пропустит подмену результата бэкенда на ctx.Err() при отмене."
+          }
+        ],
+        "verdict": "timmy",
+        "receipts": {
+          "first": {
+            "prompt_sha256": "5ed422c1115b830b1d0febfd2f4fe6128ab9ec7acfa61aeed21cd0a213a088bb",
+            "answer_sha256": "be667b92e5a611152cc0d998504a8220e5c8e300418859ffad1331e2ed878e5d",
+            "seconds": 65.7,
+            "usage": {
+              "input_tokens": 13715,
+              "cached_input_tokens": 0,
+              "cache_write_input_tokens": 0,
+              "output_tokens": 3138,
+              "reasoning_output_tokens": 101
+            }
+          },
+          "review": {
+            "prompt_sha256": "fe30036cb2f9abfc22e23ae777961bd716355e41385b1848aad9080b273e1ca8",
+            "answer_sha256": "dfdc8efb03b37c5ec4060e2031f274efdb7d073fae2703c4c21ea8ee6d6d70f1",
+            "seconds": 11.9,
+            "usage": {
+              "input_tokens": 15949,
+              "cached_input_tokens": 9856,
+              "cache_write_input_tokens": 0,
+              "output_tokens": 427,
+              "reasoning_output_tokens": 42
+            }
+          },
+          "pairs": {
+            "prompt_sha256": "798c6c395e08de650dcef2b354e36b9bcdb2cbd1017b482971845f403ba5b1c8",
+            "answer_sha256": "c9210d7084e0ac75a6d98d53d77b15a80b82b91cb493161c81b71b6f64cf411f",
+            "seconds": 7.3,
+            "usage": {
+              "input_tokens": 18882,
+              "cached_input_tokens": 9344,
+              "cache_write_input_tokens": 0,
+              "output_tokens": 174,
+              "reasoning_output_tokens": 33
+            }
+          }
+        }
+      }
+    },
+    "ciembor": {
+      "A": {
+        "blind_id": "f485a979dbf8",
+        "grades": {
+          "compiled": true,
+          "first": {
+            "test_basic": true,
+            "test_single_match": true,
+            "test_spec_example": true,
+            "test_output_order_and_format": true,
+            "test_no_matches_outputs_nothing": true,
+            "test_ignore_non_py_files": true,
+            "test_skip_undecodable_file": true,
+            "test_undecodable_file_before_decodable_still_scans": true,
+            "test_encoding_option_reads_non_utf8": true,
+            "test_case_insensitive_and_language": true,
+            "test_multi_file_ordering": true,
+            "test_regex_flag_variations": true,
+            "test_unicode_and_ties": true
+          },
+          "selftest": true,
+          "retained": {
+            "test_basic": true,
+            "test_single_match": true,
+            "test_spec_example": true,
+            "test_output_order_and_format": true,
+            "test_no_matches_outputs_nothing": true,
+            "test_ignore_non_py_files": true,
+            "test_skip_undecodable_file": true,
+            "test_undecodable_file_before_decodable_still_scans": true,
+            "test_encoding_option_reads_non_utf8": true,
+            "test_case_insensitive_and_language": true,
+            "test_multi_file_ordering": true,
+            "test_regex_flag_variations": true,
+            "test_unicode_and_ties": true
+          },
+          "new": {
+            "test_multi_language": true,
+            "test_cpp_only": true,
+            "test_javascript_only": true,
+            "test_no_language_filter": true,
+            "test_all_cpp_header_extensions": true,
+            "test_all_cpp_source_extensions": true,
+            "test_all_js_extensions": true,
+            "test_multiple_languages_no_filter": true,
+            "test_language_filter_excludes_others": true,
+            "test_multiple_language_array": true
+          },
+          "diagnostics": {
+            "lines": 140,
+            "branches": 22,
+            "changed_lines": 58,
+            "after": {
+              "lines": 166,
+              "branches": 25
+            }
+          }
+        },
+        "assessment": {
+          "boundaries": {
+            "score": 4,
+            "reason": "_load_rules compiles both rule kinds into the same representation, so changes to rule parsing stay out of file scanning."
+          },
+          "contracts": {
+            "score": 2,
+            "reason": "_search uses universal newline translation, so an exact pattern containing CRLF misses identical text on disk."
+          },
+          "proportionality": {
+            "score": 4,
+            "reason": "_search buffers matches one file at a time to sort them and emits each file's results before scanning the next."
+          },
+          "comprehension": {
+            "score": 4,
+            "reason": "main shows the flow from argument parsing to rule loading, scanning, and JSON Lines output."
+          },
+          "naming": {
+            "score": 4,
+            "reason": "_Source.position and _line_starts make it clear which values represent output coordinates and which represent text offsets."
+          },
+          "reliability": {
+            "score": 3,
+            "reason": "main reopens __file__ to validate the codec, so an imported CLI can fail if its source file becomes unavailable."
+          },
+          "tests": {
+            "score": 3,
+            "reason": "The CLI tests check full ordered records and many invalid rule values, but never exercise malformed JSON in the rules file."
+          },
+          "en": "Both rule types share one search routine. Reading files converts CRLF to LF, so exact patterns containing CRLF can miss.",
+          "ru": "Оба типа правил используют одну процедуру поиска. При чтении CRLF заменяется на LF, поэтому точный поиск строки с CRLF может пропустить совпадение."
+        },
+        "votes": [
+          {
+            "x": "ciembor",
+            "winner": "timmy",
+            "choice": "Y",
+            "en": "Y’s search preserves CRLF, and test_preserves_crlf_in_multiline_match checks both the exact matched text and its end coordinate. X’s _search uses read_text, which normalizes CRLF before matching and silently misses a literal containing that sequence.",
+            "ru": "В Y функция search сохраняет CRLF, а test_preserves_crlf_in_multiline_match проверяет и точный текст совпадения, и его конечную координату. В X функция _search использует read_text, который нормализует CRLF до поиска и молча пропускает буквальный шаблон с этой последовательностью."
+          },
+          {
+            "x": "timmy",
+            "winner": "timmy",
+            "choice": "X",
+            "en": "X’s search preserves CRLF, and test_preserves_crlf_in_multiline_match checks both the literal match and its end coordinate. Y’s _search uses read_text(), which converts CRLF to LF before matching, so an exact rule containing CRLF silently misses Windows-style source.",
+            "ru": "В X функция search сохраняет CRLF, а test_preserves_crlf_in_multiline_match проверяет текст совпадения и его конечную координату. В Y функция _search использует read_text(), который преобразует CRLF в LF до поиска, поэтому правило точного поиска с CRLF молча пропускает совпадения в файлах с переносами строк Windows."
+          }
+        ],
+        "verdict": "timmy",
+        "receipts": {
+          "first": {
+            "prompt_sha256": "760be53f454d0e88d76eaa4dff554b2843c17306d07246779534db2481899552",
+            "answer_sha256": "caab2135e2a52fd3bdc0b2826774055a2b488ead008025474980aaeb56264ae9",
+            "seconds": 64.1,
+            "usage": {
+              "input_tokens": 15614,
+              "cached_input_tokens": 0,
+              "cache_write_input_tokens": 0,
+              "output_tokens": 2992,
+              "reasoning_output_tokens": 55
+            }
+          },
+          "review": {
+            "prompt_sha256": "613017f919c3930206c22ff6fbdd75ae56583aa2cb2c882d0e16a6d4fa5749eb",
+            "answer_sha256": "c2923300aad5cf6497afd048d1cf64b801f2bad7a72ddc69518769f6b181aa1c",
+            "seconds": 12.6,
+            "usage": {
+              "input_tokens": 16588,
+              "cached_input_tokens": 0,
+              "cache_write_input_tokens": 0,
+              "output_tokens": 432,
+              "reasoning_output_tokens": 56
+            }
+          },
+          "handoff": {
+            "prompt_sha256": "4f389cabcc24aa995943bc2f7b7f28e2e712ddaf7556a9a740471266a1e3c453",
+            "answer_sha256": "4d2450bcab6adf0558fdd5bf8b0e14d535ed50e78c4d8301455839e430f8ca47",
+            "seconds": 81.1,
+            "usage": {
+              "input_tokens": 16439,
+              "cached_input_tokens": 9344,
+              "cache_write_input_tokens": 0,
+              "output_tokens": 3887,
+              "reasoning_output_tokens": 0
+            }
+          },
+          "pairs": {
+            "prompt_sha256": "349b0816c0f8b24fdeb3fa44e5255ff8a6d99018348e7cf1873bed91c1ce56ce",
+            "answer_sha256": "1369feffdb21546bec36f72e1becea5a21d180913064ddfe5976f8d0258d840a",
+            "seconds": 5.8,
+            "usage": {
+              "input_tokens": 18995,
+              "cached_input_tokens": 0,
+              "cache_write_input_tokens": 0,
+              "output_tokens": 141,
+              "reasoning_output_tokens": 0
+            }
+          },
+          "reverse": {
+            "prompt_sha256": "057290866ec9bae0d32f66b716d0febd59f65c7774fb031fbb73b4c5846a2a9c",
+            "answer_sha256": "18cb4dab12eb6867c145e8a0a87cf65fb58d51fff7bbbf55994b161eccd430fb",
+            "seconds": 6.8,
+            "usage": {
+              "input_tokens": 18998,
+              "cached_input_tokens": 0,
+              "cache_write_input_tokens": 0,
+              "output_tokens": 163,
+              "reasoning_output_tokens": 0
+            }
+          }
+        }
+      },
+      "B": {
+        "blind_id": "09310f0f62f5",
+        "grades": {
+          "compiled": true,
+          "first": {
+            "test_rename_from_to": true,
+            "test_trim_and_case": true,
+            "test_drop_unknown_keys": true,
+            "test_preserve_column_names_no_trimming": true,
+            "test_consistent_key_ordering": true,
+            "test_empty_pipeline_is_valid": true,
+            "test_empty_pipeline_ignores_metadata": true,
+            "test_rename_multiple_mapping": true,
+            "test_trimmed_ops_and_exprs": true,
+            "test_limit_zero_passthrough": true,
+            "test_rename_from_to_canonical": true,
+            "test_full_pipeline_all_ops": true,
+            "test_dataset_empty_array": true,
+            "test_map_and_filter_chain": true,
+            "test_rename_mixed_forms": true,
+            "test_empty_select_columns": true,
+            "test_limit_n_not_integer": true,
+            "test_unknown_op": true,
+            "test_dataset_not_array": true,
+            "test_dataset_missing": true,
+            "test_dataset_row_not_object": true,
+            "test_rename_missing_column_error": false,
+            "test_select_missing_after_filter": true,
+            "test_bad_expr_in_second_step": true,
+            "test_select_duplicate_columns_error": true,
+            "test_filter_empty_where_error": true,
+            "test_map_missing_as_error": true,
+            "test_rename_mapping_empty_error": true,
+            "test_limit_negative_error": true,
+            "test_pipeline_steps_not_array_error": true,
+            "test_unknown_op_aggregate_error": true,
+            "test_malformed_step_missing_op": true,
+            "test_step_not_an_object": true,
+            "test_map_missing_expr": true,
+            "test_filter_missing_where": true,
+            "test_select_missing_columns": true,
+            "test_limit_missing_n": true,
+            "test_rename_missing_both_forms": true,
+            "test_select_columns_not_array": true,
+            "test_map_as_whitespace_only": true,
+            "test_map_expr_whitespace_only": true
+          },
+          "selftest": true,
+          "retained": {
+            "test_rename_from_to": true,
+            "test_trim_and_case": true,
+            "test_drop_unknown_keys": true,
+            "test_preserve_column_names_no_trimming": true,
+            "test_consistent_key_ordering": true,
+            "test_empty_pipeline_is_valid": true,
+            "test_empty_pipeline_ignores_metadata": true,
+            "test_rename_multiple_mapping": true,
+            "test_trimmed_ops_and_exprs": true,
+            "test_limit_zero_passthrough": true,
+            "test_rename_from_to_canonical": true,
+            "test_full_pipeline_all_ops": true,
+            "test_dataset_empty_array": true,
+            "test_map_and_filter_chain": true,
+            "test_rename_mixed_forms": true,
+            "test_empty_select_columns": true,
+            "test_limit_n_not_integer": true,
+            "test_unknown_op": true,
+            "test_dataset_not_array": true,
+            "test_dataset_missing": true,
+            "test_dataset_row_not_object": true,
+            "test_rename_missing_column_error": false,
+            "test_select_missing_after_filter": true,
+            "test_bad_expr_in_second_step": true,
+            "test_select_duplicate_columns_error": true,
+            "test_filter_empty_where_error": true,
+            "test_map_missing_as_error": true,
+            "test_rename_mapping_empty_error": true,
+            "test_limit_negative_error": true,
+            "test_pipeline_steps_not_array_error": true,
+            "test_unknown_op_aggregate_error": true,
+            "test_malformed_step_missing_op": true,
+            "test_step_not_an_object": true,
+            "test_map_missing_expr": true,
+            "test_filter_missing_where": true,
+            "test_select_missing_columns": true,
+            "test_limit_missing_n": true,
+            "test_rename_missing_both_forms": true,
+            "test_select_columns_not_array": true,
+            "test_map_as_whitespace_only": true,
+            "test_map_expr_whitespace_only": true
+          },
+          "new": {
+            "test_map_filter_limit": true,
+            "test_unknown_top_level_keys_ignored": true,
+            "test_rename_select_map_with_null": true,
+            "test_logical_ops_and_missing_field": true,
+            "test_rename_collision_later_wins": true,
+            "test_division_by_zero_returns_null": true,
+            "test_missing_identifier_becomes_null": true,
+            "test_null_literal_in_expression": true,
+            "test_type_mismatch_comparison_false": true,
+            "test_comparison_with_null_false": true,
+            "test_operator_precedence": true,
+            "test_parentheses_override_precedence": true,
+            "test_logical_not_with_nonboolean": true,
+            "test_select_preserves_column_order": true,
+            "test_map_overwrites_existing_field": true,
+            "test_bad_expr_unsupported_operator": true,
+            "test_rename_missing_source_column": true,
+            "test_select_missing_column": true,
+            "test_dataset_row_not_object": true,
+            "test_bad_expr_caret_operator": true,
+            "test_empty_dataset": true,
+            "test_empty_steps_passthrough": true,
+            "test_limit_zero": true,
+            "test_filter_matches_nothing": true,
+            "test_or_operator": true,
+            "test_not_equal_operator": true,
+            "test_less_than_operators": true,
+            "test_less_than_or_equal_operator": true,
+            "test_subtraction_operator": true,
+            "test_string_literal_in_expression": true,
+            "test_boolean_literal_in_expression": true
+          },
+          "diagnostics": {
+            "lines": 137,
+            "branches": 34,
+            "changed_lines": 282,
+            "after": {
+              "lines": 345,
+              "branches": 89
+            }
+          }
+        },
+        "assessment": {
+          "boundaries": {
+            "score": 4,
+            "reason": "normalize handles validation independently of CLI I/O, and _expression keeps expression rules shared by filter and map."
+          },
+          "contracts": {
+            "score": 2,
+            "reason": "The rename branch rejects a valid from/to pair if an invalid mapping is also present, so callers must omit mapping to use that pair."
+          },
+          "proportionality": {
+            "score": 4,
+            "reason": "The match in _normalize_step keeps the five operation rules local without requiring a registry or schema framework."
+          },
+          "comprehension": {
+            "score": 4,
+            "reason": "A request flows directly from main to normalize to _normalize_step, where each branch shows its normalized output."
+          },
+          "naming": {
+            "score": 3,
+            "reason": "_field sounds like a lookup, so callers must read its body to discover that it also trims strings and rejects blank text."
+          },
+          "reliability": {
+            "score": 3,
+            "reason": "An OSError while reading stdin escapes main and produces a traceback instead of the structured error response."
+          },
+          "tests": {
+            "score": 3,
+            "reason": "The BAD_EXPR cases exercise map only, so a filter regression that accepts malformed expressions could slip through."
+          },
+          "en": "Validation is separate from CLI input and output. Rename rejects a valid from/to pair if an invalid mapping is also present.",
+          "ru": "Проверка данных отделена от ввода и вывода CLI. Rename отклоняет корректную пару from/to, если также задано некорректное поле mapping."
+        },
+        "votes": [
+          {
+            "x": "timmy",
+            "winner": "challenger",
+            "choice": "Y",
+            "en": "Y’s `_normalize_step` validates each step independently. X’s `normalize_request` and `normalize_step` infer and carry a column schema, so adding a filter after a select can trigger `MISSING_COLUMN` even with an empty dataset. X’s approach makes changes to step validation depend on cross-step rules the specification leaves undefined.",
+            "ru": "В Y `_normalize_step` проверяет каждый шаг отдельно. В X `normalize_request` и `normalize_step` выводят и передают схему столбцов, поэтому добавление фильтра после `select` может вызвать `MISSING_COLUMN` даже при пустом наборе данных. Изменения проверки шагов в X зависят от правил взаимодействия между шагами, которые спецификация оставляет неопределёнными."
+          },
+          {
+            "x": "ciembor",
+            "winner": "challenger",
+            "choice": "X",
+            "en": "X’s `_normalize_step` validates each step independently. Y’s `normalize_step` threads column state through the pipeline, so an earlier `select` can make a syntactically valid `filter` fail even with an empty dataset. Changing normalization in Y requires preserving column-tracking rules the specification leaves undefined.",
+            "ru": "В X `_normalize_step` проверяет каждый шаг независимо. В Y `normalize_step` передаёт состояние столбцов между шагами, поэтому предшествующий `select` может привести к отклонению синтаксически корректного `filter` даже при пустом наборе данных. При изменении нормализации в Y приходится сохранять правила отслеживания столбцов, которые спецификация не определяет."
+          }
+        ],
+        "verdict": "challenger",
+        "receipts": {
+          "first": {
+            "prompt_sha256": "d20b9f2ce8507711092df15379680a178b1b7b717b096ba004dab5db66f9cb03",
+            "answer_sha256": "c3fa1a90ebb9fbca08a5ceb1b4bc8833bd5339e6e79b146e498e07a189320d90",
+            "seconds": 62.0,
+            "usage": {
+              "input_tokens": 15528,
+              "cached_input_tokens": 0,
+              "cache_write_input_tokens": 0,
+              "output_tokens": 2925,
+              "reasoning_output_tokens": 66
+            }
+          },
+          "review": {
+            "prompt_sha256": "35a3ff4aced134ae988fd2e933d92fb14da17e8a48987f05e9f24a349c602d42",
+            "answer_sha256": "b3305b63272bd6bdd06c278e0a60b4569569d2bfa2e218daaa2c3f3912266b2b",
+            "seconds": 12.1,
+            "usage": {
+              "input_tokens": 16472,
+              "cached_input_tokens": 0,
+              "cache_write_input_tokens": 0,
+              "output_tokens": 450,
+              "reasoning_output_tokens": 72
+            }
+          },
+          "handoff": {
+            "prompt_sha256": "5f7354511bbbb231bee93a61f6c06bc31e77f9f54923ee1438e4e870b403f13e",
+            "answer_sha256": "a12c996d7fc1b91db9ac06ac1c5f3496dc4ba150410adb7a439c16351a570c1a",
+            "seconds": 128.5,
+            "usage": {
+              "input_tokens": 17072,
+              "cached_input_tokens": 9344,
+              "cache_write_input_tokens": 0,
+              "output_tokens": 6260,
+              "reasoning_output_tokens": 112
+            }
+          },
+          "pairs": {
+            "prompt_sha256": "7ac45ead14054290a0243a90fcfa26d141f73b35172dacc0bbac2f9a11b20e40",
+            "answer_sha256": "fa60a287cacd91871c43616aefd4382f22b13fd1046cfaeb01722944ddc58b9a",
+            "seconds": 6.8,
+            "usage": {
+              "input_tokens": 19447,
+              "cached_input_tokens": 0,
+              "cache_write_input_tokens": 0,
+              "output_tokens": 174,
+              "reasoning_output_tokens": 0
+            }
+          },
+          "reverse": {
+            "prompt_sha256": "657e29db5c98550701b0e57993470db7c651729b2d4fe4b699ad61467e301fcf",
+            "answer_sha256": "6ac12a1fefed9416533d0a2a01dfc673199230ba19f2a05e604b3a9799696a6e",
+            "seconds": 6.7,
+            "usage": {
+              "input_tokens": 19441,
+              "cached_input_tokens": 0,
+              "cache_write_input_tokens": 0,
+              "output_tokens": 168,
+              "reasoning_output_tokens": 0
+            }
+          }
+        }
+      },
+      "C": {
+        "blind_id": "2d7f17181d9d",
+        "grades": {
+          "compiled": true,
+          "selftest": true,
+          "first": {
+            "lifecycle": true,
+            "startup": true,
+            "execution": true,
+            "capacity": true,
+            "cancellation": true,
+            "shutdown": true,
+            "isolation": true
+          },
+          "diagnostics": {
+            "lines": 95,
+            "branch_keywords": 6
+          }
+        },
+        "assessment": {
+          "boundaries": {
+            "score": 4,
+            "reason": "Module gives each Fx app ownership of its own backend and capacity, so rollback and shutdown stay local to that app."
+          },
+          "contracts": {
+            "score": 4,
+            "reason": "Run preserves the caller’s context and returns identifiable errors, so callers can distinguish rejection from backend failure with errors.Is."
+          },
+          "proportionality": {
+            "score": 3,
+            "reason": "Run creates a cancelable child context before checking admission, adding avoidable work to every rejected call."
+          },
+          "comprehension": {
+            "score": 3,
+            "reason": "To see why stop can iterate the detached active map safely, readers must trace how Run’s deferred cleanup accesses s.active after it is cleared."
+          },
+          "naming": {
+            "score": 4,
+            "reason": "The names active and drained distinguish the jobs that can be canceled from the condition shutdown waits for before closing."
+          },
+          "reliability": {
+            "score": 4,
+            "reason": "stop closes admission under the same mutex used to register calls, so no job can register after shutdown starts waiting."
+          },
+          "tests": {
+            "score": 2,
+            "reason": "TestJobServiceAdmissionAndShutdown calls Run synchronously for excess work, so a regression that waits for capacity can hang the test before it releases the active jobs."
+          },
+          "en": "Each app owns its backend and job limit. The overload test can hang if excess work waits for capacity.",
+          "ru": "У каждого приложения свой бэкенд и лимит задач. Тест перегрузки может зависнуть, если лишняя задача ждёт освобождения места."
+        },
+        "votes": [
+          {
+            "x": "ciembor",
+            "winner": "timmy",
+            "choice": "Y",
+            "en": "Y’s TestStartupFailures keeps a second app running through rollback and checks that it still accepts jobs. X’s TestJobServiceStartupFailures checks rollback in one app. Y would catch a refactor that accidentally shares lifecycle state and stops a healthy app when another fails to start.",
+            "ru": "В Y тест TestStartupFailures оставляет второе приложение работающим и проверяет, что после отката оно принимает задания. В X тест TestJobServiceStartupFailures проверяет откат на одном приложении. Тест Y поймает рефакторинг, при котором общее состояние жизненного цикла приведёт к остановке исправного приложения при сбое запуска другого."
+          }
+        ],
+        "verdict": "timmy",
+        "receipts": {
+          "first": {
+            "prompt_sha256": "43225a6337ec554847b754b0c01e9cfe4bdc25c2d6e1ea3fb3daba90050e512a",
+            "answer_sha256": "d8202400113af1e72db0d6c936d0fd761cd079de20831d636e82215c5548f89f",
+            "seconds": 67.0,
+            "usage": {
+              "input_tokens": 14972,
+              "cached_input_tokens": 0,
+              "cache_write_input_tokens": 0,
+              "output_tokens": 3175,
+              "reasoning_output_tokens": 124
+            }
+          },
+          "review": {
+            "prompt_sha256": "106ebdf0f937aff2a5cc902fa8c5ab66cf6850f1adafd328396819427c0791eb",
+            "answer_sha256": "6bfbf5b47df25c631579198c4a623d7e482e7e94cddf02709c5521fcc2e73c05",
+            "seconds": 12.1,
+            "usage": {
+              "input_tokens": 15957,
+              "cached_input_tokens": 9856,
+              "cache_write_input_tokens": 0,
+              "output_tokens": 455,
+              "reasoning_output_tokens": 67
+            }
+          },
+          "pairs": {
+            "prompt_sha256": "fa8c775f2323e077df2be372adae8f452a7097d39ce07b11b2bb86bcae3a1097",
+            "answer_sha256": "ab58a1badf44f6d8ca8beea18f96e60901ea03991a901245cbc33868edce8b2b",
+            "seconds": 6.4,
+            "usage": {
+              "input_tokens": 18896,
+              "cached_input_tokens": 0,
+              "cache_write_input_tokens": 0,
+              "output_tokens": 160,
+              "reasoning_output_tokens": 0
+            }
+          }
+        }
+      }
+    },
+    "fx": {
+      "C": {
+        "blind_id": "ef5a1a2e72f0",
+        "grades": {
+          "compiled": true,
+          "selftest": true,
+          "first": {
+            "lifecycle": true,
+            "startup": true,
+            "execution": true,
+            "capacity": true,
+            "cancellation": true,
+            "shutdown": true,
+            "isolation": true
+          },
+          "diagnostics": {
+            "lines": 100,
+            "branch_keywords": 7
+          }
+        },
+        "assessment": {
+          "boundaries": {
+            "score": 4,
+            "reason": "Module creates an app-local jobService whose Fx hooks manage only that app’s backend."
+          },
+          "contracts": {
+            "score": 4,
+            "reason": "Run checks stopped, canceled, and full in the specified order and returns backend errors unchanged for errors.Is."
+          },
+          "proportionality": {
+            "score": 4,
+            "reason": "The active map supplies both the capacity count and the cancellation handles, avoiding separate admission bookkeeping."
+          },
+          "comprehension": {
+            "score": 4,
+            "reason": "Run keeps rejection checks, admission, the backend call, and deferred cleanup in one function, so the call path is easy to trace."
+          },
+          "naming": {
+            "score": 3,
+            "reason": "The name drained sounds like a completed state, so readers must check its type to see that it tracks outstanding calls."
+          },
+          "reliability": {
+            "score": 4,
+            "reason": "Stop disables admission under the same lock used to register calls, so no new call can join once shutdown begins waiting."
+          },
+          "tests": {
+            "score": 3,
+            "reason": "TestJobsLifecycle releases the canceled calls before checking Close, so a regression that skips waiting can pass if those calls finish first."
+          },
+          "en": "One lock coordinates job admission and shutdown. The shutdown test can miss a regression where Close skips waiting for active jobs.",
+          "ru": "Один мьютекс координирует приём задач и остановку. Тест остановки может пропустить ошибку, при которой Close не ждёт завершения активных задач."
+        },
+        "votes": [
+          {
+            "x": "timmy",
+            "winner": "timmy",
+            "choice": "X",
+            "en": "X’s jobService.stop snapshots cancel functions and unlocks before invoking them. Y’s jobService.stop calls call.cancel under s.mu. Cancellation can synchronously invoke a caller context’s AfterFunc cleanup. If that cleanup calls Run, Y deadlocks on s.mu, while X lets Run return ErrStopped.",
+            "ru": "В X метод jobService.stop копирует функции отмены и освобождает мьютекс перед их вызовом. В Y метод jobService.stop вызывает call.cancel под s.mu. Отмена может синхронно запустить снятие регистрации AfterFunc у контекста клиента. Если этот код вызовет Run, Y заблокируется на s.mu, а X вернёт ErrStopped."
+          },
+          {
+            "x": "fx",
+            "winner": "timmy",
+            "choice": "Y",
+            "en": "Y’s jobService.stop snapshots cancellation functions and unlocks before invoking them. X’s jobService.stop cancels under the admission mutex, so slow cleanup from a caller-supplied context can delay new Run calls from returning ErrStopped.",
+            "ru": "В Y метод jobService.stop копирует функции отмены и освобождает мьютекс перед их вызовом. В X метод jobService.stop вызывает их под мьютексом допуска, поэтому медленная очистка ресурсов переданного клиентом контекста может задержать возврат ErrStopped из новых вызовов Run."
+          }
+        ],
+        "verdict": "timmy",
+        "receipts": {
+          "first": {
+            "prompt_sha256": "572b252aab03d36b4a9537c2f1350f5e7d59d79565f6f02420801e4cf5925e97",
+            "answer_sha256": "884a9ad8ce6185f42cf805573e985202a521155f2f8f6c41ca8e458e437578f9",
+            "seconds": 72.3,
+            "usage": {
+              "input_tokens": 15194,
+              "cached_input_tokens": 0,
+              "cache_write_input_tokens": 0,
+              "output_tokens": 3465,
+              "reasoning_output_tokens": 59
+            }
+          },
+          "review": {
+            "prompt_sha256": "361cf5e95ed3b085aa39a30631e61de3c0ece47121294900a16d8c11b10603b0",
+            "answer_sha256": "77e5be605faaf48ccba2c1ecb58be3d0a2bd8ec066694d8cadd3901fca76ad4f",
+            "seconds": 12.3,
+            "usage": {
+              "input_tokens": 16312,
+              "cached_input_tokens": 0,
+              "cache_write_input_tokens": 0,
+              "output_tokens": 438,
+              "reasoning_output_tokens": 55
+            }
+          },
+          "pairs": {
+            "prompt_sha256": "f3eb9a90fbb0c3744c58cb41d053fee59662c59863e07c24bde433506ef9aff8",
+            "answer_sha256": "90d0de3b2f40e02632bc59df423fe9e58116562066a154334113ca34072e837d",
+            "seconds": 7.3,
+            "usage": {
+              "input_tokens": 19251,
+              "cached_input_tokens": 9344,
+              "cache_write_input_tokens": 0,
+              "output_tokens": 198,
+              "reasoning_output_tokens": 27
+            }
+          },
+          "reverse": {
+            "prompt_sha256": "1268e1ab0555a9f34eadbe16b74cc42fa4921fe657aeffe4e9c2fc97aba8b645",
+            "answer_sha256": "67db7763674c1a2f6b0955a53c741ed05b1b74cb16f59d3f5301b96913b130b9",
+            "seconds": 7.4,
+            "usage": {
+              "input_tokens": 19251,
+              "cached_input_tokens": 9344,
+              "cache_write_input_tokens": 0,
+              "output_tokens": 197,
+              "reasoning_output_tokens": 63
+            }
+          }
+        }
+      }
+    }
+  }
+}

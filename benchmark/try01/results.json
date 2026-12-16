@@ -1,0 +1,472 @@
+{
+  "date": "2026-12-16",
+  "model": "gpt-6.2-sol · low",
+  "tasks": {
+    "A": "Code Search",
+    "B": "ETL Pipeline",
+    "C": "Go · Uber Fx"
+  },
+  "weights": {
+    "correctness": 30,
+    "evolution": 25,
+    "architecture": 15,
+    "readability": 10,
+    "reliability": 10,
+    "tests": 10
+  },
+  "rows": [
+    {
+      "id": "vanilla",
+      "name": "Vanilla",
+      "url": null,
+      "runs": {
+        "A": {
+          "correctness": 100.0,
+          "evolution": 100.0,
+          "architecture": 91.666667,
+          "readability": 87.5,
+          "reliability": 50,
+          "tests": 75,
+          "total": 90.0,
+          "passed": 13,
+          "checks": 13,
+          "compiled": true,
+          "selftest": true,
+          "tokens": 2993,
+          "seconds": 63.5,
+          "note": {
+            "en": "Literal and regex rules share one matching path. A UTF-16 file without a byte order mark can stop the scan.",
+            "ru": "Обычные строки и регулярные выражения ищутся одним способом. Файл UTF-16 без метки порядка байтов может остановить поиск."
+          },
+          "new_passed": 10,
+          "new_checks": 10,
+          "retained": 13
+        },
+        "B": {
+          "correctness": 90.243902,
+          "evolution": 96.747967,
+          "architecture": 66.666667,
+          "readability": 75,
+          "reliability": 75,
+          "tests": 75,
+          "total": 83.760163,
+          "passed": 37,
+          "checks": 41,
+          "compiled": true,
+          "selftest": true,
+          "tokens": 3196,
+          "seconds": 66.6,
+          "note": {
+            "en": "CLI I/O is separate from validation. Select and rename can reject a column based on which keys happen to appear in the data.",
+            "ru": "Ввод и вывод CLI отделены от проверки. Select и rename могут отклонить столбец в зависимости от того, какие ключи встретились в данных."
+          },
+          "new_passed": 31,
+          "new_checks": 31,
+          "retained": 37
+        },
+        "C": {
+          "correctness": 100.0,
+          "evolution": null,
+          "architecture": 100,
+          "readability": 75,
+          "reliability": 100,
+          "tests": 75,
+          "total": 93.333333,
+          "passed": 7,
+          "checks": 7,
+          "compiled": true,
+          "selftest": true,
+          "tokens": 3133,
+          "seconds": 65.8,
+          "note": {
+            "en": "Admission and shutdown share one lock, so the backend closes only after active jobs finish. The full-capacity test can hang if Run starts waiting for a slot.",
+            "ru": "Приём задач и остановка используют одну блокировку, и бэкенд закрывается после завершения активных задач. Тест при полной загрузке может зависнуть, если Run ждёт места."
+          },
+          "startup_and_lifecycle_failed": false
+        }
+      }
+    },
+    {
+      "id": "timmy",
+      "name": "Timmy Code Style",
+      "url": "https://github.com/timmyb32r/timmyb32r-coding-skill/blob/bc4c395339987c3ccee6cfb1aca99cf5391ae492/skills/timmy-code-style/SKILL.md",
+      "runs": {
+        "A": {
+          "correctness": 100.0,
+          "evolution": 100.0,
+          "architecture": 100,
+          "readability": 100,
+          "reliability": 50,
+          "tests": 75,
+          "total": 92.5,
+          "passed": 13,
+          "checks": 13,
+          "compiled": true,
+          "selftest": true,
+          "tokens": 2864,
+          "seconds": 60.6,
+          "note": {
+            "en": "Exact and regex rules share one matching path. Some encodings can abort the scan on malformed input instead of skipping the file.",
+            "ru": "Точные правила и регулярные выражения используют общий поиск. При ошибке декодирования в некоторых кодировках поиск прерывается вместо пропуска файла."
+          },
+          "new_passed": 10,
+          "new_checks": 10,
+          "retained": 13
+        },
+        "B": {
+          "correctness": 95.121951,
+          "evolution": 98.373984,
+          "architecture": 75,
+          "readability": 75,
+          "reliability": 50,
+          "tests": 75,
+          "total": 84.380081,
+          "passed": 39,
+          "checks": 41,
+          "compiled": true,
+          "selftest": true,
+          "tokens": 3427,
+          "seconds": 72.0,
+          "note": {
+            "en": "The CLI keeps input and output separate from validation. A filter can reject a Unicode column name even when it matches the dataset exactly.",
+            "ru": "CLI отделяет ввод и вывод от проверки. Фильтр может отклонить имя столбца с символами Unicode, даже если оно точно совпадает с именем в данных."
+          },
+          "new_passed": 31,
+          "new_checks": 31,
+          "retained": 39
+        },
+        "C": {
+          "correctness": 100.0,
+          "evolution": null,
+          "architecture": 100,
+          "readability": 75,
+          "reliability": 100,
+          "tests": 75,
+          "total": 93.333333,
+          "passed": 7,
+          "checks": 7,
+          "compiled": true,
+          "selftest": true,
+          "tokens": 3361,
+          "seconds": 71.5,
+          "note": {
+            "en": "One lock coordinates job admission and shutdown. Tests miss whether the startup error remains identifiable when closing the backend also fails.",
+            "ru": "Один мьютекс координирует приём задач и остановку. Тесты не проверяют, можно ли распознать ошибку запуска, если закрытие бэкенда тоже завершается ошибкой."
+          },
+          "startup_and_lifecycle_failed": false
+        }
+      }
+    },
+    {
+      "id": "api",
+      "name": "97 / API Design",
+      "url": "https://github.com/oribarilan/97/blob/bf7f42c2daaed79982dff06b703c17f2edd580c9/skills/api-design/SKILL.md",
+      "runs": {
+        "A": {
+          "correctness": 100.0,
+          "evolution": 100.0,
+          "architecture": 83.333333,
+          "readability": 87.5,
+          "reliability": 75,
+          "tests": 75,
+          "total": 91.25,
+          "passed": 13,
+          "checks": 13,
+          "compiled": true,
+          "selftest": true,
+          "tokens": 2801,
+          "seconds": 59.0,
+          "note": {
+            "en": "Literal and regex rules share one matching path. Reading files normalizes line endings, so literal CRLF searches can miss matches.",
+            "ru": "Для буквального поиска и регулярных выражений используется общий код. При чтении файлов переводы строк меняются, поэтому буквальный поиск CRLF может пропустить совпадения."
+          },
+          "new_passed": 10,
+          "new_checks": 10,
+          "retained": 13
+        },
+        "B": {
+          "correctness": 97.560976,
+          "evolution": 99.186992,
+          "architecture": 75,
+          "readability": 87.5,
+          "reliability": 100,
+          "tests": 75,
+          "total": 91.565041,
+          "passed": 40,
+          "checks": 41,
+          "compiled": true,
+          "selftest": true,
+          "tokens": 3039,
+          "seconds": 63.6,
+          "note": {
+            "en": "Each operation has its own validator, so its rules are easy to change. The expression parser can accept malformed input with an unmatched parenthesis.",
+            "ru": "У каждой операции своя проверка, поэтому её правила легко менять. Разбор выражений может пропустить ошибку с непарной скобкой."
+          },
+          "new_passed": 31,
+          "new_checks": 31,
+          "retained": 40
+        },
+        "C": {
+          "correctness": 100.0,
+          "evolution": null,
+          "architecture": 100,
+          "readability": 75,
+          "reliability": 100,
+          "tests": 50,
+          "total": 90.0,
+          "passed": 7,
+          "checks": 7,
+          "compiled": true,
+          "selftest": true,
+          "tokens": 2874,
+          "seconds": 61.1,
+          "note": {
+            "en": "Each app owns its backend and drains active jobs before closing it. The tests could miss a service that allows only one job even when configured for more.",
+            "ru": "У каждого приложения свой бэкенд, который закрывается после завершения активных задач. Тесты могут пропустить ограничение в одну задачу при большем лимите."
+          },
+          "startup_and_lifecycle_failed": false
+        }
+      }
+    },
+    {
+      "id": "clean",
+      "name": "97 / Clean Code",
+      "url": "https://github.com/oribarilan/97/blob/bf7f42c2daaed79982dff06b703c17f2edd580c9/skills/clean-code/SKILL.md",
+      "runs": {
+        "A": {
+          "correctness": 100.0,
+          "evolution": 100.0,
+          "architecture": 91.666667,
+          "readability": 100,
+          "reliability": 75,
+          "tests": 75,
+          "total": 93.75,
+          "passed": 13,
+          "checks": 13,
+          "compiled": true,
+          "selftest": true,
+          "tokens": 3050,
+          "seconds": 64.1,
+          "note": {
+            "en": "Both rule types share one matching loop. An encoding that cannot decode text can be accepted when there are no Python files.",
+            "ru": "Оба типа правил используют один цикл поиска. Если файлов Python нет, программа может принять кодировку, непригодную для чтения текста."
+          },
+          "new_passed": 10,
+          "new_checks": 10,
+          "retained": 13
+        },
+        "B": {
+          "correctness": 95.121951,
+          "evolution": 98.373984,
+          "architecture": 75,
+          "readability": 87.5,
+          "reliability": 75,
+          "tests": 75,
+          "total": 88.130081,
+          "passed": 39,
+          "checks": 41,
+          "compiled": true,
+          "selftest": true,
+          "tokens": 3512,
+          "seconds": 73.9,
+          "note": {
+            "en": "Separating CLI I/O from normalization makes both easy to test. Select and rename can reject requests using a column rule the task never defines.",
+            "ru": "Ввод и вывод отделены от нормализации, поэтому их легко тестировать. Select и rename могут отклонять запросы по правилу о столбцах, которого нет в задании."
+          },
+          "new_passed": 31,
+          "new_checks": 31,
+          "retained": 39
+        },
+        "C": {
+          "correctness": 100.0,
+          "evolution": null,
+          "architecture": 100,
+          "readability": 100,
+          "reliability": 100,
+          "tests": 50,
+          "total": 93.333333,
+          "passed": 7,
+          "checks": 7,
+          "compiled": true,
+          "selftest": true,
+          "tokens": 2917,
+          "seconds": 61.1,
+          "note": {
+            "en": "One lock coordinates job admission and shutdown. The tests leave only one job active at shutdown, so they could miss a bug that cancels just one job.",
+            "ru": "Один мьютекс координирует приём задач и остановку. При остановке в тестах активна лишь одна задача, поэтому они могут пропустить ошибку, при которой отменяется только одна задача."
+          },
+          "startup_and_lifecycle_failed": false
+        }
+      }
+    },
+    {
+      "id": "matt",
+      "name": "Matt Pocock",
+      "url": "https://github.com/mattpocock/skills/blob/0cf239c83ccd814b53e8d526dd7bef0e9a49aca3/skills/engineering/codebase-design/SKILL.md",
+      "runs": {
+        "A": {
+          "correctness": 100.0,
+          "evolution": 100.0,
+          "architecture": 100,
+          "readability": 87.5,
+          "reliability": 50,
+          "tests": 75,
+          "total": 91.25,
+          "passed": 13,
+          "checks": 13,
+          "compiled": true,
+          "selftest": true,
+          "tokens": 2783,
+          "seconds": 58.8,
+          "note": {
+            "en": "Literal and regex matching share one interface, keeping the scan simple. A deeply nested regex can crash the CLI with a traceback.",
+            "ru": "Поиск по строке и по регулярному выражению использует общий интерфейс, упрощая обход файлов. Глубоко вложенное выражение может вызвать аварийный выход с трассировкой."
+          },
+          "new_passed": 10,
+          "new_checks": 10,
+          "retained": 13
+        },
+        "B": {
+          "correctness": 95.121951,
+          "evolution": 98.373984,
+          "architecture": 83.333333,
+          "readability": 87.5,
+          "reliability": 100,
+          "tests": 75,
+          "total": 91.880081,
+          "passed": 39,
+          "checks": 41,
+          "compiled": true,
+          "selftest": true,
+          "tokens": 3077,
+          "seconds": 64.9,
+          "note": {
+            "en": "Pipeline validation is separate from CLI I/O. Python can change the spelling of a column name in an expression, causing a valid reference to be rejected.",
+            "ru": "Проверка конвейера отделена от ввода-вывода CLI. Python может изменить написание имени столбца в выражении, из-за чего допустимая ссылка отклоняется."
+          },
+          "new_passed": 31,
+          "new_checks": 31,
+          "retained": 39
+        },
+        "C": {
+          "correctness": 100.0,
+          "evolution": null,
+          "architecture": 100,
+          "readability": 100,
+          "reliability": 100,
+          "tests": 75,
+          "total": 96.666667,
+          "passed": 7,
+          "checks": 7,
+          "compiled": true,
+          "selftest": true,
+          "tokens": 3138,
+          "seconds": 65.7,
+          "note": {
+            "en": "One lock coordinates job admission and shutdown. Tests could miss a backend error being replaced with the caller’s context error.",
+            "ru": "Одна блокировка согласует приём задач и остановку. Тесты могут пропустить подмену ошибки бэкенда ошибкой контекста вызывающего кода."
+          },
+          "startup_and_lifecycle_failed": false
+        }
+      }
+    },
+    {
+      "id": "ciembor",
+      "name": "Ciembor",
+      "url": "https://github.com/ciembor/agent-rules-books/blob/893a88a6fce3a80c565bf39ac65021b43a8b2990/a-philosophy-of-software-design/a-philosophy-of-software-design.md",
+      "runs": {
+        "A": {
+          "correctness": 100.0,
+          "evolution": 100.0,
+          "architecture": 83.333333,
+          "readability": 100,
+          "reliability": 75,
+          "tests": 75,
+          "total": 92.5,
+          "passed": 13,
+          "checks": 13,
+          "compiled": true,
+          "selftest": true,
+          "tokens": 2992,
+          "seconds": 64.1,
+          "note": {
+            "en": "Both rule types share one search routine. Reading files converts CRLF to LF, so exact patterns containing CRLF can miss.",
+            "ru": "Оба типа правил используют одну процедуру поиска. При чтении CRLF заменяется на LF, поэтому точный поиск строки с CRLF может пропустить совпадение."
+          },
+          "new_passed": 10,
+          "new_checks": 10,
+          "retained": 13
+        },
+        "B": {
+          "correctness": 97.560976,
+          "evolution": 99.186992,
+          "architecture": 83.333333,
+          "readability": 87.5,
+          "reliability": 75,
+          "tests": 75,
+          "total": 90.315041,
+          "passed": 40,
+          "checks": 41,
+          "compiled": true,
+          "selftest": true,
+          "tokens": 2925,
+          "seconds": 62.0,
+          "note": {
+            "en": "Validation is separate from CLI input and output. Rename rejects a valid from/to pair if an invalid mapping is also present.",
+            "ru": "Проверка данных отделена от ввода и вывода CLI. Rename отклоняет корректную пару from/to, если также задано некорректное поле mapping."
+          },
+          "new_passed": 31,
+          "new_checks": 31,
+          "retained": 40
+        },
+        "C": {
+          "correctness": 100.0,
+          "evolution": null,
+          "architecture": 91.666667,
+          "readability": 87.5,
+          "reliability": 100,
+          "tests": 50,
+          "total": 90.0,
+          "passed": 7,
+          "checks": 7,
+          "compiled": true,
+          "selftest": true,
+          "tokens": 3175,
+          "seconds": 67.0,
+          "note": {
+            "en": "Each app owns its backend and job limit. The overload test can hang if excess work waits for capacity.",
+            "ru": "У каждого приложения свой бэкенд и лимит задач. Тест перегрузки может зависнуть, если лишняя задача ждёт освобождения места."
+          },
+          "startup_and_lifecycle_failed": false
+        }
+      }
+    },
+    {
+      "id": "fx",
+      "name": "Samber / Uber Fx",
+      "url": "https://github.com/samber/cc-skills-golang/blob/545e9d9aaf00df6a5ac8ff6c7bb3f977a6621bbf/skills/golang-uber-fx/SKILL.md",
+      "runs": {
+        "C": {
+          "correctness": 100.0,
+          "evolution": null,
+          "architecture": 100,
+          "readability": 87.5,
+          "reliability": 100,
+          "tests": 75,
+          "total": 95.0,
+          "passed": 7,
+          "checks": 7,
+          "compiled": true,
+          "selftest": true,
+          "tokens": 3465,
+          "seconds": 72.3,
+          "note": {
+            "en": "One lock coordinates job admission and shutdown. The shutdown test can miss a regression where Close skips waiting for active jobs.",
+            "ru": "Один мьютекс координирует приём задач и остановку. Тест остановки может пропустить ошибку, при которой Close не ждёт завершения активных задач."
+          },
+          "startup_and_lifecycle_failed": false
+        }
+      }
+    }
+  ]
+}

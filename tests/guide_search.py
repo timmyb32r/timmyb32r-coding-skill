@@ -6,7 +6,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 PROBE = """
 <script>
-(() => {
+(async () => {
   const report = document.createElement('p');
   report.setAttribute('role', 'status');
   report.style.cssText = 'background:#842b1d;color:white;padding:12px';
@@ -135,7 +135,32 @@ PROBE = """
     check(document.getElementById('source').options.length === 4,
           'source options are not duplicated');
     check(!document.getElementById('d11.2').hidden, 'search state survives switch');
-    report.textContent = 'PASS — ценности, поиск, фильтр и разметка комментариев проверены';
+    async function navigate(hash) {
+      const changed = new Promise(resolve => window.addEventListener('hashchange', resolve, {once:true}));
+      document.querySelector('.views a[href="' + hash + '"]').click();
+      await changed;
+    }
+    await navigate('#leaderboard');
+    const board = document.getElementById('leaderboard');
+    check(board.offsetHeight && !englishQuery.offsetHeight, 'Leaderboard page');
+    check(!board.querySelector('#scores-all [data-skill="fx"]'), 'Specialist excluded from overall');
+    const fx = board.querySelector('button[aria-controls="scores-C"]');
+    const before = fx.getBoundingClientRect();
+    const firstFrame = new Promise(resolve => fx.addEventListener('click', () => {
+      requestAnimationFrame(() => resolve(fx.getBoundingClientRect()));
+    }, {once:true}));
+    fx.click();
+    const after = await firstFrame;
+    check(before.x === after.x && before.y === after.y, 'Task button moved');
+    const result = board.querySelector('#scores-C [data-skill="fx"]');
+    check(fx.getAttribute('aria-pressed') === 'true' && result.offsetHeight, 'Fx ranking');
+    result.querySelector('summary').click();
+    toggleLanguage(picker, 'ru');
+    check(result.open && result.querySelector('.run p [lang="ru"]').offsetHeight, 'Разбор на русском');
+    toggleLanguage(picker, 'en');
+    await navigate('#top');
+    check(englishQuery.offsetHeight && englishQuery.value === 'D11.2', 'Search after leaderboard');
+    report.textContent = 'PASS — ценности, поиск, фильтр, комментарии и рейтинг проверены';
     report.style.background = '#0f6857';
   } catch (error) {
     report.textContent = 'FAIL — ' + error.message;

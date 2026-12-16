@@ -108,8 +108,8 @@ html[lang=en] #language-picker [lang=en],html[lang=ru] #language-picker [lang=ru
 #language-picker:focus-visible,summary:focus-visible{outline:3px solid #278370;outline-offset:2px}
 summary:focus-visible{border-radius:8px}
 #language-picker svg{width:21px;border-radius:3px;box-shadow:0 0 0 1px #142b2121}
-html[lang=en] :is(.brand,.cases) span[lang=ru],
-html[lang=ru] :is(.brand,.cases) span[lang=en]{display:none}
+html[lang=en] :is(.brand,.cases,#leaderboard) span[lang=ru],
+html[lang=ru] :is(.brand,.cases,#leaderboard) span[lang=en]{display:none}
 @media(min-width:1021px){aside{padding-right:14px;top:69px;max-height:calc(100vh - 69px)}main{padding-top:32px}}
 @media(max-width:1020px){.toolbar-row{width:min(92%,840px,100% - 36px);min-height:60px}aside{padding-top:10px}}
 @media(max-width:480px){.brand{font-size:14px;gap:6px}#language-picker span{padding:0 9px;gap:5px}}
@@ -142,15 +142,96 @@ html[lang=ru] :is(.brand,.cases) span[lang=en]{display:none}
 .answer p{padding:0 0 8px}
 @media(max-width:540px){.case>summary{padding:12px;column-gap:9px}.task{padding:0 10px 6px}.task pre{font-size:13px;padding:10px}}
 @media print{.toolbar,.cases:not([open]){display:none}}
+.views{display:flex;align-items:stretch;gap:clamp(12px,2.4vw,36px);align-self:stretch}
+.views a{position:relative;color:var(--muted)}
+.views a[aria-current]{color:var(--accent)}
+.views a[aria-current]::after{content:"";position:absolute;inset:auto 0 -1px;height:3px;background:currentColor}
+#leaderboard{container-type:inline-size;width:min(1080px,92%);margin:auto;overflow-wrap:anywhere;font-variant-numeric:tabular-nums}
+#leaderboard header p{max-width:78ch;text-wrap:pretty}
+.disciplines{display:grid;grid-auto-flow:column;grid-auto-columns:1fr;gap:4px;background:#e6ede8;padding:4px;border-radius:12px;margin:26px 0 16px}
+.disciplines button{background:none;color:var(--muted);font:inherit;font-weight:650;font-size:15px;cursor:pointer;min-height:44px;padding:6px;border:0;border-radius:9px}
+.disciplines button:hover{background:#ffffff80}
+.disciplines button[aria-pressed=true]{color:white;background:var(--accent)}
+.disciplines button::before{content:"✓ ";font-weight:bold;visibility:hidden}
+.disciplines button[aria-pressed=true]::before{visibility:visible}
+.disciplines button:focus-visible{outline:3px solid var(--accent);outline-offset:2px}
+.standings{border:1px solid var(--line);border-radius:12px;background:white}
+.columns,.result summary{display:grid;grid-template-columns:3ch minmax(0,1.3fr) minmax(0,1fr) 5ch minmax(340px,2fr) 1em;align-items:center;gap:12px;padding:15px 20px}
+.columns{color:var(--muted);font-weight:650;padding-block:10px}
+.columns span{font-size:13px}
+.columns>span:nth-child(3){grid-column:3/5;text-align:right}
+.columns>span:last-child{text-align:center}
+.result{border-top:1px solid var(--line)}
+.result summary{cursor:pointer;list-style:none}
+.result summary::-webkit-details-marker{display:none}
+.result summary::after{content:"";height:8px;width:8px;border:solid var(--accent);border-width:0 2px 2px 0;transform:translateY(-2px) rotate(45deg);justify-self:center}
+.result[open] summary::after{transform:translateY(2px) rotate(225deg)}
+.result:last-child:not([open]) summary{border-radius:0 0 12px 12px}
+.result summary:hover,.result[open] summary{background:#eff7f1}
+.place{font:600 14px ui-monospace,monospace;color:var(--muted)}
+.entrant{font-size:16px;font-weight:650;line-height:1.35}
+.meter{height:9px;background:#e6ede8;border-radius:10px}
+.meter span{display:block;height:100%;border-radius:inherit;background:var(--accent)}
+.result strong{color:var(--accent);font-size:20px;text-align:right}
+.totals,.run small{display:flex;justify-content:space-evenly;flex-wrap:wrap;gap:4px 10px;color:var(--muted);font-size:14px}
+@container(min-width:981px){.totals{display:grid;grid-template-columns:1.3fr 1.2fr 1fr;text-align:center}}
+.breakdown{padding:0 20px 16px;font-size:15px}
+.delta{padding-top:14px;color:var(--accent);font-weight:650}
+.breakdown a,footer a{color:var(--accent);font-weight:650}
+.run{padding:16px 0}
+.run+.run{border-top:1px dashed var(--line)}
+.run h3{font-size:17px}
+.outcomes{color:var(--muted);font-size:14px}
+.run p{margin:4px 0;max-width:86ch}
+.run dl{margin:12px 0;display:grid;grid-template-columns:repeat(auto-fit,minmax(145px,1fr));gap:8px}
+.run dl div{background:#f3f7f3;border-radius:7px;padding:8px 10px}
+.run dt{font-size:13px;color:var(--muted)}
+.run dd{margin:0;font-weight:650}
+.run small{justify-content:start;column-gap:18px}
+#leaderboard footer{margin-top:20px;font-size:15px;color:var(--muted)}
+#leaderboard footer p{margin-bottom:8px;max-width:88ch}
+#leaderboard footer a{display:inline-block;margin-right:18px}
+@container(max-width:980px){
+  .run dl{grid-template-columns:repeat(3,1fr)}
+  .columns,.result summary{grid-template-columns:3ch minmax(0,1fr) minmax(0,1fr) 5ch 1em;gap:3px 12px}
+  .columns>span:last-child{display:none}
+  .totals{grid-column:2/5;justify-content:start;column-gap:18px}
+  .result summary::after{grid-column:5;grid-row:1}
+}
+@container(max-width:650px){
+  .disciplines{grid-auto-flow:row;grid-template-columns:1fr 1fr}
+  .disciplines button{font-size:14px}
+  .disciplines button:first-child:nth-last-child(3){grid-column:1/-1}
+  .columns,.result summary{grid-template-columns:2ch minmax(0,1fr) 5ch 1em;padding:12px;gap:6px}
+  .columns>span:nth-child(3){grid-column:3/5}
+  .meter{grid-column:2;grid-row:2;height:6px}
+  .result summary::after{grid-column:4}
+  .result strong{font-size:18px}
+  .totals{grid-row:3;grid-column:2/5;font-size:12px;column-gap:10px}
+  .breakdown{padding-inline:12px}
+  .run dl{grid-template-columns:repeat(2,1fr)}
+}
+@media(max-width:540px){
+  .toolbar-row{width:94%}
+  .views a{font-size:14px}
+  .views svg,#language-picker svg{display:none}
+}
+@media(max-width:360px){.views a{font-size:13px}#language-picker span{padding:0 6px}}
 </style>
 </head>
 <body id="top">
 <div class="toolbar" hidden>
   <div class="toolbar-row">
-    <a class="brand" href="#top">
-      <svg aria-hidden="true" width="23" height="23" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"><path d="M12 6Q8 3 2 5v14q6-2 10 1 4-3 10-1V5q-6-2-10 1v14"/></svg>
-      <span lang="en">Code guide</span><span lang="ru">Справочник</span>
-    </a>
+    <div class="views" role="navigation">
+      <a class="brand" href="#top">
+        <svg aria-hidden="true" width="23" height="23" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"><path d="M12 6Q8 3 2 5v14q6-2 10 1 4-3 10-1V5q-6-2-10 1v14"/></svg>
+        <span lang="en">Code guide</span><span lang="ru">Справочник</span>
+      </a>
+      <a class="brand" href="#leaderboard">
+        <svg aria-hidden="true" width="23" height="23" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"><path d="M2 21V10h7v11zm7 0V3h6v18zm6 0v-7h7v7z"/></svg>
+        <span lang="en">Leaderboard</span><span lang="ru">Рейтинг</span>
+      </a>
+    </div>
     <button id="language-picker" type="button" aria-label="Switch to Russian">
       <span lang="en">
         <svg aria-hidden="true" viewBox="0 0 30 20"><path fill="#18376a" d="M0 0h30v20H0z"/><path stroke="white" stroke-width="4" d="m0 0 30 20M0 20 30 0"/><path stroke="#cd243b" stroke-width="1.5" d="m-1 0 14 9.33M17 10.67 31 20M1 20 15 10M15 10 29 0"/><path stroke="white" stroke-width="7" d="M15 0v20M0 10h30"/><path stroke="#cd243b" stroke-width="4" d="M15 0v20M0 10h30"/></svg>EN
@@ -208,6 +289,7 @@ html[lang=ru] :is(.brand,.cases) span[lang=en]{display:none}
 </main>
 </div>
 <!-- alternate language -->
+<!-- leaderboard -->
 <script>
 function configureGuide(view) {
   let sizeObserver;
@@ -299,6 +381,40 @@ const languageTitles = {
 let guideView = document.querySelector('.wrapper');
 let cleanUpGuide = configureGuide(guideView);
 
+const board = document.getElementById('leaderboard');
+
+function showPage() {
+  const ranking = location.hash === '#leaderboard';
+  guideView.hidden = ranking;
+  board.hidden = !ranking;
+  for (const link of document.querySelectorAll('.views a')) {
+    if (link.hash === (ranking ? '#leaderboard' : '#top')) link.setAttribute('aria-current', 'page');
+    else link.removeAttribute('aria-current');
+  }
+  document.title = ranking ? board.querySelector('h1').innerText : languageTitles[guideView.lang];
+}
+
+if (board) {
+  showPage();
+  window.addEventListener('hashchange', () => {
+    const wasHidden = guideView.hidden;
+    showPage();
+    if (wasHidden !== guideView.hidden) {
+      const target = document.getElementById(location.hash.slice(1)) || document.body;
+      target.scrollIntoView();
+    }
+  });
+  const choices = board.querySelectorAll('button');
+  for (const choice of choices) {
+    choice.onclick = () => {
+      for (const button of choices) {
+        button.setAttribute('aria-pressed', button === choice);
+        document.getElementById(button.getAttribute('aria-controls')).hidden = button !== choice;
+      }
+    };
+  }
+}
+
 if (alternateLanguage) {
   const toolbar = document.querySelector('.toolbar');
   const picker = document.getElementById('language-picker');
@@ -320,7 +436,7 @@ if (alternateLanguage) {
     oldView.replaceWith(guideView);
     alternateLanguage.content.append(oldView);
     document.documentElement.lang = guideView.lang;
-    document.title = languageTitles[guideView.lang];
+    showPage();
     picker.setAttribute('aria-label', guideView.lang === 'en' ? 'Switch to Russian' : 'Переключить на английский');
     // Move the same panels so open tasks and answers survive a language change.
     for (const cases of oldView.querySelectorAll('.cases')) {
@@ -329,7 +445,7 @@ if (alternateLanguage) {
     cleanUpGuide = configureGuide(guideView);
     if (panel && panel.getClientRects().length) {
       window.scrollBy(0, panel.getBoundingClientRect().top - offset);
-    } else if (location.hash) {
+    } else if (!guideView.hidden && location.hash) {
       document.getElementById(location.hash.slice(1))?.scrollIntoView();
     }
   };

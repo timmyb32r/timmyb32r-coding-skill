@@ -108,8 +108,8 @@ html[lang=en] #language-picker [lang=en],html[lang=ru] #language-picker [lang=ru
 #language-picker:focus-visible,summary:focus-visible{outline:3px solid #278370;outline-offset:2px}
 summary:focus-visible{border-radius:8px}
 #language-picker svg{width:21px;border-radius:3px;box-shadow:0 0 0 1px #142b2121}
-html[lang=en] :is(.brand,.cases) span[lang=ru],
-html[lang=ru] :is(.brand,.cases) span[lang=en]{display:none}
+html[lang=en] :is(.brand,.cases,#leaderboard) span[lang=ru],
+html[lang=ru] :is(.brand,.cases,#leaderboard) span[lang=en]{display:none}
 @media(min-width:1021px){aside{padding-right:14px;top:69px;max-height:calc(100vh - 69px)}main{padding-top:32px}}
 @media(max-width:1020px){.toolbar-row{width:min(92%,840px,100% - 36px);min-height:60px}aside{padding-top:10px}}
 @media(max-width:480px){.brand{font-size:14px;gap:6px}#language-picker span{padding:0 9px;gap:5px}}
@@ -142,15 +142,96 @@ html[lang=ru] :is(.brand,.cases) span[lang=en]{display:none}
 .answer p{padding:0 0 8px}
 @media(max-width:540px){.case>summary{padding:12px;column-gap:9px}.task{padding:0 10px 6px}.task pre{font-size:13px;padding:10px}}
 @media print{.toolbar,.cases:not([open]){display:none}}
+.views{display:flex;align-items:stretch;gap:clamp(12px,2.4vw,36px);align-self:stretch}
+.views a{position:relative;color:var(--muted)}
+.views a[aria-current]{color:var(--accent)}
+.views a[aria-current]::after{content:"";position:absolute;inset:auto 0 -1px;height:3px;background:currentColor}
+#leaderboard{container-type:inline-size;width:min(1080px,92%);margin:auto;overflow-wrap:anywhere;font-variant-numeric:tabular-nums}
+#leaderboard header p{max-width:78ch;text-wrap:pretty}
+.disciplines{display:grid;grid-auto-flow:column;grid-auto-columns:1fr;gap:4px;background:#e6ede8;padding:4px;border-radius:12px;margin:26px 0 16px}
+.disciplines button{background:none;color:var(--muted);font:inherit;font-weight:650;font-size:15px;cursor:pointer;min-height:44px;padding:6px;border:0;border-radius:9px}
+.disciplines button:hover{background:#ffffff80}
+.disciplines button[aria-pressed=true]{color:white;background:var(--accent)}
+.disciplines button::before{content:"✓ ";font-weight:bold;visibility:hidden}
+.disciplines button[aria-pressed=true]::before{visibility:visible}
+.disciplines button:focus-visible{outline:3px solid var(--accent);outline-offset:2px}
+.standings{border:1px solid var(--line);border-radius:12px;background:white}
+.columns,.result summary{display:grid;grid-template-columns:3ch minmax(0,1.3fr) minmax(0,1fr) 5ch minmax(340px,2fr) 1em;align-items:center;gap:12px;padding:15px 20px}
+.columns{color:var(--muted);font-weight:650;padding-block:10px}
+.columns span{font-size:13px}
+.columns>span:nth-child(3){grid-column:3/5;text-align:right}
+.columns>span:last-child{text-align:center}
+.result{border-top:1px solid var(--line)}
+.result summary{cursor:pointer;list-style:none}
+.result summary::-webkit-details-marker{display:none}
+.result summary::after{content:"";height:8px;width:8px;border:solid var(--accent);border-width:0 2px 2px 0;transform:translateY(-2px) rotate(45deg);justify-self:center}
+.result[open] summary::after{transform:translateY(2px) rotate(225deg)}
+.result:last-child:not([open]) summary{border-radius:0 0 12px 12px}
+.result summary:hover,.result[open] summary{background:#eff7f1}
+.place{font:600 14px ui-monospace,monospace;color:var(--muted)}
+.entrant{font-size:16px;font-weight:650;line-height:1.35}
+.meter{height:9px;background:#e6ede8;border-radius:10px}
+.meter span{display:block;height:100%;border-radius:inherit;background:var(--accent)}
+.result strong{color:var(--accent);font-size:20px;text-align:right}
+.totals,.run small{display:flex;justify-content:space-evenly;flex-wrap:wrap;gap:4px 10px;color:var(--muted);font-size:14px}
+@container(min-width:981px){.totals{display:grid;grid-template-columns:1.3fr 1.2fr 1fr;text-align:center}}
+.breakdown{padding:0 20px 16px;font-size:15px}
+.delta{padding-top:14px;color:var(--accent);font-weight:650}
+.breakdown a,footer a{color:var(--accent);font-weight:650}
+.run{padding:16px 0}
+.run+.run{border-top:1px dashed var(--line)}
+.run h3{font-size:17px}
+.outcomes{color:var(--muted);font-size:14px}
+.run p{margin:4px 0;max-width:86ch}
+.run dl{margin:12px 0;display:grid;grid-template-columns:repeat(auto-fit,minmax(145px,1fr));gap:8px}
+.run dl div{background:#f3f7f3;border-radius:7px;padding:8px 10px}
+.run dt{font-size:13px;color:var(--muted)}
+.run dd{margin:0;font-weight:650}
+.run small{justify-content:start;column-gap:18px}
+#leaderboard footer{margin-top:20px;font-size:15px;color:var(--muted)}
+#leaderboard footer p{margin-bottom:8px;max-width:88ch}
+#leaderboard footer a{display:inline-block;margin-right:18px}
+@container(max-width:980px){
+  .run dl{grid-template-columns:repeat(3,1fr)}
+  .columns,.result summary{grid-template-columns:3ch minmax(0,1fr) minmax(0,1fr) 5ch 1em;gap:3px 12px}
+  .columns>span:last-child{display:none}
+  .totals{grid-column:2/5;justify-content:start;column-gap:18px}
+  .result summary::after{grid-column:5;grid-row:1}
+}
+@container(max-width:650px){
+  .disciplines{grid-auto-flow:row;grid-template-columns:1fr 1fr}
+  .disciplines button{font-size:14px}
+  .disciplines button:first-child:nth-last-child(3){grid-column:1/-1}
+  .columns,.result summary{grid-template-columns:2ch minmax(0,1fr) 5ch 1em;padding:12px;gap:6px}
+  .columns>span:nth-child(3){grid-column:3/5}
+  .meter{grid-column:2;grid-row:2;height:6px}
+  .result summary::after{grid-column:4}
+  .result strong{font-size:18px}
+  .totals{grid-row:3;grid-column:2/5;font-size:12px;column-gap:10px}
+  .breakdown{padding-inline:12px}
+  .run dl{grid-template-columns:repeat(2,1fr)}
+}
+@media(max-width:540px){
+  .toolbar-row{width:94%}
+  .views a{font-size:14px}
+  .views svg,#language-picker svg{display:none}
+}
+@media(max-width:360px){.views a{font-size:13px}#language-picker span{padding:0 6px}}
 </style>
 </head>
 <body id="top">
 <div class="toolbar" hidden>
   <div class="toolbar-row">
-    <a class="brand" href="#top">
-      <svg aria-hidden="true" width="23" height="23" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"><path d="M12 6Q8 3 2 5v14q6-2 10 1 4-3 10-1V5q-6-2-10 1v14"/></svg>
-      <span lang="en">Code guide</span><span lang="ru">Справочник</span>
-    </a>
+    <div class="views" role="navigation">
+      <a class="brand" href="#top">
+        <svg aria-hidden="true" width="23" height="23" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"><path d="M12 6Q8 3 2 5v14q6-2 10 1 4-3 10-1V5q-6-2-10 1v14"/></svg>
+        <span lang="en">Code guide</span><span lang="ru">Справочник</span>
+      </a>
+      <a class="brand" href="#leaderboard">
+        <svg aria-hidden="true" width="23" height="23" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"><path d="M2 21V10h7v11zm7 0V3h6v18zm6 0v-7h7v7z"/></svg>
+        <span lang="en">Leaderboard</span><span lang="ru">Рейтинг</span>
+      </a>
+    </div>
     <button id="language-picker" type="button" aria-label="Switch to Russian">
       <span lang="en">
         <svg aria-hidden="true" viewBox="0 0 30 20"><path fill="#18376a" d="M0 0h30v20H0z"/><path stroke="white" stroke-width="4" d="m0 0 30 20M0 20 30 0"/><path stroke="#cd243b" stroke-width="1.5" d="m-1 0 14 9.33M17 10.67 31 20M1 20 15 10M15 10 29 0"/><path stroke="white" stroke-width="7" d="M15 0v20M0 10h30"/><path stroke="#cd243b" stroke-width="4" d="M15 0v20M0 10h30"/></svg>EN
@@ -16392,6 +16473,420 @@ cache.README = evictionPolicy</code></pre></div></div></article>
 </div>
 </template>
 
+<main id="leaderboard" hidden>
+<header>
+<div class="kicker">Try 01 · 2026-12-16 · gpt-6.2-sol · low</div>
+<h1><span lang="en">Skill leaderboard</span><span lang="ru">Рейтинг скиллов</span></h1>
+<p><span lang="en">One submission per task. Small gaps can reflect judge variability. We average scores across tasks. Vanilla uses no skill. Samber entered only the Fx task.</span><span lang="ru">По одной сдаче на задачу. Небольшой разрыв может объясняться разбросом оценок судьи. В зачёте берём средний балл. Vanilla работает без скилла. Samber участвовал только в задаче на Fx.</span></p>
+</header>
+<div class="disciplines"><button type="button" aria-controls="scores-all" aria-pressed="true"><span lang="en">Overall</span><span lang="ru">Общий зачёт</span></button><button type="button" aria-controls="scores-A" aria-pressed="false">Code Search</button><button type="button" aria-controls="scores-B" aria-pressed="false">ETL Pipeline</button><button type="button" aria-controls="scores-C" aria-pressed="false">Go · Uber Fx</button></div>
+<div class="standings">
+<div class="columns">
+<span>#</span><span><span lang="en">Skill</span><span lang="ru">Скилл</span></span><span><span lang="en">Score / 100</span><span lang="ru">Балл / 100</span></span>
+<span><span lang="en">First submission</span><span lang="ru">Первое решение</span></span>
+</div>
+<div id="scores-all"><details class="result" data-skill="matt">
+<summary>
+<span class="place">01</span>
+<span class="entrant">Matt Pocock</span>
+<span class="meter" aria-hidden="true"><span style="width:93.26558266666667%"></span></span>
+<strong>93.3</strong>
+<span class="totals"><span><span lang="en">Checks</span><span lang="ru">Проверки</span> 59/61</span><span>8 998 <span lang="en">tokens</span><span lang="ru">ток.</span></span><span>189.4 <span lang="en">s</span><span lang="ru">с</span></span></span>
+</summary>
+<div class="breakdown"><div class="delta"><span lang="en">+4.2 points vs Vanilla</span><span lang="ru">Разница с Vanilla · +4.2</span></div><div class="run"><h3>Code Search · 91.2</h3>
+<p><b><span lang="en">Blind review</span><span lang="ru">Слепое ревью</span></b> · <span lang="en">Literal and regex matching share one interface, keeping the scan simple. A deeply nested regex can crash the CLI with a traceback.</span><span lang="ru">Поиск по строке и по регулярному выражению использует общий интерфейс, упрощая обход файлов. Глубоко вложенное выражение может вызвать аварийный выход с трассировкой.</span></p>
+<div class="outcomes"><span lang="en">Build passed</span><span lang="ru">Сборка прошла</span> · <span lang="en">Own tests passed</span><span lang="ru">Свои тесты прошли</span> · <span lang="en">After handoff</span><span lang="ru">После доработки</span> · <span lang="en">new</span><span lang="ru">новые</span> 10/10 · <span lang="en">original</span><span lang="ru">исходные</span> 13/13</div>
+<dl><div><dt><span lang="en">Correctness</span><span lang="ru">Корректность</span> · 30.0%</dt><dd>100</dd></div><div><dt><span lang="en">Maintenance</span><span lang="ru">Доработка</span> · 25.0%</dt><dd>100</dd></div><div><dt><span lang="en">Architecture</span><span lang="ru">Архитектура</span> · 15.0%</dt><dd>100</dd></div><div><dt><span lang="en">Readability</span><span lang="ru">Читаемость</span> · 10.0%</dt><dd>87.5</dd></div><div><dt><span lang="en">Reliability</span><span lang="ru">Надёжность</span> · 10.0%</dt><dd>50</dd></div><div><dt><span lang="en">Tests</span><span lang="ru">Тесты</span> · 10.0%</dt><dd>75</dd></div></dl>
+<small><span><span lang="en">Checks</span><span lang="ru">Проверки</span> 13/13</span><span>2 783 <span lang="en">tokens</span><span lang="ru">ток.</span></span><span>58.8 <span lang="en">s</span><span lang="ru">с</span></span></small></div><div class="run"><h3>ETL Pipeline · 91.9</h3>
+<p><b><span lang="en">Blind review</span><span lang="ru">Слепое ревью</span></b> · <span lang="en">Pipeline validation is separate from CLI I/O. Python can change the spelling of a column name in an expression, causing a valid reference to be rejected.</span><span lang="ru">Проверка конвейера отделена от ввода-вывода CLI. Python может изменить написание имени столбца в выражении, из-за чего допустимая ссылка отклоняется.</span></p>
+<div class="outcomes"><span lang="en">Build passed</span><span lang="ru">Сборка прошла</span> · <span lang="en">Own tests passed</span><span lang="ru">Свои тесты прошли</span> · <span lang="en">After handoff</span><span lang="ru">После доработки</span> · <span lang="en">new</span><span lang="ru">новые</span> 31/31 · <span lang="en">original</span><span lang="ru">исходные</span> 39/41</div>
+<dl><div><dt><span lang="en">Correctness</span><span lang="ru">Корректность</span> · 30.0%</dt><dd>95.1</dd></div><div><dt><span lang="en">Maintenance</span><span lang="ru">Доработка</span> · 25.0%</dt><dd>98.4</dd></div><div><dt><span lang="en">Architecture</span><span lang="ru">Архитектура</span> · 15.0%</dt><dd>83.3</dd></div><div><dt><span lang="en">Readability</span><span lang="ru">Читаемость</span> · 10.0%</dt><dd>87.5</dd></div><div><dt><span lang="en">Reliability</span><span lang="ru">Надёжность</span> · 10.0%</dt><dd>100</dd></div><div><dt><span lang="en">Tests</span><span lang="ru">Тесты</span> · 10.0%</dt><dd>75</dd></div></dl>
+<small><span><span lang="en">Checks</span><span lang="ru">Проверки</span> 39/41</span><span>3 077 <span lang="en">tokens</span><span lang="ru">ток.</span></span><span>64.9 <span lang="en">s</span><span lang="ru">с</span></span></small></div><div class="run"><h3>Go · Uber Fx · 96.7</h3>
+<p><b><span lang="en">Blind review</span><span lang="ru">Слепое ревью</span></b> · <span lang="en">One lock coordinates job admission and shutdown. Tests could miss a backend error being replaced with the caller’s context error.</span><span lang="ru">Одна блокировка согласует приём задач и остановку. Тесты могут пропустить подмену ошибки бэкенда ошибкой контекста вызывающего кода.</span></p>
+<div class="outcomes"><span lang="en">Build passed</span><span lang="ru">Сборка прошла</span> · <span lang="en">Own tests passed</span><span lang="ru">Свои тесты прошли</span></div>
+<dl><div><dt><span lang="en">Correctness</span><span lang="ru">Корректность</span> · 40.0%</dt><dd>100</dd></div><div><dt><span lang="en">Architecture</span><span lang="ru">Архитектура</span> · 20.0%</dt><dd>100</dd></div><div><dt><span lang="en">Readability</span><span lang="ru">Читаемость</span> · 13.3%</dt><dd>100</dd></div><div><dt><span lang="en">Reliability</span><span lang="ru">Надёжность</span> · 13.3%</dt><dd>100</dd></div><div><dt><span lang="en">Tests</span><span lang="ru">Тесты</span> · 13.3%</dt><dd>75</dd></div></dl>
+<small><span><span lang="en">Checks</span><span lang="ru">Проверки</span> 7/7</span><span>3 138 <span lang="en">tokens</span><span lang="ru">ток.</span></span><span>65.7 <span lang="en">s</span><span lang="ru">с</span></span></small></div><a href="https://github.com/mattpocock/skills/blob/0cf239c83ccd814b53e8d526dd7bef0e9a49aca3/skills/engineering/codebase-design/SKILL.md">Matt Pocock ↗</a></div>
+</details>
+<details class="result" data-skill="clean">
+<summary>
+<span class="place">02</span>
+<span class="entrant">97 / Clean Code</span>
+<span class="meter" aria-hidden="true"><span style="width:91.73780466666666%"></span></span>
+<strong>91.7</strong>
+<span class="totals"><span><span lang="en">Checks</span><span lang="ru">Проверки</span> 59/61</span><span>9 479 <span lang="en">tokens</span><span lang="ru">ток.</span></span><span>199.1 <span lang="en">s</span><span lang="ru">с</span></span></span>
+</summary>
+<div class="breakdown"><div class="delta"><span lang="en">+2.7 points vs Vanilla</span><span lang="ru">Разница с Vanilla · +2.7</span></div><div class="run"><h3>Code Search · 93.8</h3>
+<p><b><span lang="en">Blind review</span><span lang="ru">Слепое ревью</span></b> · <span lang="en">Both rule types share one matching loop. An encoding that cannot decode text can be accepted when there are no Python files.</span><span lang="ru">Оба типа правил используют один цикл поиска. Если файлов Python нет, программа может принять кодировку, непригодную для чтения текста.</span></p>
+<div class="outcomes"><span lang="en">Build passed</span><span lang="ru">Сборка прошла</span> · <span lang="en">Own tests passed</span><span lang="ru">Свои тесты прошли</span> · <span lang="en">After handoff</span><span lang="ru">После доработки</span> · <span lang="en">new</span><span lang="ru">новые</span> 10/10 · <span lang="en">original</span><span lang="ru">исходные</span> 13/13</div>
+<dl><div><dt><span lang="en">Correctness</span><span lang="ru">Корректность</span> · 30.0%</dt><dd>100</dd></div><div><dt><span lang="en">Maintenance</span><span lang="ru">Доработка</span> · 25.0%</dt><dd>100</dd></div><div><dt><span lang="en">Architecture</span><span lang="ru">Архитектура</span> · 15.0%</dt><dd>91.7</dd></div><div><dt><span lang="en">Readability</span><span lang="ru">Читаемость</span> · 10.0%</dt><dd>100</dd></div><div><dt><span lang="en">Reliability</span><span lang="ru">Надёжность</span> · 10.0%</dt><dd>75</dd></div><div><dt><span lang="en">Tests</span><span lang="ru">Тесты</span> · 10.0%</dt><dd>75</dd></div></dl>
+<small><span><span lang="en">Checks</span><span lang="ru">Проверки</span> 13/13</span><span>3 050 <span lang="en">tokens</span><span lang="ru">ток.</span></span><span>64.1 <span lang="en">s</span><span lang="ru">с</span></span></small></div><div class="run"><h3>ETL Pipeline · 88.1</h3>
+<p><b><span lang="en">Blind review</span><span lang="ru">Слепое ревью</span></b> · <span lang="en">Separating CLI I/O from normalization makes both easy to test. Select and rename can reject requests using a column rule the task never defines.</span><span lang="ru">Ввод и вывод отделены от нормализации, поэтому их легко тестировать. Select и rename могут отклонять запросы по правилу о столбцах, которого нет в задании.</span></p>
+<div class="outcomes"><span lang="en">Build passed</span><span lang="ru">Сборка прошла</span> · <span lang="en">Own tests passed</span><span lang="ru">Свои тесты прошли</span> · <span lang="en">After handoff</span><span lang="ru">После доработки</span> · <span lang="en">new</span><span lang="ru">новые</span> 31/31 · <span lang="en">original</span><span lang="ru">исходные</span> 39/41</div>
+<dl><div><dt><span lang="en">Correctness</span><span lang="ru">Корректность</span> · 30.0%</dt><dd>95.1</dd></div><div><dt><span lang="en">Maintenance</span><span lang="ru">Доработка</span> · 25.0%</dt><dd>98.4</dd></div><div><dt><span lang="en">Architecture</span><span lang="ru">Архитектура</span> · 15.0%</dt><dd>75</dd></div><div><dt><span lang="en">Readability</span><span lang="ru">Читаемость</span> · 10.0%</dt><dd>87.5</dd></div><div><dt><span lang="en">Reliability</span><span lang="ru">Надёжность</span> · 10.0%</dt><dd>75</dd></div><div><dt><span lang="en">Tests</span><span lang="ru">Тесты</span> · 10.0%</dt><dd>75</dd></div></dl>
+<small><span><span lang="en">Checks</span><span lang="ru">Проверки</span> 39/41</span><span>3 512 <span lang="en">tokens</span><span lang="ru">ток.</span></span><span>73.9 <span lang="en">s</span><span lang="ru">с</span></span></small></div><div class="run"><h3>Go · Uber Fx · 93.3</h3>
+<p><b><span lang="en">Blind review</span><span lang="ru">Слепое ревью</span></b> · <span lang="en">One lock coordinates job admission and shutdown. The tests leave only one job active at shutdown, so they could miss a bug that cancels just one job.</span><span lang="ru">Один мьютекс координирует приём задач и остановку. При остановке в тестах активна лишь одна задача, поэтому они могут пропустить ошибку, при которой отменяется только одна задача.</span></p>
+<div class="outcomes"><span lang="en">Build passed</span><span lang="ru">Сборка прошла</span> · <span lang="en">Own tests passed</span><span lang="ru">Свои тесты прошли</span></div>
+<dl><div><dt><span lang="en">Correctness</span><span lang="ru">Корректность</span> · 40.0%</dt><dd>100</dd></div><div><dt><span lang="en">Architecture</span><span lang="ru">Архитектура</span> · 20.0%</dt><dd>100</dd></div><div><dt><span lang="en">Readability</span><span lang="ru">Читаемость</span> · 13.3%</dt><dd>100</dd></div><div><dt><span lang="en">Reliability</span><span lang="ru">Надёжность</span> · 13.3%</dt><dd>100</dd></div><div><dt><span lang="en">Tests</span><span lang="ru">Тесты</span> · 13.3%</dt><dd>50</dd></div></dl>
+<small><span><span lang="en">Checks</span><span lang="ru">Проверки</span> 7/7</span><span>2 917 <span lang="en">tokens</span><span lang="ru">ток.</span></span><span>61.1 <span lang="en">s</span><span lang="ru">с</span></span></small></div><a href="https://github.com/oribarilan/97/blob/bf7f42c2daaed79982dff06b703c17f2edd580c9/skills/clean-code/SKILL.md">97 / Clean Code ↗</a></div>
+</details>
+<details class="result" data-skill="api">
+<summary>
+<span class="place">03</span>
+<span class="entrant">97 / API Design</span>
+<span class="meter" aria-hidden="true"><span style="width:90.938347%"></span></span>
+<strong>90.9</strong>
+<span class="totals"><span><span lang="en">Checks</span><span lang="ru">Проверки</span> 60/61</span><span>8 714 <span lang="en">tokens</span><span lang="ru">ток.</span></span><span>183.7 <span lang="en">s</span><span lang="ru">с</span></span></span>
+</summary>
+<div class="breakdown"><div class="delta"><span lang="en">+1.9 points vs Vanilla</span><span lang="ru">Разница с Vanilla · +1.9</span></div><div class="run"><h3>Code Search · 91.2</h3>
+<p><b><span lang="en">Blind review</span><span lang="ru">Слепое ревью</span></b> · <span lang="en">Literal and regex rules share one matching path. Reading files normalizes line endings, so literal CRLF searches can miss matches.</span><span lang="ru">Для буквального поиска и регулярных выражений используется общий код. При чтении файлов переводы строк меняются, поэтому буквальный поиск CRLF может пропустить совпадения.</span></p>
+<div class="outcomes"><span lang="en">Build passed</span><span lang="ru">Сборка прошла</span> · <span lang="en">Own tests passed</span><span lang="ru">Свои тесты прошли</span> · <span lang="en">After handoff</span><span lang="ru">После доработки</span> · <span lang="en">new</span><span lang="ru">новые</span> 10/10 · <span lang="en">original</span><span lang="ru">исходные</span> 13/13</div>
+<dl><div><dt><span lang="en">Correctness</span><span lang="ru">Корректность</span> · 30.0%</dt><dd>100</dd></div><div><dt><span lang="en">Maintenance</span><span lang="ru">Доработка</span> · 25.0%</dt><dd>100</dd></div><div><dt><span lang="en">Architecture</span><span lang="ru">Архитектура</span> · 15.0%</dt><dd>83.3</dd></div><div><dt><span lang="en">Readability</span><span lang="ru">Читаемость</span> · 10.0%</dt><dd>87.5</dd></div><div><dt><span lang="en">Reliability</span><span lang="ru">Надёжность</span> · 10.0%</dt><dd>75</dd></div><div><dt><span lang="en">Tests</span><span lang="ru">Тесты</span> · 10.0%</dt><dd>75</dd></div></dl>
+<small><span><span lang="en">Checks</span><span lang="ru">Проверки</span> 13/13</span><span>2 801 <span lang="en">tokens</span><span lang="ru">ток.</span></span><span>59 <span lang="en">s</span><span lang="ru">с</span></span></small></div><div class="run"><h3>ETL Pipeline · 91.6</h3>
+<p><b><span lang="en">Blind review</span><span lang="ru">Слепое ревью</span></b> · <span lang="en">Each operation has its own validator, so its rules are easy to change. The expression parser can accept malformed input with an unmatched parenthesis.</span><span lang="ru">У каждой операции своя проверка, поэтому её правила легко менять. Разбор выражений может пропустить ошибку с непарной скобкой.</span></p>
+<div class="outcomes"><span lang="en">Build passed</span><span lang="ru">Сборка прошла</span> · <span lang="en">Own tests passed</span><span lang="ru">Свои тесты прошли</span> · <span lang="en">After handoff</span><span lang="ru">После доработки</span> · <span lang="en">new</span><span lang="ru">новые</span> 31/31 · <span lang="en">original</span><span lang="ru">исходные</span> 40/41</div>
+<dl><div><dt><span lang="en">Correctness</span><span lang="ru">Корректность</span> · 30.0%</dt><dd>97.6</dd></div><div><dt><span lang="en">Maintenance</span><span lang="ru">Доработка</span> · 25.0%</dt><dd>99.2</dd></div><div><dt><span lang="en">Architecture</span><span lang="ru">Архитектура</span> · 15.0%</dt><dd>75</dd></div><div><dt><span lang="en">Readability</span><span lang="ru">Читаемость</span> · 10.0%</dt><dd>87.5</dd></div><div><dt><span lang="en">Reliability</span><span lang="ru">Надёжность</span> · 10.0%</dt><dd>100</dd></div><div><dt><span lang="en">Tests</span><span lang="ru">Тесты</span> · 10.0%</dt><dd>75</dd></div></dl>
+<small><span><span lang="en">Checks</span><span lang="ru">Проверки</span> 40/41</span><span>3 039 <span lang="en">tokens</span><span lang="ru">ток.</span></span><span>63.6 <span lang="en">s</span><span lang="ru">с</span></span></small></div><div class="run"><h3>Go · Uber Fx · 90.0</h3>
+<p><b><span lang="en">Blind review</span><span lang="ru">Слепое ревью</span></b> · <span lang="en">Each app owns its backend and drains active jobs before closing it. The tests could miss a service that allows only one job even when configured for more.</span><span lang="ru">У каждого приложения свой бэкенд, который закрывается после завершения активных задач. Тесты могут пропустить ограничение в одну задачу при большем лимите.</span></p>
+<div class="outcomes"><span lang="en">Build passed</span><span lang="ru">Сборка прошла</span> · <span lang="en">Own tests passed</span><span lang="ru">Свои тесты прошли</span></div>
+<dl><div><dt><span lang="en">Correctness</span><span lang="ru">Корректность</span> · 40.0%</dt><dd>100</dd></div><div><dt><span lang="en">Architecture</span><span lang="ru">Архитектура</span> · 20.0%</dt><dd>100</dd></div><div><dt><span lang="en">Readability</span><span lang="ru">Читаемость</span> · 13.3%</dt><dd>75</dd></div><div><dt><span lang="en">Reliability</span><span lang="ru">Надёжность</span> · 13.3%</dt><dd>100</dd></div><div><dt><span lang="en">Tests</span><span lang="ru">Тесты</span> · 13.3%</dt><dd>50</dd></div></dl>
+<small><span><span lang="en">Checks</span><span lang="ru">Проверки</span> 7/7</span><span>2 874 <span lang="en">tokens</span><span lang="ru">ток.</span></span><span>61.1 <span lang="en">s</span><span lang="ru">с</span></span></small></div><a href="https://github.com/oribarilan/97/blob/bf7f42c2daaed79982dff06b703c17f2edd580c9/skills/api-design/SKILL.md">97 / API Design ↗</a></div>
+</details>
+<details class="result" data-skill="ciembor">
+<summary>
+<span class="place">03</span>
+<span class="entrant">Ciembor</span>
+<span class="meter" aria-hidden="true"><span style="width:90.938347%"></span></span>
+<strong>90.9</strong>
+<span class="totals"><span><span lang="en">Checks</span><span lang="ru">Проверки</span> 60/61</span><span>9 092 <span lang="en">tokens</span><span lang="ru">ток.</span></span><span>193.1 <span lang="en">s</span><span lang="ru">с</span></span></span>
+</summary>
+<div class="breakdown"><div class="delta"><span lang="en">+1.9 points vs Vanilla</span><span lang="ru">Разница с Vanilla · +1.9</span></div><div class="run"><h3>Code Search · 92.5</h3>
+<p><b><span lang="en">Blind review</span><span lang="ru">Слепое ревью</span></b> · <span lang="en">Both rule types share one search routine. Reading files converts CRLF to LF, so exact patterns containing CRLF can miss.</span><span lang="ru">Оба типа правил используют одну процедуру поиска. При чтении CRLF заменяется на LF, поэтому точный поиск строки с CRLF может пропустить совпадение.</span></p>
+<div class="outcomes"><span lang="en">Build passed</span><span lang="ru">Сборка прошла</span> · <span lang="en">Own tests passed</span><span lang="ru">Свои тесты прошли</span> · <span lang="en">After handoff</span><span lang="ru">После доработки</span> · <span lang="en">new</span><span lang="ru">новые</span> 10/10 · <span lang="en">original</span><span lang="ru">исходные</span> 13/13</div>
+<dl><div><dt><span lang="en">Correctness</span><span lang="ru">Корректность</span> · 30.0%</dt><dd>100</dd></div><div><dt><span lang="en">Maintenance</span><span lang="ru">Доработка</span> · 25.0%</dt><dd>100</dd></div><div><dt><span lang="en">Architecture</span><span lang="ru">Архитектура</span> · 15.0%</dt><dd>83.3</dd></div><div><dt><span lang="en">Readability</span><span lang="ru">Читаемость</span> · 10.0%</dt><dd>100</dd></div><div><dt><span lang="en">Reliability</span><span lang="ru">Надёжность</span> · 10.0%</dt><dd>75</dd></div><div><dt><span lang="en">Tests</span><span lang="ru">Тесты</span> · 10.0%</dt><dd>75</dd></div></dl>
+<small><span><span lang="en">Checks</span><span lang="ru">Проверки</span> 13/13</span><span>2 992 <span lang="en">tokens</span><span lang="ru">ток.</span></span><span>64.1 <span lang="en">s</span><span lang="ru">с</span></span></small></div><div class="run"><h3>ETL Pipeline · 90.3</h3>
+<p><b><span lang="en">Blind review</span><span lang="ru">Слепое ревью</span></b> · <span lang="en">Validation is separate from CLI input and output. Rename rejects a valid from/to pair if an invalid mapping is also present.</span><span lang="ru">Проверка данных отделена от ввода и вывода CLI. Rename отклоняет корректную пару from/to, если также задано некорректное поле mapping.</span></p>
+<div class="outcomes"><span lang="en">Build passed</span><span lang="ru">Сборка прошла</span> · <span lang="en">Own tests passed</span><span lang="ru">Свои тесты прошли</span> · <span lang="en">After handoff</span><span lang="ru">После доработки</span> · <span lang="en">new</span><span lang="ru">новые</span> 31/31 · <span lang="en">original</span><span lang="ru">исходные</span> 40/41</div>
+<dl><div><dt><span lang="en">Correctness</span><span lang="ru">Корректность</span> · 30.0%</dt><dd>97.6</dd></div><div><dt><span lang="en">Maintenance</span><span lang="ru">Доработка</span> · 25.0%</dt><dd>99.2</dd></div><div><dt><span lang="en">Architecture</span><span lang="ru">Архитектура</span> · 15.0%</dt><dd>83.3</dd></div><div><dt><span lang="en">Readability</span><span lang="ru">Читаемость</span> · 10.0%</dt><dd>87.5</dd></div><div><dt><span lang="en">Reliability</span><span lang="ru">Надёжность</span> · 10.0%</dt><dd>75</dd></div><div><dt><span lang="en">Tests</span><span lang="ru">Тесты</span> · 10.0%</dt><dd>75</dd></div></dl>
+<small><span><span lang="en">Checks</span><span lang="ru">Проверки</span> 40/41</span><span>2 925 <span lang="en">tokens</span><span lang="ru">ток.</span></span><span>62 <span lang="en">s</span><span lang="ru">с</span></span></small></div><div class="run"><h3>Go · Uber Fx · 90.0</h3>
+<p><b><span lang="en">Blind review</span><span lang="ru">Слепое ревью</span></b> · <span lang="en">Each app owns its backend and job limit. The overload test can hang if excess work waits for capacity.</span><span lang="ru">У каждого приложения свой бэкенд и лимит задач. Тест перегрузки может зависнуть, если лишняя задача ждёт освобождения места.</span></p>
+<div class="outcomes"><span lang="en">Build passed</span><span lang="ru">Сборка прошла</span> · <span lang="en">Own tests passed</span><span lang="ru">Свои тесты прошли</span></div>
+<dl><div><dt><span lang="en">Correctness</span><span lang="ru">Корректность</span> · 40.0%</dt><dd>100</dd></div><div><dt><span lang="en">Architecture</span><span lang="ru">Архитектура</span> · 20.0%</dt><dd>91.7</dd></div><div><dt><span lang="en">Readability</span><span lang="ru">Читаемость</span> · 13.3%</dt><dd>87.5</dd></div><div><dt><span lang="en">Reliability</span><span lang="ru">Надёжность</span> · 13.3%</dt><dd>100</dd></div><div><dt><span lang="en">Tests</span><span lang="ru">Тесты</span> · 13.3%</dt><dd>50</dd></div></dl>
+<small><span><span lang="en">Checks</span><span lang="ru">Проверки</span> 7/7</span><span>3 175 <span lang="en">tokens</span><span lang="ru">ток.</span></span><span>67 <span lang="en">s</span><span lang="ru">с</span></span></small></div><a href="https://github.com/ciembor/agent-rules-books/blob/893a88a6fce3a80c565bf39ac65021b43a8b2990/a-philosophy-of-software-design/a-philosophy-of-software-design.md">Ciembor ↗</a></div>
+</details>
+<details class="result" data-skill="timmy">
+<summary>
+<span class="place">05</span>
+<span class="entrant">Timmy Code Style</span>
+<span class="meter" aria-hidden="true"><span style="width:90.071138%"></span></span>
+<strong>90.1</strong>
+<span class="totals"><span><span lang="en">Checks</span><span lang="ru">Проверки</span> 59/61</span><span>9 652 <span lang="en">tokens</span><span lang="ru">ток.</span></span><span>204.1 <span lang="en">s</span><span lang="ru">с</span></span></span>
+</summary>
+<div class="breakdown"><div class="delta"><span lang="en">+1.0 points vs Vanilla</span><span lang="ru">Разница с Vanilla · +1.0</span></div><div class="run"><h3>Code Search · 92.5</h3>
+<p><b><span lang="en">Blind review</span><span lang="ru">Слепое ревью</span></b> · <span lang="en">Exact and regex rules share one matching path. Some encodings can abort the scan on malformed input instead of skipping the file.</span><span lang="ru">Точные правила и регулярные выражения используют общий поиск. При ошибке декодирования в некоторых кодировках поиск прерывается вместо пропуска файла.</span></p>
+<div class="outcomes"><span lang="en">Build passed</span><span lang="ru">Сборка прошла</span> · <span lang="en">Own tests passed</span><span lang="ru">Свои тесты прошли</span> · <span lang="en">After handoff</span><span lang="ru">После доработки</span> · <span lang="en">new</span><span lang="ru">новые</span> 10/10 · <span lang="en">original</span><span lang="ru">исходные</span> 13/13</div>
+<dl><div><dt><span lang="en">Correctness</span><span lang="ru">Корректность</span> · 30.0%</dt><dd>100</dd></div><div><dt><span lang="en">Maintenance</span><span lang="ru">Доработка</span> · 25.0%</dt><dd>100</dd></div><div><dt><span lang="en">Architecture</span><span lang="ru">Архитектура</span> · 15.0%</dt><dd>100</dd></div><div><dt><span lang="en">Readability</span><span lang="ru">Читаемость</span> · 10.0%</dt><dd>100</dd></div><div><dt><span lang="en">Reliability</span><span lang="ru">Надёжность</span> · 10.0%</dt><dd>50</dd></div><div><dt><span lang="en">Tests</span><span lang="ru">Тесты</span> · 10.0%</dt><dd>75</dd></div></dl>
+<small><span><span lang="en">Checks</span><span lang="ru">Проверки</span> 13/13</span><span>2 864 <span lang="en">tokens</span><span lang="ru">ток.</span></span><span>60.6 <span lang="en">s</span><span lang="ru">с</span></span></small></div><div class="run"><h3>ETL Pipeline · 84.4</h3>
+<p><b><span lang="en">Blind review</span><span lang="ru">Слепое ревью</span></b> · <span lang="en">The CLI keeps input and output separate from validation. A filter can reject a Unicode column name even when it matches the dataset exactly.</span><span lang="ru">CLI отделяет ввод и вывод от проверки. Фильтр может отклонить имя столбца с символами Unicode, даже если оно точно совпадает с именем в данных.</span></p>
+<div class="outcomes"><span lang="en">Build passed</span><span lang="ru">Сборка прошла</span> · <span lang="en">Own tests passed</span><span lang="ru">Свои тесты прошли</span> · <span lang="en">After handoff</span><span lang="ru">После доработки</span> · <span lang="en">new</span><span lang="ru">новые</span> 31/31 · <span lang="en">original</span><span lang="ru">исходные</span> 39/41</div>
+<dl><div><dt><span lang="en">Correctness</span><span lang="ru">Корректность</span> · 30.0%</dt><dd>95.1</dd></div><div><dt><span lang="en">Maintenance</span><span lang="ru">Доработка</span> · 25.0%</dt><dd>98.4</dd></div><div><dt><span lang="en">Architecture</span><span lang="ru">Архитектура</span> · 15.0%</dt><dd>75</dd></div><div><dt><span lang="en">Readability</span><span lang="ru">Читаемость</span> · 10.0%</dt><dd>75</dd></div><div><dt><span lang="en">Reliability</span><span lang="ru">Надёжность</span> · 10.0%</dt><dd>50</dd></div><div><dt><span lang="en">Tests</span><span lang="ru">Тесты</span> · 10.0%</dt><dd>75</dd></div></dl>
+<small><span><span lang="en">Checks</span><span lang="ru">Проверки</span> 39/41</span><span>3 427 <span lang="en">tokens</span><span lang="ru">ток.</span></span><span>72 <span lang="en">s</span><span lang="ru">с</span></span></small></div><div class="run"><h3>Go · Uber Fx · 93.3</h3>
+<p><b><span lang="en">Blind review</span><span lang="ru">Слепое ревью</span></b> · <span lang="en">One lock coordinates job admission and shutdown. Tests miss whether the startup error remains identifiable when closing the backend also fails.</span><span lang="ru">Один мьютекс координирует приём задач и остановку. Тесты не проверяют, можно ли распознать ошибку запуска, если закрытие бэкенда тоже завершается ошибкой.</span></p>
+<div class="outcomes"><span lang="en">Build passed</span><span lang="ru">Сборка прошла</span> · <span lang="en">Own tests passed</span><span lang="ru">Свои тесты прошли</span></div>
+<dl><div><dt><span lang="en">Correctness</span><span lang="ru">Корректность</span> · 40.0%</dt><dd>100</dd></div><div><dt><span lang="en">Architecture</span><span lang="ru">Архитектура</span> · 20.0%</dt><dd>100</dd></div><div><dt><span lang="en">Readability</span><span lang="ru">Читаемость</span> · 13.3%</dt><dd>75</dd></div><div><dt><span lang="en">Reliability</span><span lang="ru">Надёжность</span> · 13.3%</dt><dd>100</dd></div><div><dt><span lang="en">Tests</span><span lang="ru">Тесты</span> · 13.3%</dt><dd>75</dd></div></dl>
+<small><span><span lang="en">Checks</span><span lang="ru">Проверки</span> 7/7</span><span>3 361 <span lang="en">tokens</span><span lang="ru">ток.</span></span><span>71.5 <span lang="en">s</span><span lang="ru">с</span></span></small></div><a href="https://github.com/timmyb32r/timmyb32r-coding-skill/blob/bc4c395339987c3ccee6cfb1aca99cf5391ae492/skills/timmy-code-style/SKILL.md">Timmy Code Style ↗</a></div>
+</details>
+<details class="result" data-skill="vanilla">
+<summary>
+<span class="place">06</span>
+<span class="entrant">Vanilla</span>
+<span class="meter" aria-hidden="true"><span style="width:89.03116533333333%"></span></span>
+<strong>89.0</strong>
+<span class="totals"><span><span lang="en">Checks</span><span lang="ru">Проверки</span> 57/61</span><span>9 322 <span lang="en">tokens</span><span lang="ru">ток.</span></span><span>195.9 <span lang="en">s</span><span lang="ru">с</span></span></span>
+</summary>
+<div class="breakdown"><div class="delta"><span lang="en">Baseline without a skill</span><span lang="ru">Контроль без скилла</span></div><div class="run"><h3>Code Search · 90.0</h3>
+<p><b><span lang="en">Blind review</span><span lang="ru">Слепое ревью</span></b> · <span lang="en">Literal and regex rules share one matching path. A UTF-16 file without a byte order mark can stop the scan.</span><span lang="ru">Обычные строки и регулярные выражения ищутся одним способом. Файл UTF-16 без метки порядка байтов может остановить поиск.</span></p>
+<div class="outcomes"><span lang="en">Build passed</span><span lang="ru">Сборка прошла</span> · <span lang="en">Own tests passed</span><span lang="ru">Свои тесты прошли</span> · <span lang="en">After handoff</span><span lang="ru">После доработки</span> · <span lang="en">new</span><span lang="ru">новые</span> 10/10 · <span lang="en">original</span><span lang="ru">исходные</span> 13/13</div>
+<dl><div><dt><span lang="en">Correctness</span><span lang="ru">Корректность</span> · 30.0%</dt><dd>100</dd></div><div><dt><span lang="en">Maintenance</span><span lang="ru">Доработка</span> · 25.0%</dt><dd>100</dd></div><div><dt><span lang="en">Architecture</span><span lang="ru">Архитектура</span> · 15.0%</dt><dd>91.7</dd></div><div><dt><span lang="en">Readability</span><span lang="ru">Читаемость</span> · 10.0%</dt><dd>87.5</dd></div><div><dt><span lang="en">Reliability</span><span lang="ru">Надёжность</span> · 10.0%</dt><dd>50</dd></div><div><dt><span lang="en">Tests</span><span lang="ru">Тесты</span> · 10.0%</dt><dd>75</dd></div></dl>
+<small><span><span lang="en">Checks</span><span lang="ru">Проверки</span> 13/13</span><span>2 993 <span lang="en">tokens</span><span lang="ru">ток.</span></span><span>63.5 <span lang="en">s</span><span lang="ru">с</span></span></small></div><div class="run"><h3>ETL Pipeline · 83.8</h3>
+<p><b><span lang="en">Blind review</span><span lang="ru">Слепое ревью</span></b> · <span lang="en">CLI I/O is separate from validation. Select and rename can reject a column based on which keys happen to appear in the data.</span><span lang="ru">Ввод и вывод CLI отделены от проверки. Select и rename могут отклонить столбец в зависимости от того, какие ключи встретились в данных.</span></p>
+<div class="outcomes"><span lang="en">Build passed</span><span lang="ru">Сборка прошла</span> · <span lang="en">Own tests passed</span><span lang="ru">Свои тесты прошли</span> · <span lang="en">After handoff</span><span lang="ru">После доработки</span> · <span lang="en">new</span><span lang="ru">новые</span> 31/31 · <span lang="en">original</span><span lang="ru">исходные</span> 37/41</div>
+<dl><div><dt><span lang="en">Correctness</span><span lang="ru">Корректность</span> · 30.0%</dt><dd>90.2</dd></div><div><dt><span lang="en">Maintenance</span><span lang="ru">Доработка</span> · 25.0%</dt><dd>96.7</dd></div><div><dt><span lang="en">Architecture</span><span lang="ru">Архитектура</span> · 15.0%</dt><dd>66.7</dd></div><div><dt><span lang="en">Readability</span><span lang="ru">Читаемость</span> · 10.0%</dt><dd>75</dd></div><div><dt><span lang="en">Reliability</span><span lang="ru">Надёжность</span> · 10.0%</dt><dd>75</dd></div><div><dt><span lang="en">Tests</span><span lang="ru">Тесты</span> · 10.0%</dt><dd>75</dd></div></dl>
+<small><span><span lang="en">Checks</span><span lang="ru">Проверки</span> 37/41</span><span>3 196 <span lang="en">tokens</span><span lang="ru">ток.</span></span><span>66.6 <span lang="en">s</span><span lang="ru">с</span></span></small></div><div class="run"><h3>Go · Uber Fx · 93.3</h3>
+<p><b><span lang="en">Blind review</span><span lang="ru">Слепое ревью</span></b> · <span lang="en">Admission and shutdown share one lock, so the backend closes only after active jobs finish. The full-capacity test can hang if Run starts waiting for a slot.</span><span lang="ru">Приём задач и остановка используют одну блокировку, и бэкенд закрывается после завершения активных задач. Тест при полной загрузке может зависнуть, если Run ждёт места.</span></p>
+<div class="outcomes"><span lang="en">Build passed</span><span lang="ru">Сборка прошла</span> · <span lang="en">Own tests passed</span><span lang="ru">Свои тесты прошли</span></div>
+<dl><div><dt><span lang="en">Correctness</span><span lang="ru">Корректность</span> · 40.0%</dt><dd>100</dd></div><div><dt><span lang="en">Architecture</span><span lang="ru">Архитектура</span> · 20.0%</dt><dd>100</dd></div><div><dt><span lang="en">Readability</span><span lang="ru">Читаемость</span> · 13.3%</dt><dd>75</dd></div><div><dt><span lang="en">Reliability</span><span lang="ru">Надёжность</span> · 13.3%</dt><dd>100</dd></div><div><dt><span lang="en">Tests</span><span lang="ru">Тесты</span> · 13.3%</dt><dd>75</dd></div></dl>
+<small><span><span lang="en">Checks</span><span lang="ru">Проверки</span> 7/7</span><span>3 133 <span lang="en">tokens</span><span lang="ru">ток.</span></span><span>65.8 <span lang="en">s</span><span lang="ru">с</span></span></small></div></div>
+</details></div><div id="scores-A" hidden><details class="result" data-skill="clean">
+<summary>
+<span class="place">01</span>
+<span class="entrant">97 / Clean Code</span>
+<span class="meter" aria-hidden="true"><span style="width:93.75%"></span></span>
+<strong>93.8</strong>
+<span class="totals"><span><span lang="en">Checks</span><span lang="ru">Проверки</span> 13/13</span><span>3 050 <span lang="en">tokens</span><span lang="ru">ток.</span></span><span>64.1 <span lang="en">s</span><span lang="ru">с</span></span></span>
+</summary>
+<div class="breakdown"><div class="delta"><span lang="en">+3.8 points vs Vanilla</span><span lang="ru">Разница с Vanilla · +3.8</span></div><div class="run">
+<p><b><span lang="en">Blind review</span><span lang="ru">Слепое ревью</span></b> · <span lang="en">Both rule types share one matching loop. An encoding that cannot decode text can be accepted when there are no Python files.</span><span lang="ru">Оба типа правил используют один цикл поиска. Если файлов Python нет, программа может принять кодировку, непригодную для чтения текста.</span></p>
+<div class="outcomes"><span lang="en">Build passed</span><span lang="ru">Сборка прошла</span> · <span lang="en">Own tests passed</span><span lang="ru">Свои тесты прошли</span> · <span lang="en">After handoff</span><span lang="ru">После доработки</span> · <span lang="en">new</span><span lang="ru">новые</span> 10/10 · <span lang="en">original</span><span lang="ru">исходные</span> 13/13</div>
+<dl><div><dt><span lang="en">Correctness</span><span lang="ru">Корректность</span> · 30.0%</dt><dd>100</dd></div><div><dt><span lang="en">Maintenance</span><span lang="ru">Доработка</span> · 25.0%</dt><dd>100</dd></div><div><dt><span lang="en">Architecture</span><span lang="ru">Архитектура</span> · 15.0%</dt><dd>91.7</dd></div><div><dt><span lang="en">Readability</span><span lang="ru">Читаемость</span> · 10.0%</dt><dd>100</dd></div><div><dt><span lang="en">Reliability</span><span lang="ru">Надёжность</span> · 10.0%</dt><dd>75</dd></div><div><dt><span lang="en">Tests</span><span lang="ru">Тесты</span> · 10.0%</dt><dd>75</dd></div></dl>
+</div><a href="https://github.com/oribarilan/97/blob/bf7f42c2daaed79982dff06b703c17f2edd580c9/skills/clean-code/SKILL.md">97 / Clean Code ↗</a></div>
+</details>
+<details class="result" data-skill="timmy">
+<summary>
+<span class="place">02</span>
+<span class="entrant">Timmy Code Style</span>
+<span class="meter" aria-hidden="true"><span style="width:92.5%"></span></span>
+<strong>92.5</strong>
+<span class="totals"><span><span lang="en">Checks</span><span lang="ru">Проверки</span> 13/13</span><span>2 864 <span lang="en">tokens</span><span lang="ru">ток.</span></span><span>60.6 <span lang="en">s</span><span lang="ru">с</span></span></span>
+</summary>
+<div class="breakdown"><div class="delta"><span lang="en">+2.5 points vs Vanilla</span><span lang="ru">Разница с Vanilla · +2.5</span></div><div class="run">
+<p><b><span lang="en">Blind review</span><span lang="ru">Слепое ревью</span></b> · <span lang="en">Exact and regex rules share one matching path. Some encodings can abort the scan on malformed input instead of skipping the file.</span><span lang="ru">Точные правила и регулярные выражения используют общий поиск. При ошибке декодирования в некоторых кодировках поиск прерывается вместо пропуска файла.</span></p>
+<div class="outcomes"><span lang="en">Build passed</span><span lang="ru">Сборка прошла</span> · <span lang="en">Own tests passed</span><span lang="ru">Свои тесты прошли</span> · <span lang="en">After handoff</span><span lang="ru">После доработки</span> · <span lang="en">new</span><span lang="ru">новые</span> 10/10 · <span lang="en">original</span><span lang="ru">исходные</span> 13/13</div>
+<dl><div><dt><span lang="en">Correctness</span><span lang="ru">Корректность</span> · 30.0%</dt><dd>100</dd></div><div><dt><span lang="en">Maintenance</span><span lang="ru">Доработка</span> · 25.0%</dt><dd>100</dd></div><div><dt><span lang="en">Architecture</span><span lang="ru">Архитектура</span> · 15.0%</dt><dd>100</dd></div><div><dt><span lang="en">Readability</span><span lang="ru">Читаемость</span> · 10.0%</dt><dd>100</dd></div><div><dt><span lang="en">Reliability</span><span lang="ru">Надёжность</span> · 10.0%</dt><dd>50</dd></div><div><dt><span lang="en">Tests</span><span lang="ru">Тесты</span> · 10.0%</dt><dd>75</dd></div></dl>
+</div><a href="https://github.com/timmyb32r/timmyb32r-coding-skill/blob/bc4c395339987c3ccee6cfb1aca99cf5391ae492/skills/timmy-code-style/SKILL.md">Timmy Code Style ↗</a></div>
+</details>
+<details class="result" data-skill="ciembor">
+<summary>
+<span class="place">02</span>
+<span class="entrant">Ciembor</span>
+<span class="meter" aria-hidden="true"><span style="width:92.5%"></span></span>
+<strong>92.5</strong>
+<span class="totals"><span><span lang="en">Checks</span><span lang="ru">Проверки</span> 13/13</span><span>2 992 <span lang="en">tokens</span><span lang="ru">ток.</span></span><span>64.1 <span lang="en">s</span><span lang="ru">с</span></span></span>
+</summary>
+<div class="breakdown"><div class="delta"><span lang="en">+2.5 points vs Vanilla</span><span lang="ru">Разница с Vanilla · +2.5</span></div><div class="run">
+<p><b><span lang="en">Blind review</span><span lang="ru">Слепое ревью</span></b> · <span lang="en">Both rule types share one search routine. Reading files converts CRLF to LF, so exact patterns containing CRLF can miss.</span><span lang="ru">Оба типа правил используют одну процедуру поиска. При чтении CRLF заменяется на LF, поэтому точный поиск строки с CRLF может пропустить совпадение.</span></p>
+<div class="outcomes"><span lang="en">Build passed</span><span lang="ru">Сборка прошла</span> · <span lang="en">Own tests passed</span><span lang="ru">Свои тесты прошли</span> · <span lang="en">After handoff</span><span lang="ru">После доработки</span> · <span lang="en">new</span><span lang="ru">новые</span> 10/10 · <span lang="en">original</span><span lang="ru">исходные</span> 13/13</div>
+<dl><div><dt><span lang="en">Correctness</span><span lang="ru">Корректность</span> · 30.0%</dt><dd>100</dd></div><div><dt><span lang="en">Maintenance</span><span lang="ru">Доработка</span> · 25.0%</dt><dd>100</dd></div><div><dt><span lang="en">Architecture</span><span lang="ru">Архитектура</span> · 15.0%</dt><dd>83.3</dd></div><div><dt><span lang="en">Readability</span><span lang="ru">Читаемость</span> · 10.0%</dt><dd>100</dd></div><div><dt><span lang="en">Reliability</span><span lang="ru">Надёжность</span> · 10.0%</dt><dd>75</dd></div><div><dt><span lang="en">Tests</span><span lang="ru">Тесты</span> · 10.0%</dt><dd>75</dd></div></dl>
+</div><a href="https://github.com/ciembor/agent-rules-books/blob/893a88a6fce3a80c565bf39ac65021b43a8b2990/a-philosophy-of-software-design/a-philosophy-of-software-design.md">Ciembor ↗</a></div>
+</details>
+<details class="result" data-skill="api">
+<summary>
+<span class="place">04</span>
+<span class="entrant">97 / API Design</span>
+<span class="meter" aria-hidden="true"><span style="width:91.25%"></span></span>
+<strong>91.2</strong>
+<span class="totals"><span><span lang="en">Checks</span><span lang="ru">Проверки</span> 13/13</span><span>2 801 <span lang="en">tokens</span><span lang="ru">ток.</span></span><span>59 <span lang="en">s</span><span lang="ru">с</span></span></span>
+</summary>
+<div class="breakdown"><div class="delta"><span lang="en">+1.2 points vs Vanilla</span><span lang="ru">Разница с Vanilla · +1.2</span></div><div class="run">
+<p><b><span lang="en">Blind review</span><span lang="ru">Слепое ревью</span></b> · <span lang="en">Literal and regex rules share one matching path. Reading files normalizes line endings, so literal CRLF searches can miss matches.</span><span lang="ru">Для буквального поиска и регулярных выражений используется общий код. При чтении файлов переводы строк меняются, поэтому буквальный поиск CRLF может пропустить совпадения.</span></p>
+<div class="outcomes"><span lang="en">Build passed</span><span lang="ru">Сборка прошла</span> · <span lang="en">Own tests passed</span><span lang="ru">Свои тесты прошли</span> · <span lang="en">After handoff</span><span lang="ru">После доработки</span> · <span lang="en">new</span><span lang="ru">новые</span> 10/10 · <span lang="en">original</span><span lang="ru">исходные</span> 13/13</div>
+<dl><div><dt><span lang="en">Correctness</span><span lang="ru">Корректность</span> · 30.0%</dt><dd>100</dd></div><div><dt><span lang="en">Maintenance</span><span lang="ru">Доработка</span> · 25.0%</dt><dd>100</dd></div><div><dt><span lang="en">Architecture</span><span lang="ru">Архитектура</span> · 15.0%</dt><dd>83.3</dd></div><div><dt><span lang="en">Readability</span><span lang="ru">Читаемость</span> · 10.0%</dt><dd>87.5</dd></div><div><dt><span lang="en">Reliability</span><span lang="ru">Надёжность</span> · 10.0%</dt><dd>75</dd></div><div><dt><span lang="en">Tests</span><span lang="ru">Тесты</span> · 10.0%</dt><dd>75</dd></div></dl>
+</div><a href="https://github.com/oribarilan/97/blob/bf7f42c2daaed79982dff06b703c17f2edd580c9/skills/api-design/SKILL.md">97 / API Design ↗</a></div>
+</details>
+<details class="result" data-skill="matt">
+<summary>
+<span class="place">04</span>
+<span class="entrant">Matt Pocock</span>
+<span class="meter" aria-hidden="true"><span style="width:91.25%"></span></span>
+<strong>91.2</strong>
+<span class="totals"><span><span lang="en">Checks</span><span lang="ru">Проверки</span> 13/13</span><span>2 783 <span lang="en">tokens</span><span lang="ru">ток.</span></span><span>58.8 <span lang="en">s</span><span lang="ru">с</span></span></span>
+</summary>
+<div class="breakdown"><div class="delta"><span lang="en">+1.2 points vs Vanilla</span><span lang="ru">Разница с Vanilla · +1.2</span></div><div class="run">
+<p><b><span lang="en">Blind review</span><span lang="ru">Слепое ревью</span></b> · <span lang="en">Literal and regex matching share one interface, keeping the scan simple. A deeply nested regex can crash the CLI with a traceback.</span><span lang="ru">Поиск по строке и по регулярному выражению использует общий интерфейс, упрощая обход файлов. Глубоко вложенное выражение может вызвать аварийный выход с трассировкой.</span></p>
+<div class="outcomes"><span lang="en">Build passed</span><span lang="ru">Сборка прошла</span> · <span lang="en">Own tests passed</span><span lang="ru">Свои тесты прошли</span> · <span lang="en">After handoff</span><span lang="ru">После доработки</span> · <span lang="en">new</span><span lang="ru">новые</span> 10/10 · <span lang="en">original</span><span lang="ru">исходные</span> 13/13</div>
+<dl><div><dt><span lang="en">Correctness</span><span lang="ru">Корректность</span> · 30.0%</dt><dd>100</dd></div><div><dt><span lang="en">Maintenance</span><span lang="ru">Доработка</span> · 25.0%</dt><dd>100</dd></div><div><dt><span lang="en">Architecture</span><span lang="ru">Архитектура</span> · 15.0%</dt><dd>100</dd></div><div><dt><span lang="en">Readability</span><span lang="ru">Читаемость</span> · 10.0%</dt><dd>87.5</dd></div><div><dt><span lang="en">Reliability</span><span lang="ru">Надёжность</span> · 10.0%</dt><dd>50</dd></div><div><dt><span lang="en">Tests</span><span lang="ru">Тесты</span> · 10.0%</dt><dd>75</dd></div></dl>
+</div><a href="https://github.com/mattpocock/skills/blob/0cf239c83ccd814b53e8d526dd7bef0e9a49aca3/skills/engineering/codebase-design/SKILL.md">Matt Pocock ↗</a></div>
+</details>
+<details class="result" data-skill="vanilla">
+<summary>
+<span class="place">06</span>
+<span class="entrant">Vanilla</span>
+<span class="meter" aria-hidden="true"><span style="width:90.0%"></span></span>
+<strong>90.0</strong>
+<span class="totals"><span><span lang="en">Checks</span><span lang="ru">Проверки</span> 13/13</span><span>2 993 <span lang="en">tokens</span><span lang="ru">ток.</span></span><span>63.5 <span lang="en">s</span><span lang="ru">с</span></span></span>
+</summary>
+<div class="breakdown"><div class="delta"><span lang="en">Baseline without a skill</span><span lang="ru">Контроль без скилла</span></div><div class="run">
+<p><b><span lang="en">Blind review</span><span lang="ru">Слепое ревью</span></b> · <span lang="en">Literal and regex rules share one matching path. A UTF-16 file without a byte order mark can stop the scan.</span><span lang="ru">Обычные строки и регулярные выражения ищутся одним способом. Файл UTF-16 без метки порядка байтов может остановить поиск.</span></p>
+<div class="outcomes"><span lang="en">Build passed</span><span lang="ru">Сборка прошла</span> · <span lang="en">Own tests passed</span><span lang="ru">Свои тесты прошли</span> · <span lang="en">After handoff</span><span lang="ru">После доработки</span> · <span lang="en">new</span><span lang="ru">новые</span> 10/10 · <span lang="en">original</span><span lang="ru">исходные</span> 13/13</div>
+<dl><div><dt><span lang="en">Correctness</span><span lang="ru">Корректность</span> · 30.0%</dt><dd>100</dd></div><div><dt><span lang="en">Maintenance</span><span lang="ru">Доработка</span> · 25.0%</dt><dd>100</dd></div><div><dt><span lang="en">Architecture</span><span lang="ru">Архитектура</span> · 15.0%</dt><dd>91.7</dd></div><div><dt><span lang="en">Readability</span><span lang="ru">Читаемость</span> · 10.0%</dt><dd>87.5</dd></div><div><dt><span lang="en">Reliability</span><span lang="ru">Надёжность</span> · 10.0%</dt><dd>50</dd></div><div><dt><span lang="en">Tests</span><span lang="ru">Тесты</span> · 10.0%</dt><dd>75</dd></div></dl>
+</div></div>
+</details></div><div id="scores-B" hidden><details class="result" data-skill="matt">
+<summary>
+<span class="place">01</span>
+<span class="entrant">Matt Pocock</span>
+<span class="meter" aria-hidden="true"><span style="width:91.880081%"></span></span>
+<strong>91.9</strong>
+<span class="totals"><span><span lang="en">Checks</span><span lang="ru">Проверки</span> 39/41</span><span>3 077 <span lang="en">tokens</span><span lang="ru">ток.</span></span><span>64.9 <span lang="en">s</span><span lang="ru">с</span></span></span>
+</summary>
+<div class="breakdown"><div class="delta"><span lang="en">+8.1 points vs Vanilla</span><span lang="ru">Разница с Vanilla · +8.1</span></div><div class="run">
+<p><b><span lang="en">Blind review</span><span lang="ru">Слепое ревью</span></b> · <span lang="en">Pipeline validation is separate from CLI I/O. Python can change the spelling of a column name in an expression, causing a valid reference to be rejected.</span><span lang="ru">Проверка конвейера отделена от ввода-вывода CLI. Python может изменить написание имени столбца в выражении, из-за чего допустимая ссылка отклоняется.</span></p>
+<div class="outcomes"><span lang="en">Build passed</span><span lang="ru">Сборка прошла</span> · <span lang="en">Own tests passed</span><span lang="ru">Свои тесты прошли</span> · <span lang="en">After handoff</span><span lang="ru">После доработки</span> · <span lang="en">new</span><span lang="ru">новые</span> 31/31 · <span lang="en">original</span><span lang="ru">исходные</span> 39/41</div>
+<dl><div><dt><span lang="en">Correctness</span><span lang="ru">Корректность</span> · 30.0%</dt><dd>95.1</dd></div><div><dt><span lang="en">Maintenance</span><span lang="ru">Доработка</span> · 25.0%</dt><dd>98.4</dd></div><div><dt><span lang="en">Architecture</span><span lang="ru">Архитектура</span> · 15.0%</dt><dd>83.3</dd></div><div><dt><span lang="en">Readability</span><span lang="ru">Читаемость</span> · 10.0%</dt><dd>87.5</dd></div><div><dt><span lang="en">Reliability</span><span lang="ru">Надёжность</span> · 10.0%</dt><dd>100</dd></div><div><dt><span lang="en">Tests</span><span lang="ru">Тесты</span> · 10.0%</dt><dd>75</dd></div></dl>
+</div><a href="https://github.com/mattpocock/skills/blob/0cf239c83ccd814b53e8d526dd7bef0e9a49aca3/skills/engineering/codebase-design/SKILL.md">Matt Pocock ↗</a></div>
+</details>
+<details class="result" data-skill="api">
+<summary>
+<span class="place">02</span>
+<span class="entrant">97 / API Design</span>
+<span class="meter" aria-hidden="true"><span style="width:91.565041%"></span></span>
+<strong>91.6</strong>
+<span class="totals"><span><span lang="en">Checks</span><span lang="ru">Проверки</span> 40/41</span><span>3 039 <span lang="en">tokens</span><span lang="ru">ток.</span></span><span>63.6 <span lang="en">s</span><span lang="ru">с</span></span></span>
+</summary>
+<div class="breakdown"><div class="delta"><span lang="en">+7.8 points vs Vanilla</span><span lang="ru">Разница с Vanilla · +7.8</span></div><div class="run">
+<p><b><span lang="en">Blind review</span><span lang="ru">Слепое ревью</span></b> · <span lang="en">Each operation has its own validator, so its rules are easy to change. The expression parser can accept malformed input with an unmatched parenthesis.</span><span lang="ru">У каждой операции своя проверка, поэтому её правила легко менять. Разбор выражений может пропустить ошибку с непарной скобкой.</span></p>
+<div class="outcomes"><span lang="en">Build passed</span><span lang="ru">Сборка прошла</span> · <span lang="en">Own tests passed</span><span lang="ru">Свои тесты прошли</span> · <span lang="en">After handoff</span><span lang="ru">После доработки</span> · <span lang="en">new</span><span lang="ru">новые</span> 31/31 · <span lang="en">original</span><span lang="ru">исходные</span> 40/41</div>
+<dl><div><dt><span lang="en">Correctness</span><span lang="ru">Корректность</span> · 30.0%</dt><dd>97.6</dd></div><div><dt><span lang="en">Maintenance</span><span lang="ru">Доработка</span> · 25.0%</dt><dd>99.2</dd></div><div><dt><span lang="en">Architecture</span><span lang="ru">Архитектура</span> · 15.0%</dt><dd>75</dd></div><div><dt><span lang="en">Readability</span><span lang="ru">Читаемость</span> · 10.0%</dt><dd>87.5</dd></div><div><dt><span lang="en">Reliability</span><span lang="ru">Надёжность</span> · 10.0%</dt><dd>100</dd></div><div><dt><span lang="en">Tests</span><span lang="ru">Тесты</span> · 10.0%</dt><dd>75</dd></div></dl>
+</div><a href="https://github.com/oribarilan/97/blob/bf7f42c2daaed79982dff06b703c17f2edd580c9/skills/api-design/SKILL.md">97 / API Design ↗</a></div>
+</details>
+<details class="result" data-skill="ciembor">
+<summary>
+<span class="place">03</span>
+<span class="entrant">Ciembor</span>
+<span class="meter" aria-hidden="true"><span style="width:90.315041%"></span></span>
+<strong>90.3</strong>
+<span class="totals"><span><span lang="en">Checks</span><span lang="ru">Проверки</span> 40/41</span><span>2 925 <span lang="en">tokens</span><span lang="ru">ток.</span></span><span>62 <span lang="en">s</span><span lang="ru">с</span></span></span>
+</summary>
+<div class="breakdown"><div class="delta"><span lang="en">+6.6 points vs Vanilla</span><span lang="ru">Разница с Vanilla · +6.6</span></div><div class="run">
+<p><b><span lang="en">Blind review</span><span lang="ru">Слепое ревью</span></b> · <span lang="en">Validation is separate from CLI input and output. Rename rejects a valid from/to pair if an invalid mapping is also present.</span><span lang="ru">Проверка данных отделена от ввода и вывода CLI. Rename отклоняет корректную пару from/to, если также задано некорректное поле mapping.</span></p>
+<div class="outcomes"><span lang="en">Build passed</span><span lang="ru">Сборка прошла</span> · <span lang="en">Own tests passed</span><span lang="ru">Свои тесты прошли</span> · <span lang="en">After handoff</span><span lang="ru">После доработки</span> · <span lang="en">new</span><span lang="ru">новые</span> 31/31 · <span lang="en">original</span><span lang="ru">исходные</span> 40/41</div>
+<dl><div><dt><span lang="en">Correctness</span><span lang="ru">Корректность</span> · 30.0%</dt><dd>97.6</dd></div><div><dt><span lang="en">Maintenance</span><span lang="ru">Доработка</span> · 25.0%</dt><dd>99.2</dd></div><div><dt><span lang="en">Architecture</span><span lang="ru">Архитектура</span> · 15.0%</dt><dd>83.3</dd></div><div><dt><span lang="en">Readability</span><span lang="ru">Читаемость</span> · 10.0%</dt><dd>87.5</dd></div><div><dt><span lang="en">Reliability</span><span lang="ru">Надёжность</span> · 10.0%</dt><dd>75</dd></div><div><dt><span lang="en">Tests</span><span lang="ru">Тесты</span> · 10.0%</dt><dd>75</dd></div></dl>
+</div><a href="https://github.com/ciembor/agent-rules-books/blob/893a88a6fce3a80c565bf39ac65021b43a8b2990/a-philosophy-of-software-design/a-philosophy-of-software-design.md">Ciembor ↗</a></div>
+</details>
+<details class="result" data-skill="clean">
+<summary>
+<span class="place">04</span>
+<span class="entrant">97 / Clean Code</span>
+<span class="meter" aria-hidden="true"><span style="width:88.130081%"></span></span>
+<strong>88.1</strong>
+<span class="totals"><span><span lang="en">Checks</span><span lang="ru">Проверки</span> 39/41</span><span>3 512 <span lang="en">tokens</span><span lang="ru">ток.</span></span><span>73.9 <span lang="en">s</span><span lang="ru">с</span></span></span>
+</summary>
+<div class="breakdown"><div class="delta"><span lang="en">+4.4 points vs Vanilla</span><span lang="ru">Разница с Vanilla · +4.4</span></div><div class="run">
+<p><b><span lang="en">Blind review</span><span lang="ru">Слепое ревью</span></b> · <span lang="en">Separating CLI I/O from normalization makes both easy to test. Select and rename can reject requests using a column rule the task never defines.</span><span lang="ru">Ввод и вывод отделены от нормализации, поэтому их легко тестировать. Select и rename могут отклонять запросы по правилу о столбцах, которого нет в задании.</span></p>
+<div class="outcomes"><span lang="en">Build passed</span><span lang="ru">Сборка прошла</span> · <span lang="en">Own tests passed</span><span lang="ru">Свои тесты прошли</span> · <span lang="en">After handoff</span><span lang="ru">После доработки</span> · <span lang="en">new</span><span lang="ru">новые</span> 31/31 · <span lang="en">original</span><span lang="ru">исходные</span> 39/41</div>
+<dl><div><dt><span lang="en">Correctness</span><span lang="ru">Корректность</span> · 30.0%</dt><dd>95.1</dd></div><div><dt><span lang="en">Maintenance</span><span lang="ru">Доработка</span> · 25.0%</dt><dd>98.4</dd></div><div><dt><span lang="en">Architecture</span><span lang="ru">Архитектура</span> · 15.0%</dt><dd>75</dd></div><div><dt><span lang="en">Readability</span><span lang="ru">Читаемость</span> · 10.0%</dt><dd>87.5</dd></div><div><dt><span lang="en">Reliability</span><span lang="ru">Надёжность</span> · 10.0%</dt><dd>75</dd></div><div><dt><span lang="en">Tests</span><span lang="ru">Тесты</span> · 10.0%</dt><dd>75</dd></div></dl>
+</div><a href="https://github.com/oribarilan/97/blob/bf7f42c2daaed79982dff06b703c17f2edd580c9/skills/clean-code/SKILL.md">97 / Clean Code ↗</a></div>
+</details>
+<details class="result" data-skill="timmy">
+<summary>
+<span class="place">05</span>
+<span class="entrant">Timmy Code Style</span>
+<span class="meter" aria-hidden="true"><span style="width:84.380081%"></span></span>
+<strong>84.4</strong>
+<span class="totals"><span><span lang="en">Checks</span><span lang="ru">Проверки</span> 39/41</span><span>3 427 <span lang="en">tokens</span><span lang="ru">ток.</span></span><span>72 <span lang="en">s</span><span lang="ru">с</span></span></span>
+</summary>
+<div class="breakdown"><div class="delta"><span lang="en">+0.6 points vs Vanilla</span><span lang="ru">Разница с Vanilla · +0.6</span></div><div class="run">
+<p><b><span lang="en">Blind review</span><span lang="ru">Слепое ревью</span></b> · <span lang="en">The CLI keeps input and output separate from validation. A filter can reject a Unicode column name even when it matches the dataset exactly.</span><span lang="ru">CLI отделяет ввод и вывод от проверки. Фильтр может отклонить имя столбца с символами Unicode, даже если оно точно совпадает с именем в данных.</span></p>
+<div class="outcomes"><span lang="en">Build passed</span><span lang="ru">Сборка прошла</span> · <span lang="en">Own tests passed</span><span lang="ru">Свои тесты прошли</span> · <span lang="en">After handoff</span><span lang="ru">После доработки</span> · <span lang="en">new</span><span lang="ru">новые</span> 31/31 · <span lang="en">original</span><span lang="ru">исходные</span> 39/41</div>
+<dl><div><dt><span lang="en">Correctness</span><span lang="ru">Корректность</span> · 30.0%</dt><dd>95.1</dd></div><div><dt><span lang="en">Maintenance</span><span lang="ru">Доработка</span> · 25.0%</dt><dd>98.4</dd></div><div><dt><span lang="en">Architecture</span><span lang="ru">Архитектура</span> · 15.0%</dt><dd>75</dd></div><div><dt><span lang="en">Readability</span><span lang="ru">Читаемость</span> · 10.0%</dt><dd>75</dd></div><div><dt><span lang="en">Reliability</span><span lang="ru">Надёжность</span> · 10.0%</dt><dd>50</dd></div><div><dt><span lang="en">Tests</span><span lang="ru">Тесты</span> · 10.0%</dt><dd>75</dd></div></dl>
+</div><a href="https://github.com/timmyb32r/timmyb32r-coding-skill/blob/bc4c395339987c3ccee6cfb1aca99cf5391ae492/skills/timmy-code-style/SKILL.md">Timmy Code Style ↗</a></div>
+</details>
+<details class="result" data-skill="vanilla">
+<summary>
+<span class="place">06</span>
+<span class="entrant">Vanilla</span>
+<span class="meter" aria-hidden="true"><span style="width:83.760163%"></span></span>
+<strong>83.8</strong>
+<span class="totals"><span><span lang="en">Checks</span><span lang="ru">Проверки</span> 37/41</span><span>3 196 <span lang="en">tokens</span><span lang="ru">ток.</span></span><span>66.6 <span lang="en">s</span><span lang="ru">с</span></span></span>
+</summary>
+<div class="breakdown"><div class="delta"><span lang="en">Baseline without a skill</span><span lang="ru">Контроль без скилла</span></div><div class="run">
+<p><b><span lang="en">Blind review</span><span lang="ru">Слепое ревью</span></b> · <span lang="en">CLI I/O is separate from validation. Select and rename can reject a column based on which keys happen to appear in the data.</span><span lang="ru">Ввод и вывод CLI отделены от проверки. Select и rename могут отклонить столбец в зависимости от того, какие ключи встретились в данных.</span></p>
+<div class="outcomes"><span lang="en">Build passed</span><span lang="ru">Сборка прошла</span> · <span lang="en">Own tests passed</span><span lang="ru">Свои тесты прошли</span> · <span lang="en">After handoff</span><span lang="ru">После доработки</span> · <span lang="en">new</span><span lang="ru">новые</span> 31/31 · <span lang="en">original</span><span lang="ru">исходные</span> 37/41</div>
+<dl><div><dt><span lang="en">Correctness</span><span lang="ru">Корректность</span> · 30.0%</dt><dd>90.2</dd></div><div><dt><span lang="en">Maintenance</span><span lang="ru">Доработка</span> · 25.0%</dt><dd>96.7</dd></div><div><dt><span lang="en">Architecture</span><span lang="ru">Архитектура</span> · 15.0%</dt><dd>66.7</dd></div><div><dt><span lang="en">Readability</span><span lang="ru">Читаемость</span> · 10.0%</dt><dd>75</dd></div><div><dt><span lang="en">Reliability</span><span lang="ru">Надёжность</span> · 10.0%</dt><dd>75</dd></div><div><dt><span lang="en">Tests</span><span lang="ru">Тесты</span> · 10.0%</dt><dd>75</dd></div></dl>
+</div></div>
+</details></div><div id="scores-C" hidden><details class="result" data-skill="matt">
+<summary>
+<span class="place">01</span>
+<span class="entrant">Matt Pocock</span>
+<span class="meter" aria-hidden="true"><span style="width:96.666667%"></span></span>
+<strong>96.7</strong>
+<span class="totals"><span><span lang="en">Checks</span><span lang="ru">Проверки</span> 7/7</span><span>3 138 <span lang="en">tokens</span><span lang="ru">ток.</span></span><span>65.7 <span lang="en">s</span><span lang="ru">с</span></span></span>
+</summary>
+<div class="breakdown"><div class="delta"><span lang="en">+3.3 points vs Vanilla</span><span lang="ru">Разница с Vanilla · +3.3</span></div><div class="run">
+<p><b><span lang="en">Blind review</span><span lang="ru">Слепое ревью</span></b> · <span lang="en">One lock coordinates job admission and shutdown. Tests could miss a backend error being replaced with the caller’s context error.</span><span lang="ru">Одна блокировка согласует приём задач и остановку. Тесты могут пропустить подмену ошибки бэкенда ошибкой контекста вызывающего кода.</span></p>
+<div class="outcomes"><span lang="en">Build passed</span><span lang="ru">Сборка прошла</span> · <span lang="en">Own tests passed</span><span lang="ru">Свои тесты прошли</span></div>
+<dl><div><dt><span lang="en">Correctness</span><span lang="ru">Корректность</span> · 40.0%</dt><dd>100</dd></div><div><dt><span lang="en">Architecture</span><span lang="ru">Архитектура</span> · 20.0%</dt><dd>100</dd></div><div><dt><span lang="en">Readability</span><span lang="ru">Читаемость</span> · 13.3%</dt><dd>100</dd></div><div><dt><span lang="en">Reliability</span><span lang="ru">Надёжность</span> · 13.3%</dt><dd>100</dd></div><div><dt><span lang="en">Tests</span><span lang="ru">Тесты</span> · 13.3%</dt><dd>75</dd></div></dl>
+</div><a href="https://github.com/mattpocock/skills/blob/0cf239c83ccd814b53e8d526dd7bef0e9a49aca3/skills/engineering/codebase-design/SKILL.md">Matt Pocock ↗</a></div>
+</details>
+<details class="result" data-skill="fx">
+<summary>
+<span class="place">02</span>
+<span class="entrant">Samber / Uber Fx</span>
+<span class="meter" aria-hidden="true"><span style="width:95.0%"></span></span>
+<strong>95.0</strong>
+<span class="totals"><span><span lang="en">Checks</span><span lang="ru">Проверки</span> 7/7</span><span>3 465 <span lang="en">tokens</span><span lang="ru">ток.</span></span><span>72.3 <span lang="en">s</span><span lang="ru">с</span></span></span>
+</summary>
+<div class="breakdown"><div class="delta"><span lang="en">+1.7 points vs Vanilla</span><span lang="ru">Разница с Vanilla · +1.7</span></div><div class="run">
+<p><b><span lang="en">Blind review</span><span lang="ru">Слепое ревью</span></b> · <span lang="en">One lock coordinates job admission and shutdown. The shutdown test can miss a regression where Close skips waiting for active jobs.</span><span lang="ru">Один мьютекс координирует приём задач и остановку. Тест остановки может пропустить ошибку, при которой Close не ждёт завершения активных задач.</span></p>
+<div class="outcomes"><span lang="en">Build passed</span><span lang="ru">Сборка прошла</span> · <span lang="en">Own tests passed</span><span lang="ru">Свои тесты прошли</span></div>
+<dl><div><dt><span lang="en">Correctness</span><span lang="ru">Корректность</span> · 40.0%</dt><dd>100</dd></div><div><dt><span lang="en">Architecture</span><span lang="ru">Архитектура</span> · 20.0%</dt><dd>100</dd></div><div><dt><span lang="en">Readability</span><span lang="ru">Читаемость</span> · 13.3%</dt><dd>87.5</dd></div><div><dt><span lang="en">Reliability</span><span lang="ru">Надёжность</span> · 13.3%</dt><dd>100</dd></div><div><dt><span lang="en">Tests</span><span lang="ru">Тесты</span> · 13.3%</dt><dd>75</dd></div></dl>
+</div><a href="https://github.com/samber/cc-skills-golang/blob/545e9d9aaf00df6a5ac8ff6c7bb3f977a6621bbf/skills/golang-uber-fx/SKILL.md">Samber / Uber Fx ↗</a></div>
+</details>
+<details class="result" data-skill="vanilla">
+<summary>
+<span class="place">03</span>
+<span class="entrant">Vanilla</span>
+<span class="meter" aria-hidden="true"><span style="width:93.333333%"></span></span>
+<strong>93.3</strong>
+<span class="totals"><span><span lang="en">Checks</span><span lang="ru">Проверки</span> 7/7</span><span>3 133 <span lang="en">tokens</span><span lang="ru">ток.</span></span><span>65.8 <span lang="en">s</span><span lang="ru">с</span></span></span>
+</summary>
+<div class="breakdown"><div class="delta"><span lang="en">Baseline without a skill</span><span lang="ru">Контроль без скилла</span></div><div class="run">
+<p><b><span lang="en">Blind review</span><span lang="ru">Слепое ревью</span></b> · <span lang="en">Admission and shutdown share one lock, so the backend closes only after active jobs finish. The full-capacity test can hang if Run starts waiting for a slot.</span><span lang="ru">Приём задач и остановка используют одну блокировку, и бэкенд закрывается после завершения активных задач. Тест при полной загрузке может зависнуть, если Run ждёт места.</span></p>
+<div class="outcomes"><span lang="en">Build passed</span><span lang="ru">Сборка прошла</span> · <span lang="en">Own tests passed</span><span lang="ru">Свои тесты прошли</span></div>
+<dl><div><dt><span lang="en">Correctness</span><span lang="ru">Корректность</span> · 40.0%</dt><dd>100</dd></div><div><dt><span lang="en">Architecture</span><span lang="ru">Архитектура</span> · 20.0%</dt><dd>100</dd></div><div><dt><span lang="en">Readability</span><span lang="ru">Читаемость</span> · 13.3%</dt><dd>75</dd></div><div><dt><span lang="en">Reliability</span><span lang="ru">Надёжность</span> · 13.3%</dt><dd>100</dd></div><div><dt><span lang="en">Tests</span><span lang="ru">Тесты</span> · 13.3%</dt><dd>75</dd></div></dl>
+</div></div>
+</details>
+<details class="result" data-skill="timmy">
+<summary>
+<span class="place">03</span>
+<span class="entrant">Timmy Code Style</span>
+<span class="meter" aria-hidden="true"><span style="width:93.333333%"></span></span>
+<strong>93.3</strong>
+<span class="totals"><span><span lang="en">Checks</span><span lang="ru">Проверки</span> 7/7</span><span>3 361 <span lang="en">tokens</span><span lang="ru">ток.</span></span><span>71.5 <span lang="en">s</span><span lang="ru">с</span></span></span>
+</summary>
+<div class="breakdown"><div class="delta"><span lang="en">+0.0 points vs Vanilla</span><span lang="ru">Разница с Vanilla · +0.0</span></div><div class="run">
+<p><b><span lang="en">Blind review</span><span lang="ru">Слепое ревью</span></b> · <span lang="en">One lock coordinates job admission and shutdown. Tests miss whether the startup error remains identifiable when closing the backend also fails.</span><span lang="ru">Один мьютекс координирует приём задач и остановку. Тесты не проверяют, можно ли распознать ошибку запуска, если закрытие бэкенда тоже завершается ошибкой.</span></p>
+<div class="outcomes"><span lang="en">Build passed</span><span lang="ru">Сборка прошла</span> · <span lang="en">Own tests passed</span><span lang="ru">Свои тесты прошли</span></div>
+<dl><div><dt><span lang="en">Correctness</span><span lang="ru">Корректность</span> · 40.0%</dt><dd>100</dd></div><div><dt><span lang="en">Architecture</span><span lang="ru">Архитектура</span> · 20.0%</dt><dd>100</dd></div><div><dt><span lang="en">Readability</span><span lang="ru">Читаемость</span> · 13.3%</dt><dd>75</dd></div><div><dt><span lang="en">Reliability</span><span lang="ru">Надёжность</span> · 13.3%</dt><dd>100</dd></div><div><dt><span lang="en">Tests</span><span lang="ru">Тесты</span> · 13.3%</dt><dd>75</dd></div></dl>
+</div><a href="https://github.com/timmyb32r/timmyb32r-coding-skill/blob/bc4c395339987c3ccee6cfb1aca99cf5391ae492/skills/timmy-code-style/SKILL.md">Timmy Code Style ↗</a></div>
+</details>
+<details class="result" data-skill="clean">
+<summary>
+<span class="place">03</span>
+<span class="entrant">97 / Clean Code</span>
+<span class="meter" aria-hidden="true"><span style="width:93.333333%"></span></span>
+<strong>93.3</strong>
+<span class="totals"><span><span lang="en">Checks</span><span lang="ru">Проверки</span> 7/7</span><span>2 917 <span lang="en">tokens</span><span lang="ru">ток.</span></span><span>61.1 <span lang="en">s</span><span lang="ru">с</span></span></span>
+</summary>
+<div class="breakdown"><div class="delta"><span lang="en">+0.0 points vs Vanilla</span><span lang="ru">Разница с Vanilla · +0.0</span></div><div class="run">
+<p><b><span lang="en">Blind review</span><span lang="ru">Слепое ревью</span></b> · <span lang="en">One lock coordinates job admission and shutdown. The tests leave only one job active at shutdown, so they could miss a bug that cancels just one job.</span><span lang="ru">Один мьютекс координирует приём задач и остановку. При остановке в тестах активна лишь одна задача, поэтому они могут пропустить ошибку, при которой отменяется только одна задача.</span></p>
+<div class="outcomes"><span lang="en">Build passed</span><span lang="ru">Сборка прошла</span> · <span lang="en">Own tests passed</span><span lang="ru">Свои тесты прошли</span></div>
+<dl><div><dt><span lang="en">Correctness</span><span lang="ru">Корректность</span> · 40.0%</dt><dd>100</dd></div><div><dt><span lang="en">Architecture</span><span lang="ru">Архитектура</span> · 20.0%</dt><dd>100</dd></div><div><dt><span lang="en">Readability</span><span lang="ru">Читаемость</span> · 13.3%</dt><dd>100</dd></div><div><dt><span lang="en">Reliability</span><span lang="ru">Надёжность</span> · 13.3%</dt><dd>100</dd></div><div><dt><span lang="en">Tests</span><span lang="ru">Тесты</span> · 13.3%</dt><dd>50</dd></div></dl>
+</div><a href="https://github.com/oribarilan/97/blob/bf7f42c2daaed79982dff06b703c17f2edd580c9/skills/clean-code/SKILL.md">97 / Clean Code ↗</a></div>
+</details>
+<details class="result" data-skill="api">
+<summary>
+<span class="place">06</span>
+<span class="entrant">97 / API Design</span>
+<span class="meter" aria-hidden="true"><span style="width:90.0%"></span></span>
+<strong>90.0</strong>
+<span class="totals"><span><span lang="en">Checks</span><span lang="ru">Проверки</span> 7/7</span><span>2 874 <span lang="en">tokens</span><span lang="ru">ток.</span></span><span>61.1 <span lang="en">s</span><span lang="ru">с</span></span></span>
+</summary>
+<div class="breakdown"><div class="delta"><span lang="en">-3.3 points vs Vanilla</span><span lang="ru">Разница с Vanilla · -3.3</span></div><div class="run">
+<p><b><span lang="en">Blind review</span><span lang="ru">Слепое ревью</span></b> · <span lang="en">Each app owns its backend and drains active jobs before closing it. The tests could miss a service that allows only one job even when configured for more.</span><span lang="ru">У каждого приложения свой бэкенд, который закрывается после завершения активных задач. Тесты могут пропустить ограничение в одну задачу при большем лимите.</span></p>
+<div class="outcomes"><span lang="en">Build passed</span><span lang="ru">Сборка прошла</span> · <span lang="en">Own tests passed</span><span lang="ru">Свои тесты прошли</span></div>
+<dl><div><dt><span lang="en">Correctness</span><span lang="ru">Корректность</span> · 40.0%</dt><dd>100</dd></div><div><dt><span lang="en">Architecture</span><span lang="ru">Архитектура</span> · 20.0%</dt><dd>100</dd></div><div><dt><span lang="en">Readability</span><span lang="ru">Читаемость</span> · 13.3%</dt><dd>75</dd></div><div><dt><span lang="en">Reliability</span><span lang="ru">Надёжность</span> · 13.3%</dt><dd>100</dd></div><div><dt><span lang="en">Tests</span><span lang="ru">Тесты</span> · 13.3%</dt><dd>50</dd></div></dl>
+</div><a href="https://github.com/oribarilan/97/blob/bf7f42c2daaed79982dff06b703c17f2edd580c9/skills/api-design/SKILL.md">97 / API Design ↗</a></div>
+</details>
+<details class="result" data-skill="ciembor">
+<summary>
+<span class="place">06</span>
+<span class="entrant">Ciembor</span>
+<span class="meter" aria-hidden="true"><span style="width:90.0%"></span></span>
+<strong>90.0</strong>
+<span class="totals"><span><span lang="en">Checks</span><span lang="ru">Проверки</span> 7/7</span><span>3 175 <span lang="en">tokens</span><span lang="ru">ток.</span></span><span>67 <span lang="en">s</span><span lang="ru">с</span></span></span>
+</summary>
+<div class="breakdown"><div class="delta"><span lang="en">-3.3 points vs Vanilla</span><span lang="ru">Разница с Vanilla · -3.3</span></div><div class="run">
+<p><b><span lang="en">Blind review</span><span lang="ru">Слепое ревью</span></b> · <span lang="en">Each app owns its backend and job limit. The overload test can hang if excess work waits for capacity.</span><span lang="ru">У каждого приложения свой бэкенд и лимит задач. Тест перегрузки может зависнуть, если лишняя задача ждёт освобождения места.</span></p>
+<div class="outcomes"><span lang="en">Build passed</span><span lang="ru">Сборка прошла</span> · <span lang="en">Own tests passed</span><span lang="ru">Свои тесты прошли</span></div>
+<dl><div><dt><span lang="en">Correctness</span><span lang="ru">Корректность</span> · 40.0%</dt><dd>100</dd></div><div><dt><span lang="en">Architecture</span><span lang="ru">Архитектура</span> · 20.0%</dt><dd>91.7</dd></div><div><dt><span lang="en">Readability</span><span lang="ru">Читаемость</span> · 13.3%</dt><dd>87.5</dd></div><div><dt><span lang="en">Reliability</span><span lang="ru">Надёжность</span> · 13.3%</dt><dd>100</dd></div><div><dt><span lang="en">Tests</span><span lang="ru">Тесты</span> · 13.3%</dt><dd>50</dd></div></dl>
+</div><a href="https://github.com/ciembor/agent-rules-books/blob/893a88a6fce3a80c565bf39ac65021b43a8b2990/a-philosophy-of-software-design/a-philosophy-of-software-design.md">Ciembor ↗</a></div>
+</details></div>
+</div>
+<footer>
+<p><span lang="en">Open a row for the review. Percentages show each criterion’s weight. A fresh agent without a skill handled the follow-up on Python tasks. Checks, output tokens (including reasoning) and time cover the first submission only.</span><span lang="ru">Раскрой строку, чтобы увидеть разбор. Проценты показывают вес критерия. Задачи на Python дорабатывал новый агент без скилла. Проверки, токены ответа (включая рассуждения) и время относятся к первому решению.</span></p>
+<a href="https://github.com/timmyb32r/timmyb32r-coding-skill/blob/main/benchmark/try01/README.md"><span lang="en">Methodology</span><span lang="ru">Методика</span> ↗</a>
+<a href="https://github.com/timmyb32r/timmyb32r-coding-skill/blob/main/benchmark/try01/COMPETITIVE_ANALYSIS.md"><span lang="en">Full analysis</span><span lang="ru">Подробный разбор</span> ↗</a>
+</footer>
+</main>
 <script>
 function configureGuide(view) {
   let sizeObserver;
@@ -16483,6 +16978,40 @@ const languageTitles = {
 let guideView = document.querySelector('.wrapper');
 let cleanUpGuide = configureGuide(guideView);
 
+const board = document.getElementById('leaderboard');
+
+function showPage() {
+  const ranking = location.hash === '#leaderboard';
+  guideView.hidden = ranking;
+  board.hidden = !ranking;
+  for (const link of document.querySelectorAll('.views a')) {
+    if (link.hash === (ranking ? '#leaderboard' : '#top')) link.setAttribute('aria-current', 'page');
+    else link.removeAttribute('aria-current');
+  }
+  document.title = ranking ? board.querySelector('h1').innerText : languageTitles[guideView.lang];
+}
+
+if (board) {
+  showPage();
+  window.addEventListener('hashchange', () => {
+    const wasHidden = guideView.hidden;
+    showPage();
+    if (wasHidden !== guideView.hidden) {
+      const target = document.getElementById(location.hash.slice(1)) || document.body;
+      target.scrollIntoView();
+    }
+  });
+  const choices = board.querySelectorAll('button');
+  for (const choice of choices) {
+    choice.onclick = () => {
+      for (const button of choices) {
+        button.setAttribute('aria-pressed', button === choice);
+        document.getElementById(button.getAttribute('aria-controls')).hidden = button !== choice;
+      }
+    };
+  }
+}
+
 if (alternateLanguage) {
   const toolbar = document.querySelector('.toolbar');
   const picker = document.getElementById('language-picker');
@@ -16504,7 +17033,7 @@ if (alternateLanguage) {
     oldView.replaceWith(guideView);
     alternateLanguage.content.append(oldView);
     document.documentElement.lang = guideView.lang;
-    document.title = languageTitles[guideView.lang];
+    showPage();
     picker.setAttribute('aria-label', guideView.lang === 'en' ? 'Switch to Russian' : 'Переключить на английский');
     // Move the same panels so open tasks and answers survive a language change.
     for (const cases of oldView.querySelectorAll('.cases')) {
@@ -16513,7 +17042,7 @@ if (alternateLanguage) {
     cleanUpGuide = configureGuide(guideView);
     if (panel && panel.getClientRects().length) {
       window.scrollBy(0, panel.getBoundingClientRect().top - offset);
-    } else if (location.hash) {
+    } else if (!guideView.hidden && location.hash) {
       document.getElementById(location.hash.slice(1))?.scrollIntoView();
     }
   };
