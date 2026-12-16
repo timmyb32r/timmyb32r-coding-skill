@@ -92,6 +92,15 @@ class PrivacyTests(unittest.TestCase):
         self.check("--sources", words, failure="external-input-required")
         self.check("--scanner", self.doc, failure="external-input-required")
 
+    def test_large_guide_scanned_through_final_byte(self):
+        guide = self.root / "guide.html"
+        deny = self.work / "words"
+        deny.write_text("LavenderCoast", encoding="utf-8")
+        guide.write_bytes(b" " * (4 << 20) + b"LavenderCoast")
+        self.check("--deny", deny, failure="private-term")
+        guide.write_bytes(b" " * ((5 << 20) + 1))
+        self.check(failure="special-or-large-file")
+
     def test_hidden_and_special_files(self):
         folder = self.root / ".venv"
         folder.mkdir()

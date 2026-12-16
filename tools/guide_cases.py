@@ -96,7 +96,7 @@ def render_cases(root, cards):
     used = set()
     for suite in ("history", "synthetic"):
         source = practice["load_unique"](tests / "practice" / f"{suite}.json")
-        practice["validate_cases"](source, cards.keys(), full=suite == "synthetic")
+        practice["validate_cases"](source, cards.keys())
         for rule, tasks in source.items():
             for number, task in enumerate(tasks, 1):
                 key = f"{suite}/{rule}.{number}"

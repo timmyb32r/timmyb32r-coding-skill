@@ -18,7 +18,7 @@ from pathlib import Path
 from urllib.parse import unquote
 
 ROOT = Path(__file__).resolve().parents[1]
-MAX_FILE = 4 << 20
+MAX_FILE = 5 << 20
 MAX_TOTAL = 96 << 20
 SUFFIXES = set(
     ".md .py .go .java .rs .h .hpp .cc .cpp .txt .json .yaml .yml .toml .html .sh .css .js".split()

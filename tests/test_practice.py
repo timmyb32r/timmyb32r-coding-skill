@@ -15,9 +15,7 @@ class PracticeTests(unittest.TestCase):
         all_ids = set()
         for filename in ("synthetic.json", "history.json"):
             cases = PRACTICE["load_unique"](PRACTICE["SUITE"] / filename)
-            indexed = PRACTICE["validate_cases"](
-                cases, rules.keys(), full=filename == "synthetic.json"
-            )
+            indexed = PRACTICE["validate_cases"](cases, rules.keys())
             self.assertTrue(all_ids.isdisjoint(indexed))
             all_ids.update(indexed)
             exported = PRACTICE["blind"](indexed)

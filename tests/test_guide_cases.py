@@ -21,8 +21,8 @@ class GuideCasesTest(unittest.TestCase):
             with self.subTest(key=key):
                 self.assertEqual(article.count('<details class="cases">'), 1)
                 self.assertEqual(article.count('data-suite="synthetic"'), 4)
-                self.assertGreaterEqual(article.count('data-suite="history"'), 1)
-        for suite, count in (("choice", 207), ("repair", 207), ("history", 404), ("synthetic", 884)):
+                self.assertEqual(article.count('data-suite="history"'), 4)
+        for suite, count in (("choice", 207), ("repair", 207)):
             self.assertEqual(self.html.count(f'data-suite="{suite}"'), count)
 
     def test_subsections_and_duplicate_titles_keep_their_own_tasks(self):
@@ -41,9 +41,9 @@ class GuideCasesTest(unittest.TestCase):
         self.assertNotIn("<script>", markup)
 
     def test_every_practice_case_has_both_prompts_and_criteria(self):
-        for suite, count in (("history", 404), ("synthetic", 884)):
+        for suite in ("history", "synthetic"):
             tasks = self.html.split(f'data-suite="{suite}"')[1:]
-            self.assertEqual(len(tasks), count)
+            self.assertEqual(len(tasks), 4 * len(self.cards))
             for task in tasks:
                 prompt = task.split('<span class="prompt">', 1)[1].split('</summary>', 1)[0]
                 criterion = task.split('<p>', 1)[1].split('</p>', 1)[0]

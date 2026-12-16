@@ -1,6 +1,6 @@
 # Timmy Code Style
 
-221 правило для проектирования, написания кода и ревью. Установить в Codex для всех проектов можно одной командой (Git и sh).
+233 правила для проектирования, написания кода и ревью. Установить в Codex для всех проектов можно одной командой (Git и sh).
 
 ```sh
 git clone https://github.com/timmyb32r/timmyb32r-coding-skill.git && sh timmyb32r-coding-skill/install.sh

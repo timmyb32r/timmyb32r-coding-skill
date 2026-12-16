@@ -139,9 +139,7 @@ def main():
     else:
         filename = "history.json" if args.archive else "synthetic.json"
         cases = load_unique(SUITE / filename)
-    indexed = validate_cases(
-        cases, rules.keys(), full=not (args.archive or args.losses)
-    )
+    indexed = validate_cases(cases, rules.keys(), full=not args.losses)
     if args.rule:
         indexed = {key: pair for key, pair in indexed.items() if pair[0] == args.rule}
         if not indexed:

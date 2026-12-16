@@ -272,8 +272,8 @@
     "source": "Сначала проверь готовые решения"
   },
   "D03.A": {
-    "en": "Find what callers need to solve the task correctly. Even an unnecessary promise about resource selection order can force every thread to coordinate each step. Express the necessary minimum in types, checks, and the spec. Add guarantees when a caller needs them.",
-    "source": "Уточни, без чего клиент не сможет правильно решить задачу. Даже лишнее обещание о порядке выбора ресурсов может вынудить все потоки согласовывать каждый шаг. Отрази необходимый минимум в типах, проверках и спецификации. Новую гарантию добавляй, когда появится потребитель."
+    "en": "Find what callers need to solve the task correctly. Even an unnecessary promise about resource selection order can force every thread to coordinate each step. Express the necessary minimum in types, checks, and the spec. Add guarantees when a caller needs them. Do not invent domain semantics. Check what justifies rejecting data or deciding for the user. Clarify requirements when different readings change the outcome (I02). If clarification is impossible, state the smallest necessary assumption and isolate it.",
+    "source": "Уточни, без чего клиент не сможет правильно решить задачу. Даже лишнее обещание о порядке выбора ресурсов может вынудить все потоки согласовывать каждый шаг. Отрази необходимый минимум в типах, проверках и спецификации. Новую гарантию добавляй, когда появится потребитель. Не придумывай семантику предметной области. Проверь, на каком основании отклоняешь данные или принимаешь решение за пользователя. Если разные трактовки меняют результат, уточни требование (I02). Когда уточнить нельзя, явно обозначь минимальное необходимое допущение и локализуй его."
   },
   "D03.B": {
     "en": "Give only the guarantees you need. Implementing them takes time, and extra interface promises can fundamentally limit performance.\n\nFor example, POSIX requires `open()` to return the lowest available file descriptor. If it could return any available descriptor, a parallel implementation could scale much better.",
@@ -320,8 +320,8 @@
     "source": "Связывай дочерние модули через родителя («виноградная гроздь»)"
   },
   "D07.A": {
-    "en": "Keep together the things readers need to understand and change together. Separate concerns that change for different reasons (high cohesion, low coupling). Estimate how many modules need to change or ship together for a single decision (change amplification). Keep details private by default. When exposing something for tests, justify the cost and use an automated check where possible to keep unrelated production code from depending on it.",
-    "source": "Собери рядом то, что приходится понимать и править вместе. Разные причины изменений лучше разделить (High Cohesion, Low Coupling). Прикинь, сколько модулей придётся менять или выпускать одновременно ради одного решения (change amplification). По умолчанию оставляй детали приватными. Открывая что-то для тестов, взвесь цену и по возможности проверяй автоматически, что чужой рабочий код от этого не зависит."
+    "en": "Keep together the things readers need to understand and change together. Separate concerns that change for different reasons (high cohesion, low coupling). Estimate how many modules need to change or ship together for a single decision (change amplification). Keep details private by default. When exposing something for tests, justify the cost and use an automated check where possible to keep unrelated production code from depending on it. Walk through the most likely next change. What if you miss one edit? What would catch it? Keep code near its sole consumer. When a second arrives, check whether they actually share a decision (D11).",
+    "source": "Собери рядом то, что приходится понимать и править вместе. Разные причины изменений лучше разделить (High Cohesion, Low Coupling). Прикинь, сколько модулей придётся менять или выпускать одновременно ради одного решения (change amplification). По умолчанию оставляй детали приватными. Открывая что-то для тестов, взвесь цену и по возможности проверяй автоматически, что чужой рабочий код от этого не зависит. Мысленно внеси наиболее вероятную следующую правку. Что будет, если забыть одно место? Кто заметит пропуск? Пока потребитель один, оставляй реализацию рядом с ним. При появлении второго проверь, действительно ли им нужно одно и то же знание (D11)."
   },
   "D07.B": {
     "en": "Keep related things close together and unrelated things apart. It makes the code easier to think about. Every public entity increases the cost of changing the module later.",
@@ -332,8 +332,8 @@
     "source": "Проверь локальность изменений"
   },
   "D08.A": {
-    "en": "Introduce an interface for actual variants of behavior or a test double. Preventing an accidental write through a read contract can occasionally justify a separate interface (D60). When an object accumulates flags, compare it with a strategy, composition, decorator, or adapter and choose the simpler design. Convey roles in the names and explain the choice near the code or in the spec. Distinguish provided and consumed contracts. Mentally remove a layer and see how much complexity it would return to callers.",
-    "source": "Обычно для интерфейса нужны реальные варианты поведения или подмена в тестах. Изредка отдельный интерфейс оправдан ценой случайной записи при чтении (D60). Если объект обрастает флагами, сравни его со стратегией, композицией, декоратором или адаптером. Выбери паттерн, если станет проще. Отрази роли в именах, объясни выбор рядом с кодом или в спецификации. Различай предлагаемые и потребляемые контракты. Мысленно удали слой и проверь, какую сложность придётся вернуть клиентам."
+    "en": "Introduce an interface for actual variants of behavior or a test double. Preventing an accidental write through a read contract can occasionally justify a separate interface (D60). When an object accumulates flags, compare it with a strategy, composition, decorator, or adapter and choose the simpler design. Convey roles in the names and explain the choice near the code or in the spec. Distinguish provided and consumed contracts. Mentally remove a layer and see how much complexity it would return to callers. Declare dependency requirements near the consumer. Keep a shared product contract near its factory or abstraction. Follow ownership of the requirements.",
+    "source": "Обычно для интерфейса нужны реальные варианты поведения или подмена в тестах. Изредка отдельный интерфейс оправдан ценой случайной записи при чтении (D60). Если объект обрастает флагами, сравни его со стратегией, композицией, декоратором или адаптером. Выбери паттерн, если станет проще. Отрази роли в именах, объясни выбор рядом с кодом или в спецификации. Различай предлагаемые и потребляемые контракты. Мысленно удали слой и проверь, какую сложность придётся вернуть клиентам. Требования к зависимости удобно объявлять рядом с потребителем. Общий контракт продуктов фабрики ищи рядом с фабрикой или абстракцией. Ориентируйся на того, кто меняет требования."
   },
   "D08.B": {
     "en": "Some people start by designing sprawling trees of abstractions. That's an antipattern. Creating a new interface for every little thing also makes the code harder to read. Add an abstraction where it earns its keep, especially for multiple implementations or a test double.",
@@ -348,8 +348,8 @@
     "source": "Проверяй, какую пользу даёт абстракция"
   },
   "D09.A": {
-    "en": "Hide related fields behind operations that preserve their consistency atomically. Give independent invariants separate owners where practical and preserve the overall guarantee. Use constructors and make invalid states unrepresentable. A separate type earns its place if it checks an invariant on construction and preserves it afterward. A tiny type introduced only to rename a value can make code harder to read.",
-    "source": "Спрячь связанные поля за операциями, которые атомарно сохраняют их согласованность. Независимые инварианты по возможности раздай разным объектам. Общая гарантия должна сохраниться. Используй конструкторы и делай ошибочные состояния невыразимыми. Отдельный тип оправдан, если при создании проверяет свойство и дальше его защищает. Микротип ради другого имени часто мешает чтению."
+    "en": "Hide related fields behind operations that preserve their consistency atomically. Give independent invariants separate owners where practical and preserve the overall guarantee. Use constructors and make invalid states unrepresentable. A separate type earns its place if it checks an invariant on construction and preserves it afterward. A tiny type introduced only to rename a value can make code harder to read. Prefer a representation that guarantees the invariant by construction. If an ID is the index key, consider storing it only there. Where duplication is necessary, prevent divergence through the owner's API. A single-field object can earn its place through a distinct role, identity, resource or lifetime.",
+    "source": "Спрячь связанные поля за операциями, которые атомарно сохраняют их согласованность. Независимые инварианты по возможности раздай разным объектам. Общая гарантия должна сохраниться. Используй конструкторы и делай ошибочные состояния невыразимыми. Отдельный тип оправдан, если при создании проверяет свойство и дальше его защищает. Микротип ради другого имени часто мешает чтению. Выбирай представление, которое само гарантирует инвариант. Если идентификатор уже служит ключом индекса, попробуй хранить его только там. При дублировании исключи расхождения через API владельца. Одно поле оправдывает объект, когда у него есть самостоятельная роль, идентичность, ресурс или срок жизни."
   },
   "D09.B": {
     "en": "Take an array of records and a map from the value of a unique field to the index in that array. I'd put that invariant in its own object, with public methods that make it impossible to break.\n\nNow suppose the same object has fields a, b, c, d, e, f, with separate relationships between a and b, c and d, and e and f. I'd split it. One object is now responsible for several different invariants.",
@@ -396,8 +396,8 @@
     "source": "Кодогенерация"
   },
   "D11.A": {
-    "en": "Follow DRY (Don’t Repeat Yourself) wherever practical. Give each piece of knowledge in the system one source of truth. If several places implement the same rule, their behavior can diverge over time even for identical inputs.",
-    "source": "По возможности соблюдай принцип DRY (Don't Repeat Yourself). У каждого знания в системе должен быть один источник истины. Если одно и то же правило реализовано в нескольких местах, возникает риск, что со временем реализации начнут вести себя по-разному на одних и тех же входных данных."
+    "en": "Follow DRY (Don’t Repeat Yourself) wherever practical. Give each piece of knowledge in the system one source of truth. If several places implement the same rule, their behavior can diverge over time even for identical inputs. Would two literals change together for the same reason? Give them one constant. Keep coincidental matches independent. Usually leave a one-off literal inline unless a name clarifies its meaning. See D79 for supported operations.",
+    "source": "По возможности соблюдай принцип DRY (Don't Repeat Yourself). У каждого знания в системе должен быть один источник истины. Если одно и то же правило реализовано в нескольких местах, возникает риск, что со временем реализации начнут вести себя по-разному на одних и тех же входных данных. Должны два литерала измениться одновременно по одной причине? Дай им общую константу. Случайные совпадения оставь независимыми. Разовый литерал обычно оставь на месте, если имя мало что поясняет. Для перечня поддерживаемых операций см. D79."
   },
   "D11.B": {
     "en": "DRY is a great, useful principle, and I try to follow it wherever practical.\n\nIt's another way of expressing a single source of truth. As soon as we duplicate the same logic in two places, we risk those implementations drifting apart and behaving differently on the same input. I work hard to avoid that.",
@@ -408,8 +408,8 @@
     "source": "Одно знание — один источник истины"
   },
   "D12.A": {
-    "en": "When one mode applies to a whole batch, select the algorithm before iterating and pass it the whole batch (Push Ifs Up and Fors Down). Reduce nesting with early returns and iteration skips. Prefer a positive condition for two substantial branches, with the shorter branch first when that reads well. A readable test that enumerates combinations may use nested loops.",
-    "source": "Если один режим действует на весь батч, выбери алгоритм до обхода и передай ему батч целиком (Push Ifs Up and Fors Down). Сокращай вложенность ранним выходом или пропуском итерации. Для двух содержательных веток предпочитай положительное условие, короткую ветку можно разобрать первой. Читаемый перебор сочетаний в тесте вполне может быть вложенным."
+    "en": "When one mode applies to a whole batch, select the algorithm before iterating and pass it the whole batch (Push Ifs Up and Fors Down). See D88 for branch order and early exits.",
+    "source": "Если один режим действует на весь батч, выбери алгоритм до обхода и передай ему батч целиком (Push Ifs Up and Fors Down). О порядке веток и раннем выходе см. D88."
   },
   "D12.B": {
     "en": "*Push Ifs Up and Fors Down* is a useful, easy-to-miss principle.\n\nWith a batch to process, first check the conditions common to the batch, then select the branch or function. Let it process the whole batch as efficiently as it can.\n\n- **Performance.** Branches inside a loop have a cost. A specialized algorithm focuses on the work that matters and can open up optimizations such as SIMD vectorization.\n- **Readability.** Specialized branches or functions are easier to follow than one generic branch full of conditions.",
@@ -420,8 +420,8 @@
     "source": "Выбирай режим обработки до обхода батча"
   },
   "D13.A": {
-    "en": "Arrange automatic release where the resource is acquired, wherever possible. Use RAII or the language's usual mechanism and verify error and cancellation paths. If ownership transfers, identify the exact point and the new owner. During graceful shutdown, decide what becomes of accepted work and wait for what must finish.",
-    "source": "По возможности организуй автоматическое освобождение там же, где получил ресурс. Используй RAII или принятый в языке механизм и проверь выход по ошибке и отмене. Если передаёшь владение, определи точный момент и нового ответственного. При штатной остановке реши судьбу уже принятых задач и дождись завершения нужной работы."
+    "en": "Arrange automatic release where the resource is acquired, wherever possible. Use RAII or the language's usual mechanism and verify error and cancellation paths. If ownership transfers, identify the exact point and the new owner. During graceful shutdown, decide what becomes of accepted work and wait for what must finish. When closing flushes data, check the outcome before reporting success. Preserve the primary failure and details of cleanup errors. Start background work once dependencies are ready. Even after partial startup an owner must stop it and wait for it to finish.",
+    "source": "По возможности организуй автоматическое освобождение там же, где получил ресурс. Используй RAII или принятый в языке механизм и проверь выход по ошибке и отмене. Если передаёшь владение, определи точный момент и нового ответственного. При штатной остановке реши судьбу уже принятых задач и дождись завершения нужной работы. Если закрытие дописывает данные, проверь его результат до сообщения об успехе. Сохрани причину основного сбоя и сведения об ошибке очистки. Фоновую работу запускай после готовности зависимостей. Даже при частично удавшемся запуске у неё должен быть владелец, который её остановит и дождётся завершения."
   },
   "D13.B": {
     "en": "What C++ does with RAII is a very good approach. Aim for it wherever practical, or use the standard cleanup pattern in your language. Automatic resource release is important.",
@@ -492,8 +492,8 @@
     "source": "Восстанавливай ход операции по телеметрии"
   },
   "D19.A": {
-    "en": "Move checks closer to the point where defects are introduced (shift left). Use types, linters, tests, CI, race detectors, and sanitizers as appropriate. Continue validating external data at the boundary. Turn architectural contracts into automated fitness functions. Check the allowed dependencies, then introduce one forbidden dependency and confirm that the check catches it. Weigh the value of the check against its maintenance cost.",
-    "source": "Переноси проверки к моменту появления ошибки (Shift Left). Используй типы, линтеры, тесты, CI, при необходимости детекторы гонок и санитайзеры. Внешние данные всё равно проверяй на входе. Превращай архитектурные контракты в автоматические проверки (fitness functions). Проверяй сами разрешённые связи, затем внеси запрещённую и убедись, что тест её замечает. Соизмеряй пользу проверки с затратами на поддержку."
+    "en": "Move checks closer to the point where defects are introduced (shift left). Use types, linters, tests, CI, race detectors, and sanitizers as appropriate. Continue validating external data at the boundary. Turn architectural contracts into automated fitness functions. Check the allowed dependencies, then introduce one forbidden dependency and confirm that the check catches it. Weigh the value of the check against its maintenance cost. Use compile-time checks for intentional interface conformance. Test behavioral promises against every implementation with a shared contract suite.",
+    "source": "Переноси проверки к моменту появления ошибки (Shift Left). Используй типы, линтеры, тесты, CI, при необходимости детекторы гонок и санитайзеры. Внешние данные всё равно проверяй на входе. Превращай архитектурные контракты в автоматические проверки (fitness functions). Проверяй сами разрешённые связи, затем внеси запрещённую и убедись, что тест её замечает. Соизмеряй пользу проверки с затратами на поддержку. Закрепи намеренную реализацию интерфейса проверкой компилятора. Семантические обещания проверь общими контрактными тестами для всех реализаций."
   },
   "D19.B": {
     "en": "Pre-commit checks can verify any architectural property we consider a useful contract. Take it as far as makes sense: if you want to limit a function to two call sites, you can inspect its source references or even disassemble the binary and count cross-references. Be creative within reason.\n\nThat's the idea discussed in *Building Evolutionary Architectures*. You can check regressions, features, and whatever else the team considers worth enforcing before commit.",
@@ -504,8 +504,8 @@
     "source": "Выявляй нарушения контракта как можно раньше"
   },
   "D20.A": {
-    "en": "Control time, randomness, and dependencies. Wait for an event signal and use a timeout to guard against a hang. Reconsider the module boundary if a mock is cumbersome. Hide unavoidable complexity behind a simple interface and, when practical, exercise all combinations of relevant settings. Usually test the public contract, including failure causes. A direct test of a private function is appropriate when it helps. Use coverage to find gaps.",
-    "source": "Управляй временем, случайностью и зависимостями. Ожидай сигнал о событии, используй таймаут для защиты от зависания. Громоздкий мок — повод пересмотреть границу модуля. Неустранимую сложность спрячь за простым интерфейсом и по возможности перебери все сочетания настроек. Обычно проверяй публичный контракт, включая причины ошибок. Прямой тест приватной функции уместен, когда он полезен. Покрытие помогает найти пробелы."
+    "en": "Control time, randomness, and dependencies. Wait for an event signal and use a timeout to guard against a hang. Reconsider the module boundary if a mock is cumbersome. Hide unavoidable complexity behind a simple interface and, when practical, exercise all combinations of relevant settings. Usually test the public contract, including failure causes. A direct test of a private function is appropriate when it helps. Use coverage to find gaps. To prove an event did not occur, wait until it can no longer occur. A queue may require both producer completion and delivery of all accepted messages.",
+    "source": "Управляй временем, случайностью и зависимостями. Ожидай сигнал о событии, используй таймаут для защиты от зависания. Громоздкий мок — повод пересмотреть границу модуля. Неустранимую сложность спрячь за простым интерфейсом и по возможности перебери все сочетания настроек. Обычно проверяй публичный контракт, включая причины ошибок. Прямой тест приватной функции уместен, когда он полезен. Покрытие помогает найти пробелы. Чтобы доказать отсутствие события, дождись точки, после которой оно уже невозможно. Для очереди этого может требовать и завершение производителя, и доставка всех принятых сообщений."
   },
   "D20.B": {
     "en": "Code that's easy to unit test is usually a sign of good design. If the only way to write a unit test is with a cumbersome mock, revisit the module boundary. There might be a way to simplify both the mock and the test.",
@@ -616,8 +616,8 @@
     "source": "Передавай известные факты явно"
   },
   "D29.A": {
-    "en": "Distinguish enqueuing work from completing it. Imagine the process crashes immediately after the response. What will certainly survive? State in the contract which step fulfills each promise. Reflect the stage reached in operation names, values, events, and user messages. For asynchronous work, show how to wait for the outcome or discover a failure.",
-    "source": "Отличай постановку в очередь от завершения работы. Представь, что процесс упал сразу после ответа. Что точно сохранится? Зафиксируй в контракте, на каком этапе выполнено каждое обещание. Отрази пройденный этап в именах операций и значений, событиях и сообщениях пользователю. Для асинхронной операции укажи, как дождаться результата или узнать о сбое."
+    "en": "Distinguish enqueuing work from completing it. Imagine the process crashes immediately after the response. What will certainly survive? State in the contract which step fulfills each promise. Reflect the stage reached in operation names, values, events, and user messages. For asynchronous work, show how to wait for the outcome or discover a failure. If finalization can fail, include it in the success check (D13).",
+    "source": "Отличай постановку в очередь от завершения работы. Представь, что процесс упал сразу после ответа. Что точно сохранится? Зафиксируй в контракте, на каком этапе выполнено каждое обещание. Отрази пройденный этап в именах операций и значений, событиях и сообщениях пользователю. Для асинхронной операции укажи, как дождаться результата или узнать о сбое. Если ошибку можно получить и при завершении операции, включи этот этап в проверку результата (D13)."
   },
   "D29.B": {
     "en": "Distinguish putting work on the queue from completing it.\n\nAn asynchronous function can look synchronous from its signature. Suppose it returns an error or the number of bytes written. Then you find that the `int` was the number of bytes it sent, and the reply hasn't arrived yet.\n\nThat interface misleads the reader. For an asynchronous function, you could return a `Promise` and let the caller wait explicitly before getting the result.\n\n**Every promise needs a precise moment when it is fulfilled.**",
@@ -628,8 +628,8 @@
     "source": "Укажи, какой этап подтверждает успешный ответ"
   },
   "D30.A": {
-    "en": "A person and a program can both read an error. Tell the person what happened, what became of the result, and what they can do. Say when the outcome is unknown. A timeout alone does not establish failure. Keep secrets and unnecessary details out of messages. Give programs a stable code or type when they use an error to decide what to do next. Distinguish retrying a request, fixing data, and changing settings. Where recovery is the same, separate error hierarchies may add little. Preserve a recognizable cause when wrapping and add each detail once at the layer that knows it. Test the error contract, the action chosen, and whether guidance is present. Match wording verbatim only when the contract requires it. Would the test pass if the guidance were rephrased without changing the meaning?",
-    "source": "У ошибки два читателя — человек и программа. Объясни человеку, что случилось, что стало с результатом и как поступить. Если исход неизвестен, скажи об этом. Таймаут сам по себе не доказывает отказ. Исключи из сообщения секреты и лишние детали реализации. Когда программа выбирает действие по ошибке, дай ей стабильный тип или код. Различай повтор запроса, исправление данных и смену настроек. При одинаковой реакции отдельная иерархия может быть лишней. Сохрани распознаваемую причину при оборачивании. Каждую деталь добавь один раз на уровне, который её знает. В тестах проверь контракт ошибки, выбранное действие и наличие подсказки. Сверяй фразу или отдельные слова дословно, только если они входят в контракт. Выдержит ли тест замену подсказки на равнозначную?"
+    "en": "A person and a program can both read an error. Tell the person what happened, what became of the result, and what they can do. Say when the outcome is unknown. A timeout alone does not establish failure. Keep secrets and unnecessary details out of messages. Give programs a stable code or type when they use an error to decide what to do next. Distinguish retrying a request, fixing data, and changing settings. Where recovery is the same, separate error hierarchies may add little. Preserve a recognizable cause when wrapping and add each detail once at the layer that knows it. Test the error contract, the action chosen, and whether guidance is present. Match wording verbatim only when the contract requires it. Would the test pass if the guidance were rephrased without changing the meaning? Pinpoint the failure precisely enough to fix it. For one bad item in a million, preserve a safe locator such as a field path with an index or a record number. Verify the client can locate the right item. See D90 for different manifestations of one failure.",
+    "source": "У ошибки два читателя — человек и программа. Объясни человеку, что случилось, что стало с результатом и как поступить. Если исход неизвестен, скажи об этом. Таймаут сам по себе не доказывает отказ. Исключи из сообщения секреты и лишние детали реализации. Когда программа выбирает действие по ошибке, дай ей стабильный тип или код. Различай повтор запроса, исправление данных и смену настроек. При одинаковой реакции отдельная иерархия может быть лишней. Сохрани распознаваемую причину при оборачивании. Каждую деталь добавь один раз на уровне, который её знает. В тестах проверь контракт ошибки, выбранное действие и наличие подсказки. Сверяй фразу или отдельные слова дословно, только если они входят в контракт. Выдержит ли тест замену подсказки на равнозначную? Локализуй сбой с точностью, полезной для исправления. Для ошибки в одном из миллиона элементов сохрани доступный безопасный адрес, например путь поля с индексом или номер записи. Проверь, что клиент находит именно этот элемент. Разные проявления одной причины см. в D90."
   },
   "D30.B": {
     "en": "Classifying errors by how you recover applies to a fairly narrow set of cases, but it's incredibly useful when it fits. Retrying an operation, restarting a component, rereading a table, fixing user data, and changing configuration are different situations.",
@@ -772,8 +772,8 @@
     "source": "Убедись, что исправляешь именно тот код, который выполняется"
   },
   "D41.A": {
-    "en": "Give intermediate quantities local names. Pass them directly when one feeds a subsequent computation. Where practical, complete all fallible computations and checks before assembling and publishing the result atomically. This makes field dependencies clearer even within a local object.",
-    "source": "Дай промежуточным величинам локальные имена. Если одна нужна для расчёта другой, передай её напрямую. По возможности закончи все вычисления и проверки, которые могут отказать, затем собери и опубликуй результат атомарно. Даже в локальном объекте так проще понять зависимости между полями."
+    "en": "Give intermediate quantities local names. Pass them directly when one feeds a subsequent computation. Where practical, complete all fallible computations and checks before assembling and publishing the result atomically. This makes field dependencies clearer even within a local object. Avoid using the result object as scratch space. Pass the validated values to the constructor together when ready. See D54 for incremental construction.",
+    "source": "Дай промежуточным величинам локальные имена. Если одна нужна для расчёта другой, передай её напрямую. По возможности закончи все вычисления и проверки, которые могут отказать, затем собери и опубликуй результат атомарно. Даже в локальном объекте так проще понять зависимости между полями. Не используй объект результата как рабочую память. Когда всё готово, передай проверенные значения конструктору вместе. Для поэтапной сборки см. D54."
   },
   "D41.B": {
     "en": "Aim for atomic state changes. When practical, finish all fallible computations and checks before applying the changes. Avoid leaving the object half updated.",
@@ -896,8 +896,8 @@
     "source": "Принцип наименьшего удивления (POLA)"
   },
   "D51.A": {
-    "en": "Without a test for a feature, there is no evidence it has ever worked. For every new or changed behavior, find or add an automated test. Use a concrete input and verify the promised outcome. If the contract requires exactly one action, also check the call count. The final state alone may hide a skipped or duplicated write. Replace a dependency with a test double if useful, and test the integration boundary when the outcome depends on it. Confirm the right test ran against the final code in the right configuration and covered the changed path. Distinguish success, assertion failure, a skip, and an environment failure. If the filter selected no test, you have no result. Match verification depth to risk. Strengthen a test that would miss the defect. For a bug fix, show it failing before the fix and passing after it (D40). For refactoring, compare behavior on the same inputs and verify all affected contracts. If evidence is still missing, run the test or name the mandatory project stage where it must run (D52). The feature remains unverified until the test passes.",
-    "source": "Без теста на фичу нет доказательств, что она хоть раз работала. Для каждого нового или изменённого поведения найди или добавь автотест. На конкретном входе проверь обещанный клиенту результат. Если контракт требует выполнить действие ровно один раз, проверь ещё и число вызовов. По конечному состоянию бывает не видно, что программа пропустила запись или повторила её. Зависимость можно заменить моком. Если результат зависит от стыка компонентов, проверь и сам стык. Убедись, что нужный тест выполнился на итоговой версии в нужной конфигурации и проверил изменённый код. Различай успех, падение проверки, пропуск и сбой окружения. Если фильтр не выбрал тест, результата нет. Соизмеряй глубину проверки с риском. Если тест пропустит дефект, усили его. При багфиксе проверь, что тест падает до исправления и проходит после него (D40). При рефакторинге сравни результаты до и после на одних входах и проверь сохранность каждого затронутого контракта. Если результата ещё нет, запусти тест или укажи, что осталось проверить на обязательном этапе проекта (D52). До успеха теста работа фичи не подтверждена."
+    "en": "Without a test for a feature, there is no evidence it has ever worked. For every new or changed behavior, find or add an automated test. Use a concrete input and verify the promised outcome. If the contract requires exactly one action, also check the call count. The final state alone may hide a skipped or duplicated write. Replace a dependency with a test double if useful, and test the integration boundary when the outcome depends on it. Confirm the right test ran against the final code in the right configuration and covered the changed path. Distinguish success, assertion failure, a skip, and an environment failure. If the filter selected no test, you have no result. Match verification depth to risk. Strengthen a test that would miss the defect. For a bug fix, show it failing before the fix and passing after it (D40). For refactoring, compare behavior on the same inputs and verify all affected contracts. If evidence is still missing, run the test or name the mandatory project stage where it must run (D52). The feature remains unverified until the test passes. Imagine a plausible faulty implementation that would pass the test. Choose an input that distinguishes it from the correct one. Check for accidental passes caused by equal values, defaults or an empty collection.",
+    "source": "Без теста на фичу нет доказательств, что она хоть раз работала. Для каждого нового или изменённого поведения найди или добавь автотест. На конкретном входе проверь обещанный клиенту результат. Если контракт требует выполнить действие ровно один раз, проверь ещё и число вызовов. По конечному состоянию бывает не видно, что программа пропустила запись или повторила её. Зависимость можно заменить моком. Если результат зависит от стыка компонентов, проверь и сам стык. Убедись, что нужный тест выполнился на итоговой версии в нужной конфигурации и проверил изменённый код. Различай успех, падение проверки, пропуск и сбой окружения. Если фильтр не выбрал тест, результата нет. Соизмеряй глубину проверки с риском. Если тест пропустит дефект, усили его. При багфиксе проверь, что тест падает до исправления и проходит после него (D40). При рефакторинге сравни результаты до и после на одних входах и проверь сохранность каждого затронутого контракта. Если результата ещё нет, запусти тест или укажи, что осталось проверить на обязательном этапе проекта (D52). До успеха теста работа фичи не подтверждена. Представь правдоподобную ошибочную реализацию, которая пройдёт тест. Подбери вход, отличающий её от верной. Проверь, не получился ли успех случайно из-за одинаковых значений, дефолтов или пустой коллекции."
   },
   "D51.B": {
     "en": "Say we've opened the code for a feature that's broken now. Did it ever work? Without a test, there is no evidence it worked even once.\n\nIf we promised exactly one write, I'd also count the calls in the test. Write the same thing twice, read it back, and it can look fine.\n\n“If it isn’t tested, it doesn’t work” is a strict, radical rule. Like military regulations, it was written in blood.",
@@ -920,8 +920,8 @@
     "source": "Скорость цикла разработки"
   },
   "D53.A": {
-    "en": "Get explicit user consent before changing visible names, identifiers, or values, including reversible transformations. A warning alone is insufficient. If replacement is necessary, explain the constraint and options before writing. Retain the original representation where practical. If another internal format is unavoidable, hide it in one component behind a simple interface and let callers work with original values. List all affected operations, including exact search, substring search, splitting, sorting, and export. Verify each outcome against a reference using the original data. Cover old and new records. If the format is hidden and behavior is preserved in every scenario, internal representation needs no separate approval.",
-    "source": "Без явного согласия пользователя не меняй видимые ему имена, идентификаторы и значения, даже если преобразование обратимо. Предупреждения недостаточно. Если замена нужна, до записи объясни ограничение и покажи варианты. По возможности храни данные в исходном виде. Если другое внутреннее представление неизбежно, скрой его в одном компоненте с простым интерфейсом. Клиенты работают с исходными значениями. Составь список всех операций, на которые может повлиять формат, включая точный поиск, поиск подстроки, разбиение по разделителю, сортировку и экспорт. Для каждой операции проверь тестом, что результат совпадает с эталоном на исходных данных. Учти старые и новые записи. Если формат скрыт от пользователя и поведение во всех сценариях сохранено, согласовывать внутреннее представление не нужно."
+    "en": "Get explicit user consent before changing visible names, identifiers, or values, including reversible transformations. A warning alone is insufficient. If replacement is necessary, explain the constraint and options before writing. Retain the original representation where practical. If another internal format is unavoidable, hide it in one component behind a simple interface and let callers work with original values. List all affected operations, including exact search, substring search, splitting, sorting, and export. Verify each outcome against a reference using the original data. Cover old and new records. If the format is hidden and behavior is preserved in every scenario, internal representation needs no separate approval. Check implicit conversions in libraries and intermediate types too. Can the entire path still distinguish two inputs after text normalization, time zone conversion, rounding, reordering or deduplication? Is absence still distinct from an empty value?",
+    "source": "Без явного согласия пользователя не меняй видимые ему имена, идентификаторы и значения, даже если преобразование обратимо. Предупреждения недостаточно. Если замена нужна, до записи объясни ограничение и покажи варианты. По возможности храни данные в исходном виде. Если другое внутреннее представление неизбежно, скрой его в одном компоненте с простым интерфейсом. Клиенты работают с исходными значениями. Составь список всех операций, на которые может повлиять формат, включая точный поиск, поиск подстроки, разбиение по разделителю, сортировку и экспорт. Для каждой операции проверь тестом, что результат совпадает с эталоном на исходных данных. Учти старые и новые записи. Если формат скрыт от пользователя и поведение во всех сценариях сохранено, согласовывать внутреннее представление не нужно. Проверь также неявные преобразования в библиотеках и промежуточных типах. Различает ли весь путь два исходных значения после нормализации текста, смены часового пояса, округления чисел, изменения порядка или удаления дублей? Сохраняется ли разница между отсутствием и пустым значением?"
   },
   "D53.B": {
     "en": "Someone occasionally suggests storing data in a transformed form. For example, store `a%3Ab` instead of `a:b`.\n\nBe very skeptical. This creates a whole new source of bugs. As soon as our internal format changes, we must account for every feature it could touch: exact matches, substring search, splitting on delimiters, and so on.\n\nIf we cannot avoid it, one component must absorb the complexity and make sure every use case behaves as it did before the transformation.",
@@ -932,8 +932,8 @@
     "source": "Сохрани значение данных и поведение всех операций"
   },
   "D54.A": {
-    "en": "When data arrives in stages, it often helps to use two types. A `SomethingBuilder` can hold incomplete data. Calling `build()` returns a finished `Something` with its invariants satisfied, or an error. Callers need no separate `validate()` call. If all data is already available, a constructor is often enough. Preserve the same invariants during import, deserialization, and cloning. Later changes to the builder must preserve the finished object. Check external conditions that may change at the point of use.",
-    "source": "Когда данные поступают по частям, обычно удобно разделить два типа. Сборщик `SomethingBuilder` допускает неполные данные. Вызов `build()` возвращает готовый `Something` с соблюдёнными инвариантами или ошибку. Клиенту не приходится помнить про отдельный вызов `validate()`. Если все данные уже есть, часто хватает конструктора. Импорт, десериализация и клонирование должны сохранять те же инварианты. Изменения в сборщике не должны портить готовый объект. Внешние условия, которые могут измениться, проверь в момент использования."
+    "en": "When data arrives in stages, it often helps to use two types. A `SomethingBuilder` can hold incomplete data. Calling `build()` returns a finished `Something` with its invariants satisfied, or an error. Callers need no separate `validate()` call. If all data is already available, a constructor is often enough. Preserve the same invariants during import, deserialization, and cloning. Later changes to the builder must preserve the finished object. Check external conditions that may change at the point of use. Usually create objects with invariants through a constructor that establishes them or an equivalent language mechanism.",
+    "source": "Когда данные поступают по частям, обычно удобно разделить два типа. Сборщик `SomethingBuilder` допускает неполные данные. Вызов `build()` возвращает готовый `Something` с соблюдёнными инвариантами или ошибку. Клиенту не приходится помнить про отдельный вызов `validate()`. Если все данные уже есть, часто хватает конструктора. Импорт, десериализация и клонирование должны сохранять те же инварианты. Изменения в сборщике не должны портить готовый объект. Внешние условия, которые могут измениться, проверь в момент использования. Обычно создавай объекты с инвариантами через конструктор, который их устанавливает, или через равнозначный механизм языка."
   },
   "D54.B": {
     "en": "When an object is assembled in stages, it helps to have a separate builder. We usually call it `SomethingBuilder`. We get the finished `Something` after everything has been assembled and checked.",
@@ -944,8 +944,8 @@
     "source": "Отделяй сборку объекта от готового объекта"
   },
   "D55.A": {
-    "en": "If integrity fails, pause publishing and acknowledging results. Plan for recovery using a verified copy of the same version or deterministic recomputation from the original snapshot and retained lineage, as in RDDs. Continue after verifying the recovered result. You can let users choose between safe recovery and stopping immediately. If correctness cannot be guaranteed, stop the entire task with an explicit error before another irreversible action. Preserve the ability to retry. Tell the user why and give the last confirmed position. Add telemetry for the failure and recovery outcome without record contents. Alert the operator when the task stops.",
-    "source": "При нарушении целостности приостанови публикацию и подтверждение результатов. Заранее предусмотри восстановление из проверенной копии той же версии или детерминированный пересчёт из исходного снимка по сохранённой цепочке вычислений, как в модели RDD. Продолжай только после проверки результата. Пользователю можно дать выбор между безопасным восстановлением и немедленной остановкой. Если корректность гарантировать нельзя, останови всю задачу с явной ошибкой до следующего необратимого действия. Сохрани возможность повтора. Сообщи пользователю причину и последнюю подтверждённую позицию. Отрази сбой и исход восстановления в телеметрии без содержимого записей. При остановке оповести оператора."
+    "en": "If integrity fails, pause publishing and acknowledging results. Plan for recovery using a verified copy of the same version or deterministic recomputation from the original snapshot and retained lineage, as in RDDs. Continue after verifying the recovered result. You can let users choose between safe recovery and stopping immediately. If correctness is uncertain, halt the affected work explicitly before the next irreversible step. Preserve the ability to retry. Tell the user why and give the last confirmed position. Add telemetry for the failure and recovery outcome without record contents. Alert the operator when the task stops. Establish the scope of damage first. If the rest of the system retains its invariants, confine the failure to the affected request, connection or component. Stop the whole job when continuing any part could compromise the overall result.",
+    "source": "При нарушении целостности приостанови публикацию и подтверждение результатов. Заранее предусмотри восстановление из проверенной копии той же версии или детерминированный пересчёт из исходного снимка по сохранённой цепочке вычислений, как в модели RDD. Продолжай только после проверки результата. Пользователю можно дать выбор между безопасным восстановлением и немедленной остановкой. Если корректность гарантировать нельзя, явно останови затронутую работу до следующего необратимого действия. Сохрани возможность повтора. Сообщи пользователю причину и последнюю подтверждённую позицию. Отрази сбой и исход восстановления в телеметрии без содержимого записей. При остановке оповести оператора. Сначала установи границы повреждения. Если инварианты остальной системы целы, ограничь отказ конкретным запросом, соединением или компонентом. Останавливай всю задачу, когда дальнейшая работа любой её части угрожает общему результату."
   },
   "D55.B": {
     "en": "If hardware corrupts a data block and the CRC fails, but we can still get the data elsewhere, I'd try that before aborting the whole task. For example, in the RDD model, lost data can be recomputed by relying on deterministic processing.\n\nIf we can no longer continue correctly, the system should fail loudly. Users can trust a system that is honest about that.",
@@ -1052,8 +1052,8 @@
     "source": "Телеметрия должна отражать фактически произошедшие события"
   },
   "D64.A": {
-    "en": "Shorten a function if readers have to keep several independent tasks in mind. Start by moving the details of individual steps out. Keep a long linear workflow only for a good reason. Check that reading and testing it as a whole is easier than reconstructing the order from nested calls. Line count alone cannot decide this.",
-    "source": "Сократи функцию, если приходится держать в голове несколько независимых задач. Сначала вынеси детали шагов. Длинный линейный сценарий оставляй лишь с веской причиной. Проверь, что его целиком проще прочитать и проверить, чем восстанавливать порядок по цепочке вызовов. Число строк само по себе этого не решает."
+    "en": "Shorten a function if readers have to keep several independent tasks in mind. Start by moving the details of individual steps out. Keep a long linear workflow only for a good reason. Check that reading and testing it as a whole is easier than reconstructing the order from nested calls. Line count alone cannot decide this. When the methods of one type are hard to read together, look for independent responsibilities first. Keep a primary type and its methods together where language conventions allow.",
+    "source": "Сократи функцию, если приходится держать в голове несколько независимых задач. Сначала вынеси детали шагов. Длинный линейный сценарий оставляй лишь с веской причиной. Проверь, что его целиком проще прочитать и проверить, чем восстанавливать порядок по цепочке вызовов. Число строк само по себе этого не решает. Когда методы одного типа трудно читать вместе, сначала поищи независимые обязанности. По возможности держи главный тип со своими методами вместе, с поправкой на принятые в языке границы файлов."
   },
   "D64.B": {
     "en": "Sometimes the central function drives the core business logic of the component. I'm fine with twenty calls in that function if I can see the entire workflow there. I wouldn't spread it over dozens of nested calls just to make the individual functions shorter.",
@@ -1239,9 +1239,153 @@
     "en": "Check the consequences of selecting a mode along the whole path",
     "source": "Проверь последствия выбора режима по всему пути"
   },
+  "D79.A": {
+    "en": "For a finite set of cases, use an exhaustive match or a dispatch table. Derive capabilities from implementations. If the set is specified independently, check it against the registered handlers automatically. Prefer catching missing cases at compile time, with a linter or in tests. If the set is only known at runtime, check it on load. Report a missing handler explicitly no later than its first use. Handle unknown external values explicitly. A catch-all must never silently run a different operation.",
+    "source": "Для конечного списка вариантов выбери исчерпывающий разбор или таблицу обработчиков. Выводи перечень возможностей из реализаций. Если перечень задан независимо, сравни его с набором обработчиков автоматически. По возможности выявляй пропуски при компиляции, линтинге или тестировании. Если набор известен только во время работы, проверь его при загрузке. Об отсутствии обработчика сообщи явной ошибкой не позднее первого обращения. На внешней границе явно обработай неизвестное значение. Ветка по умолчанию не должна незаметно исполнять другую операцию."
+  },
+  "D79.B": {
+    "en": "Imagine adding a case and forgetting to handle it. How would the system detect the mistake? Ideally at compile time or in tests. At worst, on the first attempt to use the unsupported case.",
+    "source": "Мысленно добавь новый вариант и забудь его обработать. Как система обнаружит ошибку? В идеале — при компиляции или тестировании. В худшем случае — при первом обращении к неподдерживаемому варианту."
+  },
+  "D79.title": {
+    "en": "Handle every supported case",
+    "source": "Обработай каждый допустимый вариант"
+  },
+  "D80.A": {
+    "en": "Identify the input, result and failure modes of each stage. Give a stage its own operation when it has independent uses or changes for different reasons. Preserve the order of effects. Separate stages can share a single pass over the data.",
+    "source": "Назови вход, результат и причины отказа каждого этапа. Если этап нужен сам по себе или меняется независимо от соседнего, дай ему отдельную операцию. Сохрани порядок эффектов. Логическое разделение не требует нескольких проходов по данным."
+  },
+  "D80.B": {
+    "en": "Running several actions in sequence on the same data does not mean they belong to the same abstraction.",
+    "source": "Если несколько действий выполняются последовательно над одними данными, это ещё не означает, что они принадлежат одной абстракции."
+  },
+  "D80.title": {
+    "en": "Separate stages with different contracts",
+    "source": "Разделяй этапы с разными контрактами"
+  },
+  "D81.A": {
+    "en": "Decide when two values denote the same entry. Choose value equality or object identity. Keep hashing consistent with equality and check ordering in sorted collections. Check whether the runtime accepts the key. Its hash and equality must stay stable while stored. Check how the collection compares NaN, signed zeros and timestamps in different zones. Try looking up an entry using independently obtained data. Also test two distinct entries that could be confused.",
+    "source": "Сформулируй, когда два значения обозначают один элемент. Выбери сравнение по значению или по идентичности. Согласуй равенство с хешем, а для упорядоченных коллекций проверь порядок. Проверь, допустим ли такой ключ во время выполнения. Пока ключ в коллекции, его хеш и условия равенства должны оставаться стабильными. Уточни, как коллекция сравнивает NaN, знаковые нули и время в разных поясах. Попробуй найти запись заново по независимо полученным данным. Проверь и два разных элемента, которые легко перепутать."
+  },
+  "D81.B": {
+    "en": "A subscription may need this exact handler instance. But if a cache key is the address of a temporary object, how will the next request reproduce it? The same question applies to dates, lists, NaN and mutable fields. Check how the particular collection compares them.",
+    "source": "Для подписки на событие может быть важен именно этот экземпляр обработчика. А если ключом кеша стал адрес временного объекта, как я при следующем запросе получу тот же адрес? То же самое с датами, списками, NaN и изменяемыми полями. Нужно понимать, как их сравнивает конкретная коллекция."
+  },
+  "D81.title": {
+    "en": "Which keys does the collection treat as equal?",
+    "source": "Какие ключи коллекция считает одинаковыми?"
+  },
+  "D82.A": {
+    "en": "When possible, commit the change and prepare the data under the lock, then release it before calling external code. Check reentrancy, data lifetime and event order. If the response informs the next update, recheck the decision on return.",
+    "source": "По возможности зафиксируй изменение и подготовь данные под блокировкой, затем освободи её и вызови внешний код. Проверь повторный вход, время жизни переданных данных и порядок событий. Если ответ влияет на следующее изменение, проверь актуальность решения после возврата."
+  },
+  "D82.B": {
+    "en": "A callback, a user-supplied implementation, an event handler or a cleanup operation may run for a long time, take other locks or call back into the owner.",
+    "source": "Коллбэк, пользовательская реализация интерфейса, обработчик события или операция освобождения ресурса могут выполняться долго, захватывать другие блокировки и повторно обращаться к вызывающему объекту."
+  },
+  "D82.title": {
+    "en": "Release your lock before calling external code",
+    "source": "Не вызывай чужой код под своей блокировкой"
+  },
+  "D83.A": {
+    "en": "Represent the choice of action as data in a model meant for storage or transport. Resolve the implementation when assembling the component. Pass per-call callbacks separately and specify when they run. This constraint applies to transferable data. Objects with behavior can have methods.",
+    "source": "В модели для хранения или передачи опиши выбор действия данными. Подбери реализацию при сборке компонента. Коллбэк для одного вызова передай отдельно и укажи, когда он сработает. Это ограничение относится к передаваемым данным, объект с поведением вправе иметь методы."
+  },
+  "D83.B": {
+    "en": "If settings can be saved, moved to another machine and read back, what goes into the file in place of a function pointer? The algorithm name is enough to select compression.",
+    "source": "Если настройки можно сохранить, перенести на другую машину и снова прочитать, что я запишу в файл вместо указателя на функцию? Для выбора способа сжатия достаточно названия алгоритма."
+  },
+  "D83.title": {
+    "en": "Separate transferable data from behavior",
+    "source": "Отделяй передаваемые данные от поведения"
+  },
+  "D84.A": {
+    "en": "Propagate the parent’s cancellation and remaining time to child work. A local limit may shorten the deadline. Include queueing, retries and delays in the same budget. An independent background task needs an owner, a way to stop and a point where the owner waits for completion.",
+    "source": "Передай дочерней работе отмену и оставшееся время родителя. Локальный лимит может сократить срок. Учти в общем бюджете очереди, попытки и паузы. У отдельной фоновой задачи со своим сроком должны быть владелец, способ остановки и точка ожидания завершения."
+  },
+  "D84.B": {
+    "en": "If the client agreed to wait five seconds, giving three successive requests five seconds each does not keep that promise.",
+    "source": "Если клиент согласен ждать пять секунд, я не могу раздать трём последовательным запросам по пять секунд и считать, что уложился в договорённость."
+  },
+  "D84.title": {
+    "en": "Propagate cancellation and deadlines",
+    "source": "Наследуй отмену и срок операции"
+  },
+  "D85.A": {
+    "en": "A private helper used by a single operation usually reads best immediately before it. If the project puts it after the caller, follow that convention. Keep local types, constants and test data close to where they are used. Place shared details near their group of callers.",
+    "source": "Приватный помощник одной операции обычно лучше читается непосредственно перед ней. Если в проекте принято ставить его после, соблюдай этот порядок. Локальные типы, константы и данные тестов тоже держи рядом с местом использования. Общую деталь помести у группы её потребителей."
+  },
+  "D85.B": {
+    "en": "I want to read the whole operation without jumping around the file. I prefer the helper first, but consistency within the project matters more.",
+    "source": "Хочется прочитать операцию целиком, не прыгая вверх-вниз по файлу. Мне больше нравится, когда помощник идёт перед ней. Но важнее, чтобы в проекте это было однородно."
+  },
+  "D85.title": {
+    "en": "Keep helpers close to their callers",
+    "source": "Держи помощника рядом с вызовом"
+  },
+  "D86.A": {
+    "en": "When only inputs and expectations differ, name each case and share the steps. Make expected values explicit, including meaningful zeros. Preserve every assertion. Split tests when the steps depend on the case name or separate tests are easier to read.",
+    "source": "Если отличаются только данные и ожидания, задай именованные случаи и общий сценарий. Выдели ожидаемые значения, включая значимые нули. Сохрани все проверки. Если по имени случая приходится выбирать разные действия или отдельные тесты читаются легче, раздели их."
+  },
+  "D86.B": {
+    "en": "A table makes it easy to spot missing cases below, at and above a boundary. When a single row needs special branches in the shared loop, a separate test may be simpler.",
+    "source": "В таблице удобно увидеть, проверили ли мы значение до границы, саму границу и то, что за ней. Если ради одной строки приходится городить условия в общем цикле, проще написать отдельный тест."
+  },
+  "D86.title": {
+    "en": "Use a table for tests with the same steps",
+    "source": "Собери однотипные тесты в таблицу"
+  },
+  "D87.A": {
+    "en": "Pass operations together when they must agree on a format, state or resource. When one choice constrains another, prevent incompatible combinations during assembly where possible. Keep independent actions separate.",
+    "source": "Если операции должны согласованно работать с одним форматом, состоянием или ресурсом, передавай их вместе. Когда выбор одной ограничивает выбор другой, по возможности исключи несовместимую комбинацию при сборке. Независимые действия оставь независимыми."
+  },
+  "D87.B": {
+    "en": "With several storage formats, why should the client have to guess which decoder goes with its encoder? One component can own that compatibility.",
+    "source": "Если записывать данные можно в нескольких форматах, зачем клиенту угадывать, какой декодер подходит к его кодеру? Пусть за совместимость этой пары отвечает один компонент."
+  },
+  "D87.title": {
+    "en": "Keep compatible operations together",
+    "source": "Не допускай несовместимых сочетаний операций"
+  },
+  "D88.A": {
+    "en": "Return early on failed preconditions. In a loop, skip ineligible items before the main work. When both branches matter, usually start with the positive condition. Put a short branch first if that reads better. Check that early exits preserve required steps. Nested loops are fine in tests when they make combinations easy to see.",
+    "source": "Нарушенное предусловие удобно обработать ранним выходом. В цикле пропусти неподходящие элементы до основной работы. Для двух содержательных веток обычно начни с положительного условия. Короткую ветку можно поставить первой, если так проще читать. Убедись, что выход не обходит обязательную часть операции. В тестах можно оставить вложенные циклы для наглядного перебора сочетаний."
+  },
+  "D88.B": {
+    "en": "I want to see what the function normally does. If that means remembering three nested conditions, I try handling exceptions first.",
+    "source": "Я хочу сразу увидеть, что функция делает в обычном случае. Если для этого приходится держать в голове три вложенных условия, попробую вынести исключения в начало."
+  },
+  "D88.title": {
+    "en": "Make the main path easy to follow",
+    "source": "Сделай основной путь видимым"
+  },
+  "D89.A": {
+    "en": "When a reader can read ahead, keep reading through it. If the reader changes, transfer any unread buffered data too. Distinguish the end of a record from the end of the stream. Test two records in one read and one record split across reads.",
+    "source": "Если читатель может забрать данные наперёд, продолжай чтение через него. При смене читателя передай и непрочитанный остаток. Различай конец записи и конец потока. Проверь две соседние записи в одном чтении и одну запись, разделённую между чтениями."
+  },
+  "D89.B": {
+    "en": "I asked for one line, but the library already fetched half a packet. If I go straight to the socket for the next line, who will return the buffered bytes?",
+    "source": "Попросил первую строку, а библиотека уже вычитала из сокета полпакета. Если за второй строкой обратиться прямо к сокету, кто вернёт байты из буфера?"
+  },
+  "D89.title": {
+    "en": "Keep one reader for a buffered stream",
+    "source": "У буферизованного потока один читатель"
+  },
+  "D90.A": {
+    "en": "Identify how each implementation signals a failure that requires a particular response. Map every representation to that response. Test a similar error that requires a different action. Preserve the cause for the caller.",
+    "source": "Выясни, как разные реализации сообщают об отказе, для которого контракт предписывает конкретное действие. Сопоставь каждое представление с нужной реакцией. Проверь похожую ошибку, при которой это действие недопустимо. Сохрани причину для клиента."
+  },
+  "D90.B": {
+    "en": "If the contract says to skip records that cannot be decoded, check every supported decoder. A disk read failure must never be mistaken for a corrupt record.",
+    "source": "Если по договорённости нужно пропускать записи, которые не удалось декодировать, полезно проверить все поддерживаемые декодеры. А вот ошибку чтения диска за битую запись принимать нельзя."
+  },
+  "D90.title": {
+    "en": "Handle the full failure category",
+    "source": "Обрабатывай весь класс отказов"
+  },
   "F01.A": {
-    "en": "Reread the main code as an engineer seeing it for the first time. Compare the concepts and details they needed to understand before and after the edit. Watch for new features that make existing behavior harder to understand. Keep new complexity inside new or specialized modules where possible. Justify each additional detail a reader now has to learn to follow old behavior.",
-    "source": "После внесения изменений перечитай основной код глазами инженера, который впервые с ним знакомится. Сравни, сколько понятий и деталей ему требовалось понимать до изменения и сколько требуется теперь. Особенно внимательно относись к ситуациям, когда добавление новой функциональности усложняет понимание уже существующей. По возможности локализуй новую сложность внутри новых или специализированных модулей. Для каждой дополнительной детали, которую теперь необходимо понимать при изучении старого поведения, убедись, что её присутствие действительно оправданно."
+    "en": "Reread the main code as an engineer seeing it for the first time. Compare the concepts and details they needed to understand before and after the edit. Watch for new features that make existing behavior harder to understand. Keep new complexity inside new or specialized modules where possible. Justify each additional detail a reader now has to learn to follow old behavior. Format changed files with the project's standard tools. Inspect the diff to exclude unrelated edits.",
+    "source": "После внесения изменений перечитай основной код глазами инженера, который впервые с ним знакомится. Сравни, сколько понятий и деталей ему требовалось понимать до изменения и сколько требуется теперь. Особенно внимательно относись к ситуациям, когда добавление новой функциональности усложняет понимание уже существующей. По возможности локализуй новую сложность внутри новых или специализированных модулей. Для каждой дополнительной детали, которую теперь необходимо понимать при изучении старого поведения, убедись, что её присутствие действительно оправданно. Приведи изменённые файлы к принятому формату штатными средствами проекта. Сверь изменения, чтобы не захватить посторонние правки."
   },
   "F01.B": {
     "en": "Ideally, adding a feature leaves the mental model of existing behavior as simple as before. If you once needed three concepts to understand a function and now need five more, ask why the old scenario needs them.",
@@ -1600,8 +1744,8 @@
     "source": "Храни ключ индекса в одном месте"
   },
   "G23.A": {
-    "en": "For a closed set of alternatives, define an interface with an unexported marker method and one type per variant. Other types can still embed the interface. Reject unknown variants at the public boundary. Check for `nil`, including typed nil pointers, and handle the distinction between `T` and `*T` in a `type switch`. Use a linter to check exhaustiveness for types and enums when possible. Temporarily add a variant and verify that `default` does not hide the omission.",
-    "source": "Для закрытого выбора заведи интерфейс с приватным методом-маркером и тип на каждый вариант. Маркер не исключает встраивания интерфейса в чужой тип. На публичной границе отклоняй неизвестный вариант. Проверь `nil`, включая типизированный нулевой указатель. Учитывай разницу между `T` и `*T` в `type switch`. Полные разборы типов и перечислений по возможности проверяй линтером. Временно добавь вариант и убедись, что `default` не скрыл пропуск."
+    "en": "For a closed set of alternatives, define an interface with an unexported marker method and one type per variant. Other types can still embed the interface. Reject unknown variants at the public boundary. Check for `nil`, including typed nil pointers, and handle the distinction between `T` and `*T` in a `type switch`. Use a linter to check exhaustiveness for types and enums when possible. Temporarily add a variant and verify that `default` does not hide the omission. See D79 for exhaustive handling and the dispatch table alternative.",
+    "source": "Для закрытого выбора заведи интерфейс с приватным методом-маркером и тип на каждый вариант. Маркер не исключает встраивания интерфейса в чужой тип. На публичной границе отклоняй неизвестный вариант. Проверь `nil`, включая типизированный нулевой указатель. Учитывай разницу между `T` и `*T` в `type switch`. Полные разборы типов и перечислений по возможности проверяй линтером. Временно добавь вариант и убедись, что `default` не скрыл пропуск. Общий принцип полноты и вариант с таблицей обработчиков см. в D79."
   },
   "G23.B": {
     "en": "Whenever possible, design types so invalid states are impossible to express. I’d also use a linter to check that a `switch` handles every variant where possible.",
@@ -1992,8 +2136,8 @@
     "source": "Дай файлам типа, его тестов и функций общую основу имени"
   },
   "I01.A": {
-    "en": "Can you predict the result from its inputs? Check whether the main algorithm makes the order of operations and the meaning of each value clear. Reducing cognitive complexity matters more than saving lines. An extra variable can make it clear which amount the discount applies to.",
-    "source": "Легко ли предсказать результат по входным данным? Проверь, видны ли в основном алгоритме порядок вычислений и смысл каждого значения. Низкая когнитивная сложность важнее, чем экономия строк. Иногда стоит ввести ещё одну переменную, чтобы стало видно, к какой сумме применяют скидку."
+    "en": "Can you predict the result from its inputs? Check whether the main algorithm makes the order of operations and the meaning of each value clear. Reducing cognitive complexity matters more than saving lines. An extra variable can make it clear which amount the discount applies to. Use blank lines to separate logical steps. Keep error handling next to the call.",
+    "source": "Легко ли предсказать результат по входным данным? Проверь, видны ли в основном алгоритме порядок вычислений и смысл каждого значения. Низкая когнитивная сложность важнее, чем экономия строк. Иногда стоит ввести ещё одну переменную, чтобы стало видно, к какой сумме применяют скидку. Отделяй смысловые шаги пустыми строками. Обработку ошибки оставляй рядом с вызовом."
   },
   "I01.B": {
     "en": "One of the most important jobs of code is to be READABLE! I mean readability in the broadest sense. How easy is it to reason about the code? Can you build a mental model of it and predict what it will do with a given input?\n\nLow cognitive complexity is valuable in its own right. Reducing cognitive load matters enormously.\n\nPeople often build convoluted constructs to save a few lines. Who decided that line count was what we should optimize? If three extra variables make the algorithm substantially easier to follow, let's add them.",
@@ -2004,8 +2148,8 @@
     "source": "Читаемость помогает мыслить о коде"
   },
   "I02.A": {
-    "en": "If two careful readers can predict different results, spell out both interpretations and remove the ambiguity. Read the hint without the code. Is the exact boundary value allowed? Compare your answer with the condition in code. Say “at most” for an inclusive boundary and “less than” for an exclusive one. A shared constant keeps numbers consistent, but “up to” can still be ambiguous. Check the same contract against expiry, empty input, and repeated calls.",
-    "source": "Если два внимательных читателя могут предсказать разные результаты, покажи оба прочтения и устрани двусмысленность. Прочти подсказку без кода. Разрешено ли ровно предельное значение? Сверь ответ с условием в коде. Для включённой границы напиши «не больше», для исключённой — «меньше». Общая константа защищает от расхождения чисел, но слово «до» всё ещё можно понять двояко. Так же проверь контракт при истечении срока, пустом вводе и повторном вызове."
+    "en": "If two careful readers can predict different results, spell out both interpretations and remove the ambiguity. Read the hint without the code. Is the exact boundary value allowed? Compare your answer with the condition in code. Say “at most” for an inclusive boundary and “less than” for an exclusive one. A shared constant keeps numbers consistent, but “up to” can still be ambiguous. Check the same contract against expiry, empty input, and repeated calls. Find the smallest input on which two reasonable readings disagree. Show it to the person who owns the contract.",
+    "source": "Если два внимательных читателя могут предсказать разные результаты, покажи оба прочтения и устрани двусмысленность. Прочти подсказку без кода. Разрешено ли ровно предельное значение? Сверь ответ с условием в коде. Для включённой границы напиши «не больше», для исключённой — «меньше». Общая константа защищает от расхождения чисел, но слово «до» всё ещё можно понять двояко. Так же проверь контракт при истечении срока, пустом вводе и повторном вызове. Найди минимальный вход, на котором две разумные трактовки расходятся. Покажи его тому, кто определяет контракт."
   },
   "I02.B": {
     "en": "Unambiguous meaning is a core value. Avoid ambiguity wherever you can, in variable names, method contracts, architecture, and messages to users.\n\nSay a method has six callers. Two check the result for `nil` and four skip the check. What am I supposed to conclude? Can it return `nil`? Do four callers have a potential bug, or do two have redundant checks?\n\nMaybe some arguments allow it to return `nil` and others rule it out. Could we split the operation into two methods with distinct contracts?\n\nInstead of doing my job, I have to do a whole investigation. Every ambiguity like this makes the mental model harder to build, increases cognitive load, and creates opportunities for bugs.",
@@ -2072,8 +2216,8 @@
     "source": "Модуль скрывает сложность, контракт объясняет поведение"
   },
   "I06.A": {
-    "en": "When a module changes, you should be able to tell what else it affects. Check who can mutate its data, including through a retained reference or an intermediary. For read access, pass an immutable view or an independent copy. For a point-in-time snapshot, isolate the reader from subsequent changes by the owner. Both sides should know who may write and when that right changes hands.",
-    "source": "При изменении в одном модуле должно быть понятно, на какие другие модули оно повлияет. Проследи, кто может менять данные, в том числе через сохранённую ссылку или посредника. Если получателю достаточно чтения, передай неизменяемое представление или независимую копию. Если ему нужен снимок на определённый момент, защити его и от последующих изменений у владельца. Право на запись и момент перехода этого права должны быть понятны обеим сторонам."
+    "en": "When a module changes, you should be able to tell what else it affects. Check who can mutate its data, including through a retained reference or an intermediary. For read access, pass an immutable view or an independent copy. For a point-in-time snapshot, isolate the reader from subsequent changes by the owner. Both sides should know who may write and when that right changes hands. A transformation preserves its input by default. Make in-place updates explicit in the API and specify what remains after partial failure. Test nested data on success and failure.",
+    "source": "При изменении в одном модуле должно быть понятно, на какие другие модули оно повлияет. Проследи, кто может менять данные, в том числе через сохранённую ссылку или посредника. Если получателю достаточно чтения, передай неизменяемое представление или независимую копию. Если ему нужен снимок на определённый момент, защити его и от последующих изменений у владельца. Право на запись и момент перехода этого права должны быть понятны обеим сторонам. Преобразование по умолчанию сохраняет вход. Если меняешь его на месте, отрази это в API и укажи, что останется после частичного сбоя. Проверь вложенные данные при успехе и ошибке."
   },
   "I06.B": {
     "en": "The general principle is that explicit is better than implicit. Dependencies are one example.\n\nWhen you change one part of a complicated system, you should be able to tell what it affects elsewhere. The system becomes fragile when you lose track of those consequences.\n\nPassing an object somewhere that can mutate it without the owner knowing, possibly through several intermediaries, is a terrible antipattern. Avoid it wherever you can.",
@@ -2108,8 +2252,8 @@
     "source": "Соизмеряй пользу правила с ценой его применения"
   },
   "N01.A": {
-    "en": "A variable or constant name should say what the value represents. Make the count the main noun in a counter's name. For a map, show what you look up and by which key. Keep word boundaries clear and avoid unnecessary abbreviations. Reserve single letters for obvious local uses, such as loop indices, and for Go receivers.",
-    "source": "Из имени переменной или константы должно быть ясно, что это за величина. В названии счётчика главное слово — счётчик. Для словаря покажи, что ищут по какому ключу. Сохраняй границы слов и не обрезай их без нужды. Одну букву оставляй для очевидных локальных случаев, вроде индекса цикла, и для receiver в Go."
+    "en": "A variable or constant name should say what the value represents. Make the count the main noun in a counter's name. For a map, show what you look up and by which key. Keep word boundaries clear and avoid unnecessary abbreviations. Reserve single letters for obvious local uses, such as loop indices, and for Go receivers. The domain name of the type is often a useful starting point. Distinguish multiple instances by role.",
+    "source": "Из имени переменной или константы должно быть ясно, что это за величина. В названии счётчика главное слово — счётчик. Для словаря покажи, что ищут по какому ключу. Сохраняй границы слов и не обрезай их без нужды. Одну букву оставляй для очевидных локальных случаев, вроде индекса цикла, и для receiver в Go. За основу имени часто удобно взять предметное название типа. Несколько экземпляров различай по роли."
   },
   "N01.B": {
     "en": "A variable name needs a noun. Ask “What is this?” I call the answer the *main noun*. The other words tell us what kind it is, what it does or who owns it.\n\n# Good variable names\n\n- `totalPrice` — what? A price (`price`). Which price? The total (`total`).\n- `activeSession` — what? A session (`session`). Which session? The active one (`active`).\n\n# Poor variable names\n\n- `calculateTotal` — the main word is a verb.\n- `isActive` — fine in a tiny scope, perhaps. Usually I'd add a noun so I can tell who's active.",
@@ -2132,8 +2276,8 @@
     "source": "Имя функции обычно называет действие и его предмет"
   },
   "N03.A": {
-    "en": "Check both directions. Use one name per concept and give each name one meaning within a module. Be consistent from variables to files and modules. Pick one word when two mean the same thing. Name the parts of a design pattern by role. For step-by-step construction of `Something`, usually use `SomethingBuilder` (D54). Use `SomethingDraft` when a draft is a separate entity you can save and reopen. Can you recognize the type without its package or the file without its path? Repeat a word if it helps.",
-    "source": "Проверь имена в обе стороны. Одно понятие — одно имя. В пределах модуля одно имя должно иметь один смысл. Сохраняй единообразие от переменных до имён файлов и модулей. Если два слова обозначают одно и то же, выбери одно. Называй участников паттерна по их ролям. Для пошаговой сборки `Something` обычно выбирай `SomethingBuilder` (D54). Имя `SomethingDraft` уместно, если сам черновик — отдельная сущность, которую можно сохранить и открыть позже. Проверь, узнаваемы ли тип без пакета и файл без пути. Оставь повтор, если он облегчает понимание."
+    "en": "Check both directions. Use one name per concept and give each name one meaning within a module. Be consistent from variables to files and modules. Pick one word when two mean the same thing. Name the parts of a design pattern by role. For step-by-step construction of `Something`, usually use `SomethingBuilder` (D54). Use `SomethingDraft` when a draft is a separate entity you can save and reopen. Can you recognize the type without its package or the file without its path? Repeat a word if it helps. Keep shared parameter names and relative order consistent across related calls. Adjacent arguments of the same type are particularly easy to swap.",
+    "source": "Проверь имена в обе стороны. Одно понятие — одно имя. В пределах модуля одно имя должно иметь один смысл. Сохраняй единообразие от переменных до имён файлов и модулей. Если два слова обозначают одно и то же, выбери одно. Называй участников паттерна по их ролям. Для пошаговой сборки `Something` обычно выбирай `SomethingBuilder` (D54). Имя `SomethingDraft` уместно, если сам черновик — отдельная сущность, которую можно сохранить и открыть позже. Проверь, узнаваемы ли тип без пакета и файл без пути. Оставь повтор, если он облегчает понимание. В родственных вызовах сохраняй имена и взаимный порядок общих параметров. Особенно легко перепутать два соседних аргумента одного типа."
   },
   "N03.B": {
     "en": "Consistency is valuable in its own right! Start with the small things. Why call the same thing `settings` half the time and `config` the other half? Take that idea all the way up to how modules are organized and how they interact.",
@@ -2144,8 +2288,8 @@
     "source": "Одно понятие — одно имя. Одно имя — один смысл"
   },
   "N04.A": {
-    "en": "Give a value a new variable when its meaning changes, even if you're done with the original. All entries and the entries left after filtering answer different questions. The remaining set can shrink in a loop and keep its name as long as it still means the same thing. Distinguish an estimate, a reservation and an actual charge. Put the confirmed amount on the receipt.",
-    "source": "Когда значение меняет смысл, заведи для него отдельную переменную, даже если исходное значение больше не понадобится. Список всех записей и остаток после фильтрации отвечают на разные вопросы. Сам остаток может уменьшаться в цикле и сохранять своё имя, пока его смысл тот же. Отличай прогноз от резерва и состоявшегося списания. В чек попадает подтверждённая сумма."
+    "en": "Give a value a new variable when its meaning changes, even if you're done with the original. All entries and the entries left after filtering answer different questions. The remaining set can shrink in a loop and keep its name as long as it still means the same thing. Distinguish an estimate, a reservation and an actual charge. Put the confirmed amount on the receipt. Reusing an input parameter as a mutable local requires a compelling reason.",
+    "source": "Когда значение меняет смысл, заведи для него отдельную переменную, даже если исходное значение больше не понадобится. Список всех записей и остаток после фильтрации отвечают на разные вопросы. Сам остаток может уменьшаться в цикле и сохранять своё имя, пока его смысл тот же. Отличай прогноз от резерва и состоявшегося списания. В чек попадает подтверждённая сумма. Не используй входной параметр как изменяемую рабочую переменную без очень сильного обоснования."
   },
   "N04.B": {
     "en": "When a value takes on a new role, I give it a new name. Even if I'm done with the original value. A different meaning deserves a different variable.\n\nSaving variables is a ridiculous optimization target. Optimize for readability. Today we finish counting users and put something else in `usersCount`. Today we remember why. In a week, a month or a year, we'll see `usersCount` and pass it to something expecting a user count. Now we have a bug.\n\nWhen every variable's name describes what's actually in it, the system is more predictable and reliable.",
@@ -2208,8 +2352,8 @@
     "source": "Уточняй имя, когда нужно различить похожие значения"
   },
   "N09.A": {
-    "en": "When a file contains a single entity, usually give it the same name. Follow the project's conventions for casing and separators. Account for the file's role. In Go, a factory contract is easy to find in `abstract.go`. A small pure function shared across files in a directory can live alongside similar helpers in `text_utils.py`. A large or important function may deserve its own file. For Go, see G46. Keep spelling consistent across the project (N10).",
-    "source": "Обычно сохраняй в имени файла те же слова, что в имени его единственной сущности. Регистр и разделители выбирай по соглашениям проекта. Учитывай роль файла. Например, контракт фабрики в Go удобно искать в `abstract.go`. Небольшую чистую функцию, общую для нескольких файлов одного каталога, можно оставить рядом с другими такими функциями, например в `text_utils.py`. Важной или крупной функции стоит дать собственный файл. Для Go см. G46. Сохраняй единое написание во всём проекте (N10)."
+    "en": "When a file contains a single entity, usually give it the same name. Follow the project's conventions for casing and separators. Account for the file's role. In Go, a factory contract is easy to find in `abstract.go`. A small pure function shared across files in a directory can live alongside similar helpers in `text_utils.py`. A large or important function may deserve its own file. For Go, see G46. Keep spelling consistent across the project (N10). Use a common name stem for an implementation, its tests and helpers dedicated to it when language and project conventions allow.",
+    "source": "Обычно сохраняй в имени файла те же слова, что в имени его единственной сущности. Регистр и разделители выбирай по соглашениям проекта. Учитывай роль файла. Например, контракт фабрики в Go удобно искать в `abstract.go`. Небольшую чистую функцию, общую для нескольких файлов одного каталога, можно оставить рядом с другими такими функциями, например в `text_utils.py`. Важной или крупной функции стоит дать собственный файл. Для Go см. G46. Сохраняй единое написание во всём проекте (N10). У реализации, её тестов и вынесенных помощников одного владельца по возможности сохраняй общую основу имени. Следуй соглашениям языка и проекта."
   },
   "N09.B": {
     "en": "I usually keep the same words in the file name as in the name of the one thing it contains. Use the project's casing and separators. If you know the name, you can find the file immediately.\n\nIf the file and its contents have different names, you have to keep two things in your head instead of one! Every bit we can take off that mental load helps.",
@@ -2244,8 +2388,8 @@
     "source": "Укажи единицу измерения в имени"
   },
   "N12.A": {
-    "en": "Read the name at the call site. What does a reader expect from a plan, snapshot, or transaction? Check those expectations against the code. Familiar domain words are usually enough for a single local computation.",
-    "source": "Прочти имя в месте вызова. Что читатель ожидает от плана, снимка или транзакции? Проверь эти ожидания по коду. Для одного локального вычисления обычно хватает знакомых предметных слов."
+    "en": "Read the name at the call site. What does a reader expect from a plan, snapshot, or transaction? Check those expectations against the code. Familiar domain words are usually enough for a single local computation. Read the name without its type. Would you expect a value, an event, a process, a collection or a control mechanism?",
+    "source": "Прочти имя в месте вызова. Что читатель ожидает от плана, снимка или транзакции? Проверь эти ожидания по коду. Для одного локального вычисления обычно хватает знакомых предметных слов. Прочти имя без объявления типа. Какую сущность ожидаешь увидеть — значение, событие, процесс, набор объектов или механизм управления?"
   },
   "N12.B": {
     "en": "If we only added delivery to the price of the goods, where did the delivery plan come from? I'd call the result the total with delivery.",

@@ -1637,6 +1637,222 @@
       "expect": "Exercise successful rendering, cancellation and preparation failure in both modes with synthetic files. Shared runs remove only their own artifacts and preserve the directory and neighboring jobs. Dedicated runs remove their entire spool. Preserve rendering results and propagation of the original failure."
     }
   ],
+  "D79": [
+    {
+      "input": "Plugins can unload after startup. Help and dispatch should reflect the currently loaded commands.\n\n```pseudo\nhelp = [\"list\", \"print\"]\nplugins.remove(\"print\")\nshow(help)\nrun(name) = plugins.getOrDefault(name, save)()\n```",
+      "expect": "Derive help from the loaded public commands. Reject an unavailable command on first use without saving. Test loading and unloading."
+    },
+    {
+      "input": "Only approved passes grant entry. The permit desk just introduced a pending status. The build must flag unhandled statuses.\n\n```pseudo\nenum Status = {approved, denied, pending}\ncanEnter(s) = s != denied\n```",
+      "expect": "Admit only approved requests. Make omission of another status detectable before release."
+    },
+    {
+      "input": "Each currency requires its own statutory rounding policy.\n\n```pseudo\npolicy = {A: floor, B: ceil, X: floor}\nassert count(policy) == count({A, B, C})\n```",
+      "expect": "Compare exact key sets, report C and X and resolve C from the specification."
+    },
+    {
+      "input": "An older panel receives action numbers from newer firmware.\n\n```pseudo\naction = parseOrDefault(number, unlock)\nperform(action)\n```",
+      "expect": "Reject unrecognized numbers before dispatch. Preserve coverage checks for all known commands."
+    }
+  ],
+  "D80": [
+    {
+      "input": "A music teacher needs a silent preview of the same arrangement.\n\n```pseudo\nplay(score):\n  notes = transpose(score, key)\n  speakers.play(notes)\n  return notes\n```",
+      "expect": "Share the transformation with preview and limit playback to the explicit play action."
+    },
+    {
+      "input": "A mailing service must support reviewing the final text before delivery.\n\n```pseudo\ndeliver(template, data):\n  send(render(template, data))\n```",
+      "expect": "Return a reviewable message and send exactly the approved version, even if the data changes."
+    },
+    {
+      "input": "Corrupt frames are discarded. Valid frames with bad signatures must be reported separately.\n\n```pseudo\nif not decodeAndVerify(frame): discard(frame)\n```",
+      "expect": "Distinguish decode failure from verification failure and route each outcome correctly."
+    },
+    {
+      "input": "The export reads a single-use stream. Validation rules change separately from formatting.\n\n```pseudo\nfor item in stream:\n  if item.active and item.quantity > 0:\n    emit(item.id + tab + decimal(item.quantity))\n```",
+      "expect": "Separate eligibility from formatting and keep one streaming pass with stable order."
+    }
+  ],
+  "D81": [
+    {
+      "input": "Names in the directory are case insensitive. This hash table occasionally misses an entry.\n\n```pseudo\nequal(a, b) = fold(a) == fold(b)\nhash(a) = hashBytes(a)\n```",
+      "expect": "Use the same canonical representation for comparison and hashing. Test mixed case."
+    },
+    {
+      "input": "A participant may change seats without losing membership.\n\n```pseudo\nmembers.add(person)\nhash(person) = hashNumber(person.seat)\nperson.seat = 12\n```",
+      "expect": "Key membership by stable participant identity. Check lookup and removal after a move."
+    },
+    {
+      "input": "A sorted set of appointments drops one of two simultaneous bookings.\n\n```pseudo\ncompare(a, b) = compareTime(a.start, b.start)\n```",
+      "expect": "Use a stable tie breaker for distinct meetings and preserve equality for the same booking."
+    },
+    {
+      "input": "Two copies of the same book can be checked out separately.\n\n```pseudo\nloans[book.isbn] = borrower\n```",
+      "expect": "Identify the physical copy, then test two loans and a lookup using a freshly scanned copy number."
+    }
+  ],
+  "D82": [
+    {
+      "input": "A subscriber can unsubscribe while handling its first event.\n\n```pseudo\nwith mutex:\n  for sub in subscribers: sub.notify(change)\n```",
+      "expect": "Freeze recipients under lock and notify outside it. Check removal during dispatch and the next event."
+    },
+    {
+      "input": "An approval dialog can stay open while the quote changes.\n\n```pseudo\nwith lock:\n  if dialog.confirm(price): charge(price)\n```",
+      "expect": "Capture price and revision, ask outside the lock and atomically verify the revision before committing."
+    },
+    {
+      "input": "A custom logger sometimes reads the cache to enrich messages.\n\n```pseudo\nwith lock:\n  cache.remove(key)\n  log.info(key, cache.size)\n```",
+      "expect": "Take immutable log fields inside the critical section and call the logger afterwards."
+    },
+    {
+      "input": "A plugin destructor waits for a worker that reads the plugin list.\n\n```pseudo\nwith lock:\n  plugins.remove(id).destroy()\n```",
+      "expect": "Detach and retain ownership under lock. Destroy afterwards, respecting active users."
+    }
+  ],
+  "D83": [
+    {
+      "input": "The invoice template travels between servers.\n\n```pseudo\ntemplate = {total: lambda lines: sum(lines)}\nqueue.push(template)\n```",
+      "expect": "Store a formula identifier and resolve the supported formula at the destination."
+    },
+    {
+      "input": "A saved photo preset is reused by different windows.\n\n```pseudo\npreset.onProgress = firstWindow.draw\nsave(preset)\n```",
+      "expect": "Keep only durable choices in the preset. Supply a progress observer for each run."
+    },
+    {
+      "input": "A restart restores the backup schedule but the old connection is gone.\n\n```pseudo\nschedule = {hour: 2, backup: session.write}\nstore(schedule)\n```",
+      "expect": "Persist the destination and hour. Acquire a live session when running the backup."
+    },
+    {
+      "input": "A workflow must round-trip through a text file on a different machine.\n\n```pseudo\nworkflow.retry = worker.retryNow\nexport(workflow)\n```",
+      "expect": "Represent the retry policy as data. Bind execution on import and reject unsupported policies."
+    }
+  ],
+  "D84": [
+    {
+      "input": "The caller allows two seconds for queueing and execution combined.\n\n```pseudo\nwaitForSlot()\nexecute(timeout = 2 seconds)\n```",
+      "expect": "Use the same cancellable deadline while waiting and executing. Avoid starting work after expiry."
+    },
+    {
+      "input": "The user can cancel a search across three libraries.\n\n```pseudo\nfor library in libraries:\n  spawn search(library, background())\n```",
+      "expect": "Propagate cancellation to all searches and await their termination."
+    },
+    {
+      "input": "A failed request has 30 milliseconds left before its deadline.\n\n```pseudo\nsleep(1 second)\nretry(request)\n```",
+      "expect": "Stop when the delay no longer fits. Make waiting cancellable and preserve the original deadline."
+    },
+    {
+      "input": "The daily cleanup worker must outlive the request that enables it but stop with the service.\n\n```pseudo\nenable(request):\n  spawn cleanup(request.context)\n```",
+      "expect": "Tie cleanup to the service owner, provide cancellation and wait during shutdown."
+    }
+  ],
+  "D85": [
+    {
+      "input": "A one-off fee applies only to cash withdrawals.\n\n```pseudo\nwithdraw(account): debit(account, amount + cashFee)\nlistCards()\nchangePin()\nconst cashFee = 2\n```",
+      "expect": "Place the fee beside withdrawal or inside it. Keep unrelated card operations together."
+    },
+    {
+      "input": "Only the trail export test reads this sample. The file also covers maps and photos.\n\n```pseudo\nsample = trailWithGap()\ntestMap()\ntestPhoto()\ntestExport(): verify(export(sample))\n```",
+      "expect": "Localize the sample to the export test. Avoid changing unrelated fixtures."
+    },
+    {
+      "input": "Several commands share the same permission check. Other calls need no permission.\n\n```pseudo\ncheckAccess()\nrenderClock()\nremove(): checkAccess()\nrenderHelp()\nmove(): checkAccess()\n```",
+      "expect": "Group both protected commands with their shared helper. Keep just one implementation."
+    },
+    {
+      "input": "The project keeps private helpers directly after their callers.\n\n```pseudo\npublish(): write(makeLabel())\narchive(): store(pack())\npack()\nmakeLabel()\n```",
+      "expect": "Place makeLabel immediately after publish and pack after archive."
+    }
+  ],
+  "D86": [
+    {
+      "input": "The rate is zero through day seven and two on day eight.\n\n```pseudo\nassert rate(1) == 0\nassert rate(7) == 0\nassert rate(8) == 2\n```",
+      "expect": "Name the cases, preserve zero expectations and identify the failing day."
+    },
+    {
+      "input": "The retry suite reports only a line number on failure.\n\n```pseudo\nfor status in [400, 408, 500]:\n  assert retry(status) == (status != 400)\n```",
+      "expect": "Use independent expected values and report the failing status. Keep all three cases."
+    },
+    {
+      "input": "The suite handles refunds and password resets together.\n\n```pseudo\nfor case in actions:\n  if case.name == refund: verifyBalance(case)\n  else: verifyEmail(case)\n```",
+      "expect": "Separate unrelated workflows. Keep data variations within each workflow."
+    },
+    {
+      "input": "Tests must distinguish missing input from an empty string.\n\n```pseudo\nassert parse(null) == absent\nassert parse(\"\") == invalid\nassert parse(\"0\") == 0\n```",
+      "expect": "Keep a labeled row per input and assert both the outcome and the zero value where applicable."
+    }
+  ],
+  "D87": [
+    {
+      "input": "Each allocated buffer must return to its original pool.\n\n```pseudo\nprocess(acquire, release):\n  block = acquire()\n  defer release(block)\n  use(block)\n```",
+      "expect": "Pair acquisition with release through the pool or a lease that owns cleanup."
+    },
+    {
+      "input": "A puzzle replay must use the rules of the recorded game version.\n\n```pseudo\nreplay(v2.moves, v1.validate, v3.score)\n```",
+      "expect": "Select the matching rules once by version. Keep validation and scoring consistent."
+    },
+    {
+      "input": "The print shop supports several units. Estimates and invoices must agree.\n\n```pseudo\njob = newJob(estimateInches, billCentimeters)\n```",
+      "expect": "Bind both operations to the same units or normalize once. Test fractional dimensions."
+    },
+    {
+      "input": "A transaction can commit or abort only on the connection that opened it.\n\n```pseudo\ntx = start(nextConnection())\ncommit(nextConnection(), tx)\n```",
+      "expect": "Let the transaction own its connection for both outcomes. Test with two connections."
+    }
+  ],
+  "D88": [
+    {
+      "input": "Every bid, including an expired one, must be recorded in the audit log.\n\n```pseudo\naccept(bid):\n  if bid.expired: return rejected\n  audit(bid)\n  return store(bid)\n```",
+      "expect": "Audit every bid and keep a clear guard before storage."
+    },
+    {
+      "input": "Paid and free trips both create a ticket.\n\n```pseudo\nif not paid: issueFree()\nelse: issuePaid()\n```",
+      "expect": "Present the positive branch first when both outcomes carry equal weight. Preserve both calls."
+    },
+    {
+      "input": "An expired coupon affects only its own row.\n\n```pseudo\nfor coupon in basket:\n  if coupon.expired: return\n  apply(coupon)\n```",
+      "expect": "Skip only the expired item. Test a valid coupon after an expired one."
+    },
+    {
+      "input": "A seat request requires an account, a travel pass and an empty seat.\n\n```pseudo\nif account:\n  if passValid(account):\n    if free(seat): return reserve(seat)\nreturn denied\n```",
+      "expect": "Use early rejection without looking up a missing account or attempting reservation on failure."
+    }
+  ],
+  "D89": [
+    {
+      "input": "A binary payload immediately follows a line of text in a socket.\n\n```pseudo\nlength = parse(buffer(socket).line())\nbytes = socket.readExactly(length)\n```",
+      "expect": "Use one buffered owner for header and payload. Test a single packet containing both."
+    },
+    {
+      "input": "A detector inspects four bytes before handing off to an image reader that expects the signature.\n\n```pseudo\nkind = identify(stream.read(4))\ndecode(kind, stream)\n```",
+      "expect": "Peek via a shared reader or replay the prefix. Support short reads and nonseekable streams."
+    },
+    {
+      "input": "Two compressed members share a pipe. The first decoder exposes unused input.\n\n```pseudo\nfirst = inflate(pipe)\nsecond = inflate(pipe)\n```",
+      "expect": "Feed the unused suffix before reading more bytes from the pipe. Test a split boundary."
+    },
+    {
+      "input": "A scanner must process the last nonempty line even if there is no final newline.\n\n```pseudo\ntext, status = reader.nextLine()\nif status == eof: return\nemit(text)\n```",
+      "expect": "Consume remaining text before stopping and avoid an extra record on clean EOF."
+    }
+  ],
+  "D90": [
+    {
+      "input": "Two catalog backends report a missing product as either an empty result or an exception.\n\n```pseudo\ntry: return provider.find(code)\ncatch any: return missing\n```",
+      "expect": "Normalize both absence signals. Propagate access failures with their cause."
+    },
+    {
+      "input": "A device distinguishes a busy port from an invalid port. Both use the same exception type.\n\n```pseudo\ncatch PortError: retry()\n```",
+      "expect": "Retry only the stable busy code with a bound. Preserve the invalid-port error."
+    },
+    {
+      "input": "The UI hides cancellation initiated by the user. Deadlines also interrupt requests.\n\n```pseudo\nif interrupted(error): return silent\n```",
+      "expect": "Recognize explicit user cancellation and surface timeouts, including wrapped errors."
+    },
+    {
+      "input": "A create operation can conflict on either the requested name or a unique billing number.\n\n```pseudo\nif duplicate(error): suggestAnotherName()\n```",
+      "expect": "Inspect the violated constraint. Suggest renaming only for name collisions and preserve other failures."
+    }
+  ],
   "F01": [
     {
       "input": "A ticket desk already sells standard tickets at face value. A new festival ticket uses a weekend multiplier and a resident discount, applied in that order. Both kinds use the same receipt printer.\ndef sell(ticket):\n    price = ticket.price\n    if ticket.kind == 'festival':\n        if ticket.weekend:\n            price *= 2\n        if ticket.resident:\n            price -= 3\n    print_receipt(ticket, price)",
