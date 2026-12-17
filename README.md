@@ -1,6 +1,6 @@
 # Timmy Code Style
 
-233 правила для проектирования, написания кода и ревью. Установить в Codex для всех проектов можно одной командой (Git и sh).
+По умолчанию работает Index. Агент видит 16 ценностей и заголовки всех 233 правил, а подробности открывает по задаче. Установить в Codex для всех проектов можно одной командой (Git и sh).
 
 ```sh
 git clone https://github.com/timmyb32r/timmyb32r-coding-skill.git && sh timmyb32r-coding-skill/install.sh

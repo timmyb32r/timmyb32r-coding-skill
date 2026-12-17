@@ -63,14 +63,16 @@ def packets(initial=False, *, original=False):
     for name in ("go", "cpp", "python", "java", "rust", "other"):
         parent = (design if name in {"java", "rust", "other"} else main).parent
         profiles.append(parent / "references" / (name + ".md"))
-    headings = "\n".join(f"{key} {card.title}" for key, card in cards.items())
-    shared = "\n\n".join(
-        [
-            *(pages[p.relative_to(SKILLS).as_posix()].strip() for p in profiles),
-            headings,
-            INSTRUCTION,
-        ]
-    )
+    context = [pages[p.relative_to(SKILLS).as_posix()].strip() for p in profiles]
+    if original:
+        context.append("\n".join(f"{key} {card.title}" for key, card in cards.items()))
+    elif initial:
+        # Keep the initial diagnostic titles in the embedded index, once per rule.
+        for key in saved:
+            context[0] = re.sub(
+                rf"^{key} .+$", lambda _: f"{key} {cards[key].title}", context[0], flags=re.M
+            )
+    shared = "\n\n".join([*context, INSTRUCTION])
     groups = {name: [] for name in READERS}
     rng = random.Random(13)
     examples = (example for card in cards.values() for example in card.examples)

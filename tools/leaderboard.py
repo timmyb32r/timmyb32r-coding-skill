@@ -1,5 +1,9 @@
 """Render the published try01 measurements into the offline guide."""
 
+from decimal import Decimal, ROUND_HALF_UP
+import json
+from collections import Counter
+from itertools import product
 from datetime import date
 from html import escape
 from math import isfinite
@@ -235,7 +239,230 @@ def render_ranking(data, tasks):
     return "\n".join(results)
 
 
-def render_leaderboard(data):
+TRIALS = REPORT.rsplit("/", 1)[0]
+PROFILES = {
+    "index": "Timmy Index",
+    "short": "Timmy Short",
+    "api": "97 / API Design",
+    "vanilla": "Vanilla",
+}
+EXERCISES = {
+    "react": "React",
+    "forth": "Forth",
+    "ledger": "Ledger",
+    "sgf-parsing": "SGF Parsing",
+    "bowling": "Bowling",
+    "tree-building": "Tree Building",
+    "circular-buffer": "Circular Buffer",
+    "tournament": "Tournament",
+}
+
+
+def number(score):
+    text = str(Decimal(str(score)).quantize(Decimal("0.01"), rounding=ROUND_HALF_UP))
+    return label(text, text.replace(".", ","))
+
+
+def latest_scores(path):
+    """The published holdout has three complete rounds and no external failures."""
+    rows = json.loads(path.read_text(encoding="utf-8"))
+    expected = set(product(PROFILES, EXERCISES, ("r1", "r2", "r3")))
+    weights = {
+        "correctness": 30,
+        "architecture": 15,
+        "readability": 10,
+        "reliability": 10,
+        "tests": 10,
+    }
+    for row in rows:
+        key = row["profile"]
+        slot = key, row["task"], row["round"]
+        if slot not in expected:
+            raise ValueError(f"Unexpected or repeated Try 05 attempt: {slot}")
+        expected.remove(slot)
+        if (
+            row["compiled"] is not True
+            or row["passed"] != row["cases"]
+            or row["cases"] < 1
+            or type(row["selftest"]) is not bool
+            or float(row["correctness"]) != 100
+            or (not row["selftest"] and float(row["tests"]) != 0)
+        ):
+            raise ValueError("Check published Try 05 outcomes")
+        if row["verdict"] not in (
+            ("",) if key == "index" else ("timmy", "challenger", "tie", "inconclusive")
+        ):
+            raise ValueError("Check Try 05 pair")
+        for axis in (*weights, "total"):
+            if not 0 <= row[axis] <= 100:
+                raise ValueError("Invalid Try 05 score")
+        total = sum(row[axis] * weight for axis, weight in weights.items()) / sum(
+            weights.values()
+        )
+        if abs(row["total"] - total) > 1e-8:
+            raise ValueError("Inconsistent Try 05 total")
+    if expected:
+        raise ValueError("Incomplete Try 05")
+    return {key: [row for row in rows if row["profile"] == key] for key in PROFILES}
+
+
+def measures(entries):
+    return (
+        "<dl>"
+        + "".join(
+            f"<div><dt>{title}</dt><dd>{value}</dd></div>" for title, value in entries
+        )
+        + "</dl>"
+    )
+
+
+def latest_row(rank, key, total, rows):
+    axes = [
+        (label(*CRITERIA[k]), number(mean(row[k] for row in rows)))
+        for k in ("architecture", "readability", "reliability", "tests")
+    ]
+    tasks = [
+        (title, number(mean(r["total"] for r in rows if r["task"] == task)))
+        for task, title in EXERCISES.items()
+    ]
+    own = sum(r["selftest"] for r in rows)
+    votes = Counter(row["verdict"] for row in rows)
+    note = label(
+        "Short profile plus 16 values and all 233 rule titles. The default profile.",
+        "Краткий профиль, 16 ценностей и все 233 заголовка. Теперь это основной профиль.",
+    )
+    if key != "index":
+        wins, losses = votes["timmy"], votes["challenger"]
+        other = len(rows) - wins - losses
+        note = label(
+            f"Blind pairs · Index preferred {wins} times, {PROFILES[key]} {losses} times. No clear winner in {other}.",
+            f"Слепые пары · Index выбрали {wins} раз, {PROFILES[key]} — {losses}. Без однозначного выбора — {other}.",
+        )
+    return f"""<details class="result" data-profile="{key}">
+<summary><span class="place">{rank:02}</span><span class="entrant">{PROFILES[key]}</span>
+<span class="meter" aria-hidden="true"><span style="width:{total}%"></span></span>
+<strong style="white-space:nowrap;justify-self:end;font-size:1em">{number(total)}</strong>
+<span class="totals"><span>{label("Design", "Дизайн")} {axes[0][1]}</span><span>{label("Readability", "Читаемость")} {axes[1][1]}</span><span>{label("Tests", "Тесты")} {own}/{len(rows)}</span></span>
+</summary>
+<div class="breakdown"><div class="delta">{note}</div>
+<div class="run"><h3>{label("Review scores", "Оценки ревью")}</h3>{measures(axes)}
+<h3>{label("Mean score by exercise", "Средний балл по задачам")}</h3>{measures(tasks)}</div></div>
+</details>"""
+
+
+def archive(benchmark):
+    original = {
+        "timmy": "Timmy",
+        "api": PROFILES["api"],
+        "clean": "97 / Clean Code",
+        "matt": "Matt Pocock",
+        "ciembor": "Ciembor",
+        "vanilla": "Vanilla",
+    }
+    modes = {
+        **PROFILES,
+        "timmy": PROFILES["short"],
+        "lookup": label("On demand", "По запросу"),
+        "example": label("Examples", "Примеры"),
+        "english": label("English index", "Указатель на английском"),
+        "compact": label("One sentence", "По предложению"),
+        "change": label("Next change", "Следующая правка"),
+        "failure": label("Failure first", "Сначала сбой"),
+        "tradeoff": label("Trade-off", "Компромисс"),
+    }
+    del modes["short"]
+    titles = {
+        "04": label("Eight versions of Index", "Восемь вариантов указателя"),
+        "03": label("Optional reading", "Подробности по запросу"),
+        "02": label("Updated rules", "Обновлённые правила"),
+    }
+    sections = []
+    for trial, title in titles.items():
+        names = modes if trial == "04" else original
+        if trial == "02":
+            data = json.loads((benchmark / "try03/try02.json").read_text())
+            scores = {k: v["mean"] for k, v in data.items()}
+        else:
+            data = json.loads((benchmark / f"try{trial}/scores.json").read_text())
+            scores = {}
+            for key, tasks in data.items():
+                if tasks.keys() != ({"C"} if key == "fx" else {"A", "B", "C"}):
+                    raise ValueError("Incomplete task set")
+                if any(
+                    len(values) != 3 or not all(0 <= v <= 100 for v in values)
+                    for values in tasks.values()
+                ):
+                    raise ValueError("Check repeated scores")
+                scores[key] = mean(mean(values) for values in tasks.values())
+        note = label("One attempt per task.", "Одна попытка на задачу.")
+        if trial == "03":
+            short, fx = number(scores.pop("short")), number(scores.pop("fx"))
+            note = f"{label('Three attempts. Controls outside the ranking', 'Три попытки. Вне зачёта')} · Timmy Short {short} · Samber (Go) {fx}"
+        if trial == "04":
+            note = label(
+                "Three attempts. API Design and Vanilla ran after the winner was chosen.",
+                "Три попытки. API Design и Vanilla запустили после выбора победителя.",
+            )
+        if scores.keys() != names.keys() or not all(
+            0 <= v <= 100 for v in scores.values()
+        ):
+            raise ValueError("Check the archived leaderboard")
+        ranking = measures(
+            (names[k], number(scores[k]))
+            for k in sorted(scores, key=scores.get, reverse=True)
+        )
+        link = "try03/try02.json" if trial == "02" else f"try{trial}/scores.json"
+        sections.append(f"""<details class="run"><summary style="cursor:pointer;font-weight:650">Try {trial} · {title}</summary>
+<p>{note}</p>{ranking}<a href="{TRIALS}/{link}">{label("Scores", "Баллы")} ↗</a></details>""")
+    return "".join(sections)
+
+
+def latest(benchmark):
+    entries = latest_scores(benchmark / "try05/scores.json")
+    totals = {key: mean(r["total"] for r in rows) for key, rows in entries.items()}
+    keys = sorted(entries, key=totals.get, reverse=True)
+    rows = "".join(
+        latest_row(i, k, totals[k], entries[k]) for i, k in enumerate(keys, 1)
+    )
+    return f"""<header>
+<div class="kicker">Try 05 · 2026-12-17 · gpt-6.2-sol · low</div>
+<h1>{label("Skill leaderboard", "Рейтинг скиллов")}</h1>
+<p>{
+        label(
+            "Eight new Exercism tasks in Go and Python. Three attempts per task. All 96 solutions passed the external checks. Open a row for individual scores and blind comparisons.",
+            "Восемь новых задач Exercism на Go и Python. По три попытки на каждую. Все 96 решений прошли внешние проверки. Раскрой строку, чтобы увидеть результаты по задачам и слепые сравнения.",
+        )
+    }</p>
+</header>
+<div class="standings" style="margin-top:24px">
+<div class="columns"><span>#</span><span>{label("Profile", "Профиль")}</span><span>{
+        label("Score / 100", "Балл / 100")
+    }</span>
+<span>{
+        label("Review and passing test suites", "Ревью и прошедшие наборы своих тестов")
+    }</span></div>{rows}</div>
+<footer>
+<p>{
+        label(
+            "Index led Short by 1.46 points. Tests accounted for 1.25 of that gap. Eight exercises give limited evidence about larger projects. We reran all 48 Go attempts after clarifying the package name.",
+            "Index опередил Short на 1,46 балла. Из них 1,25 дала оценка тестов. Восьми упражнений мало для выводов о больших проектах. Уточнив имя пакета, мы заново провели все 48 попыток на Go.",
+        )
+    }</p>
+<a href="{TRIALS}/try05/report.md">{label("Analysis (RU)", "Разбор")} ↗</a>
+<a href="{TRIALS}/try05/scores.json">{label("96 attempts", "96 попыток")} ↗</a>
+<a href="{TRIALS}/try05/README.md">{label("Methodology (RU)", "Методика")} ↗</a>
+</footer>
+<h2>{label("Earlier trials", "Предыдущие серии")}</h2>
+<p>{
+        label(
+            "Code Search, ETL Pipeline and Uber Fx. These scores use different tasks from Try 05.",
+            "Поиск по коду, ETL и Uber Fx. Здесь другой набор задач, сравнивать баллы с Try 05 напрямую нельзя.",
+        )
+    }</p>
+{archive(benchmark)}"""
+
+
+def render_leaderboard(data, benchmark=None):
     check_results(data)
     tasks = data["tasks"]
     controls = []
@@ -264,10 +491,17 @@ def render_leaderboard(data):
         "Задачи на Python дорабатывал новый агент без скилла. "
         "Проверки, токены ответа (включая рассуждения) и время относятся к первому решению.",
     )
+    opening = latest(benchmark) if benchmark else ""
+    if benchmark:
+        opening += (
+            '<details class="run"><summary style="cursor:pointer;font-weight:650">Try 01 · '
+            + label("Original comparison", "Первое сравнение")
+            + "</summary>"
+        )
     return f"""<main id="leaderboard" hidden>
-<header>
+{opening}<header>
 <div class="kicker">Try 01 · {date.fromisoformat(data["date"])} · {escape(data["model"])}</div>
-<h1>{label("Skill leaderboard", "Рейтинг скиллов")}</h1>
+<h3>{label("Skill leaderboard", "Рейтинг скиллов")}</h3>
 <p>{summary}</p>
 </header>
 <div class="disciplines">{"".join(controls)}</div>
@@ -283,4 +517,4 @@ def render_leaderboard(data):
 <a href="{REPORT}/README.md">{label("Methodology", "Методика")} ↗</a>
 <a href="{REPORT}/COMPETITIVE_ANALYSIS.md">{label("Full analysis", "Подробный разбор")} ↗</a>
 </footer>
-</main>"""
+{"</details>" if benchmark else ""}</main>"""

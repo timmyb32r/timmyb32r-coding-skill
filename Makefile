@@ -14,7 +14,7 @@ all:
 install:
 	@sh install.sh
 
-check: all check-generated check-try01
+check: all check-generated check-try01 check-try03 check-try04 check-try05
 	$(PY) tests/repair/experiment.py check
 	$(PY) -m unittest discover -s tests
 	$(PY) integrations/codex/test_hooks.py
@@ -24,6 +24,18 @@ check: all check-generated check-try01
 .PHONY: check-try01
 check-try01: check-python
 	$(PY) -m unittest discover -s benchmark/try01
+
+.PHONY: check-try03
+check-try03: check-python
+	$(PY) -m unittest discover -s benchmark/try03
+
+.PHONY: check-try04
+check-try04: check-python
+	$(PY) -m unittest discover -s benchmark/try04
+
+.PHONY: check-try05
+check-try05: check-python
+	$(PY) -m unittest discover -s benchmark/try05
 
 # Quick feedback during rule edits. The complete gate remains make check.
 check-fast: check-generated

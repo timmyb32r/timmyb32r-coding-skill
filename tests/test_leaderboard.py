@@ -161,3 +161,30 @@ class LeaderboardTests(unittest.TestCase):
                 data["rows"][1]["runs"]["A"][key] = value
                 with self.assertRaises(ValueError):
                     render(data)
+
+
+class IndexReleaseTests(unittest.TestCase):
+    def test_latest_scores_and_history_are_visible_in_both_languages(self):
+        benchmark = ROOT / "benchmark"
+        page = render(results(), benchmark)
+        self.assertEqual(
+            re.findall('data-profile="(.*?)"', page),
+            ["index", "short", "api", "vanilla"],
+        )
+        for phrase in ("91.88", "91,88", "23/24", "Index preferred 12", "Index выбрали 12",
+                       "Try 04", "Try 03", "Try 02", "Try 01", "91.90", "92.96", "92.61"):
+            self.assertIn(phrase, page)
+        self.assertLess(page.index("Try 05"), page.index("Try 04"))
+
+    def test_holdout_requires_every_attempt_once_and_recomputes_totals(self):
+        import json
+        import tempfile
+
+        check = runpy.run_path(str(ROOT / "tools/leaderboard.py"))["latest_scores"]
+        rows = json.loads((ROOT / "benchmark/try05/scores.json").read_text())
+        with tempfile.TemporaryDirectory() as work:
+            path = Path(work) / "scores.json"
+            for data in (rows[1:], rows + [rows[0]], [dict(rows[0], total=0), *rows[1:]]):
+                path.write_text(json.dumps(data))
+                with self.assertRaises(ValueError):
+                    check(path)

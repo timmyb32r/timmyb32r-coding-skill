@@ -875,6 +875,19 @@ source = "editor"
                     self.build_fixture(write=True)
                 path.write_text(source, encoding="utf-8")
 
+    def test_default_profile_includes_all_titles_and_rebuilds_values(self):
+        path = self.root / "skills/timmy-code-style/SKILL.md"
+        entry = path.read_text(encoding="utf-8")
+        lines = entry.splitlines()
+        for key, card in self.cards.items():
+            self.assertEqual(lines.count(f"{key} {card.title}"), 1)
+        layout = self.root / "tools/layout.html"
+        html = layout.read_text(encoding="utf-8")
+        layout.write_text(html.replace("Явное лучше неявного.", "Явные зависимости."), encoding="utf-8")
+        self.build_fixture(write=True)
+        self.assertIn("Явные зависимости.", path.read_text(encoding="utf-8"))
+        self.build_fixture()
+
     def test_ten_updates_keep_other_pairs_and_refresh_index(self):
         card = self.cards["OUSTERHOUT31"]
         source = self.source.read_text(encoding="utf-8")
@@ -892,6 +905,8 @@ source = "editor"
                     markdown=card.markdown.replace(card.title, title, 1),
                 )
                 self.assertEqual(cards, {**self.cards, card.key: expected})
+                entry = self.root / "skills/timmy-code-style/SKILL.md"
+                self.assertIn(f"{card.key} {title}", entry.read_text().splitlines())
         self.build_fixture()
 
     def test_each_language_can_be_found_by_its_name(self):

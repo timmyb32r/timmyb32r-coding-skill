@@ -1,0 +1,50 @@
+{
+  "vanilla": [
+    "Vanilla",
+    "",
+    "",
+    ""
+  ],
+  "timmy": [
+    "Timmy Code Style",
+    "timmyb32r/timmyb32r-coding-skill",
+    "5eb724ef7f473510e697b18ccd8e6e29dabf2974",
+    "skills/timmy-code-style/SKILL.md"
+  ],
+  "api": [
+    "97 / API Design",
+    "oribarilan/97",
+    "bf7f42c2daaed79982dff06b703c17f2edd580c9",
+    "skills/api-design/SKILL.md"
+  ],
+  "clean": [
+    "97 / Clean Code",
+    "oribarilan/97",
+    "bf7f42c2daaed79982dff06b703c17f2edd580c9",
+    "skills/clean-code/SKILL.md"
+  ],
+  "matt": [
+    "Matt Pocock",
+    "mattpocock/skills",
+    "0cf239c83ccd814b53e8d526dd7bef0e9a49aca3",
+    "skills/engineering/codebase-design/SKILL.md"
+  ],
+  "ciembor": [
+    "Ciembor",
+    "ciembor/agent-rules-books",
+    "893a88a6fce3a80c565bf39ac65021b43a8b2990",
+    "a-philosophy-of-software-design/a-philosophy-of-software-design.md"
+  ],
+  "fx": [
+    "Samber / Uber Fx",
+    "samber/cc-skills-golang",
+    "545e9d9aaf00df6a5ac8ff6c7bb3f977a6621bbf",
+    "skills/golang-uber-fx/SKILL.md"
+  ],
+  "short": [
+    "Timmy \u00b7 Try 02",
+    "timmyb32r/timmyb32r-coding-skill",
+    "5eb724ef7f473510e697b18ccd8e6e29dabf2974",
+    "skills/timmy-code-style/SKILL.md"
+  ]
+}

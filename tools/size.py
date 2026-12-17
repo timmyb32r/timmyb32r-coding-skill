@@ -14,13 +14,18 @@ def joined(paths):
     return "\n\n".join(path.read_text(encoding="utf-8").strip() for path in paths)
 
 
+# Try 04/05 measured Index on top of the original language and review routes.
+INDEX_CHARS = 16600
+INDEX_TOKENS = 5000
+
+
 def routes():
     entries = [MAIN / "SKILL.md", DESIGN / "SKILL.md"]
     review = MAIN / "references/review.md"
     walkthrough = MAIN / "references/behavior.md"
     ui = UI / "SKILL.md"
     indexes = [MAIN / "references" / (name + ".md") for name in ("design", "naming")]
-    yield "core", joined(entries), 4200, 1120
+    yield "core", joined(entries), 4200 + INDEX_CHARS, 1120 + INDEX_TOKENS
     links = re.findall(r"\]\(([^)]+\.md)\)", entries[0].read_text(encoding="utf-8"))
     profiles = {
         path.stem: path
@@ -30,10 +35,10 @@ def routes():
     if not {"go", "cpp", "python", "java", "rust", "other"}.issubset(profiles):
         raise ValueError("Проверь ссылки на языковые профили")
     for language, profile in profiles.items():
-        yield language, joined([*entries, profile]), 5600, 1600
+        yield language, joined([*entries, profile]), 5600 + INDEX_CHARS, 1600 + INDEX_TOKENS
     # Для веб-задач без отдельного профиля языка остаются и его общие рекомендации.
     frontend = [*entries, profiles["other"], ui]
-    yield "ui", joined(frontend), 6500, 1820
+    yield "ui", joined(frontend), 6500 + INDEX_CHARS, 1820 + INDEX_TOKENS
     yield "review", joined([review]), 3900, 1050
     architecture = MAIN / "references/architecture-review.md"
     common = [review, walkthrough, *indexes]
@@ -41,8 +46,8 @@ def routes():
         ("ui", [*frontend, *common, UI / "references/ui.md"], 5700),
         ("go", [*entries, profiles["go"], *common, MAIN / "references/go-index.md"], 5850),
     ):
-        yield f"review-{name}", joined(pages), 22000, budget
-        yield f"architect-{name}", joined([*pages, architecture]), 22000, budget + 460
+        yield f"review-{name}", joined(pages), 22000 + INDEX_CHARS, budget + INDEX_TOKENS
+        yield f"architect-{name}", joined([*pages, architecture]), 22000 + INDEX_CHARS, budget + INDEX_TOKENS + 460
     yield "all-md", joined(sorted(SKILLS.rglob("*.md"))), None, None
 
 
