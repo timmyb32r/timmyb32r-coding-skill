@@ -72,3 +72,16 @@ class WalkthroughTest(unittest.TestCase):
         for rule, instruction in checks.items():
             with self.subTest(rule=rule):
                 self.assertIn(instruction, preamble)
+
+
+    def test_quality_guide_loads_only_after_selecting_the_behavior_route(self):
+        routes = runpy.run_path(str(ROOT / "tools/size.py"))["routes"]()
+        texts = {name: content for name, content, *_ in routes}
+        refs = ROOT / "skills/timmy-code-style/references"
+        quality = (refs / "quality.md").read_text(encoding="utf-8").strip()
+
+        self.assertIn("прогони тесты", texts["core"])
+        self.assertIn("опровергающие гарантию", texts["review"])
+        self.assertIn("(quality.md)", (refs / "behavior.md").read_text(encoding="utf-8"))
+        self.assertNotIn(quality, texts["core"])
+        self.assertNotIn(quality, texts["review-go"])
