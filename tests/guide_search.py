@@ -144,7 +144,18 @@ PROBE = """
     const board = document.getElementById('leaderboard');
     check(board.offsetHeight && !englishQuery.offsetHeight, 'Leaderboard page');
     check(!board.querySelector('#scores-all [data-skill="fx"]'), 'Specialist excluded from overall');
+    const index = board.querySelector('details[data-profile="index"]');
+    check(index.offsetHeight && index.querySelector('strong').innerText.includes('91.88'), 'Try 05 leader');
+    index.querySelector('summary').click();
+    check(index.open && index.querySelector('.breakdown').offsetHeight, 'Try 05 details');
+    toggleLanguage(picker, 'ru');
+    check(index.open && index.innerText.includes('91,88'), 'Рейтинг Try 05 на русском');
+    toggleLanguage(picker, 'en');
+    index.querySelector('summary').click();
     const fx = board.querySelector('button[aria-controls="scores-C"]');
+    const archive = fx.closest('details');
+    archive.querySelector('summary').click();
+    check(archive.open && fx.offsetHeight, 'Fx button visible before clicking');
     const before = fx.getBoundingClientRect();
     const firstFrame = new Promise(resolve => fx.addEventListener('click', () => {
       requestAnimationFrame(() => resolve(fx.getBoundingClientRect()));
