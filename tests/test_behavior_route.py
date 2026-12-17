@@ -55,3 +55,20 @@ class WalkthroughTest(unittest.TestCase):
         final = protocol.index("[final-review]")
         self.assertIn("упростить", protocol[first:final])
         self.assertIn("двух финальных PASS", protocol[final:])
+
+    def test_delivery_checks_are_visible_without_loading_rule_details(self):
+        main = ROOT / "skills/timmy-code-style/SKILL.md"
+        preamble, _, _ = main.read_text(encoding="utf-8").partition("## Index")
+        checks = {
+            "D21": "Выведи эталон независимо",
+            "D19": "Сверь импорты, имена, сигнатуры и возвраты",
+            "D33": "Допустимы разные ответы? Проверь свойства",
+            "D53": "Сохрани значимые различия при нормализации",
+            "I06": "Как следующий шаг влияет на предыдущий результат",
+            "D20": "тест достиг нужной ветки или фазы",
+            "D51": "До рефакторинга зафиксируй тестом поведение исходника",
+            "D90": "Обработай частные ошибки до общих",
+        }
+        for rule, instruction in checks.items():
+            with self.subTest(rule=rule):
+                self.assertIn(instruction, preamble)

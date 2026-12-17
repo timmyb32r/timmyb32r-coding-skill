@@ -30,11 +30,16 @@
 
 Нужны Git, Python 3.11+, uv с Python 3.12.13, Go 1.26 и [окружение Try 01](../try01/README.md). Для этих задач в одноразовой копии go.mod заменяем требование Go 1.27 на 1.26. Используй отдельную машину без рабочих данных. Сборка Go локальная и без скачивания модулей, для запуска ответов нужен sandbox-exec на macOS или Bubblewrap на Linux. Проверено на macOS. Запускай из корня проекта.
 
+Стенд сверяет редакцию справочника с [контрольными суммами Try 04](../try04/book.lock.json). Для повтора создай отдельную копию на указанном ниже коммите. В ней есть и стенд Try 05, и нужная редакция правил.
+
 ```sh
 set -eu
 umask 077
 root=$(mktemp -d)
 echo "$root"
+git clone --local . "$root/skill"
+cd "$root/skill"
+git checkout --detach 95ba615f4ce486b343e2d957d41a056208c516f7
 git clone https://github.com/exercism/python.git "$root/external"
 git -C "$root/external" checkout --detach d7173aa802eb07e9632c067df95422edd060bb3c
 git clone https://github.com/exercism/go.git "$root/extgo"
