@@ -142,6 +142,34 @@ class ReviewHoldoutTest(unittest.TestCase):
                 self.assertNotEqual(versions[0][0], versions[1][0])
                 self.assertEqual(sum(bool(defects) for _, defects in versions), 1)
 
+    def test_quality_regressions_have_clean_controls_for_unchanged_contracts(self):
+        manifest = BENCH / "quality_review_cases.json"
+        cases = holdout.load_cases(manifest)
+        contracts = {}
+        for case in cases.values():
+            contract, implementation = case["task"].split("\n\n", 1)
+            contracts.setdefault(contract, []).append((implementation, case["defects"]))
+
+        self.assertEqual(len(contracts), 8)
+        for contract, versions in contracts.items():
+            with self.subTest(contract=contract):
+                self.assertEqual(len(versions), 2)
+                self.assertNotEqual(versions[0][0], versions[1][0])
+                self.assertEqual(sorted(len(defects) for _, defects in versions), [0, 1])
+
+    def test_quality_prompt_exposes_contract_without_review_answer(self):
+        result = subprocess.run(
+            [sys.executable, "-I", "-B", str(BENCH / "holdout.py"),
+             "--cases", str(BENCH / "quality_review_cases.json"), "prompt", "build-tests-a"],
+            check=True,
+            capture_output=True,
+            text=True,
+        )
+        self.assertIn("Both Go files must compile", result.stdout)
+        self.assertIn("func TestReceipt(t *testing.T)", result.stdout)
+        self.assertNotIn("test-import", result.stdout)
+        self.assertNotIn("they cannot run", result.stdout)
+
     def test_recorded_protocol_review(self):
         cases = holdout.load_cases(BENCH / "protocol_cases.json")
         findings = holdout.load_object(BENCH / "holdout-results/protocol.json")

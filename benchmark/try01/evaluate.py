@@ -11,19 +11,18 @@ import tempfile
 from pathlib import Path
 
 import fx
+from benchmark_checkpoint import write_json_exclusive
 import judging
 import scb
 import scoring
 
 
 def read(path):
-    return json.loads(path.read_text())
+    return json.loads(path.read_text(encoding="utf-8"))
 
 
 def store(path, value):
-    path.parent.mkdir(parents=True, exist_ok=True)
-    with path.open("x") as stream:
-        json.dump(value, stream, ensure_ascii=False, indent=2)
+    write_json_exclusive(path, value, indent=2)
 
 
 def diagnostics(code, task):
@@ -64,7 +63,7 @@ def write_code(folder, answer, task):
         else ("main.py", "test_main.py")
     )
     for field, name in zip(("implementation", "tests"), names):
-        (folder / name).write_text(answer[field])
+        (folder / name).write_text(answer[field], encoding="utf-8")
 
 
 def compiles(code):

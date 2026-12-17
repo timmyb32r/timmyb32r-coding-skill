@@ -71,7 +71,8 @@ def setup(run, tasks):
 def generate(run, task, key, alias, stage):
     initial = None
     if stage == "handoff":
-        initial = json.loads((run / "first" / (alias + ".json")).read_text())["answer"]
+        path = run / "first" / (alias + ".json")
+        initial = json.loads(path.read_text(encoding="utf-8"))["answer"]
     prompt = code_prompt(run / "cache", task, key, initial)
     print(
         task,

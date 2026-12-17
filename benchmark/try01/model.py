@@ -9,6 +9,8 @@ import tempfile
 import time
 from pathlib import Path
 
+from benchmark_checkpoint import write_json_exclusive
+
 MODEL = "gpt-6.2-sol"
 EFFORT = "low"
 
@@ -35,7 +37,7 @@ def isolated_call(prompt, schema, timeout=180):
         codex_home.mkdir()
         (codex_home / "auth.json").symlink_to(login)
         schema_path = root / "shape.json"
-        schema_path.write_text(json.dumps(schema))
+        schema_path.write_text(json.dumps(schema), encoding="utf-8")
         args = [
             cli,
             "exec",
@@ -78,12 +80,13 @@ def isolated_call(prompt, schema, timeout=180):
             cwd=workspace,
             env=env,
             input=prompt,
-            text=True,
+            encoding="utf-8",
             capture_output=True,
             timeout=timeout,
         )
         seconds = round(time.monotonic() - start, 1)
-        events = [json.loads(line) for line in result.stdout.splitlines()]
+        # Codex frames JSON events with LF. Unicode separators can occur inside JSON strings.
+        events = [json.loads(line) for line in result.stdout.split("\n") if line]
         if result.returncode or not events or events[-1]["type"] != "turn.completed":
             failures = [e.get("message", "") for e in events if e["type"] == "error"]
             raise RuntimeError(str(failures[-1:])[:200] or "Codex failed")
@@ -115,13 +118,12 @@ def shape(**fields):
 def sample(path, prompt, schema, timeout=180):
     path.parent.mkdir(parents=True, exist_ok=True)
     if path.exists():
-        record = json.loads(path.read_text())
+        record = json.loads(path.read_text(encoding="utf-8"))
         if digest(prompt) != record["prompt_sha256"]:
             raise ValueError(
                 f"{path.name}: input changed, use a fresh output directory"
             )
         return record
     record = isolated_call(prompt, schema, timeout)
-    with path.open("x") as stream:
-        json.dump(record, stream, ensure_ascii=False)
+    write_json_exclusive(path, record)
     return record

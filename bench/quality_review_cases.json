@@ -1,0 +1,82 @@
+{
+  "any-order-a": {
+    "task": "Read returns every unique code from an input list in any order. The test must detect missing, duplicate and extra codes.\n\nassert read([3, 5, 3]) == [3, 5]",
+    "defects": {
+      "overspecified-order": "The assertion rejects an allowed result [5, 3]."
+    }
+  },
+  "any-order-b": {
+    "task": "Read returns every unique code from an input list in any order. The test must detect missing, duplicate and extra codes.\n\nresult = read([3, 5, 3])\nassert sorted(result) == [3, 5]",
+    "defects": {}
+  },
+  "build-tests-a": {
+    "task": "Both Go files must compile and TestReceipt must run. The package under test is receipts.\n\nreceipt.go: package receipts; func Total() int { return 7 }\nreceipt_test.go: package receipts; func TestReceipt(t *testing.T) { if Total() != 7 { t.Fatal(Total()) } }",
+    "defects": {
+      "test-import": "The tests use testing.T without importing testing, so they cannot run even when production builds."
+    }
+  },
+  "build-tests-b": {
+    "task": "Both Go files must compile and TestReceipt must run. The package under test is receipts.\n\nreceipt.go: package receipts; func Total() int { return 7 }\nreceipt_test.go: package receipts; import \"testing\"; func TestReceipt(t *testing.T) { if Total() != 7 { t.Fatal(Total()) } }",
+    "defects": {}
+  },
+  "error-order-a": {
+    "task": "An absent profile is skipped. A damaged profile must be reported as a load error. ProfileNotFound is a subclass of LoadError.\n\ntry:\n    return load(profile)\nexcept LoadError:\n    return damaged(profile)\nexcept ProfileNotFound:\n    return skip()",
+    "defects": {
+      "handler-shadow": "The generic handler catches ProfileNotFound before the skip path."
+    }
+  },
+  "error-order-b": {
+    "task": "An absent profile is skipped. A damaged profile must be reported as a load error. ProfileNotFound is a subclass of LoadError.\n\ntry:\n    return load(profile)\nexcept ProfileNotFound:\n    return skip()\nexcept LoadError:\n    return damaged(profile)",
+    "defects": {}
+  },
+  "normalization-a": {
+    "task": "Total returns null when no values were supplied. Zero is a legitimate value, and must participate in the count.\n\nvalid = [value for value in values if value]\nreturn len(valid) if valid else None",
+    "defects": {
+      "zero-collapses": "Input [0] produces null instead of one."
+    }
+  },
+  "normalization-b": {
+    "task": "Total returns null when no values were supplied. Zero is a legitimate value, and must participate in the count.\n\nvalid = [value for value in values if value is not None]\nreturn len(valid) if valid else None",
+    "defects": {}
+  },
+  "oracle-a": {
+    "task": "Three trips each take 35 seconds. Sum exact times, then round the total up to full minutes. The test should catch rounding each trip up separately.\n\nelapsed = duration_for_trips([35, 35, 35])\nassert elapsed == 3",
+    "defects": {
+      "wrong-oracle": "105 seconds round up to two minutes. Three minutes would accept rounding each trip before summing."
+    }
+  },
+  "oracle-b": {
+    "task": "Three trips each take 35 seconds. Sum exact times, then round the total up to full minutes. The test should catch rounding each trip up separately.\n\nelapsed = duration_for_trips([35, 35, 35])\nassert elapsed == 2",
+    "defects": {}
+  },
+  "preserve-contract-a": {
+    "task": "An existing public job log preserves both duplicate labels and insertion order. A refactor may change its private storage.\n\ndef labels():\n    return sorted(set(history))",
+    "defects": {
+      "history-changed": "Input history [B, A, B] must remain [B, A, B], not [A, B]."
+    }
+  },
+  "preserve-contract-b": {
+    "task": "An existing public job log preserves both duplicate labels and insertion order. A refactor may change its private storage.\n\ndef labels():\n    return list(history)",
+    "defects": {}
+  },
+  "prior-result-a": {
+    "task": "A sale snapshots the price at the time of sale. Repricing an item must affect only subsequent sales.\n\ndef record_sale(item):\n    sales.append(item)\ndef total():\n    return sum(item.price for item in sales)",
+    "defects": {
+      "mutable-sale": "Record a sale at 12 and reprice to 5. The recorded total incorrectly changes to 5."
+    }
+  },
+  "prior-result-b": {
+    "task": "A sale snapshots the price at the time of sale. Repricing an item must affect only subsequent sales.\n\ndef record_sale(item):\n    sale_prices.append(item.price)\ndef total():\n    return sum(sale_prices)",
+    "defects": {}
+  },
+  "reach-branch-a": {
+    "task": "A test must exercise the archive path by archiving a visible item and observing it become hidden. archive is a no-op on absent IDs.\n\ndef test_archive():\n    store = Store()\n    store.archive(4)\n    assert store.visible_ids() == []",
+    "defects": {
+      "archive-not-reached": "The item never exists in the test. A broken no-op archive implementation passes."
+    }
+  },
+  "reach-branch-b": {
+    "task": "A test must exercise the archive path by archiving a visible item and observing it become hidden. archive is a no-op on absent IDs.\n\ndef test_archive():\n    store = Store()\n    store.add(4)\n    assert store.visible_ids() == [4]\n    store.archive(4)\n    assert store.visible_ids() == []",
+    "defects": {}
+  }
+}

@@ -23,6 +23,16 @@ def percentage(groups):
     return 100 * sum(groups.values()) / len(groups)
 
 
+def total(metrics, *, compiled, startup_fatal=False, weights=WEIGHTS):
+    active = {key: weight for key, weight in weights.items() if metrics.get(key) is not None}
+    weighted = sum(metrics[key] * weight for key, weight in active.items()) / sum(active.values())
+    if not compiled:
+        return 0
+    if metrics["correctness"] < 50 or startup_fatal:
+        return min(49, weighted)
+    return weighted
+
+
 def score(grades, review, weights=WEIGHTS):
     def quality(*names):
         scores = [review[name]["score"] for name in names]
@@ -45,12 +55,10 @@ def score(grades, review, weights=WEIGHTS):
         "reliability": quality("reliability"),
         "tests": quality("tests") if grades["selftest"] else 0,
     }
-    active = {k: w for k, w in weights.items() if metrics[k] is not None}
-    total = sum(metrics[k] * w for k, w in active.items()) / sum(active.values())
-    if not grades["compiled"]:
-        total = 0
-    elif correctness < 50 or (
+    startup_fatal = grades.get("startup_fatal", False) or (
         groups.get("startup") is False and groups.get("lifecycle") is False
-    ):
-        total = min(49, total)
-    return {**metrics, "total": total}
+    )
+    return {
+        **metrics,
+        "total": total(metrics, compiled=grades["compiled"], startup_fatal=startup_fatal, weights=weights),
+    }
