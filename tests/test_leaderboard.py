@@ -169,10 +169,35 @@ class IndexReleaseTests(unittest.TestCase):
         page = render(results(), benchmark)
         self.assertEqual(
             re.findall('data-profile="(.*?)"', page),
-            ["index", "short", "api", "vanilla"],
+            ["index", "api", "vanilla"],
         )
-        for phrase in ("91.88", "91,88", "23/24", "Index preferred 12", "Index выбрали 12",
-                       "Try 04", "Try 03", "Try 02", "Try 01", "91.90", "92.96", "92.61"):
+        current = page.split("</footer>", 1)[0]
+        self.assertEqual(
+            re.findall('class="place">(.*?)<', current), ["01", "02", "03"]
+        )
+        self.assertEqual(current.count('class="entrant">Timmy'), 1)
+        self.assertNotIn("Short", current)
+        for phrase in (
+            "72 solutions",
+            "72 решения",
+            "96 attempts",
+            "96 попыток",
+            "91.88",
+            "91,88",
+            "23/24",
+            "Index preferred 13",
+            "Index выбрали 13",
+        ):
+            self.assertIn(phrase, current)
+        for phrase in (
+            "Try 04",
+            "Try 03",
+            "Try 02",
+            "Try 01",
+            "91.90",
+            "92.96",
+            "92.61",
+        ):
             self.assertIn(phrase, page)
         self.assertLess(page.index("Try 05"), page.index("Try 04"))
 
@@ -184,7 +209,13 @@ class IndexReleaseTests(unittest.TestCase):
         rows = json.loads((ROOT / "benchmark/try05/scores.json").read_text())
         with tempfile.TemporaryDirectory() as work:
             path = Path(work) / "scores.json"
-            for data in (rows[1:], rows + [rows[0]], [dict(rows[0], total=0), *rows[1:]]):
+            without_short = [row for row in rows if row["profile"] != "short"]
+            for data in (
+                without_short,
+                rows[1:],
+                rows + [rows[0]],
+                [dict(rows[0], total=0), *rows[1:]],
+            ):
                 path.write_text(json.dumps(data))
                 with self.assertRaises(ValueError):
                     check(path)

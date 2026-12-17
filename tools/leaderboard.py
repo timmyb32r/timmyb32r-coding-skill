@@ -1,4 +1,4 @@
-"""Render the published try01 measurements into the offline guide."""
+"""Render the published benchmark results into the offline guide."""
 
 from decimal import Decimal, ROUND_HALF_UP
 import json
@@ -242,7 +242,7 @@ def render_ranking(data, tasks):
 TRIALS = REPORT.rsplit("/", 1)[0]
 PROFILES = {
     "index": "Timmy Index",
-    "short": "Timmy Short",
+    "short": "Short",
     "api": "97 / API Design",
     "vanilla": "Vanilla",
 }
@@ -328,8 +328,8 @@ def latest_row(rank, key, total, rows):
     own = sum(r["selftest"] for r in rows)
     votes = Counter(row["verdict"] for row in rows)
     note = label(
-        "Short profile plus 16 values and all 233 rule titles. The default profile.",
-        "Краткий профиль, 16 ценностей и все 233 заголовка. Теперь это основной профиль.",
+        "The default profile includes 16 values and all 233 rule titles.",
+        "Основной профиль включает 16 ценностей и заголовки всех 233 правил.",
     )
     if key != "index":
         wins, losses = votes["timmy"], votes["challenger"]
@@ -397,7 +397,7 @@ def archive(benchmark):
         note = label("One attempt per task.", "Одна попытка на задачу.")
         if trial == "03":
             short, fx = number(scores.pop("short")), number(scores.pop("fx"))
-            note = f"{label('Three attempts. Controls outside the ranking', 'Три попытки. Вне зачёта')} · Timmy Short {short} · Samber (Go) {fx}"
+            note = f"{label('Three attempts. Controls outside the ranking', 'Три попытки. Вне зачёта')} · Short {short} · Samber (Go) {fx}"
         if trial == "04":
             note = label(
                 "Three attempts. API Design and Vanilla ran after the winner was chosen.",
@@ -419,6 +419,8 @@ def archive(benchmark):
 
 def latest(benchmark):
     entries = latest_scores(benchmark / "try05/scores.json")
+    # Short is a historical control. Validate its attempts, then rank only current profiles.
+    entries.pop("short")
     totals = {key: mean(r["total"] for r in rows) for key, rows in entries.items()}
     keys = sorted(entries, key=totals.get, reverse=True)
     rows = "".join(
@@ -429,8 +431,8 @@ def latest(benchmark):
 <h1>{label("Skill leaderboard", "Рейтинг скиллов")}</h1>
 <p>{
         label(
-            "Eight new Exercism tasks in Go and Python. Three attempts per task. All 96 solutions passed the external checks. Open a row for individual scores and blind comparisons.",
-            "Восемь новых задач Exercism на Go и Python. По три попытки на каждую. Все 96 решений прошли внешние проверки. Раскрой строку, чтобы увидеть результаты по задачам и слепые сравнения.",
+            "Eight new Exercism tasks in Go and Python. Three attempts per task. All 72 solutions in the ranking passed the external checks. Open a row for individual scores and blind comparisons.",
+            "Восемь новых задач Exercism на Go и Python. По три попытки на каждую. Все 72 решения в зачёте прошли внешние проверки. Раскрой строку, чтобы увидеть результаты по задачам и слепые сравнения.",
         )
     }</p>
 </header>
@@ -444,8 +446,8 @@ def latest(benchmark):
 <footer>
 <p>{
         label(
-            "Index led Short by 1.46 points. Tests accounted for 1.25 of that gap. Eight exercises give limited evidence about larger projects. We reran all 48 Go attempts after clarifying the package name.",
-            "Index опередил Short на 1,46 балла. Из них 1,25 дала оценка тестов. Восьми упражнений мало для выводов о больших проектах. Уточнив имя пакета, мы заново провели все 48 попыток на Go.",
+            "The full dataset includes 24 additional attempts with the previous Timmy profile. Eight exercises give limited evidence about larger projects. We reran all 48 Go attempts after clarifying the package name.",
+            "В полных данных есть ещё 24 попытки с прежним профилем Timmy. Восьми упражнений мало для выводов о больших проектах. Уточнив имя пакета, мы заново провели все 48 попыток на Go.",
         )
     }</p>
 <a href="{TRIALS}/try05/report.md">{label("Analysis (RU)", "Разбор")} ↗</a>
