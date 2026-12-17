@@ -4,6 +4,7 @@ import hashlib
 import json
 import os
 import re
+import secrets
 import shlex
 import sqlite3
 import sys
@@ -226,18 +227,38 @@ def tool_name(raw: str) -> str:
     return tool
 
 
+def opaque_message(message: str) -> bool:
+    return bool(re.fullmatch(r"gAAAA[A-Za-z0-9_-]{80,}={0,2}", message))
+
+
 def matches_phase(args: dict, phase: str) -> bool:
     message = args.get("message")
     if not isinstance(message, str):
         return False
     # In some v2 clients the hook receives an opaque envelope instead of text.
-    # Only the stage moves to task_name. The role and verdict come from events.
-    if args.get("fork_turns") == "none" and re.fullmatch(
-        r"gAAAA[A-Za-z0-9_-]{80,}={0,2}", message
-    ):
+    # The task name carries the stage. The role and verdict come from events.
+    if args.get("fork_turns") == "none" and opaque_message(message):
         name = args.get("task_name")
         return isinstance(name, str) and name.startswith(TASK_PREFIX[phase])
     return message.partition("\n")[0].strip() == phase
+
+
+def retry_marker(text: str) -> str:
+    """Only the assignment and its verdict share this line, never SubagentStart."""
+    line = text.partition("\n")[2].partition("\n")[0].strip()
+    return line if re.fullmatch(r"review-id: [0-9a-f]{16}", line) else ""
+
+
+def assignment_marker(args: dict, prefix: str) -> str:
+    message = args["message"]
+    if args.get("fork_context") is False:
+        return retry_marker(message)
+    task = args.get("task_name")
+    if not isinstance(task, str) or not task.startswith(prefix):
+        return ""
+    # When v2 hides the assignment, SubagentStop still has to echo its ID.
+    marker = "review-id: " + task.removeprefix(prefix)
+    return marker if opaque_message(message) or retry_marker(message) == marker else ""
 
 
 def digest(value: str) -> str:
@@ -266,6 +287,12 @@ def deny(reason: str) -> dict:
 class Check:
     status: str = "OPEN"
     reviewer: str = ""
+    ticket: str = ""
+    shell_agent: str = ""
+
+    def accepts_candidate(self, agent: str) -> bool:
+        # Only the agent that used the shell can vouch for those commands.
+        return not self.shell_agent or self.shell_agent == agent
 
 
 @dataclass
@@ -278,6 +305,11 @@ class Review:
     disputed: bool = False
     seen: dict[str, str] = field(default_factory=dict)
     cancelled_starts: list[str] = field(default_factory=list)
+    # Once starts overlap, a late arrival can belong to either launch. Require
+    # a new assignment ID for that role until SessionEnd, even across Interrupt.
+    retry_offers: dict[str, str] = field(default_factory=dict)
+    # Candidates can outlive a round. A late authenticated objection still counts.
+    candidates: dict[str, str] = field(default_factory=dict)
     first_pass: dict[str, str] = field(default_factory=dict)
     checks: dict[str, Check] = field(default_factory=dict)
 
@@ -299,7 +331,7 @@ class Review:
         return FINAL if self.first_pass else INITIAL
 
     def discard_round(self):
-        # PreToolUse has no agent ID. Drain cancelled starts before reusing a role.
+        # Before SubagentStart we cannot distinguish a failed launch from a late one.
         for role, check in self.checks.items():
             if check.status == "ARMED":
                 self.cancelled_starts.append(role)
@@ -339,10 +371,32 @@ class Review:
         self.idle_reminders = 0
         self.disputed = False
         self.seen.clear()
+        self.candidates.clear()
         self.first_pass.clear()
         self.discard_round()
         self.skip = True
         return context("UserPromptSubmit", START)
+
+    def retry_start(self, role: str, args: dict) -> dict:
+        prefix = TASK_PREFIX[self.phase] + "retry_"
+        self.skip = False
+        marker = assignment_marker(args, prefix)
+        if marker and digest(role + marker) == self.retry_offers.get(role):
+            if role in self.cancelled_starts:
+                self.cancelled_starts.remove(role)
+            self.checks[role] = Check("RECOVERING", ticket=self.retry_offers[role])
+            self.retry_offers[role] = ""
+            return {}
+
+        token = secrets.token_hex(8)
+        marker = "review-id: " + token
+        self.retry_offers[role] = digest(role + marker)
+        return deny(
+            f"Запуск {role} требует подтверждения. Повтори spawn_agent без истории. "
+            f"В v2 укажи task_name={prefix}{token}. "
+            f"В message первая строка {self.phase}, вторая строка ровно «{marker}». "
+            "Попроси ревьюера повторить вторую строку сразу под вердиктом."
+        )
 
     def before_tool(self, event: dict, turn: str, tool: str) -> dict:
         if event.get("agent_type") in ROLES and tool in {
@@ -379,10 +433,20 @@ class Review:
         role = args["agent_type"]
         if self.disputed:
             return deny("Остановись и сообщи пользователю о споре или помехе.")
-        if role in self.cancelled_starts:
-            return deny("Дождись SubagentStart прежнего запуска этой роли.")
-        if role in self.checks and self.checks[role].status != "OPEN":
+        check = self.checks.get(role, Check())
+        if check.status not in {"OPEN", "ARMED", "RECOVERING"}:
             return deny("Эта роль уже участвует в раунде. Дождись обоих ответов.")
+        if check.shell_agent:
+            # Replacing an unconfirmed shell user invalidates the other vote.
+            self.discard_round()
+            if not matches_phase(args, self.phase):
+                return deny(f"Начни новую пару с {self.phase}.")
+        if (
+            check.status == "ARMED"
+            or role in self.cancelled_starts
+            or role in self.retry_offers
+        ):
+            return self.retry_start(role, args)
         self.skip = False
         self.checks[role] = Check("ARMED")
         return {}
@@ -402,7 +466,15 @@ class Review:
             return {}
         role = event.get("agent_type")
         if tool == "Bash" and role in ROLES and event.get("agent_id"):
-            check = self.resume_check(role, digest(event["agent_id"]))
+            agent = digest(event["agent_id"])
+            check = self.checks.get(role)
+            if check and check.ticket and self.candidates.get(agent) == check.ticket:
+                if check.accepts_candidate(agent):
+                    check.shell_agent = agent
+                else:
+                    self.discard_round()
+                return {}
+            check = self.resume_check(role, agent)
             if check:
                 check.status = "CHECKING"
                 return {}
@@ -420,6 +492,30 @@ class Review:
         self.discard_round()
         return {}
 
+    def start_reviewer(self, role: str, agent: str) -> dict:
+        check = self.checks.get(role)
+        if role in self.cancelled_starts:
+            self.cancelled_starts.remove(role)
+            self.retry_offers.pop(role, None)
+            self.seen.setdefault(agent, "")
+        elif check and check.ticket:
+            # A start has no tool_use_id. Bind only on a matching verdict.
+            if agent not in self.seen:
+                self.seen[agent] = ""
+                self.candidates[agent] = check.ticket
+            return context(
+                "SubagentStart",
+                ROLES[role]
+                + " Если во второй строке задания есть review-id, повтори эту строку без изменений сразу под вердиктом.",
+            )
+        elif check and check.status == "ARMED" and agent not in self.seen:
+            self.retry_offers.pop(role, None)
+            self.seen[agent] = role
+            self.checks[role] = Check("CHECKING", agent)
+        elif check and check.status == "ARMED":
+            self.checks.pop(role)
+        return context("SubagentStart", ROLES[role])
+
     def child(self, event: dict, name: str) -> dict:
         role = event.get("agent_type")
         if role not in ROLES:
@@ -427,16 +523,20 @@ class Review:
         agent = digest(event["agent_id"])
         check = self.checks.get(role)
         if name == "SubagentStart":
-            if role in self.cancelled_starts:
-                self.cancelled_starts.remove(role)
-                self.seen.setdefault(agent, "")
-            elif check and check.status == "ARMED" and agent not in self.seen:
-                self.seen[agent] = role
-                self.checks[role] = Check("CHECKING", agent)
-            elif check and check.status == "ARMED":
-                self.checks.pop(role)
-            return context(name, ROLES[role])
-        line = (event.get("last_assistant_message") or "").partition("\n")[0].strip()
+            return self.start_reviewer(role, agent)
+        message = event.get("last_assistant_message") or ""
+        line = message.partition("\n")[0].strip()
+        if agent in self.candidates:
+            marker = retry_marker(message)
+            if not marker or digest(role + marker) != self.candidates[agent]:
+                return {}
+            ticket = self.candidates.pop(agent)
+            self.seen[agent] = role
+            if check and check.ticket == ticket:
+                if check.accepts_candidate(agent):
+                    self.checks[role] = Check("CHECKING", agent)
+                else:
+                    self.discard_round()
         # A dispute concerns the whole task. Invalidating approvals or changing
         # phases cannot resolve it. Only a new user request can do that.
         if self.disputed or self.seen.get(agent) != role:
@@ -545,7 +645,10 @@ def handle_event(event: dict, directory: Path) -> dict:
         if name == "Interrupt":
             # A requested subagent can still start after its parent turn ends.
             review.discard_round()
-            review = Review(cancelled_starts=review.cancelled_starts)
+            review = Review(
+                cancelled_starts=review.cancelled_starts,
+                retry_offers=review.retry_offers,
+            )
             result = {}
         else:
             result = review.handle(event)

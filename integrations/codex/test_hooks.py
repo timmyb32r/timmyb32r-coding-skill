@@ -2,6 +2,7 @@
 
 import json
 import os
+import re
 import runpy
 import sqlite3
 import subprocess
@@ -1087,6 +1088,193 @@ class HookTests(unittest.TestCase):
                     self.complete_pair("[review]")
                     self.complete_pair("[final-review]")
                     self.assertEqual(self.send("Stop"), {})
+
+    def retry(self, role, phase, *, opaque=False, legacy=False):
+        args = dict(agent_type=role, message=phase, fork_turns="none")
+        response = self.spawn(**args)["hookSpecificOutput"]
+        self.assertEqual(response["permissionDecision"], "deny")
+        reason = response["permissionDecisionReason"]
+        match = re.search(r"review-id: [0-9a-f]{16}", reason)
+        self.assertIsNotNone(match, reason)
+        marker = match[0]
+        if legacy:
+            args = dict(agent_type=role, fork_context=False)
+        else:
+            prefix = "review_" if phase == "[review]" else "final_review_"
+            args["task_name"] = prefix + "retry_" + marker.split()[1]
+        args["message"] = "gAAAA" + "x" * 100 if opaque else phase + "\n" + marker
+        self.assertEqual(self.spawn(**args), {})
+        return marker
+
+    def test_missing_start_can_recover_in_same_session(self):
+        for role in ROLES:
+            for cause in ("missing", "edit", "prompt", "interrupt"):
+                with self.subTest(role=role, cause=cause):
+                    self.root["session_id"] = role + cause
+                    self.send("UserPromptSubmit", prompt="task")
+                    self.assertEqual(
+                        self.spawn(
+                            agent_type=role, fork_turns="none", message="[review]"
+                        ),
+                        {},
+                    )
+                    if cause == "edit":
+                        self.send("PreToolUse", tool_name="apply_patch")
+                    if cause == "interrupt":
+                        self.send("Interrupt")
+                        self.send("Interrupt")
+                    if cause in ("prompt", "interrupt"):
+                        self.root["turn_id"] += "x"
+                        self.send("UserPromptSubmit", prompt="new")
+                    for phase in ("[review]", "[final-review]"):
+                        marker = self.retry(
+                            role,
+                            phase,
+                            opaque=cause == "prompt",
+                            legacy=cause == "interrupt",
+                        )
+                        other = self.new_agent(
+                            next(name for name in ROLES if name != role)
+                        )
+                        self.launch(other, phase)
+                        self.finish(**other)
+                        active = self.new_agent(role)
+                        self.finish("PASS\n" + marker, **active)
+                        self.assert_blocked()
+                        self.send("SubagentStart", **active)
+                        for event in ("PreToolUse", "PostToolUse"):
+                            self.send(event, tool_name="Bash", **active)
+                        self.finish("PASS\n" + marker + "\nchecked", **active)
+                    self.assertEqual(self.send("Stop"), {})
+
+    def test_only_matching_retry_can_approve_even_with_delayed_starts(self):
+        for late_first in (True, False):
+            with self.subTest(late_first=late_first):
+                self.root["session_id"] = str(late_first)
+                self.send("UserPromptSubmit", prompt="task")
+                self.complete_pair("[review]")
+                self.assertEqual(self.spawn(fork_turns="none"), {})
+                self.send("PostToolUse", tool_name="apply_patch")
+                self.launch_architect()
+                role = ROLES[0]
+                obsolete = self.retry(role, "[final-review]")
+                marker = self.retry(role, "[final-review]")
+                self.assertNotEqual(obsolete, marker)
+                active, stale = self.new_agent(role), self.new_agent(role)
+                for agent in [stale, active] if late_first else [active, stale]:
+                    self.send("SubagentStart", **agent)
+                self.finish("PASS\n" + obsolete, **stale)
+                self.finish("PASS", **stale)
+                self.assert_blocked()
+                self.finish("PASS\n" + marker, **active)
+                self.assertEqual(self.send("Stop"), {})
+
+    def test_rejected_unmarked_retry_cannot_silently_skip_review(self):
+        self.assertEqual(self.spawn(fork_turns="none", message="[review]"), {})
+        self.send("UserPromptSubmit", prompt="review this")
+        response = self.spawn(fork_turns="none", message="[review]")
+        self.assertEqual(response["hookSpecificOutput"]["permissionDecision"], "deny")
+        self.assert_blocked()
+
+    def test_recovery_preserves_reviewer_disputes(self):
+        self.assertEqual(self.spawn(fork_turns="none", message="[review]"), {})
+        marker = self.retry(ROLES[0], "[review]")
+        self.send("SubagentStart", **AGENT)
+        self.finish("DISPUTED\n" + marker)
+        self.assertIn("systemMessage", self.send("Stop"))
+
+    def test_retry_cannot_cover_a_different_candidates_shell(self):
+        for both_read in (False, True):
+            with self.subTest(both_read=both_read):
+                self.root["session_id"] = str(both_read)
+                self.send("UserPromptSubmit", prompt="task")
+                self.complete_pair("[review]")
+                self.launch_architect()
+                self.assertEqual(self.spawn(fork_turns="none"), {})
+                marker = self.retry(ROLES[0], "[final-review]")
+                stale = self.new_agent(ROLES[0])
+                for candidate in (stale, AGENT):
+                    self.send("SubagentStart", **candidate)
+                self.send("PreToolUse", tool_name="Bash", **stale)
+                if both_read:
+                    self.send("PreToolUse", tool_name="Bash", **AGENT)
+                self.finish("PASS\n" + marker)
+                self.assert_blocked()
+                fresh = self.new_agent(ROLES[0])
+                next_marker = self.retry(ROLES[0], "[final-review]")
+                self.send("SubagentStart", **fresh)
+                self.finish("PASS\n" + next_marker, **fresh)
+                self.launch_architect()
+                self.assertEqual(self.send("Stop"), {})
+
+    def test_replacing_unconfirmed_shell_user_requires_a_fresh_pair(self):
+        self.complete_pair("[review]")
+        self.launch_architect()
+        self.assertEqual(self.spawn(fork_turns="none"), {})
+        self.retry(ROLES[0], "[final-review]")
+        self.send("SubagentStart", **AGENT)
+        self.send("PreToolUse", tool_name="Bash", **AGENT)
+        marker = self.retry(ROLES[0], "[final-review]")
+        fresh = self.new_agent(ROLES[0])
+        self.send("SubagentStart", **fresh)
+        self.finish("PASS\n" + marker, **fresh)
+        self.assert_blocked()
+        self.launch_architect()
+        self.assertEqual(self.send("Stop"), {})
+
+    def test_retry_cannot_suppress_late_objections(self):
+        for verdict in ("CHANGES", "DISPUTED"):
+            with self.subTest(verdict=verdict):
+                self.root["session_id"] = verdict
+                self.send("UserPromptSubmit", prompt="task")
+                self.complete_pair("[review]")
+                self.assertEqual(self.spawn(fork_turns="none"), {})
+                marker = self.retry(ROLES[0], "[final-review]")
+                self.send("SubagentStart", **AGENT)
+                self.send("PreToolUse", tool_name="apply_patch")
+                next_marker = self.retry(ROLES[0], "[final-review]")
+                fresh = self.new_agent(ROLES[0])
+                self.send("SubagentStart", **fresh)
+                self.finish("PASS\n" + next_marker, **fresh)
+                self.launch_architect()
+                self.assertEqual(self.send("Stop"), {})
+                self.finish(verdict + "\n" + marker, **AGENT)
+                result = self.send("Stop")
+                if verdict == "CHANGES":
+                    self.assertIn(
+                        "[review].", result["reason"].split("Текущий этап — ")[1]
+                    )
+                else:
+                    self.assertIn("systemMessage", result)
+
+    def test_recovery_requires_fresh_role_and_matching_marker(self):
+        self.complete_pair("[review]")
+        self.launch_architect()
+        self.assertEqual(self.spawn(fork_turns="none"), {})
+        marker = self.retry(ROLES[0], "[final-review]")
+        self.send("SubagentStart", **AGENT)
+        self.finish("PASS\n" + marker, **{**AGENT, "agent_type": ROLES[1]})
+        self.finish("PASS\nwrong-id")
+        self.finish("PASS")
+        self.assert_blocked()
+        self.finish("PASS\n" + marker)
+        self.assertEqual(self.send("Stop"), {})
+        with sqlite3.connect(self.directory / "turns.sqlite3") as db:
+            saved = db.execute("SELECT data FROM reviews").fetchone()[0]
+        self.assertNotIn(marker.split()[1], saved)
+        self.send("Interrupt")
+        self.send("UserPromptSubmit", prompt="another task")
+        self.assertEqual(
+            self.spawn(message="[review]", fork_turns="none")["hookSpecificOutput"][
+                "permissionDecision"
+            ],
+            "deny",
+        )
+        self.send("SessionEnd")
+        self.send("UserPromptSubmit", prompt="fresh session")
+        self.complete_pair("[review]")
+        self.complete_pair("[final-review]")
+        self.assertEqual(self.send("Stop"), {})
 
     def test_session_end_discards_interrupted_starts(self):
         for role in ROLES:
