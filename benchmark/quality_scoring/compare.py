@@ -2,11 +2,14 @@
 
 import argparse
 import json
+import os
 import random
 import sys
+import tempfile
 from itertools import product
 from math import isclose
 from pathlib import Path
+from stat import S_IMODE, S_IRUSR, S_ISREG, S_IWUSR
 from statistics import mean
 
 TRY01 = Path(__file__).resolve().parents[1] / "try01"
@@ -213,7 +216,7 @@ def compare(before, after, cases):
     }
 
 
-def _markdown(result, include_direct):
+def _markdown(result):
     lines = [
         f"# Сравнение прогонов на {result['tasks']} задачах",
         "",
@@ -225,8 +228,6 @@ def _markdown(result, include_direct):
         lines.append(
             f"| {mode} | {total['before']:.2f} | {total['after']:.2f} | {total['delta']:+.2f} |"
         )
-    if include_direct:
-        lines.extend(("", "Прямое слепое сравнение версий описано [отдельно](direct.md)."))
     return "\n".join(lines) + "\n"
 
 
@@ -239,9 +240,38 @@ def write_comparison(old, new, manifest):
         json.loads(manifest.read_text(encoding="utf-8")),
     )
     data = json.dumps(result, indent=2, ensure_ascii=False, allow_nan=False)
-    markdown = _markdown(result, (new / "direct.md").is_file())
-    (new / "comparison.json").write_text(data + "\n", encoding="utf-8")
-    (new / "comparison.md").write_text(markdown, encoding="utf-8")
+    markdown = _markdown(result)
+    with tempfile.TemporaryDirectory(dir=new) as directory:
+        staged = Path(directory)
+        summary = staged / "comparison.md"
+        report = staged / "comparison.json"
+        summary.write_text(markdown, encoding="utf-8")
+        report.write_text(data + "\n", encoding="utf-8")
+        for artifact in (summary, report):
+            destination = new / artifact.name
+            try:
+                mode = destination.lstat().st_mode
+            except FileNotFoundError:
+                mode = None
+            if mode is not None:
+                if not S_ISREG(mode):
+                    raise ValueError(f"{destination.name}: expected a regular output file")
+                if not mode & 0o222:
+                    raise PermissionError(f"{destination.name}: report is read-only")
+                # Verify write access without truncating the accepted report.
+                os.close(os.open(destination, os.O_WRONLY))
+                artifact.chmod(S_IMODE(mode))
+            staged_mode = S_IMODE(artifact.stat().st_mode)
+            if mode is not None and staged_mode != S_IMODE(mode):
+                raise PermissionError(f"{destination.name}: could not preserve report permissions")
+            # The replacement owner needs to read the report and update it on retry.
+            owner_access = S_IRUSR | S_IWUSR
+            if (staged_mode & owner_access) != owner_access:
+                raise PermissionError(f"{destination.name}: replacement owner needs read and write access")
+            os.close(os.open(artifact, os.O_RDWR))
+        summary.replace(new / summary.name)
+        # Publish the canonical report after the derived Markdown summary.
+        report.replace(new / report.name)
 
 
 if __name__ == "__main__":

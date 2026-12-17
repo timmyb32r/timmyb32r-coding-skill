@@ -5,6 +5,9 @@ import tempfile
 import unittest
 from itertools import product
 from pathlib import Path
+from stat import S_IMODE, S_ISGID
+from types import SimpleNamespace
+from unittest.mock import patch
 
 from compare import ATTEMPTS, PROFILES, compare, direct_verdict, score, write_comparison
 from judging import AXES
@@ -189,7 +192,7 @@ class ComparisonTest(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "weighted score"):
             compare(before, after, self.cases)
 
-    def test_report_regeneration_keeps_only_an_existing_direct_comparison_link(self):
+    def test_report_regeneration_does_not_link_an_unverified_direct_comparison(self):
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)
             earlier = root / "earlier"
@@ -212,9 +215,152 @@ class ComparisonTest(unittest.TestCase):
             direct = later / "direct.md"
             direct.write_text("Two reversed ballots")
             write_comparison(earlier, later, manifest)
-            self.assertIn("](direct.md)", report.read_text())
+            self.assertNotIn("direct.md", report.read_text())
+            other = root / "other-earlier"
+            other.mkdir()
+            rows[0]["architecture"] = 60
+            rows[0]["total"] = total(rows[0], compiled=True)
+            (other / "evidence.json").write_text(json.dumps(rows))
+            write_comparison(other, later, manifest)
+            updated_scores = json.loads((later / "comparison.json").read_text(encoding="utf-8"))
+            self.assertAlmostEqual(updated_scores["participants"]["timmy"]["total"]["before"], 80 + 1 / 3)
+            markdown = report.read_text(encoding="utf-8")
+            self.assertIn("| timmy | 80.33 | 80.00 | -0.33 |", markdown)
+            self.assertNotIn("direct.md", markdown)
             self.assertEqual(direct.read_text(), "Two reversed ballots")
             self.assertEqual(list(earlier.iterdir()), [earlier / "evidence.json"])
+
+    def test_regeneration_preserves_read_only_reports_and_rejects_output_links(self):
+        for protected in ("read-only", "symlink"):
+            with self.subTest(protected=protected), tempfile.TemporaryDirectory() as directory:
+                root = Path(directory)
+                earlier = root / "earlier"
+                later = root / "later"
+                earlier.mkdir()
+                later.mkdir()
+                manifest = root / "cases.json"
+                manifest.write_text(json.dumps(self.cases))
+                rows = list(rows_for(self.cases))
+                for folder in (earlier, later):
+                    (folder / "evidence.json").write_text(json.dumps(rows))
+                write_comparison(earlier, later, manifest)
+                report = later / "comparison.json"
+                markdown = later / "comparison.md"
+                original = report.read_bytes(), markdown.read_bytes()
+                if protected == "read-only":
+                    report.chmod(0o444)
+                else:
+                    target = root / "saved.json"
+                    report.replace(target)
+                    report.symlink_to(target)
+                rows[0]["architecture"] = 60
+                rows[0]["total"] = total(rows[0], compiled=True)
+                (later / "evidence.json").write_text(json.dumps(rows))
+
+                with self.assertRaises((PermissionError, ValueError)):
+                    write_comparison(earlier, later, manifest)
+
+                self.assertEqual((report.read_bytes(), markdown.read_bytes()), original)
+                if protected == "symlink":
+                    self.assertTrue(report.is_symlink())
+                    self.assertEqual(report.readlink(), target)
+
+    def test_interrupted_report_staging_preserves_both_published_files(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            earlier = root / "earlier"
+            later = root / "later"
+            earlier.mkdir()
+            later.mkdir()
+            manifest = root / "cases.json"
+            manifest.write_text(json.dumps(self.cases))
+            rows = list(rows_for(self.cases))
+            for folder in (earlier, later):
+                (folder / "evidence.json").write_text(json.dumps(rows))
+            write_comparison(earlier, later, manifest)
+            files = [later / name for name in ("comparison.json", "comparison.md")]
+            original = [path.read_bytes() for path in files]
+            modes = (0o600, 0o640)
+            for path, mode in zip(files, modes, strict=True):
+                path.chmod(mode)
+            rows[0]["architecture"] = 60
+            rows[0]["total"] = total(rows[0], compiled=True)
+            (later / "evidence.json").write_text(json.dumps(rows))
+
+            write_text = Path.write_text
+            for failing in files:
+                with self.subTest(failing=failing.name):
+                    def interrupt(path, content, **kwargs):
+                        if path.name == failing.name:
+                            write_text(path, content[:5], **kwargs)
+                            raise OSError("write interrupted")
+                        return write_text(path, content, **kwargs)
+
+                    with patch.object(Path, "write_text", interrupt):
+                        with self.assertRaisesRegex(OSError, "write interrupted"):
+                            write_comparison(earlier, later, manifest)
+                    self.assertEqual([path.read_bytes() for path in files], original)
+
+            replace = Path.replace
+
+            def interrupt_before_json(path, target):
+                if target == files[0]:
+                    raise OSError("publication interrupted")
+                return replace(path, target)
+
+            with patch.object(Path, "replace", interrupt_before_json):
+                with self.assertRaisesRegex(OSError, "publication interrupted"):
+                    write_comparison(earlier, later, manifest)
+            self.assertEqual(files[0].read_bytes(), original[0])
+            updated_markdown = files[1].read_bytes()
+            self.assertNotEqual(updated_markdown, original[1])
+
+            write_comparison(earlier, later, manifest)
+            self.assertEqual(files[1].read_bytes(), updated_markdown)
+            self.assertEqual(tuple(S_IMODE(path.stat().st_mode) for path in files), modes)
+
+            published = [path.read_bytes() for path in files]
+            chmod = Path.chmod
+
+            lstat = Path.lstat
+
+            for file, mode in ((files[1], 0o466), (files[0], 0o266)):
+                with self.subTest(file=file.name, mode=mode):
+                    def old_artifact_accessible_by_non_owner(path, *args, **kwargs):
+                        status = lstat(path, *args, **kwargs)
+                        if path == file:
+                            # Model group/other access before the publishing process owns the file.
+                            return SimpleNamespace(st_mode=(status.st_mode & ~0o777) | mode)
+                        return status
+
+                    with (
+                        patch.object(Path, "lstat", old_artifact_accessible_by_non_owner),
+                        self.assertRaises(PermissionError),
+                    ):
+                        write_comparison(earlier, later, manifest)
+                    self.assertEqual([path.read_bytes() for path in files], published)
+                    self.assertEqual(tuple(S_IMODE(path.stat().st_mode) for path in files), modes)
+
+            def prior_report_has_setgid(path, *args, **kwargs):
+                status = lstat(path, *args, **kwargs)
+                if path == files[1]:
+                    return SimpleNamespace(st_mode=status.st_mode | S_ISGID)
+                return status
+
+            def drop_setgid(path, mode):
+                chmod(path, mode & ~S_ISGID)
+
+            with (
+                patch.object(Path, "lstat", prior_report_has_setgid),
+                patch.object(Path, "chmod", drop_setgid),
+                self.assertRaises(PermissionError),
+            ):
+                write_comparison(earlier, later, manifest)
+            self.assertEqual([path.read_bytes() for path in files], published)
+            self.assertEqual(tuple(S_IMODE(path.stat().st_mode) for path in files), modes)
+            self.assertAlmostEqual(
+                json.loads(files[0].read_bytes())["timmy"]["zipper"]["total"]["delta"], 2 / 3
+            )
 
 
 if __name__ == "__main__":
