@@ -8,6 +8,7 @@ from html import escape
 SUITES = {
     "synthetic": ("Practice", "Практика", "en"),
     "history": ("Adapted case", "Из практики автора", "en"),
+    "regressions": ("Additional regression", "Дополнительная регрессия", "en"),
     "repair": ("Code repair", "Исправление кода", "ru"),
     "choice": ("Choose a solution", "Выбор решения", "ru"),
 }
@@ -94,9 +95,9 @@ def render_cases(root, cards):
     practice = runpy.run_path(str(root / "bench/practice.py"))
     translations = practice["load_unique"](root / "tools/guide-cases.ru.json")
     used = set()
-    for suite in ("history", "synthetic"):
+    for suite in ("history", "synthetic", "regressions"):
         source = practice["load_unique"](tests / "practice" / f"{suite}.json")
-        practice["validate_cases"](source, cards.keys())
+        practice["validate_cases"](source, cards.keys(), full=suite != "regressions")
         for rule, tasks in source.items():
             for number, task in enumerate(tasks, 1):
                 key = f"{suite}/{rule}.{number}"

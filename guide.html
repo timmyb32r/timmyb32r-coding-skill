@@ -213,6 +213,7 @@ html[lang=ru] :is(.brand,.cases,#leaderboard) span[lang=en]{display:none}
 }
 @media(max-width:540px){
   .toolbar-row{width:94%}
+  .views{gap:8px}
   .views a{font-size:14px}
   .views svg,#language-picker svg{display:none}
 }
@@ -231,6 +232,7 @@ html[lang=ru] :is(.brand,.cases,#leaderboard) span[lang=en]{display:none}
         <svg aria-hidden="true" width="23" height="23" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"><path d="M2 21V10h7v11zm7 0V3h6v18zm6 0v-7h7v7z"/></svg>
         <span lang="en">Leaderboard</span><span lang="ru">Рейтинг</span>
       </a>
+      <a class="brand" href="https://github.com/timmyb32r/timmyb32r-coding-skill">GitHub</a>
     </div>
     <button id="language-picker" type="button" aria-label="Switch to Russian">
       <span lang="en">
@@ -340,15 +342,28 @@ html[lang=ru] :is(.brand,.cases,#leaderboard) span[lang=en]{display:none}
 <h3><a href="#i01">I01</a> <span>Readability helps you think about code</span></h3>
 <div class="comment">
 <strong>From the author</strong>
-<p>One of the most important jobs of code is to be READABLE! I mean readability in the broadest sense. How easy is it to reason about the code? Can you build a mental model of it and predict what it will do with a given input?</p><p>Low cognitive complexity is valuable in its own right. Reducing cognitive load matters enormously.</p><p>People often build convoluted constructs to save a few lines. Who decided that line count was what we should optimize? If three extra variables make the algorithm substantially easier to follow, let&#x27;s add them.</p></div>
+<p>One of the most important jobs of code is to be READABLE! I mean readability in the broadest sense. How easy is it to reason about the code? Can you build a mental model of it and predict what it will do with a given input?</p><p>Low cognitive complexity is valuable in its own right. Reducing cognitive load matters enormously.</p><p>People often build convoluted constructs to save a few lines. Who decided that line count was what we should optimize? If three extra variables make the algorithm substantially easier to follow, let&#x27;s add them.</p><p>When editing code, make the new code indistinguishable in style from the old code. For example, all our zero checks and default assignments live in WithDefaults, while getters are one-liners. When adding another setting, use the same approach.</p></div>
 <div class="skill">
 <strong>Skill instructions</strong>
-<blockquote>Can you predict the result from its inputs? Check whether the main algorithm makes the order of operations and the meaning of each value clear. Reducing cognitive complexity matters more than saving lines. An extra variable can make it clear which amount the discount applies to. Use blank lines to separate logical steps. Keep error handling next to the call.</blockquote></div>
-<div class="pair code-pair" style="--columns:42"><div class="before"><strong>Avoid</strong><pre><code>amount = sum(items)
-amount -= discount(amount)
-amount += delivery</code></pre></div><div class="after"><strong>Prefer</strong><pre><code>subtotal = sum(items)
-discounted = subtotal - discount(subtotal)
-total = discounted + delivery</code></pre></div></div><details class="cases"><summary><span lang="en">Test cases</span><span lang="ru">Тест-кейсы</span><span class="case-count">10</span></summary><details class="case" data-suite="history"><summary><span class="case-kind"><span lang="en">Adapted case</span><span lang="ru">Из практики автора</span></span><span class="prompt"><span lang="en">A receipt calculation uses one variable for merchandise, post-discount merchandise, and the final total. Delivery cannot be discounted.</span><span lang="ru">При расчёте чека одна переменная хранит стоимость товаров, затем стоимость со скидкой и итог к оплате. На доставку скидка не действует.</span></span></summary><div class="task"><pre><code>amount = merchandise_total(cart)
+<blockquote>Can you predict the result from its inputs? Check whether the main algorithm makes the order of operations and the meaning of each value clear. Reducing cognitive complexity matters more than saving lines. An extra variable can make it clear which amount the discount applies to. Use blank lines to separate logical steps. Keep error handling next to the call. When editing existing code, make the new code indistinguishable in style from the surrounding code. Read several nearby analogous implementations before editing. Follow their naming, structure, division of logic between methods, error handling and sequence of operations. If neighboring methods apply defaults in one place and getters simply read fields, follow that division for a new property. Avoid introducing a different approach merely out of preference: readers would have to remember extra distinctions. Depart from local conventions when correctness, security or an explicitly agreed improvement requires it, and explain why.</blockquote></div>
+<div class="pair code-pair" style="--columns:50"><div class="before"><strong>Avoid</strong><pre><code>retailTotal(items, delivery):
+  subtotal = sum(items)
+  discounted = subtotal - retailDiscount(subtotal)
+  return discounted + delivery
+
+memberTotal(items, delivery):
+  amount = sum(items)
+  amount -= memberDiscount(amount)
+  amount += delivery
+  return amount</code></pre></div><div class="after"><strong>Prefer</strong><pre><code>retailTotal(items, delivery):
+  subtotal = sum(items)
+  discounted = subtotal - retailDiscount(subtotal)
+  return discounted + delivery
+
+memberTotal(items, delivery):
+  subtotal = sum(items)
+  discounted = subtotal - memberDiscount(subtotal)
+  return discounted + delivery</code></pre></div></div><details class="cases"><summary><span lang="en">Test cases</span><span lang="ru">Тест-кейсы</span><span class="case-count">14</span></summary><details class="case" data-suite="history"><summary><span class="case-kind"><span lang="en">Adapted case</span><span lang="ru">Из практики автора</span></span><span class="prompt"><span lang="en">A receipt calculation uses one variable for merchandise, post-discount merchandise, and the final total. Delivery cannot be discounted.</span><span lang="ru">При расчёте чека одна переменная хранит стоимость товаров, затем стоимость со скидкой и итог к оплате. На доставку скидка не действует.</span></span></summary><div class="task"><pre><code>amount = merchandise_total(cart)
 amount -= discount(amount)
 amount += delivery_fee(cart)
 return amount</code></pre><details class="answer"><summary><span lang="en">Acceptance criteria</span><span lang="ru">Критерий проверки</span></summary><p><span lang="en">Make the meaning of intermediate and final values visible and retain the discount-before-delivery calculation.</span><span lang="ru">Покажи смысл промежуточных сумм и итога. Сначала примени скидку, потом прибавь доставку.</span></p></details></div></details><details class="case" data-suite="history"><summary><span class="case-kind"><span lang="en">Adapted case</span><span lang="ru">Из практики автора</span></span><span class="prompt"><span lang="en">Recover stale requests first in the waiting list, then at assigned counters. Only then forward ready requests. Clarify this order.</span><span lang="ru">Сначала восстанови просроченные заявки в очереди, затем у назначенных стоек. Только после этого передай готовые заявки дальше. Сделай порядок явным.</span></span></summary><div class="task"><pre><code>for r in waiting: if expired(r): restore(r)
@@ -376,7 +391,87 @@ while i &lt; len(pages):
             break
         i += 1
         j += int(p.bike)
-    return queue[:i]</code></pre><details class="answer"><summary><span lang="en">Acceptance criteria</span><span lang="ru">Критерий проверки</span></summary><p><span lang="en">Make occupied capacity and the two independent reasons to stop boarding immediately readable through descriptive values and explicit conditions. Preserve queue order and early termination. With zero racks, pedestrians before the first cyclist still board if seats remain.</span><span lang="ru">С помощью содержательных имён и явных условий сделай сразу понятными занятые места и две независимые причины остановки посадки. Сохрани порядок очереди и раннюю остановку. При нуле мест для велосипедов пешеходы до первого велосипедиста всё равно садятся, если есть сиденья.</span></p></details></div></details><details class="case" data-suite="repair" lang="ru"><summary><span class="case-kind"><span lang="en">Code repair</span><span lang="ru">Исправление кода</span> · RU · I01</span><span class="prompt">Полный круг по стадиону измерен в метрах. Стартовый участок бегут ровно один раз перед всеми кругами.</span></summary><div class="task"><pre><code>def distance(track, start, laps):
+    return queue[:i]</code></pre><details class="answer"><summary><span lang="en">Acceptance criteria</span><span lang="ru">Критерий проверки</span></summary><p><span lang="en">Make occupied capacity and the two independent reasons to stop boarding immediately readable through descriptive values and explicit conditions. Preserve queue order and early termination. With zero racks, pedestrians before the first cyclist still board if seats remain.</span><span lang="ru">С помощью содержательных имён и явных условий сделай сразу понятными занятые места и две независимые причины остановки посадки. Сохрани порядок очереди и раннюю остановку. При нуле мест для велосипедов пешеходы до первого велосипедиста всё равно садятся, если есть сиденья.</span></p></details></div></details><details class="case" data-suite="regressions"><summary><span class="case-kind"><span lang="en">Additional regression</span><span lang="ru">Дополнительная регрессия</span></span><span class="prompt"><span lang="en">A configuration package gained an upload timeout with a default of 120 seconds. Review the proposed change against the existing download and connection settings. Explicit positive settings must survive default initialization. Read methods can also be called before initialization.</span><span lang="ru">В конфигурации появился таймаут загрузки со значением по умолчанию 120 секунд. Проверь предложенную правку рядом с настройками скачивания и подключения. Явно заданные положительные значения должны переживать установку дефолтов. Методы чтения доступны и до инициализации.</span></span></summary><div class="task"><pre><code>type Settings struct {
+    DownloadTimeoutSec uint32
+    ConnectTimeoutSec  uint32
+    UploadTimeoutSec   uint32
+}
+
+type Destination struct {
+    settings Settings
+}
+
+func (d *Destination) DownloadTimeoutSec() uint32 {
+    return d.settings.DownloadTimeoutSec
+}
+
+func (d *Destination) ConnectTimeoutSec() uint32 {
+    return d.settings.ConnectTimeoutSec
+}
+
+func (d *Destination) UploadTimeoutSec() uint32 {
+    if d.settings.UploadTimeoutSec == 0 {
+        return 120
+    }
+    return d.settings.UploadTimeoutSec
+}
+
+func (d *Destination) WithDefaults() {
+    if d.settings.DownloadTimeoutSec == 0 {
+        d.settings.DownloadTimeoutSec = 60
+    }
+    if d.settings.ConnectTimeoutSec == 0 {
+        d.settings.ConnectTimeoutSec = 30
+    }
+    d.settings.UploadTimeoutSec = d.UploadTimeoutSec()
+}</code></pre><details class="answer"><summary><span lang="en">Acceptance criteria</span><span lang="ru">Критерий проверки</span></summary><p><span lang="en">Keep the existing raw getter convention, move the zero check and assignment of 120 into WithDefaults alongside its other checks. Before WithDefaults, a zero upload setting reads as zero; afterwards it reads as 120. An explicit positive value is preserved and repeated initialization is idempotent. Leave the other defaults unchanged.</span><span lang="ru">Сохрани соглашение о прямых геттерах. Перенеси проверку нуля и присваивание 120 в WithDefaults рядом с остальными проверками. До WithDefaults ноль читается как ноль, после — как 120. Явное положительное значение сохраняется, повторная инициализация идемпотентна. Другие дефолты не меняются.</span></p></details></div></details><details class="case" data-suite="regressions"><summary><span class="case-kind"><span lang="en">Additional regression</span><span lang="ru">Дополнительная регрессия</span></span><span class="prompt"><span lang="en">The repository validates orders using the following three operations. A new shipment validator must reject negative weight with the same public error representation as the other validators. Review this patch.</span><span lang="ru">В репозитории есть три функции валидации заказа. Новая проверка веса должна отклонять отрицательные значения с тем же представлением ошибки, что и остальные проверки. Проверь правку.</span></span></summary><div class="task"><pre><code>class ValidationError(ValueError):
+    def __init__(self, field, reason):
+        super().__init__(reason)
+        self.field = field
+
+def validate_quantity(quantity):
+    if quantity &lt; 1:
+        raise ValidationError(&quot;quantity&quot;, &quot;must be positive&quot;)
+
+def validate_price(price):
+    if price &lt; 0:
+        raise ValidationError(&quot;price&quot;, &quot;must be non-negative&quot;)
+
+def validate_weight(weight):
+    if weight &lt; 0:
+        raise ValueError(&quot;weight must be non-negative&quot;)</code></pre><details class="answer"><summary><span lang="en">Acceptance criteria</span><span lang="ru">Критерий проверки</span></summary><p><span lang="en">Use ValidationError with field weight and the existing reason convention. Keep zero valid, negative rejected, positive accepted. Preserve the other validators. Do not invent a separate exception or wrapper.</span><span lang="ru">Используй ValidationError с полем weight и принятым форматом причины. Ноль и положительный вес допустимы, отрицательный отклоняется. Остальные проверки сохраняются. Не вводи отдельный класс исключения или обёртку.</span></p></details></div></details><details class="case" data-suite="regressions"><summary><span class="case-kind"><span lang="en">Additional regression</span><span lang="ru">Дополнительная регрессия</span></span><span class="prompt"><span lang="en">The editor stores immutable snapshots of its layer settings. Add the provided opacity change to the same API as visibility and locking. Callers may retain every previous snapshot. Review the candidate.</span><span lang="ru">Редактор хранит неизменяемые снимки настроек слоя. Добавь изменение прозрачности в тот же API, что и видимость и блокировка. Клиенты могут хранить предыдущие снимки. Проверь предложенную реализацию.</span></span></summary><div class="task"><pre><code>public record Layer(boolean visible, boolean locked, int opacity) {
+    public Layer withVisible(boolean value) {
+        return new Layer(value, locked, opacity);
+    }
+
+    public Layer withLocked(boolean value) {
+        return new Layer(visible, value, opacity);
+    }
+
+    public Layer setOpacity(int value) {
+        return new Layer(visible, locked, value);
+    }
+}</code></pre><details class="answer"><summary><span lang="en">Acceptance criteria</span><span lang="ru">Критерий проверки</span></summary><p><span lang="en">Use withOpacity to mirror the established withX immutable-copy interface, retain the two other fields and leave the old instance untouched. Do not introduce a mutation or rename the existing methods. Accept the new method&#x27;s entire int range as specified by the record.</span><span lang="ru">Используй withOpacity по принятому интерфейсу withX для неизменяемых копий, сохрани остальные поля и исходный экземпляр. Не вводи мутацию и не переименовывай существующие методы. Сохрани диапазон int, допустимый в record.</span></p></details></div></details><details class="case" data-suite="regressions"><summary><span class="case-kind"><span lang="en">Additional regression</span><span lang="ru">Дополнительная регрессия</span></span><span class="prompt"><span lang="en">The Go package has a project-specific table-driven test convention. Add a case for the newly supported uppercase token. Parse returns 1 for on or ON and 0 for off; other inputs return an error. Review the updated test.</span><span lang="ru">В Go-пакете принят стиль табличных тестов. Добавь случай для нового токена в верхнем регистре. Parse возвращает 1 для on или ON, 0 для off, для остальных входов — ошибку. Проверь обновлённый тест.</span></span></summary><div class="task"><pre><code>func TestParse(t *testing.T) {
+    cases := []struct {
+        name     string
+        input    string
+        expected int
+    }{
+        {name: &quot;on&quot;, input: &quot;on&quot;, expected: 1},
+        {name: &quot;off&quot;, input: &quot;off&quot;, expected: 0},
+    }
+    for _, c := range cases {
+        t.Run(c.name, func(t *testing.T) {
+            actual, err := Parse(c.input)
+            require.NoError(t, err)
+            require.Equal(t, c.expected, actual)
+        })
+    }
+
+    actual, err := Parse(&quot;ON&quot;)
+    require.NoError(t, err)
+    require.Equal(t, 1, actual)
+}</code></pre><details class="answer"><summary><span lang="en">Acceptance criteria</span><span lang="ru">Критерий проверки</span></summary><p><span lang="en">Add the uppercase input as its own named row with expected 1 in the existing table. Run it through the same loop and unchanged checks. Preserve both original rows; do not introduce a special branch or replace assertions with weaker ones.</span><span lang="ru">Добавь вход ON отдельной именованной строкой с expected 1 в существующую таблицу. Прогони его через тот же цикл и прежние проверки. Сохрани обе исходные строки. Не вводи специальную ветку и не ослабляй проверки.</span></p></details></div></details><details class="case" data-suite="repair" lang="ru"><summary><span class="case-kind"><span lang="en">Code repair</span><span lang="ru">Исправление кода</span> · RU · I01</span><span class="prompt">Полный круг по стадиону измерен в метрах. Стартовый участок бегут ровно один раз перед всеми кругами.</span></summary><div class="task"><pre><code>def distance(track, start, laps):
     result = track
     result *= laps
     result += start
@@ -14109,15 +14204,28 @@ def trial(rooms):
 <h3><a href="#i01">I01</a> <span>Читаемость помогает мыслить о коде</span></h3>
 <div class="comment">
 <strong>От автора</strong>
-<p>Одна из главнейших задач кода — БЫТЬ ЧИТАЕМЫМ! Причём читаемость я трактую в самом широком смысле. Насколько легко человеку мыслить об этом коде? Насколько легко построить в голове его ментальную модель и предсказать, как он поведёт себя на определённых входных данных?</p><p>Низкая когнитивная сложность — это самостоятельная ценность. И снижение когнитивной нагрузки — невероятно высокая ценность!</p><p>Часто люди создают громоздкие конструкции ради экономии количества строк кода. Но кто вообще сказал, что количество строк кода — это метрика, которую мы должны оптимизировать? Если введение ещё трёх переменных существенно облегчает понимание алгоритма — давайте введём эти три переменные!</p></div>
+<p>Одна из главнейших задач кода — БЫТЬ ЧИТАЕМЫМ! Причём читаемость я трактую в самом широком смысле. Насколько легко человеку мыслить об этом коде? Насколько легко построить в голове его ментальную модель и предсказать, как он поведёт себя на определённых входных данных?</p><p>Низкая когнитивная сложность — это самостоятельная ценность. И снижение когнитивной нагрузки — невероятно высокая ценность!</p><p>Часто люди создают громоздкие конструкции ради экономии количества строк кода. Но кто вообще сказал, что количество строк кода — это метрика, которую мы должны оптимизировать? Если введение ещё трёх переменных существенно облегчает понимание алгоритма — давайте введём эти три переменные!</p><p>Если редактируешь код, делай новый код неотличимым по стилю от старого. Например, у нас все проверки нуля и установка дефолтов живут в WithDefaults, а геттеры однострочные. Когда добавляешь ещё одну настройку, используй тот же подход.</p></div>
 <div class="skill">
 <strong>Текст скилла</strong>
-<blockquote>Легко ли предсказать результат по входным данным? Проверь, видны ли в основном алгоритме порядок вычислений и смысл каждого значения. Низкая когнитивная сложность важнее, чем экономия строк. Иногда стоит ввести ещё одну переменную, чтобы стало видно, к какой сумме применяют скидку. Отделяй смысловые шаги пустыми строками. Обработку ошибки оставляй рядом с вызовом.</blockquote></div>
-<div class="pair code-pair" style="--columns:42"><div class="before"><strong>Как не надо</strong><pre><code>amount = sum(items)
-amount -= discount(amount)
-amount += delivery</code></pre></div><div class="after"><strong>Как надо</strong><pre><code>subtotal = sum(items)
-discounted = subtotal - discount(subtotal)
-total = discounted + delivery</code></pre></div></div></article>
+<blockquote>Легко ли предсказать результат по входным данным? Проверь, видны ли в основном алгоритме порядок вычислений и смысл каждого значения. Низкая когнитивная сложность важнее, чем экономия строк. Иногда стоит ввести ещё одну переменную, чтобы стало видно, к какой сумме применяют скидку. Отделяй смысловые шаги пустыми строками. Обработку ошибки оставляй рядом с вызовом. При изменении существующего кода делай новый код неотличимым по стилю от старого. Перед правкой прочти несколько ближайших аналогичных реализаций и сохраняй их имена, структуру, распределение логики между методами, обработку ошибок и порядок действий. Если соседние методы устанавливают дефолты в одном месте, а геттеры только читают поля, сохрани это распределение для нового свойства. Не вводи иной приём только из личного предпочтения: иначе читателю приходится помнить лишние отличия. Отступай от местного соглашения, если того требует корректность, безопасность или явно согласованное улучшение; объясни причину.</blockquote></div>
+<div class="pair code-pair" style="--columns:50"><div class="before"><strong>Как не надо</strong><pre><code>retailTotal(items, delivery):
+  subtotal = sum(items)
+  discounted = subtotal - retailDiscount(subtotal)
+  return discounted + delivery
+
+memberTotal(items, delivery):
+  amount = sum(items)
+  amount -= memberDiscount(amount)
+  amount += delivery
+  return amount</code></pre></div><div class="after"><strong>Как надо</strong><pre><code>retailTotal(items, delivery):
+  subtotal = sum(items)
+  discounted = subtotal - retailDiscount(subtotal)
+  return discounted + delivery
+
+memberTotal(items, delivery):
+  subtotal = sum(items)
+  discounted = subtotal - memberDiscount(subtotal)
+  return discounted + delivery</code></pre></div></div></article>
 <article id="d62">
 
 <h3><a href="#d62">D62</a> <span>Разделяй бизнес-логику и детали реализации (SLAP)</span></h3>

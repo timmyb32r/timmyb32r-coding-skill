@@ -25,6 +25,16 @@ PROBE = """
       check(document.documentElement.lang === expected, 'Expected language ' + expected);
     }
 
+    const repositoryLink = document.querySelector('.views a[href="https://github.com/timmyb32r/timmyb32r-coding-skill"]');
+    function checkRepositoryLink() {
+      check(repositoryLink && repositoryLink.offsetHeight, 'GitHub link visible');
+      check(repositoryLink.getBoundingClientRect().right <= picker.getBoundingClientRect().left,
+            'GitHub link does not overlap language picker');
+      check(picker.getBoundingClientRect().right <= document.documentElement.clientWidth,
+            'Toolbar fits viewport');
+      check(!repositoryLink.hasAttribute('aria-current'), 'GitHub is an external link');
+    }
+    checkRepositoryLink();
     check(document.documentElement.lang === 'en', 'English is the default');
     check(document.querySelector('h1').textContent === 'How I write code', 'English title');
     const englishQuery = document.getElementById('query');
@@ -141,6 +151,7 @@ PROBE = """
       await changed;
     }
     await navigate('#leaderboard');
+    checkRepositoryLink();
     const board = document.getElementById('leaderboard');
     check(board.offsetHeight && !englishQuery.offsetHeight, 'Leaderboard page');
     check(!board.querySelector('#scores-all [data-skill="fx"]'), 'Specialist excluded from overall');
@@ -149,6 +160,7 @@ PROBE = """
     index.querySelector('summary').click();
     check(index.open && index.querySelector('.breakdown').offsetHeight, 'Try 05 details');
     toggleLanguage(picker, 'ru');
+    checkRepositoryLink();
     check(index.open && index.innerText.includes('91,88'), 'Рейтинг Try 05 на русском');
     toggleLanguage(picker, 'en');
     index.querySelector('summary').click();

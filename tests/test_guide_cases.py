@@ -25,6 +25,14 @@ class GuideCasesTest(unittest.TestCase):
         for suite, count in (("choice", 207), ("repair", 207)):
             self.assertEqual(self.html.count(f'data-suite="{suite}"'), count)
 
+    def test_additional_regressions_are_bilingual_and_linked_to_i01(self):
+        article = self.html.split('<article id="i01">', 1)[1].split("</article>", 1)[0]
+        tasks = article.split('data-suite="regressions"')[1:]
+        self.assertEqual(len(tasks), 4)
+        for task in tasks:
+            self.assertIn('<span lang="en">', task)
+            self.assertIn('<span lang="ru">', task)
+
     def test_subsections_and_duplicate_titles_keep_their_own_tasks(self):
         for rule in ("i04", "d11", "d51"):
             article = self.html.split(f'<article id="{rule}">', 1)[1].split("</article>", 1)[0]

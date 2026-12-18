@@ -85,6 +85,15 @@ class GuideLocalizationTests(unittest.TestCase):
                 cyrillic = re.search(r"[А-Яа-яЁё]", "".join(document.prose))
                 self.assertEqual(cyrillic is not None, language == "ru")
 
+    def test_repository_link_is_in_shared_toolbar(self):
+        toolbar = self.html.split('<div class="toolbar" hidden>', 1)[1].split(
+            '<div class="wrapper"', 1
+        )[0]
+        self.assertIn(
+            '<a class="brand" href="https://github.com/timmyb32r/timmyb32r-coding-skill">GitHub</a>',
+            toolbar,
+        )
+
     def test_changed_source_requires_translation_review(self):
         translations = json.loads((ROOT / "tools/guide.en.json").read_text())
         rule = translations["I01.A"]

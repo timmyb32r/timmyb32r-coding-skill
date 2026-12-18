@@ -126,6 +126,9 @@ def main():
         "--losses", action="store_true", help="repeat the 43 repair regressions"
     )
     suite.add_argument(
+        "--regressions", action="store_true", help="use additional repair regressions"
+    )
+    suite.add_argument(
         "--archive", action="store_true", help="use anonymized historical scenarios"
     )
     parser.add_argument(
@@ -136,10 +139,12 @@ def main():
     rules = tomllib.loads((ROOT / "tools/rules.toml").read_text(encoding="utf-8"))
     if args.losses:
         cases = loss_cases()
+    elif args.regressions:
+        cases = load_unique(SUITE / "regressions.json")
     else:
         filename = "history.json" if args.archive else "synthetic.json"
         cases = load_unique(SUITE / filename)
-    indexed = validate_cases(cases, rules.keys(), full=not args.losses)
+    indexed = validate_cases(cases, rules.keys(), full=not (args.losses or args.regressions))
     if args.rule:
         indexed = {key: pair for key, pair in indexed.items() if pair[0] == args.rule}
         if not indexed:

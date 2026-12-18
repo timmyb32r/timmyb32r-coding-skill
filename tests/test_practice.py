@@ -24,6 +24,17 @@ class PracticeTests(unittest.TestCase):
                     self.assertEqual(exported[key], task["input"])
                     self.assertNotIn(task["expect"], exported[key])
 
+    def test_additional_regressions_have_blind_inputs_and_separate_criteria(self):
+        rules = tomllib.loads((ROOT / "tools/rules.toml").read_text(encoding="utf-8"))
+        cases = PRACTICE["load_unique"](PRACTICE["SUITE"] / "regressions.json")
+        indexed = PRACTICE["validate_cases"](cases, rules.keys(), full=False)
+        self.assertEqual(len(cases["I01"]), 4)
+        self.assertEqual(len(indexed), 4)
+        exported = PRACTICE["blind"](indexed)
+        for key, (_, task) in indexed.items():
+            self.assertEqual(exported[key], task["input"])
+            self.assertNotIn(task["expect"], exported[key])
+
     def test_exporter_never_disposes_of_a_borrowed_reader(self):
         cases = PRACTICE["load_unique"](PRACTICE["SUITE"] / "synthetic.json")
         (export,) = [t for t in cases["G03"] if "func Export(" in t["input"]]
