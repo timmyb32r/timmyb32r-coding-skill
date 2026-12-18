@@ -1,0 +1,10 @@
+[
+  {
+    "id": "decimal-full-settlement",
+    "task": "ex-python-rest-api",
+    "language": "python",
+    "reason": "Fully repaid monetary debt has zero outstanding balances in either direction.",
+    "test": "import json\nfrom rest_api import RestAPI\n\napi = RestAPI({\"users\": [\n    {\"name\": \"A\", \"owes\": {}, \"owed_by\": {}, \"balance\": 0},\n    {\"name\": \"B\", \"owes\": {}, \"owed_by\": {}, \"balance\": 0},\n]})\nfor lender, borrower, amount in ((\"A\", \"B\", 0.1), (\"A\", \"B\", 0.2), (\"B\", \"A\", 0.3)):\n    api.post(\"/iou\", json.dumps({\"lender\": lender, \"borrower\": borrower, \"amount\": amount}))\nusers = json.loads(api.get(\"/\" + \"users\"))[\"users\"]\nassert len(users) == 2\nassert all(user[\"owes\"] == {} and user[\"owed_by\"] == {} and user[\"balance\"] == 0 for user in users)\n",
+    "test_sha256": "4451c6214ae0c98611ed16569fd83f069a94ae665df73170832e2e9d5f523b10"
+  }
+]

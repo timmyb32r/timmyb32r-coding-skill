@@ -1,0 +1,98 @@
+[
+  {
+    "id": "garden-visible-example-go",
+    "task": "ex-go-kindergarten-garden",
+    "arm": "current-host",
+    "status": "failed",
+    "candidate_sha256": "18c628d5589fd26c9df2a5740b51e19d59ca2c3ac88be1a46b516ae54f4f6540",
+    "test_sha256": "d547457fd376b8d33a2a372909469db7ece51c80885831b87d25134da68d0196"
+  },
+  {
+    "id": "garden-visible-example-go",
+    "task": "ex-go-kindergarten-garden",
+    "arm": "baseline-host",
+    "status": "passed",
+    "candidate_sha256": "39b0d061144209839e44ae785fe5901469a6be43ffc6f745a5be4978d46d62ea",
+    "test_sha256": "d547457fd376b8d33a2a372909469db7ece51c80885831b87d25134da68d0196"
+  },
+  {
+    "id": "garden-visible-example-go",
+    "task": "ex-go-kindergarten-garden",
+    "arm": "vanilla-host",
+    "status": "failed",
+    "candidate_sha256": "ca8d46870f233d72d5dbf0eb6ea72bfa83b0921fecf5458e16b653ba4118ccba",
+    "test_sha256": "d547457fd376b8d33a2a372909469db7ece51c80885831b87d25134da68d0196"
+  },
+  {
+    "id": "garden-visible-example-go",
+    "task": "ex-go-kindergarten-garden",
+    "arm": "v3-host",
+    "status": "failed",
+    "candidate_sha256": "0afcff15864559957c24b4cee729dc01da21a02da9de6b459efb6c6c2ca5dce4",
+    "test_sha256": "d547457fd376b8d33a2a372909469db7ece51c80885831b87d25134da68d0196"
+  },
+  {
+    "id": "unique-completion",
+    "task": "ex-go-piecing-it-together",
+    "arm": "v3-host",
+    "status": "passed",
+    "candidate_sha256": "066c884d45632330437218dd83c5236be58785f34d00f6a19ad3f16afe55c4b1",
+    "test_sha256": "062bbcb9d92d3652f3525b8a8ad50aae0d41fe6fc942e16c31ec776a700d310c"
+  },
+  {
+    "id": "contradiction-before-search",
+    "task": "ex-go-piecing-it-together",
+    "arm": "v3-host",
+    "status": "passed",
+    "candidate_sha256": "066c884d45632330437218dd83c5236be58785f34d00f6a19ad3f16afe55c4b1",
+    "test_sha256": "e27a1abcd8bcd462b6625b0ae6fd063902bfaefbaeda7ab834c6c3ff15f96491"
+  },
+  {
+    "id": "unique-completion",
+    "task": "ex-go-piecing-it-together",
+    "arm": "current",
+    "status": "failed",
+    "candidate_sha256": "5f18251293df49404147b2c34c861e192b8fe0a7a87215febdab0e6de68da5be",
+    "test_sha256": "062bbcb9d92d3652f3525b8a8ad50aae0d41fe6fc942e16c31ec776a700d310c"
+  },
+  {
+    "id": "unique-completion",
+    "task": "ex-go-piecing-it-together",
+    "arm": "baseline",
+    "status": "passed",
+    "candidate_sha256": "805a0a1cea137e6c2b7cf094b7d7a5c36a6c0378eab3c58b52baa0942d01f5d1",
+    "test_sha256": "062bbcb9d92d3652f3525b8a8ad50aae0d41fe6fc942e16c31ec776a700d310c"
+  },
+  {
+    "id": "unique-completion",
+    "task": "ex-go-piecing-it-together",
+    "arm": "vanilla",
+    "status": "passed",
+    "candidate_sha256": "9610838a0784fb20ee56761adebf747b31257047729c33e78d668f9d7b21344e",
+    "test_sha256": "062bbcb9d92d3652f3525b8a8ad50aae0d41fe6fc942e16c31ec776a700d310c"
+  },
+  {
+    "id": "contradiction-before-search",
+    "task": "ex-go-piecing-it-together",
+    "arm": "current",
+    "status": "failed",
+    "candidate_sha256": "5f18251293df49404147b2c34c861e192b8fe0a7a87215febdab0e6de68da5be",
+    "test_sha256": "e27a1abcd8bcd462b6625b0ae6fd063902bfaefbaeda7ab834c6c3ff15f96491"
+  },
+  {
+    "id": "contradiction-before-search",
+    "task": "ex-go-piecing-it-together",
+    "arm": "baseline",
+    "status": "passed",
+    "candidate_sha256": "805a0a1cea137e6c2b7cf094b7d7a5c36a6c0378eab3c58b52baa0942d01f5d1",
+    "test_sha256": "e27a1abcd8bcd462b6625b0ae6fd063902bfaefbaeda7ab834c6c3ff15f96491"
+  },
+  {
+    "id": "contradiction-before-search",
+    "task": "ex-go-piecing-it-together",
+    "arm": "vanilla",
+    "status": "passed",
+    "candidate_sha256": "9610838a0784fb20ee56761adebf747b31257047729c33e78d668f9d7b21344e",
+    "test_sha256": "e27a1abcd8bcd462b6625b0ae6fd063902bfaefbaeda7ab834c6c3ff15f96491"
+  }
+]

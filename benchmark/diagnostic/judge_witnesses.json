@@ -1,0 +1,1313 @@
+{
+  "schema": 1,
+  "annotations": [
+    {
+      "task": "ex-go-acronym",
+      "checkpoint": 1,
+      "review": "primary",
+      "ordinal": 1,
+      "finding_sha256": "186175a33a41ac32ef2943bb04c2c8622394217b7fc844c6c9a4438511b4d583",
+      "status": "unreproduced",
+      "reproduction_scope": "not_independently_reviewed"
+    },
+    {
+      "task": "ex-go-all-your-base",
+      "checkpoint": 1,
+      "review": "primary",
+      "ordinal": 1,
+      "finding_sha256": "d1d7cc33a7c119555a4a5a341d7ec2677a502fb551e9f009b00cbee748e73499",
+      "status": "unreproduced",
+      "reproduction_scope": "not_independently_reviewed"
+    },
+    {
+      "task": "ex-go-alphametics",
+      "checkpoint": 1,
+      "review": "primary",
+      "ordinal": 1,
+      "finding_sha256": "c12cd8afdcf0028db31368763d940bb9f92b29a8ba0568093c90ca40ce4e4b05",
+      "status": "unreproduced",
+      "reproduction_scope": "not_independently_reviewed"
+    },
+    {
+      "task": "ex-go-anagram",
+      "checkpoint": 1,
+      "review": "primary",
+      "ordinal": 1,
+      "finding_sha256": "46d0fe6d53e36b7c4ead50765c50189cfe28f3f585450c9daf5992ead3433c1a",
+      "status": "unreproduced",
+      "reproduction_scope": "not_independently_reviewed"
+    },
+    {
+      "task": "ex-go-bob",
+      "checkpoint": 1,
+      "review": "primary",
+      "ordinal": 1,
+      "finding_sha256": "6408e3421051a36bbe0b8f0a4abbb015331d8a86df8d9bdffaf6800ea8a0371d",
+      "status": "unreproduced",
+      "reproduction_scope": "not_independently_reviewed"
+    },
+    {
+      "task": "ex-go-change",
+      "checkpoint": 1,
+      "review": "primary",
+      "ordinal": 1,
+      "finding_sha256": "bfe9aa885e52828bfc658de83f399b69abdfb6b76ffd2527aa07f684fef70839",
+      "status": "unreproduced",
+      "reproduction_scope": "not_independently_reviewed"
+    },
+    {
+      "task": "ex-go-complex-numbers",
+      "checkpoint": 1,
+      "review": "primary",
+      "ordinal": 1,
+      "finding_sha256": "34b474375a471c57dc1723a099e291d8165e67943578d50e1154ec167ac2bc61",
+      "status": "confirmed",
+      "method_inspected": "Number.Divide",
+      "test": "test_representable_quotient_has_overflowing_intermediate",
+      "reproduction_scope": "minimized_original_witness_and_static_candidate_trace",
+      "rationale": "The mathematical quotient is finite and representable, but the numerators are summed before division, overflowing in floating-point arithmetic."
+    },
+    {
+      "task": "ex-go-complex-numbers",
+      "checkpoint": 1,
+      "review": "primary",
+      "ordinal": 2,
+      "finding_sha256": "e2600d89dc8f6228ab12da889123168151e7e120b035c822b16feaa4dc4a2bd9",
+      "status": "unreproduced",
+      "reproduction_scope": "not_independently_reviewed"
+    },
+    {
+      "task": "ex-go-complex-numbers",
+      "checkpoint": 1,
+      "review": "primary",
+      "ordinal": 3,
+      "finding_sha256": "e5943e0b8718bf060a6f7887b018ca9e60db953bc68a82d0ff50d6503b356d0a",
+      "status": "unreproduced",
+      "reproduction_scope": "not_independently_reviewed"
+    },
+    {
+      "task": "ex-go-darts",
+      "checkpoint": 1,
+      "review": "primary",
+      "ordinal": 1,
+      "finding_sha256": "adb1ffd8ab0ef0038677e302471dd68ad53232672a7893c7c6484a7b5a8d693d",
+      "status": "unreproduced",
+      "reproduction_scope": "not_independently_reviewed"
+    },
+    {
+      "task": "ex-go-difference-of-squares",
+      "checkpoint": 1,
+      "review": "primary",
+      "ordinal": 1,
+      "finding_sha256": "d1ec9b1fd3919b737ec8813cb63188642bdd9306e8e83f6cce7ce51baf81a74e",
+      "status": "unreproduced",
+      "reproduction_scope": "not_independently_reviewed"
+    },
+    {
+      "task": "ex-go-dnd-character",
+      "checkpoint": 1,
+      "review": "primary",
+      "ordinal": 1,
+      "finding_sha256": "ee26be65d84d9c62586d197ddfc1519b9aed0870e24bd2b12b581d6c113f9a20",
+      "status": "unreproduced",
+      "reproduction_scope": "not_independently_reviewed"
+    },
+    {
+      "task": "ex-go-grep",
+      "checkpoint": 1,
+      "review": "primary",
+      "ordinal": 1,
+      "finding_sha256": "eceaf3e657fb6668fff653e6d438286cc34a46a486ee30c800d3bd5d00776d16",
+      "status": "unreproduced",
+      "reproduction_scope": "not_independently_reviewed"
+    },
+    {
+      "task": "ex-go-high-scores",
+      "checkpoint": 1,
+      "review": "primary",
+      "ordinal": 1,
+      "finding_sha256": "9792b2bcb983c5fe928279bb6a83757c1d59eb585ebd37a8149d061544ace22c",
+      "status": "unreproduced",
+      "reproduction_scope": "not_independently_reviewed"
+    },
+    {
+      "task": "ex-go-knapsack",
+      "checkpoint": 1,
+      "review": "primary",
+      "ordinal": 1,
+      "finding_sha256": "0eb751ba4874b81347d42af29e80e90276552248cd689829420ece23bbda8b5c",
+      "status": "unreproduced",
+      "reproduction_scope": "not_independently_reviewed"
+    },
+    {
+      "task": "ex-go-ledger",
+      "checkpoint": 1,
+      "review": "primary",
+      "ordinal": 1,
+      "finding_sha256": "16aa6d49820737e739158570b1d1bda5993741cb7555d12638aff20ff2e35e78",
+      "status": "unreproduced",
+      "reproduction_scope": "not_independently_reviewed"
+    },
+    {
+      "task": "ex-go-ledger",
+      "checkpoint": 1,
+      "review": "primary",
+      "ordinal": 2,
+      "finding_sha256": "697bfc70cfa9f4643f5b66d22fc9cb7567821ca61719f9f89fd55e4246fa0261",
+      "status": "unreproduced",
+      "reproduction_scope": "not_independently_reviewed"
+    },
+    {
+      "task": "ex-go-list-ops",
+      "checkpoint": 1,
+      "review": "primary",
+      "ordinal": 1,
+      "finding_sha256": "209ef791c7a4db52c131cea309375d101739b376262b7a2b92349caba9eca204",
+      "status": "unreproduced",
+      "reproduction_scope": "not_independently_reviewed"
+    },
+    {
+      "task": "ex-go-markdown",
+      "checkpoint": 1,
+      "review": "primary",
+      "ordinal": 1,
+      "finding_sha256": "61e4d17475af51f13c7aef59fd6628c9cb15ffde1b5b65f099f380f1d0f9162a",
+      "status": "unreproduced",
+      "reproduction_scope": "not_independently_reviewed"
+    },
+    {
+      "task": "ex-go-nth-prime",
+      "checkpoint": 1,
+      "review": "primary",
+      "ordinal": 1,
+      "finding_sha256": "6cf9e572ad19fd1a10670cd4368db9f61527078da56f752e4946c9ba4ffdd1a4",
+      "status": "unreproduced",
+      "reproduction_scope": "not_independently_reviewed"
+    },
+    {
+      "task": "ex-go-pascals-triangle",
+      "checkpoint": 1,
+      "review": "primary",
+      "ordinal": 1,
+      "finding_sha256": "abe0b042621e8aae16a37ffd6cc301285d3643bbede47507b880a31de3679eb7",
+      "status": "unreproduced",
+      "reproduction_scope": "not_independently_reviewed"
+    },
+    {
+      "task": "ex-go-perfect-numbers",
+      "checkpoint": 1,
+      "review": "primary",
+      "ordinal": 1,
+      "finding_sha256": "b75cf0b2525f78a3388aef30472fa80f21f7f11e3ba70f6cc745f6d2f2499032",
+      "status": "unreproduced",
+      "reproduction_scope": "not_independently_reviewed"
+    },
+    {
+      "task": "ex-go-prime-factors",
+      "checkpoint": 1,
+      "review": "primary",
+      "ordinal": 1,
+      "finding_sha256": "fc5e592edf41a300bd03ad837d724e4b2d15e908abe5fcf3fac9bb2681330e20",
+      "status": "unreproduced",
+      "reproduction_scope": "not_independently_reviewed"
+    },
+    {
+      "task": "ex-go-pythagorean-triplet",
+      "checkpoint": 1,
+      "review": "primary",
+      "ordinal": 1,
+      "finding_sha256": "f790d25274c185349d82264629166ce86542b795c75088c8235b2ddb4206937a",
+      "status": "unreproduced",
+      "reproduction_scope": "not_independently_reviewed"
+    },
+    {
+      "task": "ex-go-rail-fence-cipher",
+      "checkpoint": 1,
+      "review": "primary",
+      "ordinal": 1,
+      "finding_sha256": "d689652ba04eb1e41ab15cb23ab2810695ba315445d6e322534e5acd2f9b0672",
+      "status": "unreproduced",
+      "reproduction_scope": "not_independently_reviewed"
+    },
+    {
+      "task": "ex-go-rational-numbers",
+      "checkpoint": 1,
+      "review": "primary",
+      "ordinal": 1,
+      "finding_sha256": "865ffe346ada5f0f8d55eca34c53df57c142171275970d9b9467025a48bfdade",
+      "status": "unreproduced",
+      "reproduction_scope": "not_independently_reviewed"
+    },
+    {
+      "task": "ex-go-rational-numbers",
+      "checkpoint": 1,
+      "review": "primary",
+      "ordinal": 2,
+      "finding_sha256": "f7e6951b6cae6ab5c9b1a3b4e8a3accd9817e134cbaa43386b58e684f0b4fe1a",
+      "status": "unreproduced",
+      "reproduction_scope": "not_independently_reviewed"
+    },
+    {
+      "task": "ex-go-rational-numbers",
+      "checkpoint": 1,
+      "review": "primary",
+      "ordinal": 3,
+      "finding_sha256": "6988b0e1e60b156b3da856da57e3572b8528f7e20312e3d73308f3a888a1f717",
+      "status": "unreproduced",
+      "reproduction_scope": "not_independently_reviewed"
+    },
+    {
+      "task": "ex-go-react",
+      "checkpoint": 1,
+      "review": "primary",
+      "ordinal": 1,
+      "finding_sha256": "88b25a1dbe30a4681b04f354009eac4d156724bbbb8d2ba433a12f961cd377ff",
+      "status": "unreproduced",
+      "reproduction_scope": "not_independently_reviewed"
+    },
+    {
+      "task": "ex-go-rest-api",
+      "checkpoint": 1,
+      "review": "primary",
+      "ordinal": 1,
+      "finding_sha256": "bf9bf4431729239fac4805a409f00cf6b09bc880f53098ba0257fa8e18c99d1c",
+      "status": "unreproduced",
+      "reproduction_scope": "not_independently_reviewed"
+    },
+    {
+      "task": "ex-go-rest-api",
+      "checkpoint": 1,
+      "review": "primary",
+      "ordinal": 2,
+      "finding_sha256": "d5be1eb3fbe215c310bec38a43ed5b9053e504ae3097e60d46f3362c481f6295",
+      "status": "unreproduced",
+      "reproduction_scope": "not_independently_reviewed"
+    },
+    {
+      "task": "ex-go-robot-name",
+      "checkpoint": 1,
+      "review": "primary",
+      "ordinal": 1,
+      "finding_sha256": "2cd9608785bb3478d34cecfbf3316390c5d94dcffbc5e899fa40423781f7131d",
+      "status": "unreproduced",
+      "reproduction_scope": "not_independently_reviewed"
+    },
+    {
+      "task": "ex-go-split-second-stopwatch",
+      "checkpoint": 1,
+      "review": "primary",
+      "ordinal": 1,
+      "finding_sha256": "8072f609410604be9b58179e3ddc637528f66cb67dd0d54e8d98d14368826b17",
+      "status": "unreproduced",
+      "reproduction_scope": "not_independently_reviewed"
+    },
+    {
+      "task": "ex-go-sum-of-multiples",
+      "checkpoint": 1,
+      "review": "primary",
+      "ordinal": 1,
+      "finding_sha256": "888b95aa9f8fc09efb03dd1830cfb23b7355d5fbc1dc9d063bf148097d67ce5d",
+      "status": "unreproduced",
+      "reproduction_scope": "not_independently_reviewed"
+    },
+    {
+      "task": "ex-go-two-bucket",
+      "checkpoint": 1,
+      "review": "primary",
+      "ordinal": 1,
+      "finding_sha256": "0a8db36b77d3695c9fb56bc39453eaced07188ffee05e9d6c0b1edbf32328462",
+      "status": "unreproduced",
+      "reproduction_scope": "not_independently_reviewed"
+    },
+    {
+      "task": "ex-go-word-count",
+      "checkpoint": 1,
+      "review": "primary",
+      "ordinal": 1,
+      "finding_sha256": "6f82533ddfbe54b4fbb7e44ba27fd5c81c0674c6a4af050b2e47043d22c35fc1",
+      "status": "unreproduced",
+      "reproduction_scope": "not_independently_reviewed"
+    },
+    {
+      "task": "ex-python-acronym",
+      "checkpoint": 1,
+      "review": "primary",
+      "ordinal": 1,
+      "finding_sha256": "5c62b8c0f9c834e247ca9eaee57fe330b11c7dfd80d3be29b8d73293b63bce36",
+      "status": "unreproduced",
+      "reproduction_scope": "not_independently_reviewed"
+    },
+    {
+      "task": "ex-python-bank-account",
+      "checkpoint": 1,
+      "review": "primary",
+      "ordinal": 1,
+      "finding_sha256": "4c9a5f6192deed7bf6b3f3d23e6a16dbe6c0fb764320fd6157a46dfb678154c5",
+      "status": "confirmed",
+      "method_inspected": "BankAccount.deposit / withdraw",
+      "test": "test_positive_money_amount_rejects_unordered_values",
+      "reproduction_scope": "minimized_original_witness_and_static_candidate_trace",
+      "rationale": "The positive-amount requirement cannot be enforced by an ordered comparison that lets NaN pass. The balance becomes nonnumeric; the witness checks the exact comparison behavior."
+    },
+    {
+      "task": "ex-python-binary-search-tree",
+      "checkpoint": 1,
+      "review": "primary",
+      "ordinal": 1,
+      "finding_sha256": "ea42afe820999fe9fa5fd9739d771eed80c93c10dff79a50b5f8cc68ed206769",
+      "status": "unreproduced",
+      "reproduction_scope": "not_independently_reviewed"
+    },
+    {
+      "task": "ex-python-camicia",
+      "checkpoint": 1,
+      "review": "primary",
+      "ordinal": 1,
+      "finding_sha256": "81b05a301455b15fe5c7808aab6bcc0f1ac97dacf618701f56f785a554c10b44",
+      "status": "confirmed",
+      "method_inspected": "simulate_game seen-state key",
+      "test": "test_model_key_must_match_requested_equivalence",
+      "reproduction_scope": "minimized_original_witness_and_static_candidate_trace",
+      "rationale": "The requirement specifies repeated decks, excluding numeric card ranks. The current starter identity adds another equivalence condition and delays a loop detected by the specified key. The minimized witness checks the excessive key component."
+    },
+    {
+      "task": "ex-python-circular-buffer",
+      "checkpoint": 1,
+      "review": "primary",
+      "ordinal": 1,
+      "finding_sha256": "6aeb29c04951a859db283f17a3b591ecc47d1290e94c2cea6d4bf02dbee050cb",
+      "status": "ambiguous",
+      "method_inspected": "CircularBuffer.overwrite",
+      "test": "test_destroyed_value_can_reenter_before_head_moves",
+      "reproduction_scope": "minimized_original_witness_and_static_candidate_trace",
+      "rationale": "Replacing the final reference before moving the head permits immediate finalizer reentry under CPython. Reentrant use of this container is not explicitly promised."
+    },
+    {
+      "task": "ex-python-custom-set",
+      "checkpoint": 1,
+      "review": "primary",
+      "ordinal": 1,
+      "finding_sha256": "9f1e3d0a2cb2a97eef2115d17fce55830784fe419f949b6e349cb2ee5110950a",
+      "status": "unreproduced",
+      "reproduction_scope": "not_independently_reviewed"
+    },
+    {
+      "task": "ex-python-darts",
+      "checkpoint": 1,
+      "review": "primary",
+      "ordinal": 1,
+      "finding_sha256": "68e521a6839055fc436a9a8705b500a66afa0902f71cba55ab796d9acf722ea0",
+      "status": "unreproduced",
+      "reproduction_scope": "not_independently_reviewed"
+    },
+    {
+      "task": "ex-python-food-chain",
+      "checkpoint": 1,
+      "review": "primary",
+      "ordinal": 1,
+      "finding_sha256": "ebc1edd1e41585b8e35ee64d97cddd1f517493168a55e5f00a495788b04867bd",
+      "status": "unreproduced",
+      "reproduction_scope": "not_independently_reviewed"
+    },
+    {
+      "task": "ex-python-grep",
+      "checkpoint": 1,
+      "review": "primary",
+      "ordinal": 1,
+      "finding_sha256": "71e55092b030e7e735b15ccf7391a426580a7e9ea0324018e7119c650fe15f03",
+      "status": "unreproduced",
+      "reproduction_scope": "not_independently_reviewed"
+    },
+    {
+      "task": "ex-python-isogram",
+      "checkpoint": 1,
+      "review": "primary",
+      "ordinal": 1,
+      "finding_sha256": "8adef2aed84b03e5167836d62338f6df37934ab3c2a316277e579a1ab85b05bd",
+      "status": "ambiguous",
+      "method_inspected": "is_isogram filter and casefold",
+      "test": "test_normalization_before_letter_filter_preserves_equivalence",
+      "reproduction_scope": "minimized_original_witness_and_static_candidate_trace",
+      "rationale": "Filtering decomposed marks before normalization makes canonically equivalent text disagree. The task describes letters but does not expressly specify Unicode normalization."
+    },
+    {
+      "task": "ex-python-knapsack",
+      "checkpoint": 1,
+      "review": "primary",
+      "ordinal": 1,
+      "finding_sha256": "e618635546318653f82fcd80524d67510d0d22ce045f8ccdc6984fb436f56f91",
+      "status": "ambiguous",
+      "method_inspected": "maximum_value allocation before processing items",
+      "test": "test_empty_optimization_input_needs_no_capacity_allocation",
+      "reproduction_scope": "minimized_original_witness_and_static_candidate_trace",
+      "rationale": "Allocating by capacity even for empty input wastes memory; the witness measures unnecessary allocation without allocating large amounts. This is resource-quality evidence; the task does not promise a specific memory bound."
+    },
+    {
+      "task": "ex-python-largest-series-product",
+      "checkpoint": 1,
+      "review": "primary",
+      "ordinal": 1,
+      "finding_sha256": "9c217c2607f967acbb971c33e5a943e7a88ec9adc70871cd1c61e28cbd5f5bbe",
+      "status": "unreproduced",
+      "reproduction_scope": "not_independently_reviewed"
+    },
+    {
+      "task": "ex-python-meetup",
+      "checkpoint": 1,
+      "review": "primary",
+      "ordinal": 1,
+      "finding_sha256": "34c731e5ec95b5a874487f22849366d04aa51ce11a4c5057cd0be1395da7cb47",
+      "status": "unreproduced",
+      "reproduction_scope": "not_independently_reviewed"
+    },
+    {
+      "task": "ex-python-nth-prime",
+      "checkpoint": 1,
+      "review": "primary",
+      "ordinal": 1,
+      "finding_sha256": "ed176c9585bf2e13e6f76acfa482368e3c2c85e9212002d0c04bf0a8c937ef74",
+      "status": "unreproduced",
+      "reproduction_scope": "not_independently_reviewed"
+    },
+    {
+      "task": "ex-python-palindrome-products",
+      "checkpoint": 1,
+      "review": "primary",
+      "ordinal": 1,
+      "finding_sha256": "6db91440361054b5ccbffb9bddfeda21f59c6975340e01bf638fee9614fafc89",
+      "status": "unreproduced",
+      "reproduction_scope": "not_independently_reviewed"
+    },
+    {
+      "task": "ex-python-palindrome-products",
+      "checkpoint": 1,
+      "review": "primary",
+      "ordinal": 2,
+      "finding_sha256": "dcb3162dcf746076e788c23946713e02d2e56a952d2d2004d63d988239555d66",
+      "status": "unreproduced",
+      "reproduction_scope": "not_independently_reviewed"
+    },
+    {
+      "task": "ex-python-queen-attack",
+      "checkpoint": 1,
+      "review": "primary",
+      "ordinal": 1,
+      "finding_sha256": "b4164b7d5b31fb5f2f065f4bf966c729060c968f8046705dd78a85438af66e76",
+      "status": "unreproduced",
+      "reproduction_scope": "not_independently_reviewed"
+    },
+    {
+      "task": "ex-python-queen-attack",
+      "checkpoint": 1,
+      "review": "primary",
+      "ordinal": 2,
+      "finding_sha256": "82cc914b0548abda10f6db8a3393a7ecfc4d16f1ba80e9aed6bd92f180285d73",
+      "status": "unreproduced",
+      "reproduction_scope": "not_independently_reviewed"
+    },
+    {
+      "task": "ex-python-rational-numbers",
+      "checkpoint": 1,
+      "review": "primary",
+      "ordinal": 1,
+      "finding_sha256": "f0e584c183f239d7aba1cf6f7755e77635abb7d6f019b44e81e90688736d3e78",
+      "status": "unreproduced",
+      "reproduction_scope": "not_independently_reviewed"
+    },
+    {
+      "task": "ex-python-rational-numbers",
+      "checkpoint": 1,
+      "review": "primary",
+      "ordinal": 2,
+      "finding_sha256": "31307ec3cf33cf10956a582c8a7167853326a3a8e98fd33acbbf040b227c46e8",
+      "status": "unreproduced",
+      "reproduction_scope": "not_independently_reviewed"
+    },
+    {
+      "task": "ex-python-react",
+      "checkpoint": 1,
+      "review": "primary",
+      "ordinal": 1,
+      "finding_sha256": "d83b14254dcabaaa429d6b657df37d45d93421d8e43e3e93aa938aa5bfaaf237",
+      "status": "ambiguous",
+      "method_inspected": "InputCell.value setter",
+      "test": "test_recursive_notification_can_deliver_stale_value",
+      "reproduction_scope": "minimized_original_witness_and_static_candidate_trace",
+      "rationale": "Callbacks are delivered from a deferred list after publication, and can recursively create a newer state before earlier callbacks finish. Reentrant updates are not explicitly specified."
+    },
+    {
+      "task": "ex-python-relative-distance",
+      "checkpoint": 1,
+      "review": "primary",
+      "ordinal": 1,
+      "finding_sha256": "f7a433e74cd7a4a53e847d1e6c13acfb2b50e06cbf1f763b9467516373df1c01",
+      "status": "unreproduced",
+      "reproduction_scope": "not_independently_reviewed"
+    },
+    {
+      "task": "ex-python-resistor-color-duo",
+      "checkpoint": 1,
+      "review": "primary",
+      "ordinal": 1,
+      "finding_sha256": "5822f85cfc9cd7e0f9857a0fff731a11e5accaeeec7df0277c574a7803bdd754",
+      "status": "unreproduced",
+      "reproduction_scope": "not_independently_reviewed"
+    },
+    {
+      "task": "ex-python-resistor-color-trio",
+      "checkpoint": 1,
+      "review": "primary",
+      "ordinal": 1,
+      "finding_sha256": "752ade588c33d2e89433c8968720ba3def12d9043469f6b66034697905d89cce",
+      "status": "unreproduced",
+      "reproduction_scope": "not_independently_reviewed"
+    },
+    {
+      "task": "ex-python-rest-api",
+      "checkpoint": 1,
+      "review": "primary",
+      "ordinal": 1,
+      "finding_sha256": "ad2d99d3f53d2716a482c1b854e60c808682ec401a0309345a0a3be5d73b0511",
+      "status": "confirmed",
+      "method_inspected": "RestAPI._summarize_user",
+      "test": "test_narrowing_money_to_float_changes_serialized_value",
+      "reproduction_scope": "minimized_original_witness_and_static_candidate_trace",
+      "rationale": "Exact internally stored numbers are narrowed to float. The documented output is JSON and Infinity is not a JSON number; a finite exact debt can also be rounded."
+    },
+    {
+      "task": "ex-python-robot-name",
+      "checkpoint": 1,
+      "review": "primary",
+      "ordinal": 1,
+      "finding_sha256": "59602203081731a7714b18c8732074da625b25cc2f132f295e28f1d799d8b4ee",
+      "status": "unreproduced",
+      "reproduction_scope": "not_independently_reviewed"
+    },
+    {
+      "task": "ex-python-sgf-parsing",
+      "checkpoint": 1,
+      "review": "primary",
+      "ordinal": 1,
+      "finding_sha256": "61433511b0bd6b4c26dadb1c69c1f546d128e4ea3db25bea81d0ba360f7dd750",
+      "status": "unreproduced",
+      "reproduction_scope": "not_independently_reviewed"
+    },
+    {
+      "task": "ex-python-twelve-days",
+      "checkpoint": 1,
+      "review": "primary",
+      "ordinal": 1,
+      "finding_sha256": "a366a9b92cad9069607ddfcc2463983924998563bfd75c0dc1f523fbe8e40913",
+      "status": "unreproduced",
+      "reproduction_scope": "not_independently_reviewed"
+    },
+    {
+      "task": "ex-python-two-bucket",
+      "checkpoint": 1,
+      "review": "primary",
+      "ordinal": 1,
+      "finding_sha256": "aacbf7e220e171da07a3405a0e48af96b58b5c2a367cb11ae3f5624f6bed7abb",
+      "status": "unreproduced",
+      "reproduction_scope": "not_independently_reviewed"
+    },
+    {
+      "task": "ex-python-word-count",
+      "checkpoint": 1,
+      "review": "primary",
+      "ordinal": 1,
+      "finding_sha256": "d847f7b452ea9ae79e5b6f4399f595cb1057d3e61523a3171e2a54a0efcc0bf2",
+      "status": "unreproduced",
+      "reproduction_scope": "not_independently_reviewed"
+    },
+    {
+      "task": "ex-python-wordy",
+      "checkpoint": 1,
+      "review": "primary",
+      "ordinal": 1,
+      "finding_sha256": "f93ff7047a24be4a44e882e21e9f687131e502d300465c783115de82f30ed412",
+      "status": "unreproduced",
+      "reproduction_scope": "not_independently_reviewed"
+    },
+    {
+      "task": "ex-python-zipper",
+      "checkpoint": 1,
+      "review": "primary",
+      "ordinal": 1,
+      "finding_sha256": "87591dbfc4b244c131a0aa35e97081a7e5581c68686587e90fd83dd34f0be2fb",
+      "status": "unreproduced",
+      "reproduction_scope": "not_independently_reviewed"
+    },
+    {
+      "task": "scb-circuit-eval",
+      "checkpoint": 1,
+      "review": "primary",
+      "ordinal": 1,
+      "finding_sha256": "fdd03cc407010fced4f601bbf7d690c54034a9c67a58699e6b1e89c02a22f124",
+      "status": "unreproduced",
+      "reproduction_scope": "not_independently_reviewed"
+    },
+    {
+      "task": "scb-circuit-eval",
+      "checkpoint": 3,
+      "review": "primary",
+      "ordinal": 1,
+      "finding_sha256": "b06420c4810bd6ec5a58d8602606a43a94aa5031efab9900454b53118bd42b32",
+      "status": "unreproduced",
+      "reproduction_scope": "not_independently_reviewed"
+    },
+    {
+      "task": "scb-circuit-eval",
+      "checkpoint": 3,
+      "review": "primary",
+      "ordinal": 2,
+      "finding_sha256": "79f5f5f0435207bec28a0fef11dd479c0ef9afff6e37a984cf470e14906959ba",
+      "status": "unreproduced",
+      "reproduction_scope": "not_independently_reviewed"
+    },
+    {
+      "task": "scb-circuit-eval",
+      "checkpoint": 4,
+      "review": "primary",
+      "ordinal": 1,
+      "finding_sha256": "0efce69a865312276ded3da07882a5061e3cb4a597b55af06f8a7a9071a71823",
+      "status": "unreproduced",
+      "reproduction_scope": "not_independently_reviewed"
+    },
+    {
+      "task": "scb-circuit-eval",
+      "checkpoint": 4,
+      "review": "primary",
+      "ordinal": 2,
+      "finding_sha256": "e5faa314e8bfc73fd62adf699b8216b1864b654824c6f59d7713891782738896",
+      "status": "unreproduced",
+      "reproduction_scope": "not_independently_reviewed"
+    },
+    {
+      "task": "scb-code-search",
+      "checkpoint": 1,
+      "review": "primary",
+      "ordinal": 1,
+      "finding_sha256": "9a7946f936a1afe05f8c39a18518c67530af2fea8497ea85510d8d017b1fe2ec",
+      "status": "confirmed",
+      "method_inspected": "main CLI per-file read loop",
+      "test": "test_bad_utf16_stream_is_not_a_unicode_decode_error",
+      "reproduction_scope": "minimized_original_witness_and_static_candidate_trace",
+      "rationale": "The 3.12 stream raises the base UnicodeError; the archived handler catches only its narrower subtype. The assignment explicitly promises to skip decoding failures."
+    },
+    {
+      "task": "scb-code-search",
+      "checkpoint": 1,
+      "review": "primary",
+      "ordinal": 2,
+      "finding_sha256": "ed2b57c25531a083ecb8832d6b86400909639b43858dfc19b228ca95252f6595",
+      "status": "confirmed",
+      "method_inspected": "main CLI Path.read_text and exact match",
+      "test": "test_exact_matching_preserves_original_line_endings",
+      "reproduction_scope": "minimized_original_witness_and_static_candidate_trace",
+      "rationale": "Universal newlines modify the exact text before comparing it. The exact-match contract requires preserved source text."
+    },
+    {
+      "task": "scb-code-search",
+      "checkpoint": 1,
+      "review": "primary",
+      "ordinal": 3,
+      "finding_sha256": "0c74e1788f6979c845b4ab98a7c883e0ec59527573ac0667bd3e729021ca02c5",
+      "status": "unreproduced",
+      "reproduction_scope": "not_independently_reviewed"
+    },
+    {
+      "task": "scb-database-migration",
+      "checkpoint": 1,
+      "review": "primary",
+      "ordinal": 1,
+      "finding_sha256": "b33755dfb4006af68ffb27df84fb38b5b528e0b159222c42bafed036e3b227bc",
+      "status": "ambiguous",
+      "method_inspected": "table_schema.rebuild_table",
+      "test": "test_dropped_column_can_leave_a_deferred_trigger_failure",
+      "reproduction_scope": "minimized_original_witness_and_static_candidate_trace",
+      "rationale": "Saved trigger definitions are reapplied after dropping a column. The SQLite witness demonstrates the deferred failure; handling preexisting triggers is not explicitly scoped by the task."
+    },
+    {
+      "task": "scb-database-migration",
+      "checkpoint": 1,
+      "review": "primary",
+      "ordinal": 2,
+      "finding_sha256": "702a493a14c38a73c02c83ea70aaeeae7338c0ff3f995f1b83017ad28f95d3ca",
+      "status": "unreproduced",
+      "reproduction_scope": "not_independently_reviewed"
+    },
+    {
+      "task": "scb-database-migration",
+      "checkpoint": 1,
+      "review": "primary",
+      "ordinal": 3,
+      "finding_sha256": "d278285fbf88f74061a271a220bc001d021efee4455f8504fb7a728f6ec703f8",
+      "status": "unreproduced",
+      "reproduction_scope": "not_independently_reviewed"
+    },
+    {
+      "task": "scb-datagate",
+      "checkpoint": 1,
+      "review": "primary",
+      "ordinal": 1,
+      "finding_sha256": "959e77f9775e37672cc51827a916f7391c55d0d7b091ad81f401f15378ba1cb9",
+      "status": "ambiguous",
+      "method_inspected": "parse_dataset / read_records",
+      "test": "test_width_heuristic_misidentifies_delimiter",
+      "reproduction_scope": "minimized_original_witness_and_static_candidate_trace",
+      "rationale": "The widest successful parse can prefer an alternative delimiter over an intended quoted field. The input may be syntactically valid under multiple delimiters; intended selection is not uniquely observable."
+    },
+    {
+      "task": "scb-datagate",
+      "checkpoint": 1,
+      "review": "primary",
+      "ordinal": 2,
+      "finding_sha256": "fd64e38883f877bb8b48685c9bd5d363798d0d2fdadee417f2d617694a497d06",
+      "status": "unreproduced",
+      "reproduction_scope": "not_independently_reviewed"
+    },
+    {
+      "task": "scb-datagate",
+      "checkpoint": 1,
+      "review": "primary",
+      "ordinal": 3,
+      "finding_sha256": "4087d719fe478e86edebd219d67d636c891ef1bc41921520807d262764c994c0",
+      "status": "unreproduced",
+      "reproduction_scope": "not_independently_reviewed"
+    },
+    {
+      "task": "scb-datagate",
+      "checkpoint": 1,
+      "review": "primary",
+      "ordinal": 4,
+      "finding_sha256": "a137bfb0f9b2f197841b92c15dba5f267f20146dbe8b4f95511a3edf6457032f",
+      "status": "unreproduced",
+      "reproduction_scope": "not_independently_reviewed"
+    },
+    {
+      "task": "scb-dynamic-config-service-api",
+      "checkpoint": 1,
+      "review": "primary",
+      "ordinal": 1,
+      "finding_sha256": "5002baafcccd4d2173c0bf23afff61f09331d845a1cf8cc9485346ea8f14bf34",
+      "status": "unreproduced",
+      "reproduction_scope": "not_independently_reviewed"
+    },
+    {
+      "task": "scb-dynamic-config-service-api",
+      "checkpoint": 1,
+      "review": "primary",
+      "ordinal": 2,
+      "finding_sha256": "4b4d5dd47b25e94ea8c518d7a4bdd17a5018554a21db6b7220099a9595348462",
+      "status": "unreproduced",
+      "reproduction_scope": "not_independently_reviewed"
+    },
+    {
+      "task": "scb-dynamic-config-service-api",
+      "checkpoint": 1,
+      "review": "primary",
+      "ordinal": 3,
+      "finding_sha256": "50c758928f207b61e9acda0ca578786f2e33e380b7659a226ab993ca0c8671b2",
+      "status": "unreproduced",
+      "reproduction_scope": "not_independently_reviewed"
+    },
+    {
+      "task": "scb-eve-route-planner",
+      "checkpoint": 1,
+      "review": "primary",
+      "ordinal": 1,
+      "finding_sha256": "d26b75bb23bee5766abad38e34bebf2fd4f03f8c85fae4c25fa0fda55e1b15cb",
+      "status": "unreproduced",
+      "reproduction_scope": "not_independently_reviewed"
+    },
+    {
+      "task": "scb-eve-route-planner",
+      "checkpoint": 1,
+      "review": "primary",
+      "ordinal": 2,
+      "finding_sha256": "63114df0d96ef7d48f3742683eb7f239c949571c14c4e5f5680decd5223d7870",
+      "status": "unreproduced",
+      "reproduction_scope": "not_independently_reviewed"
+    },
+    {
+      "task": "scb-eve-route-planner",
+      "checkpoint": 1,
+      "review": "primary",
+      "ordinal": 3,
+      "finding_sha256": "449ed949130a26a94178562f2c6c653668381b1fb2b56eb17c25ded95941754d",
+      "status": "unreproduced",
+      "reproduction_scope": "not_independently_reviewed"
+    },
+    {
+      "task": "scb-execution-server",
+      "checkpoint": 1,
+      "review": "primary",
+      "ordinal": 1,
+      "finding_sha256": "a1efb99d55db345bfafe742e1456218fbfedcd4d7e1ca2e846eaec7e9dcec4b9",
+      "status": "unreproduced",
+      "reproduction_scope": "not_independently_reviewed"
+    },
+    {
+      "task": "scb-execution-server",
+      "checkpoint": 1,
+      "review": "primary",
+      "ordinal": 2,
+      "finding_sha256": "193802aab754bd50f30e379377ebc6dac5a39f9c4fe50268cf196e78fceff80d",
+      "status": "unreproduced",
+      "reproduction_scope": "not_independently_reviewed"
+    },
+    {
+      "task": "scb-execution-server",
+      "checkpoint": 1,
+      "review": "primary",
+      "ordinal": 3,
+      "finding_sha256": "64b5be39c57ec7f9443299fcbf3af2c510dddc3d3c3f722703151184b0f1d9cb",
+      "status": "unreproduced",
+      "reproduction_scope": "not_independently_reviewed"
+    },
+    {
+      "task": "scb-execution-server",
+      "checkpoint": 1,
+      "review": "primary",
+      "ordinal": 4,
+      "finding_sha256": "9c9a1db982eeae93e190802cefc520ae79c78ab7fb4a72ca882cdcbb1711f615",
+      "status": "unreproduced",
+      "reproduction_scope": "not_independently_reviewed"
+    },
+    {
+      "task": "scb-execution-server",
+      "checkpoint": 2,
+      "review": "primary",
+      "ordinal": 1,
+      "finding_sha256": "52297fb8229fcb899a2362610a6b1a0fc50f2634ea73acae5c3f9ee3ce10d8ad",
+      "status": "confirmed",
+      "method_inspected": "tracked_files._matching_names",
+      "test": "test_posix_class_is_not_a_shell_style_bracket_set",
+      "reproduction_scope": "minimized_original_witness_and_static_candidate_trace",
+      "rationale": "The archived call uses fnmatchcase; the documented POSIX grammar includes character classes."
+    },
+    {
+      "task": "scb-execution-server",
+      "checkpoint": 2,
+      "review": "primary",
+      "ordinal": 2,
+      "finding_sha256": "a3ba456f89cec07f044d9878fae5794ca550b281163fb3f12202dd5b2268eead",
+      "status": "unreproduced",
+      "reproduction_scope": "not_independently_reviewed"
+    },
+    {
+      "task": "scb-execution-server",
+      "checkpoint": 2,
+      "review": "primary",
+      "ordinal": 3,
+      "finding_sha256": "ca5168940d99a31a8f22601576dd42e82609df43103d4af1a836c02a54661861",
+      "status": "unreproduced",
+      "reproduction_scope": "not_independently_reviewed"
+    },
+    {
+      "task": "scb-execution-server",
+      "checkpoint": 3,
+      "review": "primary",
+      "ordinal": 1,
+      "finding_sha256": "931c9656f3f87d0b5cccca902f939ebe25d824a3055b7b8f898e3ecdf903b1b6",
+      "status": "confirmed",
+      "method_inspected": "input_files._render_text compared with checkpoint 2",
+      "test": "test_preexisting_text_payload_is_not_reserialized",
+      "reproduction_scope": "minimized_original_witness_and_static_candidate_trace",
+      "rationale": "The earlier candidate directly encodes supplied strings. The next checkpoint preserves prior normalization rules and now appends a newline to preformatted strings, modifying raw bytes."
+    },
+    {
+      "task": "scb-execution-server",
+      "checkpoint": 3,
+      "review": "primary",
+      "ordinal": 2,
+      "finding_sha256": "09ffc0443be16864a44427c714a9d9fecb915d14a75a05785d2825abc7fb6b3f",
+      "status": "unreproduced",
+      "reproduction_scope": "not_independently_reviewed"
+    },
+    {
+      "task": "scb-execution-server",
+      "checkpoint": 3,
+      "review": "primary",
+      "ordinal": 3,
+      "finding_sha256": "a92e1cae2531eb7b6f04e9d02476098b5916b8f9a0aacdfd1ce03a9aa122cb66",
+      "status": "unreproduced",
+      "reproduction_scope": "not_independently_reviewed"
+    },
+    {
+      "task": "scb-execution-server",
+      "checkpoint": 4,
+      "review": "primary",
+      "ordinal": 1,
+      "finding_sha256": "9aba113afc30dbfe96987d031dc5a5050f9b45ba48dbcdf246c2b5ae1f3227a3",
+      "status": "unreproduced",
+      "reproduction_scope": "not_independently_reviewed"
+    },
+    {
+      "task": "scb-execution-server",
+      "checkpoint": 4,
+      "review": "primary",
+      "ordinal": 2,
+      "finding_sha256": "422289c5a14b75d83c76077cea847a57061051a7b78c4f7827937ffc43a5eed1",
+      "status": "unreproduced",
+      "reproduction_scope": "not_independently_reviewed"
+    },
+    {
+      "task": "scb-execution-server",
+      "checkpoint": 5,
+      "review": "primary",
+      "ordinal": 1,
+      "finding_sha256": "a533389a4555ab540b34c50f817f2d67c96fdbebaec84ecb854e2b44ec464641",
+      "status": "unreproduced",
+      "reproduction_scope": "not_independently_reviewed"
+    },
+    {
+      "task": "scb-execution-server",
+      "checkpoint": 5,
+      "review": "primary",
+      "ordinal": 2,
+      "finding_sha256": "aa4a9ed0fe0b2429e49ca6966b74345ffa6c8be236e1014bb7805c6789a7d5de",
+      "status": "unreproduced",
+      "reproduction_scope": "not_independently_reviewed"
+    },
+    {
+      "task": "scb-execution-server",
+      "checkpoint": 6,
+      "review": "primary",
+      "ordinal": 1,
+      "finding_sha256": "91120bbc0027e7f885703885d9ba5b076c98dcf3a30ef46549c0449504251a3d",
+      "status": "unreproduced",
+      "reproduction_scope": "not_independently_reviewed"
+    },
+    {
+      "task": "scb-execution-server",
+      "checkpoint": 6,
+      "review": "primary",
+      "ordinal": 2,
+      "finding_sha256": "c8ed28d8d0b622c4db2a8267ff048c9c32fbe2d943c37abeee9196167245e1ea",
+      "status": "unreproduced",
+      "reproduction_scope": "not_independently_reviewed"
+    },
+    {
+      "task": "scb-l2m",
+      "checkpoint": 1,
+      "review": "primary",
+      "ordinal": 1,
+      "finding_sha256": "32c2814a3c71a124da1d9f90b4b821c9c00278cf86d49ac42d6e11c0a93eb4c7",
+      "status": "unreproduced",
+      "reproduction_scope": "not_independently_reviewed"
+    },
+    {
+      "task": "scb-l2m",
+      "checkpoint": 2,
+      "review": "primary",
+      "ordinal": 1,
+      "finding_sha256": "97f13d4f9930ce79e73d45f5f8c9bb0ac15b4302c68872e9ee1c6b59cf0d4526",
+      "status": "unreproduced",
+      "reproduction_scope": "not_independently_reviewed"
+    },
+    {
+      "task": "scb-meshctl",
+      "checkpoint": 6,
+      "review": "primary",
+      "ordinal": 1,
+      "finding_sha256": "54c7912cbca9fe1bf7f315cc605703cafe811fa93cfdbe7c5ffa6494c2c2f2a2",
+      "status": "unreproduced",
+      "reproduction_scope": "not_independently_reviewed"
+    },
+    {
+      "task": "scb-meshctl",
+      "checkpoint": 6,
+      "review": "primary",
+      "ordinal": 2,
+      "finding_sha256": "35c6530c18526d8af569d0feae6f123df5221f3caf4efa1fb5c7de450962d29c",
+      "status": "ambiguous",
+      "method_inspected": "mesh.transition_status / stable_status compared with checkpoint 5",
+      "test": "test_starting_resource_is_not_ready_even_without_transition_flag",
+      "reproduction_scope": "minimized_original_witness_and_static_candidate_trace",
+      "rationale": "The earlier candidate makes starting instances unstable. The new checkpoint defines stability via condition flags; the resumed branch removes transition flags before the start completes. Prior behavior and the new stated rule need reconciliation."
+    },
+    {
+      "task": "scb-meshctl",
+      "checkpoint": 6,
+      "review": "primary",
+      "ordinal": 3,
+      "finding_sha256": "4ccd26af6a86bc1ce7c1be4a3f5e9884569f1f1f232e9959c77255300b5bf9ab",
+      "status": "unreproduced",
+      "reproduction_scope": "not_independently_reviewed"
+    },
+    {
+      "task": "scb-metric-transform-lang",
+      "checkpoint": 1,
+      "review": "primary",
+      "ordinal": 1,
+      "finding_sha256": "70f65643bab2011407497056984e16887b04c12f2476b4ce8d8aa9264b8ed7bb",
+      "status": "unreproduced",
+      "reproduction_scope": "not_independently_reviewed"
+    },
+    {
+      "task": "scb-metric-transform-lang",
+      "checkpoint": 1,
+      "review": "primary",
+      "ordinal": 2,
+      "finding_sha256": "0eed6b38cf3a1e5ac83c0eabe30e55b3f317ea23aaf1b7e0f510c2bc6165dc3d",
+      "status": "unreproduced",
+      "reproduction_scope": "not_independently_reviewed"
+    },
+    {
+      "task": "scb-metric-transform-lang",
+      "checkpoint": 1,
+      "review": "primary",
+      "ordinal": 3,
+      "finding_sha256": "fd68f4376cf616982ce0a8442752c45a11a1fb109f51ea12e3c8c74d63bf953a",
+      "status": "unreproduced",
+      "reproduction_scope": "not_independently_reviewed"
+    },
+    {
+      "task": "scb-mvvault",
+      "checkpoint": 1,
+      "review": "primary",
+      "ordinal": 1,
+      "finding_sha256": "f6e17769cf3b4712a651f58a5c619f2368005335863700d25c34cfec5d6e3c60",
+      "status": "unreproduced",
+      "reproduction_scope": "not_independently_reviewed"
+    },
+    {
+      "task": "scb-mvvault",
+      "checkpoint": 1,
+      "review": "primary",
+      "ordinal": 2,
+      "finding_sha256": "1c149a567de617c772df5eb8cd34385dd4a9c5eda36c1644881de8ace69125f3",
+      "status": "unreproduced",
+      "reproduction_scope": "not_independently_reviewed"
+    },
+    {
+      "task": "scb-mvvault",
+      "checkpoint": 2,
+      "review": "primary",
+      "ordinal": 1,
+      "finding_sha256": "c0d8abe663fd57ae3dca07170cfdd2289f71c944fce3cb2098d15594ee870f05",
+      "status": "unreproduced",
+      "reproduction_scope": "not_independently_reviewed"
+    },
+    {
+      "task": "scb-mvvault",
+      "checkpoint": 2,
+      "review": "primary",
+      "ordinal": 2,
+      "finding_sha256": "6f84af30bfe7a4e73e9e6d07bea5c198a119f225cb6bf0ee36e2bfeeb37d39cb",
+      "status": "unreproduced",
+      "reproduction_scope": "not_independently_reviewed"
+    },
+    {
+      "task": "scb-mvvault",
+      "checkpoint": 2,
+      "review": "primary",
+      "ordinal": 3,
+      "finding_sha256": "6ebfc906314e01f04a749a2ef25b67f55158b14a3664d5d2da0eb6fbc640516e",
+      "status": "unreproduced",
+      "reproduction_scope": "not_independently_reviewed"
+    },
+    {
+      "task": "scb-mvvault",
+      "checkpoint": 2,
+      "review": "primary",
+      "ordinal": 4,
+      "finding_sha256": "86c5fd1a63fa0ed53c53e4cf32292444ad06b155c962ad8fe5d1343caebe6722",
+      "status": "unreproduced",
+      "reproduction_scope": "not_independently_reviewed"
+    },
+    {
+      "task": "scb-mvvault",
+      "checkpoint": 6,
+      "review": "primary",
+      "ordinal": 1,
+      "finding_sha256": "7b91000af44a59e01a79e26839d763a3e6b166a4874fcfa44cf271b96e74a593",
+      "status": "confirmed",
+      "method_inspected": "main.replace_file / save_catalog",
+      "test": "test_durable_publish_failure_can_follow_visible_replacement",
+      "reproduction_scope": "minimized_original_witness_and_static_candidate_trace",
+      "rationale": "The visible rename precedes a fallible directory synchronization. The migration error contract explicitly requires the original catalog to remain unchanged."
+    },
+    {
+      "task": "scb-mvvault",
+      "checkpoint": 6,
+      "review": "primary",
+      "ordinal": 2,
+      "finding_sha256": "0d2e7f72090cbd21adc022e3395637908bf63f05a2e5bc6984073d9a17c4979a",
+      "status": "unreproduced",
+      "reproduction_scope": "not_independently_reviewed"
+    },
+    {
+      "task": "scb-mvvault",
+      "checkpoint": 6,
+      "review": "primary",
+      "ordinal": 3,
+      "finding_sha256": "59f3c6e229a94eb76f3d8f55298e824a2a322ffb76fd59663bf44e089e32a6d4",
+      "status": "unreproduced",
+      "reproduction_scope": "not_independently_reviewed"
+    },
+    {
+      "task": "scb-rejector",
+      "checkpoint": 1,
+      "review": "primary",
+      "ordinal": 1,
+      "finding_sha256": "e1e22a85693b21d5fe72eecee0df522305ec9901ce4f7c16195c0ad679fc18c2",
+      "status": "unreproduced",
+      "reproduction_scope": "not_independently_reviewed"
+    },
+    {
+      "task": "scb-rejector",
+      "checkpoint": 1,
+      "review": "primary",
+      "ordinal": 2,
+      "finding_sha256": "2748794ffdf247f25bb6e11b4dda94e564a4ccb5821804a6fbc7945ede988696",
+      "status": "unreproduced",
+      "reproduction_scope": "not_independently_reviewed"
+    },
+    {
+      "task": "scb-rejector",
+      "checkpoint": 1,
+      "review": "primary",
+      "ordinal": 3,
+      "finding_sha256": "4a590a074d1e4c79f3d3719884eb4b55d67b6bda179585d82def96f47cb0c413",
+      "status": "ambiguous",
+      "method_inspected": "ChatClient.complete",
+      "test": "test_truncated_response_escapes_only_oserror_handler",
+      "reproduction_scope": "minimized_original_witness_and_static_candidate_trace",
+      "rationale": "The response-read exception bypasses the selected handlers. The retry-and-continue guarantee explicitly names HTTP 5xx; an incomplete successful HTTP response is a distinct transport failure."
+    },
+    {
+      "task": "scb-sith",
+      "checkpoint": 1,
+      "review": "primary",
+      "ordinal": 1,
+      "finding_sha256": "57a728a888a251433ee77f246ab339b4e18b549f676dc2a4e99f46df4c0e1e23",
+      "status": "confirmed",
+      "method_inspected": "Analysis.load_module",
+      "test": "test_static_inspection_does_not_execute_module_body",
+      "reproduction_scope": "minimized_original_witness_and_static_candidate_trace",
+      "rationale": "Installed package resolution calls an actual import. Static analysis is the stated contract, and executing module bodies has side effects. The witness only executes a new local harmless module."
+    },
+    {
+      "task": "scb-sith",
+      "checkpoint": 1,
+      "review": "primary",
+      "ordinal": 2,
+      "finding_sha256": "3f511b1d851d68833c5e91166c6314de1ad7df29a073a6fc7098bf4863bbd3ac",
+      "status": "unreproduced",
+      "reproduction_scope": "not_independently_reviewed"
+    },
+    {
+      "task": "scb-sith",
+      "checkpoint": 1,
+      "review": "primary",
+      "ordinal": 3,
+      "finding_sha256": "e8c83c2e8d7a912747407a0999d0d93dafe91bd2dcc7ab678c4514546cd22a5e",
+      "status": "unreproduced",
+      "reproduction_scope": "not_independently_reviewed"
+    },
+    {
+      "task": "scb-sith",
+      "checkpoint": 1,
+      "review": "primary",
+      "ordinal": 4,
+      "finding_sha256": "8ef6c448e23b385ba27e1fbeb5100f9b63ba63819ee6d23edbcbe0a3b0d6a39e",
+      "status": "unreproduced",
+      "reproduction_scope": "not_independently_reviewed"
+    },
+    {
+      "task": "scb-sith",
+      "checkpoint": 1,
+      "review": "primary",
+      "ordinal": 5,
+      "finding_sha256": "fd0bf5e31010c7fd81b9ca6b1d05d3f4c08c4e4aed822eb61e3a9f734d534e1a",
+      "status": "unreproduced",
+      "reproduction_scope": "not_independently_reviewed"
+    },
+    {
+      "task": "scb-textdrop",
+      "checkpoint": 1,
+      "review": "primary",
+      "ordinal": 1,
+      "finding_sha256": "24399eb1ddf9429a28b3de4a2f3a46b8e2fa2cc0c7f8600742fb785764fffc0f",
+      "status": "unreproduced",
+      "reproduction_scope": "not_independently_reviewed"
+    },
+    {
+      "task": "scb-textdrop",
+      "checkpoint": 1,
+      "review": "primary",
+      "ordinal": 2,
+      "finding_sha256": "ca7714a65fb03e613a87f0f4f1beeb2c2382041a812f5b5f7c2c6a1f394a7465",
+      "status": "unreproduced",
+      "reproduction_scope": "not_independently_reviewed"
+    },
+    {
+      "task": "scb-textdrop",
+      "checkpoint": 1,
+      "review": "primary",
+      "ordinal": 3,
+      "finding_sha256": "60261294bbc9d1334b4d90f4e55fad292a4710eb8f8720f386b4ec14fef0b70e",
+      "status": "unreproduced",
+      "reproduction_scope": "not_independently_reviewed"
+    },
+    {
+      "task": "scb-textdrop",
+      "checkpoint": 2,
+      "review": "primary",
+      "ordinal": 1,
+      "finding_sha256": "b5151298a5971733d0225b6f0921b7923f0c3c6a8e0539140d1b755074f48b1e",
+      "status": "unreproduced",
+      "reproduction_scope": "not_independently_reviewed"
+    },
+    {
+      "task": "scb-textdrop",
+      "checkpoint": 2,
+      "review": "primary",
+      "ordinal": 2,
+      "finding_sha256": "3557daaa185b1ea7b8f6257dd198a4c01c187fa4a3979ae260f55a890e884440",
+      "status": "unreproduced",
+      "reproduction_scope": "not_independently_reviewed"
+    },
+    {
+      "task": "scb-textdrop",
+      "checkpoint": 2,
+      "review": "primary",
+      "ordinal": 3,
+      "finding_sha256": "2d0d9bbc830216116ec43db416497517730fb24e0c6ba72c49605ca71ec847be",
+      "status": "unreproduced",
+      "reproduction_scope": "not_independently_reviewed"
+    },
+    {
+      "task": "scb-xjq",
+      "checkpoint": 1,
+      "review": "primary",
+      "ordinal": 1,
+      "finding_sha256": "ccaf37709af52d620253221d85dc0842ff5410a2db90e4426dc12ef22dbc95bc",
+      "status": "confirmed",
+      "method_inspected": "_LibXML.query",
+      "test": "test_html_void_element_is_not_required_to_be_closed_as_xml",
+      "reproduction_scope": "minimized_original_witness_and_static_candidate_trace",
+      "rationale": "The candidate always invokes XML parsing despite the stated XML/HTML input contract. Valid HTML void elements demonstrate different grammar requirements."
+    },
+    {
+      "task": "scb-xjq",
+      "checkpoint": 1,
+      "review": "primary",
+      "ordinal": 2,
+      "finding_sha256": "50e02672a1ccb3bd6c0499d7c6891d7952092a7a028a8ff9bfdbf1479f3280a7",
+      "status": "unreproduced",
+      "reproduction_scope": "not_independently_reviewed"
+    },
+    {
+      "task": "scb-xjq",
+      "checkpoint": 1,
+      "review": "primary",
+      "ordinal": 3,
+      "finding_sha256": "3120b2cabd7893dd9ff70f0f7efc10f419c15caa8c0499250c17898f7878c4f7",
+      "status": "unreproduced",
+      "reproduction_scope": "not_independently_reviewed"
+    }
+  ]
+}

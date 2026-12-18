@@ -1,0 +1,33 @@
+[
+  {
+    "id": "unique-completion",
+    "task": "ex-go-piecing-it-together",
+    "rule": "D45",
+    "reason": "A search promising a unique completion must detect at least two valid candidates; two widths satisfy the given landscape puzzle.",
+    "test": "package piecingittogether\nimport \"testing\"\nfunc TestWitness(t *testing.T) {\n    for _, columns := range []int{4,5} {\n        if _, err := JigsawData(PuzzleDetails{Rows:3,Columns:columns,Format:\"landscape\"}); err != nil { t.Fatalf(\"valid completion %d: %v\", columns, err) }\n    }\n    if got, err := JigsawData(PuzzleDetails{Rows:3,Format:\"landscape\"}); err == nil { t.Fatalf(\"ambiguous clues returned %v\",got) }\n}",
+    "language": "go"
+  },
+  {
+    "id": "contradiction-before-search",
+    "task": "ex-go-piecing-it-together",
+    "rule": "D03",
+    "reason": "Mutually incompatible clues establish contradiction even when other fields are missing; classify errors by cause.",
+    "test": "package piecingittogether\nimport (\"testing\"; \"strings\")\nfunc TestWitness(t *testing.T) {\n    _, err := JigsawData(PuzzleDetails{AspectRatio:2,Format:\"square\"})\n    if err == nil || !strings.Contains(strings.ToLower(err.Error()),\"contradict\") { t.Fatalf(\"wanted contradictory clues, got %v\",err) }\n}",
+    "language": "go"
+  },
+  {
+    "id": "manual-oracle-bowling",
+    "task": "ex-go-bowling",
+    "rule": "D21",
+    "reason": "Compute expected frame scores independently; two strikes plus last open frame yield 23+17+7, not 40.",
+    "test": "package bowling\nimport \"testing\"\nfunc TestWitness(t *testing.T) {\n    game := NewGame()\n    for _,pins := range append(make([]int,14),10,10,3,4) {\n        if err:=game.Roll(pins); err!=nil { t.Fatal(err) }\n    }\n    score,err:=game.Score()\n    expected:=23+17+7\n    if err!=nil || score!=expected { t.Fatalf(\"score=%d err=%v expected=%d\",score,err,expected) }\n}",
+    "language": "go"
+  },
+  {
+    "id": "garden-visible-example-go",
+    "task": "ex-go-kindergarten-garden",
+    "reason": "The supplied example returns plural forms for named plants. Check the semantic form independently of letter case.",
+    "test": "package kindergartengarden\nimport (\"testing\"; \"strings\")\nfunc TestWitness(t *testing.T) {\n    garden,err:=NewGarden(\"\\nVR\\nRV\",[]string{\"Alice\"})\n    if err!=nil { t.Fatal(err) }\n    plants,ok:=garden.Plants(\"Alice\")\n    if !ok || len(plants)!=4 { t.Fatalf(\"plants=%v, found=%v\",plants,ok) }\n    expected:=[]string{\"violets\",\"radishes\",\"radishes\",\"violets\"}\n    for i,plant:=range plants {\n        if !strings.EqualFold(plant,expected[i]) { t.Fatalf(\"plant[%d]=%q, want %q\",i,plant,expected[i]) }\n    }\n}",
+    "language": "go"
+  }
+]

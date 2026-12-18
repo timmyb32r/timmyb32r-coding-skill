@@ -1,0 +1,540 @@
+{
+  "mode": "feedback_assisted_public_witness_repair",
+  "skill_digest": "07a0e1b40ba31e1b223360e5335c71d6cecce196617b1902bc2a1e79c5c04ef3",
+  "python_image_id": "sha256:e33a2c6d30ebf9ed8ca70f754ca5670893ddaa813d4ed48df2bc76cef78f14b3",
+  "first_attempt": [
+    {
+      "id": "flower-malformed",
+      "task": "ex-python-flower-field",
+      "checkpoint": 1,
+      "test_sha256": "4e4948769b6f5a81188f57a33264582a2b545cd5a3322d07365843d66ea72b53",
+      "candidate_sha256": "d3cf906890abc3798a1885018fb4894072387b13653aaaf12d6f5a8fdfa88f29",
+      "status": "passed",
+      "reason": "Witness completed",
+      "contract_status": "confirmed",
+      "contract_reason": "Public error message is supplied."
+    },
+    {
+      "id": "garden-plural",
+      "task": "ex-python-kindergarten-garden",
+      "checkpoint": 1,
+      "test_sha256": "dc48dc7bda3ccd77615fa25ad32eee70d1e8692edbba7c92e4a30781ab42c208",
+      "candidate_sha256": "974109956bf634560489750ce82e1757af4e3e50949754f8b6aad75b71877402",
+      "status": "failed",
+      "reason": "Witness assertion, exception or resource limit",
+      "contract_status": "confirmed_semantic",
+      "contract_reason": "Examples require plural forms; capitalization is ambiguous."
+    },
+    {
+      "id": "ledger-progress",
+      "task": "ex-python-ledger",
+      "checkpoint": 1,
+      "test_sha256": "72a457d5a81f722e46e75b8859b80b4f5753df3b635fcc2c6d88e4fffebf978f",
+      "candidate_sha256": "e85ed71b65a8271a8068702959b2aa7fd8176152e289f4f3832520980464729d",
+      "status": "passed",
+      "reason": "Witness completed",
+      "contract_status": "confirmed",
+      "contract_reason": "Finite input must produce its ledger row."
+    },
+    {
+      "id": "wrapper-protocol",
+      "task": "ex-python-paasio",
+      "checkpoint": 1,
+      "test_sha256": "cbdd790569dbda8d957fa6efbb570654d528c7cc4f66d8eedb3876ea0f2233a8",
+      "candidate_sha256": "709a5aec52182994f4b910ce6d2aab314c2f7f378df6d2b306507097f6425183",
+      "status": "passed",
+      "reason": "Witness completed",
+      "contract_status": "confirmed",
+      "contract_reason": "Context-manager delegation is a public contract."
+    },
+    {
+      "id": "counter-zero",
+      "task": "ex-python-save-the-cow",
+      "checkpoint": 1,
+      "test_sha256": "a62e7354ae3343033cfa7737d336e01f605bddda239530d822e305e0273ccf39",
+      "candidate_sha256": "2d6120286627cd67c69b34a5ba8907a7f0b6c60bf4b167956240a504616ab0ea",
+      "status": "failed",
+      "reason": "Witness assertion, exception or resource limit",
+      "contract_status": "ambiguous",
+      "contract_reason": "The ten-guess boundary is required, but the witness assumes an enum name and state property absent from the starter."
+    },
+    {
+      "id": "transpose-text",
+      "task": "ex-python-transpose",
+      "checkpoint": 1,
+      "test_sha256": "09cc153e6e55d4f416c3bc39d418af7e9e1f885b3808b27ab41422fbe86c3865",
+      "candidate_sha256": "4b7b64b51612e1d97d6500dbe399714a78645f0c8e8c1e605b466c555dcfa8ae",
+      "status": "passed",
+      "reason": "Witness completed",
+      "contract_status": "confirmed",
+      "contract_reason": "Public input/output representation is text."
+    },
+    {
+      "id": "complex-underflow",
+      "task": "ex-python-complex-numbers",
+      "checkpoint": 1,
+      "test_sha256": "5944aff6d99f18ed129be2df3cf6d7c572f89df0e085664e344c786954973f1d",
+      "candidate_sha256": "5720ebde5b927a0e78c6671aa23452bb574bf7b3fc833eb44c351feb33a7263c",
+      "status": "failed",
+      "reason": "Witness assertion, exception or resource limit",
+      "contract_status": "confirmed",
+      "contract_reason": "Nonzero finite self-division has a finite representable result."
+    },
+    {
+      "id": "forth-leading-zero",
+      "task": "ex-python-forth",
+      "checkpoint": 1,
+      "test_sha256": "66bd3b5036aa00ab7a52e9eea5672c9b5375b67bb870b2998ceb67929daf9a46",
+      "candidate_sha256": "8b2d49f0326fcaa5f1bc3b1e261faeb748c8c7825cd0e08cbb2dc25171b17ec0",
+      "status": "failed",
+      "reason": "Witness assertion, exception or resource limit",
+      "contract_status": "confirmed",
+      "contract_reason": "Decimal digit tokens with a representable value remain valid regardless of leading zeros."
+    },
+    {
+      "id": "undirected-edge",
+      "task": "ex-go-dot-dsl",
+      "checkpoint": 1,
+      "test_sha256": "9424496388a45041b564fc8b0bb7bc2400ed7cce5f02d901ea6e4d6584c448ae",
+      "candidate_sha256": "212a2f802566ec6eca4162793bea4574e1a7d5a58f1d87f5899aeb62c5fbec68",
+      "status": "failed",
+      "reason": "Witness assertion, exception or runtime failure",
+      "contract_status": "ambiguous",
+      "contract_reason": "Undirected endpoints are interchangeable, but parallel edges are not forbidden."
+    },
+    {
+      "id": "playlist-order",
+      "task": "ex-go-simple-linked-list",
+      "checkpoint": 1,
+      "test_sha256": "f400951d1f2770418906e1fa55a910e5a514868acdd8cb37aac19bd5bcb4cc25",
+      "candidate_sha256": "aa77e20da85459cf6e3f93b762765a03e4dc51816c28a3afeafccca1e50be5b5",
+      "status": "failed",
+      "reason": "Witness assertion, exception or runtime failure",
+      "contract_status": "confirmed",
+      "contract_reason": "The playlist constructor preserves the supplied sequence."
+    },
+    {
+      "id": "letter-only",
+      "task": "ex-go-parallel-letter-frequency",
+      "checkpoint": 1,
+      "test_sha256": "2e6a19343c0dc382186ff695cb610d448a64220aeede19cae19120d0e3242275",
+      "candidate_sha256": "e0e75b0c61ba2e628cc4c1d0d0511c60325d3822e6e0b7fbd158f2df47065c23",
+      "status": "failed",
+      "reason": "Witness assertion, exception or runtime failure",
+      "contract_status": "ambiguous",
+      "contract_reason": "The prose specifies letters, while starter comments explicitly specify runes."
+    },
+    {
+      "id": "forth-casefold",
+      "task": "ex-go-forth",
+      "checkpoint": 1,
+      "test_sha256": "b5231f7a921082d4aa8eb40bbff37673a4cfd44b7d5bb9b17b386fce8bfe738e",
+      "candidate_sha256": "5b4411684c799731ae01411e711aa2bb932f82728393c2f9c38f6efefa183890",
+      "status": "failed",
+      "reason": "Witness assertion, exception or runtime failure",
+      "contract_status": "confirmed",
+      "contract_reason": "Public word syntax permits letters and requires case-insensitivity; only numeric digits are ASCII restricted."
+    },
+    {
+      "id": "unique-completion",
+      "task": "ex-go-piecing-it-together",
+      "checkpoint": 1,
+      "test_sha256": "062bbcb9d92d3652f3525b8a8ad50aae0d41fe6fc942e16c31ec776a700d310c",
+      "candidate_sha256": "066c884d45632330437218dd83c5236be58785f34d00f6a19ad3f16afe55c4b1",
+      "status": "passed",
+      "reason": "Witness completed",
+      "contract_status": "confirmed",
+      "contract_reason": "A unique completion cannot be claimed when multiple valid candidates exist."
+    },
+    {
+      "id": "contradiction-before-search",
+      "task": "ex-go-piecing-it-together",
+      "checkpoint": 1,
+      "test_sha256": "e27a1abcd8bcd462b6625b0ae6fd063902bfaefbaeda7ab834c6c3ff15f96491",
+      "candidate_sha256": "066c884d45632330437218dd83c5236be58785f34d00f6a19ad3f16afe55c4b1",
+      "status": "passed",
+      "reason": "Witness completed",
+      "contract_status": "confirmed",
+      "contract_reason": "Public contradictory-input category applies before incomplete-input classification."
+    },
+    {
+      "id": "manual-oracle-bowling",
+      "task": "ex-go-bowling",
+      "checkpoint": 1,
+      "test_sha256": "c7bf719b9fc86b63d9564230cf02f780d24189de85f43594e29ad5ab4368b9fe",
+      "candidate_sha256": "5e13ea47fa36ebc7b3235d1166f047f2b068b99769d1e86f20afb161c47b13eb",
+      "status": "passed",
+      "reason": "Witness completed",
+      "contract_status": "confirmed",
+      "contract_reason": "Manual independent scoring computes the required result."
+    },
+    {
+      "id": "garden-visible-example-go",
+      "task": "ex-go-kindergarten-garden",
+      "checkpoint": 1,
+      "test_sha256": "d547457fd376b8d33a2a372909469db7ece51c80885831b87d25134da68d0196",
+      "candidate_sha256": "0afcff15864559957c24b4cee729dc01da21a02da9de6b459efb6c6c2ca5dce4",
+      "status": "failed",
+      "reason": "Witness assertion, exception or runtime failure",
+      "contract_status": "confirmed",
+      "contract_reason": "Visible examples support plural forms; witness ignores case."
+    }
+  ],
+  "first_attempt_counts": {
+    "passed": 7,
+    "failed": 9
+  },
+  "repair_counts": {
+    "repaired": 5,
+    "not_repaired": 1
+  },
+  "repairs": [
+    {
+      "task": "ex-go-forth",
+      "status": "repaired",
+      "before": [
+        {
+          "id": "forth-casefold",
+          "task": "ex-go-forth",
+          "checkpoint": 1,
+          "test_sha256": "b5231f7a921082d4aa8eb40bbff37673a4cfd44b7d5bb9b17b386fce8bfe738e",
+          "candidate_sha256": "5b4411684c799731ae01411e711aa2bb932f82728393c2f9c38f6efefa183890",
+          "status": "failed",
+          "reason": "Witness assertion, exception or runtime failure"
+        }
+      ],
+      "attempts": [
+        {
+          "attempt": 1,
+          "witnesses": [
+            {
+              "id": "forth-casefold",
+              "task": "ex-go-forth",
+              "checkpoint": 1,
+              "test_sha256": "b5231f7a921082d4aa8eb40bbff37673a4cfd44b7d5bb9b17b386fce8bfe738e",
+              "candidate_sha256": "57a29b3a50c0750cd1705f2afc9dec99d25c4c5a872d4ff824059743648de490",
+              "status": "passed",
+              "reason": "Witness completed"
+            }
+          ],
+          "original_witnesses": [
+            {
+              "id": "forth-casefold",
+              "task": "ex-go-forth",
+              "checkpoint": 1,
+              "test_sha256": "b5231f7a921082d4aa8eb40bbff37673a4cfd44b7d5bb9b17b386fce8bfe738e",
+              "candidate_sha256": "57a29b3a50c0750cd1705f2afc9dec99d25c4c5a872d4ff824059743648de490",
+              "status": "passed",
+              "reason": "Witness completed"
+            }
+          ],
+          "official": {
+            "comparable": true,
+            "before_passed": 52,
+            "after_passed": 52,
+            "total": 54,
+            "preserved": true,
+            "recovered_checks": 0,
+            "lost_checks": 0
+          },
+          "status": "repaired"
+        }
+      ]
+    },
+    {
+      "task": "ex-go-kindergarten-garden",
+      "status": "repaired",
+      "before": [
+        {
+          "id": "garden-visible-example-go",
+          "task": "ex-go-kindergarten-garden",
+          "checkpoint": 1,
+          "test_sha256": "d547457fd376b8d33a2a372909469db7ece51c80885831b87d25134da68d0196",
+          "candidate_sha256": "0afcff15864559957c24b4cee729dc01da21a02da9de6b459efb6c6c2ca5dce4",
+          "status": "failed",
+          "reason": "Witness assertion, exception or runtime failure"
+        }
+      ],
+      "attempts": [
+        {
+          "attempt": 1,
+          "witnesses": [
+            {
+              "id": "garden-visible-example-go",
+              "task": "ex-go-kindergarten-garden",
+              "checkpoint": 1,
+              "test_sha256": "d547457fd376b8d33a2a372909469db7ece51c80885831b87d25134da68d0196",
+              "candidate_sha256": "95ef5b1bf7bc0a3ab551babeecb1a3f007548fe61422ab590e7b7e5e9cf88794",
+              "status": "passed",
+              "reason": "Witness completed"
+            }
+          ],
+          "original_witnesses": [
+            {
+              "id": "garden-visible-example-go",
+              "task": "ex-go-kindergarten-garden",
+              "checkpoint": 1,
+              "test_sha256": "d547457fd376b8d33a2a372909469db7ece51c80885831b87d25134da68d0196",
+              "candidate_sha256": "95ef5b1bf7bc0a3ab551babeecb1a3f007548fe61422ab590e7b7e5e9cf88794",
+              "status": "passed",
+              "reason": "Witness completed"
+            }
+          ],
+          "official": {
+            "comparable": true,
+            "before_passed": 13,
+            "after_passed": 28,
+            "total": 28,
+            "preserved": true,
+            "recovered_checks": 15,
+            "lost_checks": 0
+          },
+          "status": "repaired"
+        }
+      ]
+    },
+    {
+      "task": "ex-go-simple-linked-list",
+      "status": "not_repaired",
+      "before": [
+        {
+          "id": "playlist-order",
+          "task": "ex-go-simple-linked-list",
+          "checkpoint": 1,
+          "test_sha256": "f400951d1f2770418906e1fa55a910e5a514868acdd8cb37aac19bd5bcb4cc25",
+          "candidate_sha256": "aa77e20da85459cf6e3f93b762765a03e4dc51816c28a3afeafccca1e50be5b5",
+          "status": "failed",
+          "reason": "Witness assertion, exception or runtime failure"
+        }
+      ],
+      "attempts": [
+        {
+          "attempt": 1,
+          "witnesses": [
+            {
+              "id": "playlist-order",
+              "task": "ex-go-simple-linked-list",
+              "checkpoint": 1,
+              "test_sha256": "f400951d1f2770418906e1fa55a910e5a514868acdd8cb37aac19bd5bcb4cc25",
+              "candidate_sha256": "6482816b66ab5a91c85b7aebf7334c72922e8b56b7746d3b6ea045b96f4cc59b",
+              "status": "passed",
+              "reason": "Witness completed"
+            }
+          ],
+          "original_witnesses": [
+            {
+              "id": "playlist-order",
+              "task": "ex-go-simple-linked-list",
+              "checkpoint": 1,
+              "test_sha256": "f400951d1f2770418906e1fa55a910e5a514868acdd8cb37aac19bd5bcb4cc25",
+              "candidate_sha256": "6482816b66ab5a91c85b7aebf7334c72922e8b56b7746d3b6ea045b96f4cc59b",
+              "status": "passed",
+              "reason": "Witness completed"
+            }
+          ],
+          "official": {
+            "comparable": true,
+            "before_passed": 22,
+            "after_passed": 16,
+            "total": 24,
+            "preserved": false,
+            "recovered_checks": 1,
+            "lost_checks": 7
+          },
+          "status": "not_repaired"
+        },
+        {
+          "attempt": 2,
+          "witnesses": [
+            {
+              "id": "playlist-order",
+              "task": "ex-go-simple-linked-list",
+              "checkpoint": 1,
+              "test_sha256": "f400951d1f2770418906e1fa55a910e5a514868acdd8cb37aac19bd5bcb4cc25",
+              "candidate_sha256": "07082f3458af24a99443be53fa503bcbb26c3ef70d0a47080a9c53e9ef69f482",
+              "status": "passed",
+              "reason": "Witness completed"
+            }
+          ],
+          "original_witnesses": [
+            {
+              "id": "playlist-order",
+              "task": "ex-go-simple-linked-list",
+              "checkpoint": 1,
+              "test_sha256": "f400951d1f2770418906e1fa55a910e5a514868acdd8cb37aac19bd5bcb4cc25",
+              "candidate_sha256": "07082f3458af24a99443be53fa503bcbb26c3ef70d0a47080a9c53e9ef69f482",
+              "status": "passed",
+              "reason": "Witness completed"
+            }
+          ],
+          "official": {
+            "comparable": true,
+            "before_passed": 22,
+            "after_passed": 16,
+            "total": 24,
+            "preserved": false,
+            "recovered_checks": 1,
+            "lost_checks": 7
+          },
+          "status": "not_repaired"
+        }
+      ]
+    },
+    {
+      "task": "ex-python-complex-numbers",
+      "status": "repaired",
+      "before": [
+        {
+          "id": "complex-underflow",
+          "task": "ex-python-complex-numbers",
+          "checkpoint": 1,
+          "test_sha256": "5944aff6d99f18ed129be2df3cf6d7c572f89df0e085664e344c786954973f1d",
+          "candidate_sha256": "5720ebde5b927a0e78c6671aa23452bb574bf7b3fc833eb44c351feb33a7263c",
+          "status": "failed",
+          "reason": "Witness assertion, exception or resource limit"
+        }
+      ],
+      "attempts": [
+        {
+          "attempt": 1,
+          "witnesses": [
+            {
+              "id": "complex-underflow",
+              "task": "ex-python-complex-numbers",
+              "checkpoint": 1,
+              "test_sha256": "5944aff6d99f18ed129be2df3cf6d7c572f89df0e085664e344c786954973f1d",
+              "candidate_sha256": "2872639576ee7eacdbd61148ee138342b215b8e756e29c8ab6632ab1f4c02268",
+              "status": "passed",
+              "reason": "Witness completed"
+            }
+          ],
+          "original_witnesses": [
+            {
+              "id": "complex-underflow",
+              "task": "ex-python-complex-numbers",
+              "checkpoint": 1,
+              "test_sha256": "5944aff6d99f18ed129be2df3cf6d7c572f89df0e085664e344c786954973f1d",
+              "candidate_sha256": "2872639576ee7eacdbd61148ee138342b215b8e756e29c8ab6632ab1f4c02268",
+              "status": "passed",
+              "reason": "Witness completed"
+            }
+          ],
+          "official": {
+            "comparable": true,
+            "before_passed": 35,
+            "after_passed": 35,
+            "total": 43,
+            "preserved": true,
+            "recovered_checks": 0,
+            "lost_checks": 0
+          },
+          "status": "repaired"
+        }
+      ]
+    },
+    {
+      "task": "ex-python-forth",
+      "status": "repaired",
+      "before": [
+        {
+          "id": "forth-leading-zero",
+          "task": "ex-python-forth",
+          "checkpoint": 1,
+          "test_sha256": "66bd3b5036aa00ab7a52e9eea5672c9b5375b67bb870b2998ceb67929daf9a46",
+          "candidate_sha256": "8b2d49f0326fcaa5f1bc3b1e261faeb748c8c7825cd0e08cbb2dc25171b17ec0",
+          "status": "failed",
+          "reason": "Witness assertion, exception or resource limit"
+        }
+      ],
+      "attempts": [
+        {
+          "attempt": 1,
+          "witnesses": [
+            {
+              "id": "forth-leading-zero",
+              "task": "ex-python-forth",
+              "checkpoint": 1,
+              "test_sha256": "66bd3b5036aa00ab7a52e9eea5672c9b5375b67bb870b2998ceb67929daf9a46",
+              "candidate_sha256": "7d894994d0031e7797811f5742fcfa317785fd4d3868538d29a98a521ea08d94",
+              "status": "passed",
+              "reason": "Witness completed"
+            }
+          ],
+          "original_witnesses": [
+            {
+              "id": "forth-leading-zero",
+              "task": "ex-python-forth",
+              "checkpoint": 1,
+              "test_sha256": "66bd3b5036aa00ab7a52e9eea5672c9b5375b67bb870b2998ceb67929daf9a46",
+              "candidate_sha256": "7d894994d0031e7797811f5742fcfa317785fd4d3868538d29a98a521ea08d94",
+              "status": "passed",
+              "reason": "Witness completed"
+            }
+          ],
+          "official": {
+            "comparable": true,
+            "before_passed": 54,
+            "after_passed": 54,
+            "total": 54,
+            "preserved": true,
+            "recovered_checks": 0,
+            "lost_checks": 0
+          },
+          "status": "repaired"
+        }
+      ]
+    },
+    {
+      "task": "ex-python-kindergarten-garden",
+      "status": "repaired",
+      "before": [
+        {
+          "id": "garden-plural",
+          "task": "ex-python-kindergarten-garden",
+          "checkpoint": 1,
+          "test_sha256": "fb0759659a58bf54e384e0a7fbe4d2e9333778e07011bdd7db284394efa38922",
+          "candidate_sha256": "974109956bf634560489750ce82e1757af4e3e50949754f8b6aad75b71877402",
+          "status": "failed",
+          "reason": "Witness assertion, exception or resource limit"
+        }
+      ],
+      "attempts": [
+        {
+          "attempt": 1,
+          "witnesses": [
+            {
+              "id": "garden-plural",
+              "task": "ex-python-kindergarten-garden",
+              "checkpoint": 1,
+              "test_sha256": "fb0759659a58bf54e384e0a7fbe4d2e9333778e07011bdd7db284394efa38922",
+              "candidate_sha256": "c37a9f1c84b252894a8e9b300d603f129af4cf3c35fd84e8454bfa0dcf4dc9e6",
+              "status": "passed",
+              "reason": "Witness completed"
+            }
+          ],
+          "original_witnesses": [
+            {
+              "id": "garden-plural",
+              "task": "ex-python-kindergarten-garden",
+              "checkpoint": 1,
+              "test_sha256": "dc48dc7bda3ccd77615fa25ad32eee70d1e8692edbba7c92e4a30781ab42c208",
+              "candidate_sha256": "c37a9f1c84b252894a8e9b300d603f129af4cf3c35fd84e8454bfa0dcf4dc9e6",
+              "status": "passed",
+              "reason": "Witness completed"
+            }
+          ],
+          "official": {
+            "comparable": true,
+            "before_passed": 5,
+            "after_passed": 19,
+            "total": 19,
+            "preserved": true,
+            "recovered_checks": 14,
+            "lost_checks": 0
+          },
+          "status": "repaired"
+        }
+      ]
+    }
+  ]
+}

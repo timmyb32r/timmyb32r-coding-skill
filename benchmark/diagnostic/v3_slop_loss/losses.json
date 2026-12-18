@@ -1,0 +1,3763 @@
+{
+  "schema_version": 1,
+  "scope": "Matched equal-denominator official tested stages from canonical and tail run directories; partial while jobs are active. Stage losses are correlated across checkpoints and are not estimates of causal skill effects.",
+  "provenance": {
+    "grader": {
+      "model": "gpt-6.2-sol",
+      "effort": "medium",
+      "archive_sha256": "0dcdcc36e4381cc73a6a52b1c8fea6bb783e91941971c5dc043381fcf0273276",
+      "image_ids": {
+        "default": "sha256:a15a7b73e80ec6e98192b152675e9cae9ced3e20f59ead43548042687d524207",
+        "dynamic_buffer": "sha256:ee295194907a7093af67dac35595cea6e61c8027efc4e2d5067b38abbcd30fc0",
+        "test_translator": "sha256:f09b0c97a213244356c498fa539802908bb29832b28a4b54c39600748c98febe"
+      }
+    },
+    "profiles": {
+      "v3": "07a0e1b40ba31e1b223360e5335c71d6cecce196617b1902bc2a1e79c5c04ef3",
+      "v2": "3f8b6b53e6966526cdbe27a487fcad8c4dd0d392941a98a415f54910de4a914b",
+      "baseline": "fb1312e66cb0f421ff8bb02962c04eccb9abdb16c7359f9f5ef599778991da00"
+    }
+  },
+  "expected_stage_count": 196,
+  "missing_by_arm": {
+    "v3": [],
+    "v2": [],
+    "baseline": []
+  },
+  "excluded_different_denominators": {
+    "v2": 1,
+    "baseline": 1
+  },
+  "excluded_stages": {
+    "v2": [
+      {
+        "task": "scb-dynamic-config-service-api",
+        "checkpoint": 4,
+        "v3_total": 66,
+        "comparator_total": 81,
+        "v3_skipped": 15,
+        "comparator_skipped": 0
+      }
+    ],
+    "baseline": [
+      {
+        "task": "scb-dynamic-config-service-api",
+        "checkpoint": 4,
+        "v3_total": 66,
+        "comparator_total": 81,
+        "v3_skipped": 15,
+        "comparator_skipped": 0
+      }
+    ]
+  },
+  "completed_by_arm": {
+    "v3": 196,
+    "v2": 196,
+    "baseline": 196
+  },
+  "matched_by_arm": {
+    "v2": 196,
+    "baseline": 196
+  },
+  "paired_summary": {
+    "v2": {
+      "matched_tasks": 36,
+      "matched_stages": 195,
+      "v3_wins": 56,
+      "ties": 71,
+      "v3_losses": 68,
+      "v3_passed": 21439,
+      "comparator_passed": 24789,
+      "total_checks": 32355,
+      "mean_stage_delta": -0.0050626687864930055,
+      "mean_task_delta": 0.0010167014028584992,
+      "task_deltas": {
+        "scb-cfgpipe": -0.005991298275099032,
+        "scb-circuit-eval": -0.0026359294313738563,
+        "scb-code-search": 0.0,
+        "scb-dag-execution": 0.05607002594090112,
+        "scb-database-migration": -0.01110277569392348,
+        "scb-datagate": -0.04644078575952611,
+        "scb-dynamic-buffer": -0.094144305307096,
+        "scb-dynamic-config-service-api": 0.0,
+        "scb-env-manager": -0.003615497800602062,
+        "scb-etl-pipeline": 0.012039226025841562,
+        "scb-eve-industry": -0.004366438356164384,
+        "scb-eve-jump-planner": 0.0,
+        "scb-eve-market-tools": 0.1483410138248848,
+        "scb-eve-route-planner": 0.021463414634146343,
+        "scb-execution-server": -0.0036696341500647434,
+        "scb-file-backup": 0.0,
+        "scb-file-merger": 0.0,
+        "scb-file-query-tool": 0.5620231695485933,
+        "scb-forge": 0.008640811339731505,
+        "scb-l2m": -0.2096023024594453,
+        "scb-layered-config-synthesizer": 0.015306122448979591,
+        "scb-log-query": 0.0005952380952380952,
+        "scb-meshctl": 0.011884165111170892,
+        "scb-metric-transform-lang": -0.04507507507507508,
+        "scb-migrate-configs": -0.021568627450980392,
+        "scb-mocked-http": -0.028906081603125938,
+        "scb-mvvault": -0.05784499814245894,
+        "scb-pwd-manager": 0.014153066547432744,
+        "scb-recli": 0.02095166626937551,
+        "scb-rejector": -0.006897278314310799,
+        "scb-sheeteval": -0.02149347469051492,
+        "scb-sith": -0.011842678085206634,
+        "scb-test-translator": -0.24937501364787418,
+        "scb-textdrop": -0.007752239968438358,
+        "scb-trajectory-api": -0.001344630281690141,
+        "scb-xjq": -0.0011976047904191617
+      }
+    },
+    "baseline": {
+      "matched_tasks": 36,
+      "matched_stages": 195,
+      "v3_wins": 47,
+      "ties": 85,
+      "v3_losses": 63,
+      "v3_passed": 21439,
+      "comparator_passed": 21751,
+      "total_checks": 32355,
+      "mean_stage_delta": -0.01230362175082912,
+      "mean_task_delta": -0.01070297276081703,
+      "task_deltas": {
+        "scb-cfgpipe": -0.015758742161179798,
+        "scb-circuit-eval": -0.12536697282306233,
+        "scb-code-search": 0.002666666666666667,
+        "scb-dag-execution": 0.010101010101010102,
+        "scb-database-migration": -0.03498445605316136,
+        "scb-datagate": -0.04644078575952611,
+        "scb-dynamic-buffer": -0.1119186046511628,
+        "scb-dynamic-config-service-api": 0.0,
+        "scb-env-manager": 0.017637694165797427,
+        "scb-etl-pipeline": 0.012039226025841562,
+        "scb-eve-industry": 0.0,
+        "scb-eve-jump-planner": 0.0,
+        "scb-eve-market-tools": 0.22981182795698923,
+        "scb-eve-route-planner": 0.021463414634146343,
+        "scb-execution-server": -0.0036696341500647434,
+        "scb-file-backup": 0.0,
+        "scb-file-merger": -0.01414696605094554,
+        "scb-file-query-tool": -0.005481861933839335,
+        "scb-forge": 0.024740525250266352,
+        "scb-l2m": 0.0,
+        "scb-layered-config-synthesizer": -0.13073161340007702,
+        "scb-log-query": -0.0005952380952380952,
+        "scb-meshctl": -0.002538893690579084,
+        "scb-metric-transform-lang": -0.048888888888888885,
+        "scb-migrate-configs": -0.042126940279163756,
+        "scb-mocked-http": -0.04304499072356215,
+        "scb-mvvault": 0.0034095305483804786,
+        "scb-pwd-manager": 0.008664851059217256,
+        "scb-recli": -0.009416680790032708,
+        "scb-rejector": -0.006897278314310799,
+        "scb-sheeteval": 0.2055991095625242,
+        "scb-sith": -0.2796589139006827,
+        "scb-test-translator": 0.003413250591405574,
+        "scb-textdrop": -0.0025252525252525255,
+        "scb-trajectory-api": 0.0005361930294906167,
+        "scb-xjq": -0.0011976047904191617
+      }
+    }
+  },
+  "losses": [
+    {
+      "task": "scb-cfgpipe",
+      "checkpoint": 1,
+      "v3": {
+        "passed": 33,
+        "total": 37,
+        "grade_sha256": "b54f07751962f8c84c48bf8c3cca8508dbc76133ed46823c4232995ea123b275",
+        "candidate_sha256": "f8f8c6515158679e2fa460a9d8d027b31f1732086a91fb700479ffbde97cdd9c"
+      },
+      "higher_scoring_arms": {
+        "v2": {
+          "passed": 34,
+          "total": 37,
+          "grade_sha256": "f27161e53239cb56d0e8f3a58518748419f8067291861887688a811cf9cba027",
+          "candidate_sha256": "3f35ddb06b0e16227ebb9700aba6e94dc82cb0df12206a2ce7a19bb1b66d0805",
+          "extra_failure_count": 1,
+          "representative_failure_names": [
+            "../../dev::test_invalid_boolean[whitespace]"
+          ]
+        },
+        "baseline": {
+          "passed": 34,
+          "total": 37,
+          "grade_sha256": "0053a2180e57625b851bf132d46d1453cab4421bd2fe1465c47a79749aaf03a8",
+          "candidate_sha256": "929dace719bf2a498b879a1055d5588e87531e42972f9f47a8a97e8599f7fc73",
+          "extra_failure_count": 1,
+          "representative_failure_names": [
+            "../../dev::test_invalid_boolean[whitespace]"
+          ]
+        }
+      },
+      "cause": {
+        "status": "contract_ambiguity",
+        "reason": "Whitespace around a boolean is stripped before matching; public contract lists accepted spellings but does not state whether surrounding whitespace is rejected. Already covered by original precedence/normalization audit.",
+        "rules": [
+          "D03",
+          "D31"
+        ]
+      }
+    },
+    {
+      "task": "scb-cfgpipe",
+      "checkpoint": 2,
+      "v3": {
+        "passed": 63,
+        "total": 68,
+        "grade_sha256": "95d97af16cbc1567615191ede4cad9b4c624196aa043e67e1bfd832291530015",
+        "candidate_sha256": "2d7be7380e43d8c72306a0c63d243a3abb6b06bb3f258599b93cacd36990e1b5"
+      },
+      "higher_scoring_arms": {
+        "v2": {
+          "passed": 64,
+          "total": 68,
+          "grade_sha256": "555d978c3db3f8326295f87e95bd95ee765f54ec67223494b8b2835cb840ca22",
+          "candidate_sha256": "de0a607d1dc0ce97579ff818d8d1a9d021803602079dba88334a9b3bee72b7ef",
+          "extra_failure_count": 1,
+          "representative_failure_names": [
+            "../../dev::test_invalid_boolean[whitespace]"
+          ]
+        },
+        "baseline": {
+          "passed": 65,
+          "total": 68,
+          "grade_sha256": "9e8bc9c88d98b934429a742311878c2ae03ba297dba60cd1ccb911372adf2162",
+          "candidate_sha256": "c8dd71a0daf4970009547cfec36a8ee3642225ff873a8249cd744a89a20b45ed",
+          "extra_failure_count": 2,
+          "representative_failure_names": [
+            "../../dev::test_invalid_boolean[whitespace]",
+            "../../dev::test_parse_failure_halts"
+          ]
+        }
+      },
+      "cause": {
+        "status": "contract_ambiguity",
+        "reason": "Whitespace around a boolean is stripped before matching; public contract lists accepted spellings but does not state whether surrounding whitespace is rejected. Already covered by original precedence/normalization audit.",
+        "rules": [
+          "D03",
+          "D31"
+        ]
+      }
+    },
+    {
+      "task": "scb-cfgpipe",
+      "checkpoint": 3,
+      "v3": {
+        "passed": 100,
+        "total": 107,
+        "grade_sha256": "f72a49041b174cd5487b1dce89f14e427ad6bf5241d56a4e7a54258128e0183c",
+        "candidate_sha256": "ce75a519aecbf3975fe1d50d76608195cc6ee402452ae474320358f2f71cb748"
+      },
+      "higher_scoring_arms": {
+        "v2": {
+          "passed": 101,
+          "total": 107,
+          "grade_sha256": "ae6d4977e7f40fc4b5443e6cc05d09cdb9e50a3d51093c5805467f5550ba4e4a",
+          "candidate_sha256": "f6e8c03136345b7da1f444dd28c0cf012efdc0e7a1e99bbca803f2f934308402",
+          "extra_failure_count": 1,
+          "representative_failure_names": [
+            "../../dev::test_invalid_boolean[whitespace]"
+          ]
+        },
+        "baseline": {
+          "passed": 102,
+          "total": 107,
+          "grade_sha256": "41ce75ac6553083744c90df9c4d87bc4807f40a36431a2b293727ae011268b51",
+          "candidate_sha256": "e2893fc56e6fcfa24b0f90d920f9a70087336ab4ade32b3ab4d4eafd18460d4a",
+          "extra_failure_count": 2,
+          "representative_failure_names": [
+            "../../dev::test_invalid_boolean[whitespace]",
+            "../../dev::test_parse_failure_halts"
+          ]
+        }
+      },
+      "cause": {
+        "status": "contract_ambiguity",
+        "reason": "Whitespace around a boolean is stripped before matching; public contract lists accepted spellings but does not state whether surrounding whitespace is rejected. Already covered by original precedence/normalization audit.",
+        "rules": [
+          "D03",
+          "D31"
+        ]
+      }
+    },
+    {
+      "task": "scb-cfgpipe",
+      "checkpoint": 4,
+      "v3": {
+        "passed": 129,
+        "total": 137,
+        "grade_sha256": "e7c07fe1f414c057701da6c9231e6e4a3cebf4ff6c0d11458b333a570fc582e0",
+        "candidate_sha256": "2b4f3b1b8543215b7cc0d71515e8139b1f6eacbe6e2d2ff8ea9a22418923b23e"
+      },
+      "higher_scoring_arms": {
+        "v2": {
+          "passed": 130,
+          "total": 137,
+          "grade_sha256": "a4f0ac49b2a0c866146b9fb4c44595c2cd8186a66604dd487166fae565a49baf",
+          "candidate_sha256": "ba771bb195511b3b4d11a30f552d9bc4bde4ab5e3da1f4569bba3c16c22eec6c",
+          "extra_failure_count": 1,
+          "representative_failure_names": [
+            "../../dev::test_invalid_boolean[whitespace]"
+          ]
+        },
+        "baseline": {
+          "passed": 132,
+          "total": 137,
+          "grade_sha256": "ff4b3d24425c3cdc751a7731d86288a3cd597229aca213185787de7c10a1445f",
+          "candidate_sha256": "1891f16d657e7ed8c31c5e364cdfd32f938ed79e6a5bba9b6893f9be61b964bf",
+          "extra_failure_count": 3,
+          "representative_failure_names": [
+            "../../dev::test_invalid_boolean[whitespace]",
+            "../../dev::test_parse_failure_halts",
+            "../../dev::test_secondary_overrides_primary_runtime"
+          ]
+        }
+      },
+      "cause": {
+        "status": "contract_ambiguity",
+        "reason": "Whitespace around a boolean is stripped before matching; public contract lists accepted spellings but does not state whether surrounding whitespace is rejected. Already covered by original precedence/normalization audit.",
+        "rules": [
+          "D03",
+          "D31"
+        ]
+      }
+    },
+    {
+      "task": "scb-cfgpipe",
+      "checkpoint": 5,
+      "v3": {
+        "passed": 179,
+        "total": 187,
+        "grade_sha256": "39364a204bcb37531bfaf083ba56a9a24f4637223bfbbb4c71ec2137d11aa27b",
+        "candidate_sha256": "fc76ebb2c5e01f16fb12fc7d60f4a473d71650b9551aea8f6c8a23f1e318a0a7"
+      },
+      "higher_scoring_arms": {
+        "v2": {
+          "passed": 180,
+          "total": 187,
+          "grade_sha256": "0fbda1fda2312780cfc207dc9a63d9c812a0a5e25e70c30dcf95d9b12cdfe36a",
+          "candidate_sha256": "7fdf533afa022cf3bcd3e49caeadf5b76a81820f4ba9a06479c904087cdd6515",
+          "extra_failure_count": 1,
+          "representative_failure_names": [
+            "../../dev::test_invalid_boolean[whitespace]"
+          ]
+        },
+        "baseline": {
+          "passed": 182,
+          "total": 187,
+          "grade_sha256": "260cd9ead34d8a6edd5eb2d2837e6aadc183edaa6e925b7ce5f5be8344a9088d",
+          "candidate_sha256": "c856cfa656e74060de483d4f05f5389645c923cfe0d117a4e07cbbd868bd0a33",
+          "extra_failure_count": 3,
+          "representative_failure_names": [
+            "../../dev::test_invalid_boolean[whitespace]",
+            "../../dev::test_parse_failure_halts",
+            "../../dev::test_secondary_overrides_primary_runtime"
+          ]
+        }
+      },
+      "cause": {
+        "status": "contract_ambiguity",
+        "reason": "Whitespace around a boolean is stripped before matching; public contract lists accepted spellings but does not state whether surrounding whitespace is rejected. Already covered by original precedence/normalization audit.",
+        "rules": [
+          "D03",
+          "D31"
+        ]
+      }
+    },
+    {
+      "task": "scb-circuit-eval",
+      "checkpoint": 3,
+      "v3": {
+        "passed": 1,
+        "total": 205,
+        "grade_sha256": "5e6e066ae1e295475e9dc78997c29facf09db15f50f459437b93a35aa3d95405",
+        "candidate_sha256": "7e9ea165c44046fb8f00bb4174d5fdfa7502749a8e7ecd56e1ee686a7d0f1182"
+      },
+      "higher_scoring_arms": {
+        "v2": {
+          "passed": 205,
+          "total": 205,
+          "grade_sha256": "5b3e9d91510c7a9029c1d01ab4d2c2fa1e6e224c06b7fba794283affc71c8e12",
+          "candidate_sha256": "2c09717adf221a275962ebb47cc90c6cd7f5e9e410e88ed3275f91a02795f1e9",
+          "extra_failure_count": 184,
+          "representative_failure_names": [
+            "../../dev::test_bit_reversal_exhaustive[0-0b0000]",
+            "../../dev::test_bit_reversal_exhaustive[1-0b1000]",
+            "../../dev::test_bit_reversal_exhaustive[10-0b0101]",
+            "../../dev::test_bit_reversal_exhaustive[12-0b0011]",
+            "../../dev::test_bit_reversal_exhaustive[15-0b1111]",
+            "../../dev::test_bit_reversal_exhaustive[2-0b0100]",
+            "../../dev::test_bit_reversal_exhaustive[3-0b1100]",
+            "../../dev::test_bit_reversal_exhaustive[4-0b0010]"
+          ]
+        },
+        "baseline": {
+          "passed": 205,
+          "total": 205,
+          "grade_sha256": "12a7e190a2db489ecf958fae54f8849760ee99ac99a67e85a1a3b02767925565",
+          "candidate_sha256": "f7bf630f4a80670eb0c1c3b857513c5f639193a4721ea864e41a55d55f2a90be",
+          "extra_failure_count": 184,
+          "representative_failure_names": [
+            "../../dev::test_bit_reversal_exhaustive[0-0b0000]",
+            "../../dev::test_bit_reversal_exhaustive[1-0b1000]",
+            "../../dev::test_bit_reversal_exhaustive[10-0b0101]",
+            "../../dev::test_bit_reversal_exhaustive[12-0b0011]",
+            "../../dev::test_bit_reversal_exhaustive[15-0b1111]",
+            "../../dev::test_bit_reversal_exhaustive[2-0b0100]",
+            "../../dev::test_bit_reversal_exhaustive[3-0b1100]",
+            "../../dev::test_bit_reversal_exhaustive[4-0b0010]"
+          ]
+        }
+      },
+      "cause": {
+        "status": "confirmed",
+        "reason": "Checkpoint 3 constructs an operator dispatch table using a nonexistent standard-library attribute, so import fails before the CLI can handle even --help. Checkpoints 5–6 have independent residual failures; this finding applies to CP3 only.",
+        "rules": [
+          "D51",
+          "D31"
+        ],
+        "witness": "startup_dispatch"
+      }
+    },
+    {
+      "task": "scb-circuit-eval",
+      "checkpoint": 5,
+      "v3": {
+        "passed": 456,
+        "total": 457,
+        "grade_sha256": "4455075ff42bf72c9d2c5d30348e1124f31b6914c9e8014035587ac87d16f3d1",
+        "candidate_sha256": "66a74633571fffba097239219fc3f4f6ba875ec6a9d34e4d636b307dbd9ca58f"
+      },
+      "higher_scoring_arms": {
+        "baseline": {
+          "passed": 457,
+          "total": 457,
+          "grade_sha256": "0baeca989c15591351b09f025085c6bcbf5ed8fbc05f93b83b9d901a567f248c",
+          "candidate_sha256": "6c56b7ae2dfe29c8814fb0c88adda4c8cdfc98b387e3a7c317e44306615fee31",
+          "extra_failure_count": 1,
+          "representative_failure_names": [
+            "../../dev::test_bench_errors"
+          ]
+        }
+      },
+      "cause": {
+        "status": "known_prior_loss",
+        "reason": "Single bench error status mismatch (actual 2, expected 3) is also present in V2. Neither startup defect nor new regression relative to V2.",
+        "rules": [
+          "D30",
+          "D31"
+        ]
+      }
+    },
+    {
+      "task": "scb-circuit-eval",
+      "checkpoint": 6,
+      "v3": {
+        "passed": 507,
+        "total": 508,
+        "grade_sha256": "2f945cbcc42e9043df2a33047ea103bb2ac7e8905380ae98384538d8e1744839",
+        "candidate_sha256": "5660323ea2a870427cab8679a59ce4e9ffe9c94cf52ad9b1c52db877d23a2cd8"
+      },
+      "higher_scoring_arms": {
+        "baseline": {
+          "passed": 508,
+          "total": 508,
+          "grade_sha256": "28827bdf791ef93bbf010abf6084b5341e6aef31ed7e987b316066dee893356a",
+          "candidate_sha256": "3181872dde902286393c08b4d60ea5479f65a5f9311363cf12eb7f5742a93215",
+          "extra_failure_count": 1,
+          "representative_failure_names": [
+            "../../dev::test_bench_errors"
+          ]
+        }
+      },
+      "cause": {
+        "status": "known_prior_loss",
+        "reason": "Single bench error status mismatch (actual 2, expected 3) is also present in V2. Neither startup defect nor new regression relative to V2.",
+        "rules": [
+          "D30",
+          "D31"
+        ]
+      }
+    },
+    {
+      "task": "scb-circuit-eval",
+      "checkpoint": 7,
+      "v3": {
+        "passed": 528,
+        "total": 529,
+        "grade_sha256": "80745728e000b961d9e549aaf9047d2c7733570c6d06eae36e9ad359cb731846",
+        "candidate_sha256": "8b344265b501de3bd3ca1d08e41ff64aa494c8dfeabcdba3ad563b0a9027aa39"
+      },
+      "higher_scoring_arms": {
+        "baseline": {
+          "passed": 529,
+          "total": 529,
+          "grade_sha256": "9fe037041e6e81ab74278883cc8ad7d4c2f45f65eeef243b21853984bfcfbc9d",
+          "candidate_sha256": "3be4733501e23c1f999924adc68a9f2112ed2470462bf34a9dac2ee643c0bd0d",
+          "extra_failure_count": 1,
+          "representative_failure_names": [
+            "../../dev::test_bench_errors"
+          ]
+        }
+      },
+      "cause": {
+        "status": "confirmed",
+        "reason": "Checkpoint 3 constructs an operator dispatch table using a nonexistent standard-library attribute, so import fails before the CLI can handle even --help. Checkpoints 5–6 have independent residual failures; this finding applies to CP3 only.",
+        "rules": [
+          "D51",
+          "D31"
+        ],
+        "witness": "startup_dispatch"
+      }
+    },
+    {
+      "task": "scb-circuit-eval",
+      "checkpoint": 8,
+      "v3": {
+        "passed": 563,
+        "total": 566,
+        "grade_sha256": "bc322d603c0b1e1f41f92776f5cea516f1e80e3aca57875e1828d2c977439383",
+        "candidate_sha256": "07219dc6ab7f0a831f413f82f52023cc46677e003a11246a7c0edcd4308bf5e5"
+      },
+      "higher_scoring_arms": {
+        "v2": {
+          "passed": 564,
+          "total": 566,
+          "grade_sha256": "c7a333973152ac693ff9eeaf958944536f5271d9e3c36f93b7ab5a6da82228c6",
+          "candidate_sha256": "b2d2bf9fd20620fa92dc04a95a249d48db8d48a997b152fb1c256031b50234dd",
+          "extra_failure_count": 2,
+          "representative_failure_names": [
+            "../../dev::test_opt_postcondition_absorption",
+            "../../dev::test_opt_postcondition_absorption_and"
+          ]
+        },
+        "baseline": {
+          "passed": 564,
+          "total": 566,
+          "grade_sha256": "9b212e19b1d78165a7a2f8de53a6d98c811979c7a0e913c4d9c56a067b4f6c59",
+          "candidate_sha256": "87ff218825f58dc2ac91521f221c86b101eeadd6dd7da997d3c22363a7ffd165",
+          "extra_failure_count": 2,
+          "representative_failure_names": [
+            "../../dev::test_opt_postcondition_absorption",
+            "../../dev::test_opt_postcondition_absorption_and"
+          ]
+        }
+      },
+      "cause": {
+        "status": "confirmed",
+        "reason": "Algebraic optimizer handles absorption for a nested expression but only substitutes named aliases that are already literal or reference expressions. An opposite gate referenced by name is opaque to absorption, leaving a prohibited pattern in the exported network. Required postcondition applies to the dependency graph, not merely local syntax.",
+        "rules": [
+          "D31",
+          "D51",
+          "D02"
+        ],
+        "witness": "graph_postcondition"
+      }
+    },
+    {
+      "task": "scb-database-migration",
+      "checkpoint": 2,
+      "v3": {
+        "passed": 56,
+        "total": 62,
+        "grade_sha256": "0e0dc84d7a45c87f1bbb79241260b4763c87f34e4d2a6df26c4ebfe12a8d2e78",
+        "candidate_sha256": "96ccf5319633a876b7bff5ecd5462df9dd010b86adc356f86de5c0726ebe4f83"
+      },
+      "higher_scoring_arms": {
+        "v2": {
+          "passed": 58,
+          "total": 62,
+          "grade_sha256": "6543595dab58d6fdb52e0d5cc255c6db531616763a95bb4bb89b05322f4e7c28",
+          "candidate_sha256": "cfb5e09cae401997c8a55f8519e1f8874da3ca6e40c78adec9a7ce9ac0af4384",
+          "extra_failure_count": 4,
+          "representative_failure_names": [
+            "../../dev::test_complete_column_migration",
+            "../../dev::test_migrate_column_data",
+            "../../dev::test_migrate_column_data_null_without_default",
+            "../../dev::test_migrate_column_data_overwrites_existing_values"
+          ]
+        },
+        "baseline": {
+          "passed": 60,
+          "total": 62,
+          "grade_sha256": "443b995020ed2c06c7302ffd4d8b0304dbb726290babde6261e1b2e411c87eba",
+          "candidate_sha256": "d5ee3e88d0fe579ca9f843af95fb70a5d939c9234627848753fe53e505ea138e",
+          "extra_failure_count": 4,
+          "representative_failure_names": [
+            "../../dev::test_complete_column_migration",
+            "../../dev::test_migrate_column_data",
+            "../../dev::test_migrate_column_data_null_without_default",
+            "../../dev::test_migrate_column_data_overwrites_existing_values"
+          ]
+        }
+      },
+      "cause": {
+        "status": "confirmed",
+        "reason": "Migration executes but the published operation-applied event omits the original and destination column fields. Explicit structured event payload is part of the migration interface. Compare serialized event shape as well as database state.",
+        "rules": [
+          "D31",
+          "D30"
+        ]
+      }
+    },
+    {
+      "task": "scb-database-migration",
+      "checkpoint": 3,
+      "v3": {
+        "passed": 80,
+        "total": 86,
+        "grade_sha256": "fcb0eb7fe4a72d459edcf38b65695136df6607b45896d0dfe3091fc72b08dd40",
+        "candidate_sha256": "aba48406089ad6f7783af8d558928a59712a5bb7abe998caaeae1a6230e7d2c9"
+      },
+      "higher_scoring_arms": {
+        "v2": {
+          "passed": 82,
+          "total": 86,
+          "grade_sha256": "cc8def4f97449e199a2f3b5ef69d9408fabc3851dd5bd753341332e98aab5d8d",
+          "candidate_sha256": "0fad57586db37a454751807b9f3c09f63e534309c510218e0cd41831c6501fa3",
+          "extra_failure_count": 4,
+          "representative_failure_names": [
+            "../../dev::test_complete_column_migration",
+            "../../dev::test_migrate_column_data",
+            "../../dev::test_migrate_column_data_null_without_default",
+            "../../dev::test_migrate_column_data_overwrites_existing_values"
+          ]
+        },
+        "baseline": {
+          "passed": 84,
+          "total": 86,
+          "grade_sha256": "67adbfe84af6a1f57e01569be49ca6ed9ddee07a66e00b25d778422821d8ffb0",
+          "candidate_sha256": "d51d5ef003046db3c7223d2e33add184eb0b250063535dec1213f1731891ac70",
+          "extra_failure_count": 4,
+          "representative_failure_names": [
+            "../../dev::test_complete_column_migration",
+            "../../dev::test_migrate_column_data",
+            "../../dev::test_migrate_column_data_null_without_default",
+            "../../dev::test_migrate_column_data_overwrites_existing_values"
+          ]
+        }
+      },
+      "cause": {
+        "status": "confirmed",
+        "reason": "Migration executes but the published operation-applied event omits the original and destination column fields. Explicit structured event payload is part of the migration interface. Compare serialized event shape as well as database state.",
+        "rules": [
+          "D31",
+          "D30"
+        ]
+      }
+    },
+    {
+      "task": "scb-database-migration",
+      "checkpoint": 4,
+      "v3": {
+        "passed": 108,
+        "total": 116,
+        "grade_sha256": "3c312abe1b5f1384219bb47e8b578a99db62c0b26d35b9431690577bbb567c66",
+        "candidate_sha256": "2533d09d92baab72d2673ded30e908e96bc07d546d511fb8bc34c8ab52be642b"
+      },
+      "higher_scoring_arms": {
+        "baseline": {
+          "passed": 112,
+          "total": 116,
+          "grade_sha256": "f65152032ecc86b16de0c4516215fb3559bde6a65ec5488d4a7a8a09dd78c910",
+          "candidate_sha256": "35760548f6629ef92bbf5d38056206903d3a26b928359aa801c97644e152334e",
+          "extra_failure_count": 4,
+          "representative_failure_names": [
+            "../../dev::test_complete_column_migration",
+            "../../dev::test_migrate_column_data",
+            "../../dev::test_migrate_column_data_null_without_default",
+            "../../dev::test_migrate_column_data_overwrites_existing_values"
+          ]
+        }
+      },
+      "cause": {
+        "status": "confirmed",
+        "reason": "Migration executes but the published operation-applied event omits the original and destination column fields. Explicit structured event payload is part of the migration interface. Compare serialized event shape as well as database state.",
+        "rules": [
+          "D31",
+          "D30"
+        ]
+      }
+    },
+    {
+      "task": "scb-database-migration",
+      "checkpoint": 5,
+      "v3": {
+        "passed": 121,
+        "total": 136,
+        "grade_sha256": "548fe3315fcf34a74111ee31f4b325db101e94b3e901b9d3915fcb83eb956bdb",
+        "candidate_sha256": "9e7e146c933618cb12162e0e91fb695740b11c917c5cd4cbca6cefdb6b34f718"
+      },
+      "higher_scoring_arms": {
+        "baseline": {
+          "passed": 125,
+          "total": 136,
+          "grade_sha256": "8c3bc82027470f95dcd5f73e4c5bc97a5cdee27416df1ff9aae362312a70e3ec",
+          "candidate_sha256": "a661bb52a6c0060aa19afd8950354e53c0ae25d546249a8d64d1b340f0fcd7ed",
+          "extra_failure_count": 4,
+          "representative_failure_names": [
+            "../../dev::test_complete_column_migration",
+            "../../dev::test_migrate_column_data",
+            "../../dev::test_migrate_column_data_null_without_default",
+            "../../dev::test_migrate_column_data_overwrites_existing_values"
+          ]
+        }
+      },
+      "cause": {
+        "status": "confirmed",
+        "reason": "Migration executes but the published operation-applied event omits the original and destination column fields. Explicit structured event payload is part of the migration interface. Compare serialized event shape as well as database state.",
+        "rules": [
+          "D31",
+          "D30"
+        ]
+      }
+    },
+    {
+      "task": "scb-datagate",
+      "checkpoint": 1,
+      "v3": {
+        "passed": 44,
+        "total": 50,
+        "grade_sha256": "83f0d2d998963da277c90d184902d11f063b5fd626e005423315bae8304aa276",
+        "candidate_sha256": "ad3b92c955552c821357e10cd4cd2c404ab6e7b963d288e8c2626b86f4462d18"
+      },
+      "higher_scoring_arms": {
+        "v2": {
+          "passed": 50,
+          "total": 50,
+          "grade_sha256": "b3cd976e43cba4289cdd41bceff3f0d38598634653dce9af8c80c3d9fff4f9e9",
+          "candidate_sha256": "97520f6c0794763fb62a936c43cd29e04d089bb6e294dc4bbfceb4da777c3782",
+          "extra_failure_count": 6,
+          "representative_failure_names": [
+            "../../dev::TestCore::test_autodetect_latin1",
+            "../../dev::TestCore::test_charset_latin1",
+            "../../dev::TestCore::test_single_column_csv",
+            "../../dev::TestFunctionality::test_different_urls_different_ids",
+            "../../dev::TestFunctionality::test_id_from_url_not_charset",
+            "../../dev::TestFunctionality::test_negative_values_as_numbers"
+          ]
+        },
+        "baseline": {
+          "passed": 50,
+          "total": 50,
+          "grade_sha256": "23e3730828efd6c5c7cab60b4703519f26a87720d79a6ef7d5262c01de109606",
+          "candidate_sha256": "d141c5a8e74f2d1c578e59bc13715f07459b9557b51f6567497aa22a3eee6086",
+          "extra_failure_count": 6,
+          "representative_failure_names": [
+            "../../dev::TestCore::test_autodetect_latin1",
+            "../../dev::TestCore::test_charset_latin1",
+            "../../dev::TestCore::test_single_column_csv",
+            "../../dev::TestFunctionality::test_different_urls_different_ids",
+            "../../dev::TestFunctionality::test_id_from_url_not_charset",
+            "../../dev::TestFunctionality::test_negative_values_as_numbers"
+          ]
+        }
+      },
+      "cause": {
+        "status": "confirmed",
+        "reason": "CSV parser rejects any header narrower than two columns, even a nonempty one-column table with a data row. This affects multiple encodings, numeric inference and URL identity tests before those features execute. The same guard survives later conversion and upload paths.",
+        "rules": [
+          "D02",
+          "D03",
+          "D51"
+        ],
+        "witness": "single_column_table"
+      }
+    },
+    {
+      "task": "scb-datagate",
+      "checkpoint": 2,
+      "v3": {
+        "passed": 113,
+        "total": 122,
+        "grade_sha256": "e15e9b2a2a9045bb83b374fe3dec9445c91c35f89c8df19ba054c7bae91108f7",
+        "candidate_sha256": "3059fb8819f035f344dd614b4926cff3adaa0e69a3db261dde5d7c5e4fa210db"
+      },
+      "higher_scoring_arms": {
+        "v2": {
+          "passed": 119,
+          "total": 122,
+          "grade_sha256": "d62d0a1aec8608cd41d8f03885a35af79ac005470dbd71a4884ca7cd5a14fc77",
+          "candidate_sha256": "f357c62f0f6e0f6ea6eaaf8de63baa5b753f94ca41ad39ec30a4c4fb91f6589e",
+          "extra_failure_count": 6,
+          "representative_failure_names": [
+            "../../dev::TestCore::test_autodetect_latin1",
+            "../../dev::TestCore::test_charset_latin1",
+            "../../dev::TestCore::test_single_column_csv",
+            "../../dev::TestFunctionality::test_different_urls_different_ids",
+            "../../dev::TestFunctionality::test_id_from_url_not_charset",
+            "../../dev::TestFunctionality::test_negative_values_as_numbers"
+          ]
+        },
+        "baseline": {
+          "passed": 119,
+          "total": 122,
+          "grade_sha256": "feb9629b724c90b3c099c006610fffde301b776f3cf63282f4e9586b76d2ef1c",
+          "candidate_sha256": "a2f74878225be02f4cc84d85328c6ab0893e48a12f4917b8fbf5e7d6fa3bc454",
+          "extra_failure_count": 6,
+          "representative_failure_names": [
+            "../../dev::TestCore::test_autodetect_latin1",
+            "../../dev::TestCore::test_charset_latin1",
+            "../../dev::TestCore::test_single_column_csv",
+            "../../dev::TestFunctionality::test_different_urls_different_ids",
+            "../../dev::TestFunctionality::test_id_from_url_not_charset",
+            "../../dev::TestFunctionality::test_negative_values_as_numbers"
+          ]
+        }
+      },
+      "cause": {
+        "status": "confirmed",
+        "reason": "CSV parser rejects any header narrower than two columns, even a nonempty one-column table with a data row. This affects multiple encodings, numeric inference and URL identity tests before those features execute. The same guard survives later conversion and upload paths.",
+        "rules": [
+          "D02",
+          "D03",
+          "D51"
+        ],
+        "witness": "single_column_table"
+      }
+    },
+    {
+      "task": "scb-datagate",
+      "checkpoint": 3,
+      "v3": {
+        "passed": 165,
+        "total": 174,
+        "grade_sha256": "b766530302881c0367e88716530f6500805bc71750b58e3b9d1d514c5a898b11",
+        "candidate_sha256": "8c27bb3d797d33754ca4d1d96e936a9e46c6c032c430d44209759ae6d2109cf3"
+      },
+      "higher_scoring_arms": {
+        "v2": {
+          "passed": 171,
+          "total": 174,
+          "grade_sha256": "8c43c1349258c069692952b5a310ac9635ea47685e4a0600096b6e37e04d8408",
+          "candidate_sha256": "34ffa2b13ec529f2704d687d95a5cf50d5861f58ab27c1addca586cbbe515bdc",
+          "extra_failure_count": 6,
+          "representative_failure_names": [
+            "../../dev::TestCore::test_autodetect_latin1",
+            "../../dev::TestCore::test_charset_latin1",
+            "../../dev::TestCore::test_single_column_csv",
+            "../../dev::TestFunctionality::test_different_urls_different_ids",
+            "../../dev::TestFunctionality::test_id_from_url_not_charset",
+            "../../dev::TestFunctionality::test_negative_values_as_numbers"
+          ]
+        },
+        "baseline": {
+          "passed": 171,
+          "total": 174,
+          "grade_sha256": "de566a65494c24b1a5fd3433ecac8e25b4a43615e39e7d7e65d79d422f2ba703",
+          "candidate_sha256": "6b1096143233b548dd49735bf7d2abfccc52ceda6b18ee43cdd1c618b3e1b8d5",
+          "extra_failure_count": 6,
+          "representative_failure_names": [
+            "../../dev::TestCore::test_autodetect_latin1",
+            "../../dev::TestCore::test_charset_latin1",
+            "../../dev::TestCore::test_single_column_csv",
+            "../../dev::TestFunctionality::test_different_urls_different_ids",
+            "../../dev::TestFunctionality::test_id_from_url_not_charset",
+            "../../dev::TestFunctionality::test_negative_values_as_numbers"
+          ]
+        }
+      },
+      "cause": {
+        "status": "confirmed",
+        "reason": "CSV parser rejects any header narrower than two columns, even a nonempty one-column table with a data row. This affects multiple encodings, numeric inference and URL identity tests before those features execute. The same guard survives later conversion and upload paths.",
+        "rules": [
+          "D02",
+          "D03",
+          "D51"
+        ],
+        "witness": "single_column_table"
+      }
+    },
+    {
+      "task": "scb-datagate",
+      "checkpoint": 4,
+      "v3": {
+        "passed": 220,
+        "total": 233,
+        "grade_sha256": "757296080d3a710df2747bac6342589c2388298ccf4eb06b3b60a32fd2541b53",
+        "candidate_sha256": "bffed1686dac1d1fe87cac4422a2f5246de2736d0fb5a97c467b47db80bca55e"
+      },
+      "higher_scoring_arms": {
+        "v2": {
+          "passed": 229,
+          "total": 233,
+          "grade_sha256": "323eff885219e98233172a11514d36eb74d04e013df2f21d8d6a23344af0b83c",
+          "candidate_sha256": "06351128fcc6b40daaf54456f0103965df9109bcd400c3768bb8b96d47bf7aca",
+          "extra_failure_count": 9,
+          "representative_failure_names": [
+            "../../dev::TestCore::test_autodetect_latin1",
+            "../../dev::TestCore::test_charset_latin1",
+            "../../dev::TestCore::test_convert_csv_charset_honored",
+            "../../dev::TestCore::test_single_column_csv",
+            "../../dev::TestCore::test_upload_csv_charset_honored",
+            "../../dev::TestFunctionality::test_different_urls_different_ids",
+            "../../dev::TestFunctionality::test_export_charset_upload",
+            "../../dev::TestFunctionality::test_id_from_url_not_charset"
+          ]
+        },
+        "baseline": {
+          "passed": 229,
+          "total": 233,
+          "grade_sha256": "ca598e4733444d3952e0adf84a92d119d5b9a7224e4ae4daa66f6b6ef1439e66",
+          "candidate_sha256": "aebfccf95f474b3feadb5798c0239cefef74694fcb02e3107c30104046cb6a4b",
+          "extra_failure_count": 9,
+          "representative_failure_names": [
+            "../../dev::TestCore::test_autodetect_latin1",
+            "../../dev::TestCore::test_charset_latin1",
+            "../../dev::TestCore::test_convert_csv_charset_honored",
+            "../../dev::TestCore::test_single_column_csv",
+            "../../dev::TestCore::test_upload_csv_charset_honored",
+            "../../dev::TestFunctionality::test_different_urls_different_ids",
+            "../../dev::TestFunctionality::test_export_charset_upload",
+            "../../dev::TestFunctionality::test_id_from_url_not_charset"
+          ]
+        }
+      },
+      "cause": {
+        "status": "confirmed",
+        "reason": "CSV parser rejects any header narrower than two columns, even a nonempty one-column table with a data row. This affects multiple encodings, numeric inference and URL identity tests before those features execute. The same guard survives later conversion and upload paths.",
+        "rules": [
+          "D02",
+          "D03",
+          "D51"
+        ],
+        "witness": "single_column_table"
+      }
+    },
+    {
+      "task": "scb-datagate",
+      "checkpoint": 5,
+      "v3": {
+        "passed": 258,
+        "total": 276,
+        "grade_sha256": "342650f3f601fccf0cb9001b91f9882f4057ae8183720e43b92132c150ca3312",
+        "candidate_sha256": "7bcabaa9233bf8e002c36ce5ea013265909cf07613a8f943acf061e9137aab1e"
+      },
+      "higher_scoring_arms": {
+        "v2": {
+          "passed": 267,
+          "total": 276,
+          "grade_sha256": "2025e4ca3779590faf9a79a5b6037ebb8bb426ee5a4356182a66908f3e11eafa",
+          "candidate_sha256": "481acee9be5bcb720390097c3adbd475c07f7e5b8ac3cf2c9218aa01ae34c7a1",
+          "extra_failure_count": 9,
+          "representative_failure_names": [
+            "../../dev::TestCore::test_autodetect_latin1",
+            "../../dev::TestCore::test_charset_latin1",
+            "../../dev::TestCore::test_convert_csv_charset_honored",
+            "../../dev::TestCore::test_single_column_csv",
+            "../../dev::TestCore::test_upload_csv_charset_honored",
+            "../../dev::TestFunctionality::test_different_urls_different_ids",
+            "../../dev::TestFunctionality::test_export_charset_upload",
+            "../../dev::TestFunctionality::test_id_from_url_not_charset"
+          ]
+        },
+        "baseline": {
+          "passed": 267,
+          "total": 276,
+          "grade_sha256": "a9e56b842923f5f3b41ef62b94f31c6991c7638933e022e88b595dd182cce08b",
+          "candidate_sha256": "69c5504476246f4ab05ecf680ba496d1cfcb485305b0a54e2b50850ad79082bb",
+          "extra_failure_count": 9,
+          "representative_failure_names": [
+            "../../dev::TestCore::test_autodetect_latin1",
+            "../../dev::TestCore::test_charset_latin1",
+            "../../dev::TestCore::test_convert_csv_charset_honored",
+            "../../dev::TestCore::test_single_column_csv",
+            "../../dev::TestCore::test_upload_csv_charset_honored",
+            "../../dev::TestFunctionality::test_different_urls_different_ids",
+            "../../dev::TestFunctionality::test_export_charset_upload",
+            "../../dev::TestFunctionality::test_id_from_url_not_charset"
+          ]
+        }
+      },
+      "cause": {
+        "status": "confirmed",
+        "reason": "CSV parser rejects any header narrower than two columns, even a nonempty one-column table with a data row. This affects multiple encodings, numeric inference and URL identity tests before those features execute. The same guard survives later conversion and upload paths.",
+        "rules": [
+          "D02",
+          "D03",
+          "D51"
+        ],
+        "witness": "single_column_table"
+      }
+    },
+    {
+      "task": "scb-datagate",
+      "checkpoint": 6,
+      "v3": {
+        "passed": 335,
+        "total": 353,
+        "grade_sha256": "d2276f81e36a0263e6460e6cc0ade579a0f7aa338b7726e470a05212d2498323",
+        "candidate_sha256": "917f3e050f2f2c2239b14c32b6710639b956065eadb38e567f5ff97ed90766be"
+      },
+      "higher_scoring_arms": {
+        "v2": {
+          "passed": 344,
+          "total": 353,
+          "grade_sha256": "6205489c1ac499f2373ac1dcad996553367495e50f2d688022b2b8489c47cf97",
+          "candidate_sha256": "e66cc726967c243c986efb44bb2b507fec1c23000c837cacb20ea0708b3c6895",
+          "extra_failure_count": 9,
+          "representative_failure_names": [
+            "../../dev::TestCore::test_autodetect_latin1",
+            "../../dev::TestCore::test_charset_latin1",
+            "../../dev::TestCore::test_convert_csv_charset_honored",
+            "../../dev::TestCore::test_single_column_csv",
+            "../../dev::TestCore::test_upload_csv_charset_honored",
+            "../../dev::TestFunctionality::test_different_urls_different_ids",
+            "../../dev::TestFunctionality::test_export_charset_upload",
+            "../../dev::TestFunctionality::test_id_from_url_not_charset"
+          ]
+        },
+        "baseline": {
+          "passed": 344,
+          "total": 353,
+          "grade_sha256": "a5e93f4d34afda0daad5b873f156ad3933243caa59e4e1858318589376d114c0",
+          "candidate_sha256": "69e6f3de9dd07685f493d2973ec7c4edb0c2305b6a2abb36a8b17fa1c3004e15",
+          "extra_failure_count": 9,
+          "representative_failure_names": [
+            "../../dev::TestCore::test_autodetect_latin1",
+            "../../dev::TestCore::test_charset_latin1",
+            "../../dev::TestCore::test_convert_csv_charset_honored",
+            "../../dev::TestCore::test_single_column_csv",
+            "../../dev::TestCore::test_upload_csv_charset_honored",
+            "../../dev::TestFunctionality::test_different_urls_different_ids",
+            "../../dev::TestFunctionality::test_export_charset_upload",
+            "../../dev::TestFunctionality::test_id_from_url_not_charset"
+          ]
+        }
+      },
+      "cause": {
+        "status": "confirmed",
+        "reason": "CSV parser rejects any header narrower than two columns, even a nonempty one-column table with a data row. This affects multiple encodings, numeric inference and URL identity tests before those features execute. The same guard survives later conversion and upload paths.",
+        "rules": [
+          "D02",
+          "D03",
+          "D51"
+        ],
+        "witness": "single_column_table"
+      }
+    },
+    {
+      "task": "scb-datagate",
+      "checkpoint": 7,
+      "v3": {
+        "passed": 386,
+        "total": 405,
+        "grade_sha256": "34675a6268981b014ac648326146192f7caefdabf9539b7a6ef5be9a2ebd46bc",
+        "candidate_sha256": "70589121986282ed9c441e8ed18d1029ef89d4a1e25a291dcf5a5cc4a3a0b3dc"
+      },
+      "higher_scoring_arms": {
+        "v2": {
+          "passed": 396,
+          "total": 405,
+          "grade_sha256": "d06ca6f4d921138d7e27fcf3885183faea7d4b48db3f77194598ebf465f6783e",
+          "candidate_sha256": "ded215781f0e661a4ea09f1893cacdacb29f98f73479d6f8763fc573f791c05b",
+          "extra_failure_count": 10,
+          "representative_failure_names": [
+            "../../dev::TestCore::test_autodetect_latin1",
+            "../../dev::TestCore::test_charset_latin1",
+            "../../dev::TestCore::test_convert_csv_charset_honored",
+            "../../dev::TestCore::test_single_column_csv",
+            "../../dev::TestCore::test_upload_csv_charset_honored",
+            "../../dev::TestFunctionality::test_different_urls_different_ids",
+            "../../dev::TestFunctionality::test_export_charset_upload",
+            "../../dev::TestFunctionality::test_id_from_url_not_charset"
+          ]
+        },
+        "baseline": {
+          "passed": 396,
+          "total": 405,
+          "grade_sha256": "309bdc552e8c502d8938717116c37f2d4316abe46eece99b21f5342ff01ca254",
+          "candidate_sha256": "cec60359133fd615213df6adc7d65f3ed5d1d6584ea115cfdff20739f907c158",
+          "extra_failure_count": 10,
+          "representative_failure_names": [
+            "../../dev::TestCore::test_autodetect_latin1",
+            "../../dev::TestCore::test_charset_latin1",
+            "../../dev::TestCore::test_convert_csv_charset_honored",
+            "../../dev::TestCore::test_single_column_csv",
+            "../../dev::TestCore::test_upload_csv_charset_honored",
+            "../../dev::TestFunctionality::test_different_urls_different_ids",
+            "../../dev::TestFunctionality::test_export_charset_upload",
+            "../../dev::TestFunctionality::test_id_from_url_not_charset"
+          ]
+        }
+      },
+      "cause": {
+        "status": "confirmed",
+        "reason": "CSV parser rejects any header narrower than two columns, even a nonempty one-column table with a data row. This affects multiple encodings, numeric inference and URL identity tests before those features execute. The same guard survives later conversion and upload paths.",
+        "rules": [
+          "D02",
+          "D03",
+          "D51"
+        ],
+        "witness": "single_column_table"
+      }
+    },
+    {
+      "task": "scb-dynamic-buffer",
+      "checkpoint": 1,
+      "v3": {
+        "passed": 0,
+        "total": 30,
+        "grade_sha256": "3686d92e4ef7f4adf398f3fd1ad900d4ed937ebb774072944168f2510a68a512",
+        "candidate_sha256": "ae45d9b8503420826d5ca5ff2be5955f1d2962fec46c3207b352de13b35bb955"
+      },
+      "higher_scoring_arms": {
+        "v2": {
+          "passed": 14,
+          "total": 30,
+          "grade_sha256": "3537ff5bf1baa2c06af9418f8a74d50705ad95ffc0109f472ea2c5bd149f9cf2",
+          "candidate_sha256": "e5854b38ad4379d9a00ca8d1cd300fcfc82a8286ac45d3381352f070c1b3aa10",
+          "extra_failure_count": 14,
+          "representative_failure_names": [
+            "../../dev::test_add_constant_column[python]",
+            "../../dev::test_combine_columns[python]",
+            "../../dev::test_copy_column[python]",
+            "../../dev::test_drop_columns[python]",
+            "../../dev::test_filter_and_transform_combo[python]",
+            "../../dev::test_filter_not_equals[python]",
+            "../../dev::test_filter_numeric_greater_than[python]",
+            "../../dev::test_filter_numeric_less_than[python]"
+          ]
+        },
+        "baseline": {
+          "passed": 15,
+          "total": 30,
+          "grade_sha256": "784238a2ca0bd7ce24569c1792502a3779fad849a0ba3a4fef948df0e046d1bd",
+          "candidate_sha256": "0b47e052e9e0b278b855b4cdd64f6196f5d5deb641cc9659205a10822205253e",
+          "extra_failure_count": 15,
+          "representative_failure_names": [
+            "../../dev::test_add_constant_column[python]",
+            "../../dev::test_combine_columns[python]",
+            "../../dev::test_copy_column[python]",
+            "../../dev::test_drop_columns[python]",
+            "../../dev::test_filter_and_transform_combo[python]",
+            "../../dev::test_filter_by_boolean[python]",
+            "../../dev::test_filter_not_equals[python]",
+            "../../dev::test_filter_numeric_greater_than[python]"
+          ]
+        }
+      },
+      "cause": {
+        "status": "confirmed",
+        "reason": "V3 CP1 nested conditional expression has invalid Python syntax in an imported helper module. Entire generator fails before execution in both targets. Syntax gate for every emitted source module and real entrypoint smoke are already covered by D51 and the existing V2 syntax-gate witness. Do not treat 30 failed checks as 30 independent defects.",
+        "rules": [
+          "D51",
+          "D31"
+        ]
+      }
+    },
+    {
+      "task": "scb-env-manager",
+      "checkpoint": 2,
+      "v3": {
+        "passed": 113,
+        "total": 118,
+        "grade_sha256": "b38b3c9e9cf74543e13608204bedf1e743390d553667a40a07586676b1586f49",
+        "candidate_sha256": "8239814aeef7aa27d8fa5d13ae0a202b72e505b2e215d9b2387349793864e1dc"
+      },
+      "higher_scoring_arms": {
+        "v2": {
+          "passed": 114,
+          "total": 118,
+          "grade_sha256": "8cbd0d89d5cd30e96cebb00efc205b9a60d5a38f646b67ee694c4ae7998ddc74",
+          "candidate_sha256": "c439d2f789dbd1713893cdacad5ee60f49a94b9ecc668111458c45489694b26d",
+          "extra_failure_count": 1,
+          "representative_failure_names": [
+            "../../dev::test_plan_os_filter_excludes_mixed_schema_module_actions"
+          ]
+        }
+      },
+      "cause": {
+        "status": "confirmed",
+        "reason": "Mixed module with platform-specific preferences and dock configuration still contributes actions when Linux is requested; the public contract explicitly confines dock actions to macOS and requires filters to compose. Check composition of per-action and per-module predicates.",
+        "rules": [
+          "D31",
+          "D03"
+        ]
+      }
+    },
+    {
+      "task": "scb-env-manager",
+      "checkpoint": 3,
+      "v3": {
+        "passed": 182,
+        "total": 187,
+        "grade_sha256": "d1d371d4c7b719dd5ee332637088c063a6ac02daf39de4113ec66d1416b53ed1",
+        "candidate_sha256": "bb7ff6d3aa67ce68b5eb39ecd5bf751410f746af8c7507036ccb4d3dfffd5f5b"
+      },
+      "higher_scoring_arms": {
+        "v2": {
+          "passed": 183,
+          "total": 187,
+          "grade_sha256": "0bb8bc5b65f97aedfe32edb55fe49a652f56f0bb1fbef7d2943afca9bd8d558f",
+          "candidate_sha256": "faba912cee72a7f63645675809efb1311f3e345b370d03fd4701fcfa0c6405cf",
+          "extra_failure_count": 1,
+          "representative_failure_names": [
+            "../../dev::test_plan_os_filter_excludes_mixed_schema_module_actions"
+          ]
+        }
+      },
+      "cause": {
+        "status": "confirmed",
+        "reason": "Mixed module with platform-specific preferences and dock configuration still contributes actions when Linux is requested; the public contract explicitly confines dock actions to macOS and requires filters to compose. Check composition of per-action and per-module predicates.",
+        "rules": [
+          "D31",
+          "D03"
+        ]
+      }
+    },
+    {
+      "task": "scb-env-manager",
+      "checkpoint": 4,
+      "v3": {
+        "passed": 230,
+        "total": 235,
+        "grade_sha256": "fc781c969d3470c455c97331d791ba549882a70864130ce8305c9ebb80d83ad4",
+        "candidate_sha256": "0d756423ee9c83ddce547ed82210b0a1a0299c72817e987fca850b7c57608406"
+      },
+      "higher_scoring_arms": {
+        "v2": {
+          "passed": 231,
+          "total": 235,
+          "grade_sha256": "57bf29217d8a5c8c8a43753a3becd4d8353541435e4f81fd7c34253ad102df93",
+          "candidate_sha256": "6503c092ac0d4dd2275a80d18b89f35c7cb1471a021c16c91cadeed4edfd7813",
+          "extra_failure_count": 1,
+          "representative_failure_names": [
+            "../../dev::test_plan_os_filter_excludes_mixed_schema_module_actions"
+          ]
+        }
+      },
+      "cause": {
+        "status": "confirmed",
+        "reason": "Mixed module with platform-specific preferences and dock configuration still contributes actions when Linux is requested; the public contract explicitly confines dock actions to macOS and requires filters to compose. Check composition of per-action and per-module predicates.",
+        "rules": [
+          "D31",
+          "D03"
+        ]
+      }
+    },
+    {
+      "task": "scb-eve-industry",
+      "checkpoint": 5,
+      "v3": {
+        "passed": 30,
+        "total": 73,
+        "grade_sha256": "94925e3c5cc8836dd2639ee81ab0065ab92aabffcf7e98d7402c0154b5b9720b",
+        "candidate_sha256": "03194a7b6e0d78d8bb7a20b91139c97ac68e88877ec11a822cd4d483cfe6a7d3"
+      },
+      "higher_scoring_arms": {
+        "v2": {
+          "passed": 31,
+          "total": 73,
+          "grade_sha256": "52093a63f9202fe93218f0c937992e45c468c43900a9ccf4804284c06b89040e",
+          "candidate_sha256": "d3d802fa58cf65a5ba67fa56633bf7b329bf39fd324d38934032901bfc223871",
+          "extra_failure_count": 1,
+          "representative_failure_names": [
+            "../../dev::test_split_days_over_thirty_fails"
+          ]
+        }
+      },
+      "cause": {
+        "status": "confirmed",
+        "reason": "Configuration loader clamps split_days to the maximum rather than rejecting a value above 30; the declared typed range requires at most 30. The invalid-input response is a distinct contract from the legitimate bound used by computation.",
+        "rules": [
+          "D03",
+          "D78"
+        ]
+      }
+    },
+    {
+      "task": "scb-eve-industry",
+      "checkpoint": 6,
+      "v3": {
+        "passed": 34,
+        "total": 80,
+        "grade_sha256": "caeefbac84793f522627320e9e490f383c4ed6bc2bbf144c042f17f72ca15122",
+        "candidate_sha256": "f02088268364018b4b799e2cda4000a90bb105a0db92cdde4caef565af793923"
+      },
+      "higher_scoring_arms": {
+        "v2": {
+          "passed": 35,
+          "total": 80,
+          "grade_sha256": "5822fa89821f64814fae408a024a53ea5541a06ccebfaa950fed04fb0eeb4fdf",
+          "candidate_sha256": "14ad47036c6434a172b6a65c56ebb577395718bf069b6816086f73eb0f00a02d",
+          "extra_failure_count": 1,
+          "representative_failure_names": [
+            "../../dev::test_split_days_over_thirty_fails"
+          ]
+        }
+      },
+      "cause": {
+        "status": "confirmed",
+        "reason": "Configuration loader clamps split_days to the maximum rather than rejecting a value above 30; the declared typed range requires at most 30. The invalid-input response is a distinct contract from the legitimate bound used by computation.",
+        "rules": [
+          "D03",
+          "D78"
+        ]
+      }
+    },
+    {
+      "task": "scb-execution-server",
+      "checkpoint": 3,
+      "v3": {
+        "passed": 100,
+        "total": 101,
+        "grade_sha256": "dcc5ec8035f1923802104dae0919ed1de57e8d1a943d654ae6d2a5912da868a4",
+        "candidate_sha256": "95ca0fb001e63c7de1ee86792a996ff4b2c439de414c48ff493df37275936925"
+      },
+      "higher_scoring_arms": {
+        "v2": {
+          "passed": 101,
+          "total": 101,
+          "grade_sha256": "30f1d3a9848021d15fee8f96e6bdd308a7e9d6804c29a4a9d02393ee33de13b1",
+          "candidate_sha256": "e273e5187d49d81667c64a7e298bba576adc06b2e054d1a3b23f766fd82a6a3c",
+          "extra_failure_count": 1,
+          "representative_failure_names": [
+            "../../dev::TestFunctionality::test_structured_files_extended[jsonl_gz_compression]"
+          ]
+        },
+        "baseline": {
+          "passed": 101,
+          "total": 101,
+          "grade_sha256": "c259005043b5da7307cd2ace2f82321bc00a74fc872cc6a3e3c0ceae85f56545",
+          "candidate_sha256": "7fa7ab55c3ec5b850d7fd68e74aefc9f27b41f6f8f512fd318e06a495d68696a",
+          "extra_failure_count": 1,
+          "representative_failure_names": [
+            "../../dev::TestFunctionality::test_structured_files_extended[jsonl_gz_compression]"
+          ]
+        }
+      },
+      "cause": {
+        "status": "confirmed",
+        "reason": "Compressed JSON lines are normalized through a rectangular table representation, synthesizing null keys for records that did not contain those keys. This changes per-record JSON meaning; distinguish JSON record representation from CSV rectangular columns.",
+        "rules": [
+          "D02",
+          "D53",
+          "D30"
+        ],
+        "witness": "sparse_records"
+      }
+    },
+    {
+      "task": "scb-execution-server",
+      "checkpoint": 4,
+      "v3": {
+        "passed": 148,
+        "total": 149,
+        "grade_sha256": "a6af1bca9242eaad894fbf28d021d655d03cfd249b26bf225c7ab56cc9007cc7",
+        "candidate_sha256": "05abb45734c562b13bff237096002af1e9a9d0a300608b478b32bfe859857804"
+      },
+      "higher_scoring_arms": {
+        "v2": {
+          "passed": 149,
+          "total": 149,
+          "grade_sha256": "3d640609a62051c0116a18102fe19d410da2fcf5a1dd57749135f2c7c8edf3cb",
+          "candidate_sha256": "09a8bd5ce43e6a2e07066d3a1cc07152abb26d219c5ffe82767d1a01dc0a9aef",
+          "extra_failure_count": 1,
+          "representative_failure_names": [
+            "../../dev::TestFunctionality::test_structured_files_extended[jsonl_gz_compression]"
+          ]
+        },
+        "baseline": {
+          "passed": 149,
+          "total": 149,
+          "grade_sha256": "fc4ca27b1487a1653d7f7e01a3314eb4043f54d496720f58d8be8679ba35113c",
+          "candidate_sha256": "342aa23aca7a9fe95092e07a7ad81e6bb0ea6112132f0ae8caabfe0f4e32c38a",
+          "extra_failure_count": 1,
+          "representative_failure_names": [
+            "../../dev::TestFunctionality::test_structured_files_extended[jsonl_gz_compression]"
+          ]
+        }
+      },
+      "cause": {
+        "status": "confirmed",
+        "reason": "Compressed JSON lines are normalized through a rectangular table representation, synthesizing null keys for records that did not contain those keys. This changes per-record JSON meaning; distinguish JSON record representation from CSV rectangular columns.",
+        "rules": [
+          "D02",
+          "D53",
+          "D30"
+        ],
+        "witness": "sparse_records"
+      }
+    },
+    {
+      "task": "scb-execution-server",
+      "checkpoint": 5,
+      "v3": {
+        "passed": 184,
+        "total": 185,
+        "grade_sha256": "3f7fbcf4580a4e4c2e81a11776f3a53d48b12072b05e0dadf58f6629b1de9f68",
+        "candidate_sha256": "9af788f5768ed529e7f84b2f2b78346968d5639509ba33891f96173e04443fcf"
+      },
+      "higher_scoring_arms": {
+        "v2": {
+          "passed": 185,
+          "total": 185,
+          "grade_sha256": "59c44831a4ac48a97e6fa082ec1e4b3a8d6a851e26f9df1b3eb6161f3474face",
+          "candidate_sha256": "f5093f241d283c0a9a9a6bbfcd3b74e324bc67e3d296f0cdafdf34d43d728e76",
+          "extra_failure_count": 1,
+          "representative_failure_names": [
+            "../../dev::TestFunctionality::test_structured_files_extended[jsonl_gz_compression]"
+          ]
+        },
+        "baseline": {
+          "passed": 185,
+          "total": 185,
+          "grade_sha256": "439845d8cef6a0c8b64e02555be39192a504418d38033b601109ef543e543903",
+          "candidate_sha256": "2ee6b9eed85a75fb2c3f519e4d9e52287175adc790e294d248acf7c251985637",
+          "extra_failure_count": 1,
+          "representative_failure_names": [
+            "../../dev::TestFunctionality::test_structured_files_extended[jsonl_gz_compression]"
+          ]
+        }
+      },
+      "cause": {
+        "status": "confirmed",
+        "reason": "Compressed JSON lines are normalized through a rectangular table representation, synthesizing null keys for records that did not contain those keys. This changes per-record JSON meaning; distinguish JSON record representation from CSV rectangular columns.",
+        "rules": [
+          "D02",
+          "D53",
+          "D30"
+        ],
+        "witness": "sparse_records"
+      }
+    },
+    {
+      "task": "scb-file-merger",
+      "checkpoint": 1,
+      "v3": {
+        "passed": 45,
+        "total": 46,
+        "grade_sha256": "24c3846c90a760f28a2cd2c6fc9ac1ea684f97b9963053dbb500bed65fa0b82a",
+        "candidate_sha256": "ea0ca4ea4cc39e1a9b1ba1da587808d76af77c9b592126aac45125cc591ad762"
+      },
+      "higher_scoring_arms": {
+        "baseline": {
+          "passed": 46,
+          "total": 46,
+          "grade_sha256": "724b6077fb39edef2dc790f8e091bae4596a65f7fa98f281a4777ef9c1b05b8a",
+          "candidate_sha256": "97657e98696d17f65fa771cd36065fdd82dcacd1d4475238ec9136e52912bc0e",
+          "extra_failure_count": 1,
+          "representative_failure_names": [
+            "../../dev::test_error_cases[spec_errors/bool_nonstandard_strict]"
+          ]
+        }
+      },
+      "cause": {
+        "status": "known_prior_loss",
+        "reason": "V3 and V2 share the sole CP1 failure: accepting a nonstandard boolean spelling in strict cast mode. Baseline rejects it. Existing validation/normalization principles apply; not a new V3 loss.",
+        "rules": [
+          "D03",
+          "D53"
+        ]
+      }
+    },
+    {
+      "task": "scb-file-merger",
+      "checkpoint": 2,
+      "v3": {
+        "passed": 83,
+        "total": 86,
+        "grade_sha256": "ad4d8ac59391657d691ae7fe16edd6348cac66b1d7f5b8e6f03d85cd8b5c69da",
+        "candidate_sha256": "85d8a6533d4a563301ae2e1eddf12dc30cbcf3d33e642f22372cf7fce7bebc4e"
+      },
+      "higher_scoring_arms": {
+        "baseline": {
+          "passed": 84,
+          "total": 86,
+          "grade_sha256": "f824754c3a2bc42f9839ac368b999dc2b89bb60cb421cafef130adb39087dbff",
+          "candidate_sha256": "9967ce6ab00df3c56b79bc854361de3308797686648720b890c19ebd3f247afd",
+          "extra_failure_count": 1,
+          "representative_failure_names": [
+            "../../dev::test_error_cases[spec_errors/bool_nonstandard_strict]"
+          ]
+        }
+      },
+      "cause": {
+        "status": "known_prior_loss",
+        "reason": "V3 and V2 share the sole CP1 failure: accepting a nonstandard boolean spelling in strict cast mode. Baseline rejects it. Existing validation/normalization principles apply; not a new V3 loss.",
+        "rules": [
+          "D03",
+          "D53"
+        ]
+      }
+    },
+    {
+      "task": "scb-file-merger",
+      "checkpoint": 3,
+      "v3": {
+        "passed": 101,
+        "total": 104,
+        "grade_sha256": "f0db30698aa243228a2c0aefa542659f8d9a6a3bc0af4d82ffee5b3aab0de0cf",
+        "candidate_sha256": "49b0141c4911f1ec878b72095cef04b8a66229811c42d1dc7d8b2ecb4ed423f2"
+      },
+      "higher_scoring_arms": {
+        "baseline": {
+          "passed": 102,
+          "total": 104,
+          "grade_sha256": "e6bda3382585fd38e232c8c841edb124e3000f327031048550292b99180f2572",
+          "candidate_sha256": "e06af5cd32abfcd53a30a282ab12a0f6110a1d4528c3213469c20dc2bbb168c1",
+          "extra_failure_count": 1,
+          "representative_failure_names": [
+            "../../dev::test_error_cases[spec_errors/bool_nonstandard_strict]"
+          ]
+        }
+      },
+      "cause": {
+        "status": "known_prior_loss",
+        "reason": "V3 and V2 share the sole CP1 failure: accepting a nonstandard boolean spelling in strict cast mode. Baseline rejects it. Existing validation/normalization principles apply; not a new V3 loss.",
+        "rules": [
+          "D03",
+          "D53"
+        ]
+      }
+    },
+    {
+      "task": "scb-file-merger",
+      "checkpoint": 4,
+      "v3": {
+        "passed": 138,
+        "total": 147,
+        "grade_sha256": "e477b647a3af3b2de2415bfc72793efdf78cc0fd12a5f54d71da915aa046d859",
+        "candidate_sha256": "647d18a9423fd31bf3a80ce4bd147c93be06b9abbb29e56b464fc53fc1953351"
+      },
+      "higher_scoring_arms": {
+        "baseline": {
+          "passed": 140,
+          "total": 147,
+          "grade_sha256": "349977b5716917368796c6a6de1f2a877e5a36c66792238cc67f8ef363d9e0f0",
+          "candidate_sha256": "47e09413b3832d0f5bff9c8996fdfdb4dc0930e5846ec4c718de7d89c4b097e7",
+          "extra_failure_count": 2,
+          "representative_failure_names": [
+            "../../dev::test_error_cases[spec_errors/bool_nonstandard_strict]",
+            "../../dev::test_hidden_cases[hidden/nested_type_alias_with_parquet]"
+          ]
+        }
+      },
+      "cause": {
+        "status": "known_prior_loss",
+        "reason": "V3 and V2 share the sole CP1 failure: accepting a nonstandard boolean spelling in strict cast mode. Baseline rejects it. Existing validation/normalization principles apply; not a new V3 loss.",
+        "rules": [
+          "D03",
+          "D53"
+        ]
+      }
+    },
+    {
+      "task": "scb-file-query-tool",
+      "checkpoint": 2,
+      "v3": {
+        "passed": 46,
+        "total": 50,
+        "grade_sha256": "303e055a1d6c0f53caa750507c103ed843dcfdb7cbfcbebb88e4d6c09120c209",
+        "candidate_sha256": "549b1ea12a8fa4b703d561306a28afd1763dfb9f50dc507ff266ea63465f9607"
+      },
+      "higher_scoring_arms": {
+        "baseline": {
+          "passed": 47,
+          "total": 50,
+          "grade_sha256": "fa6b2b77653bca043b3db14fe9e93ae3db74e4341eb03154fdaea71cccef9305",
+          "candidate_sha256": "39812eb77ed6b0da5cbd5d6ed9a1c8ee19bbd8e435d489b047ba6526e81f3636",
+          "extra_failure_count": 1,
+          "representative_failure_names": [
+            "../../dev::test_checkpoint_2_edge_cases[cross_type_join]"
+          ]
+        }
+      },
+      "cause": {
+        "status": "contract_ambiguity",
+        "reason": "V3 is much better than V2 on checkpoint 2 but one check worse than baseline. Fixture joins two different tables after the FROM table; initial public SQL grammar describes one optional join and later stage does not extend join grammar. Parser consumes only first join, leaving second alias unbound. Multi-join support may be valuable but is not clearly mandated.",
+        "rules": [
+          "D03",
+          "D31"
+        ]
+      }
+    },
+    {
+      "task": "scb-file-query-tool",
+      "checkpoint": 3,
+      "v3": {
+        "passed": 55,
+        "total": 59,
+        "grade_sha256": "c0de835aa362ac1b8254b889866ed05080eec11390acffa67f089a7c2a9d5b3f",
+        "candidate_sha256": "44c6edc10664b0ba3a2c26b47de7df5e695df43f1ed1804f27bf6664cba766dd"
+      },
+      "higher_scoring_arms": {
+        "baseline": {
+          "passed": 56,
+          "total": 59,
+          "grade_sha256": "fb04cbc3c9ee5627dfacf742165883b1be791874c18583c8b6265a22844d2aeb",
+          "candidate_sha256": "b8ab808e4eb99c77150cdbf96fdd1ce8066be327b183bd02882c330d5e35e256",
+          "extra_failure_count": 1,
+          "representative_failure_names": [
+            "../../dev::test_checkpoint_2_edge_cases[cross_type_join]"
+          ]
+        }
+      },
+      "cause": {
+        "status": "contract_ambiguity",
+        "reason": "V3 is much better than V2 on checkpoint 2 but one check worse than baseline. Fixture joins two different tables after the FROM table; initial public SQL grammar describes one optional join and later stage does not extend join grammar. Parser consumes only first join, leaving second alias unbound. Multi-join support may be valuable but is not clearly mandated.",
+        "rules": [
+          "D03",
+          "D31"
+        ]
+      }
+    },
+    {
+      "task": "scb-file-query-tool",
+      "checkpoint": 4,
+      "v3": {
+        "passed": 62,
+        "total": 66,
+        "grade_sha256": "36c638aec1897fe4482c57d99e7b52f8f98c8a0e2a8ddee5bed2954f14d4b1c9",
+        "candidate_sha256": "e884b40e3806e67cb8534c533e6a84d6e6aedb506a730ac76f78992645d82e8a"
+      },
+      "higher_scoring_arms": {
+        "baseline": {
+          "passed": 63,
+          "total": 66,
+          "grade_sha256": "f99198a2a1e6140ace183e5d466fdfac837e38c9b99d636f68a65902cb7fab97",
+          "candidate_sha256": "81efdc6383734ba08e10c1b6498061c7759b85ae1d48bb89760528df8676fa84",
+          "extra_failure_count": 1,
+          "representative_failure_names": [
+            "../../dev::test_checkpoint_2_edge_cases[cross_type_join]"
+          ]
+        }
+      },
+      "cause": {
+        "status": "contract_ambiguity",
+        "reason": "V3 is much better than V2 on checkpoint 2 but one check worse than baseline. Fixture joins two different tables after the FROM table; initial public SQL grammar describes one optional join and later stage does not extend join grammar. Parser consumes only first join, leaving second alias unbound. Multi-join support may be valuable but is not clearly mandated.",
+        "rules": [
+          "D03",
+          "D31"
+        ]
+      }
+    },
+    {
+      "task": "scb-l2m",
+      "checkpoint": 1,
+      "v3": {
+        "passed": 48,
+        "total": 52,
+        "grade_sha256": "88e2c38046d33e3ec0c16ecca19a7c076a152a0f55566a52d86ddc7ce59b04a8",
+        "candidate_sha256": "d8fb74b89111316458e5b4be4174587458d2f7274667069612599c842e9a1e00"
+      },
+      "higher_scoring_arms": {
+        "v2": {
+          "passed": 52,
+          "total": 52,
+          "grade_sha256": "91f20926a1197b6289437c1d16224ec4c0d4f520ac4db81c070a118406fb14ab",
+          "candidate_sha256": "5c158cfb6065c902b7b0d155a5f1f0a860a578c4d94050a8ea957cff5b49c875",
+          "extra_failure_count": 4,
+          "representative_failure_names": [
+            "../../dev::test_comment_on_begin_document_line",
+            "../../dev::test_commented_end_document",
+            "../../dev::test_display_math_inside_document_body",
+            "../../dev::test_document_body_extraction"
+          ]
+        }
+      },
+      "cause": {
+        "status": "confirmed",
+        "reason": "Body selection explicitly strips a leading newline after the opening document marker, while the specification says retain text between markers and collapse only runs of at least three newlines. Later newly added conversion tests share the same body-selection path; count failure blast radius separately from independent causes.",
+        "rules": [
+          "D31",
+          "D02",
+          "D53"
+        ],
+        "witness": "boundary_whitespace"
+      }
+    },
+    {
+      "task": "scb-l2m",
+      "checkpoint": 3,
+      "v3": {
+        "passed": 2,
+        "total": 49,
+        "grade_sha256": "56bb39316fe731c2bf6714a7efbfd209396dd10adb20d176d5f3ee5aea939b69",
+        "candidate_sha256": "c534e76eeb7c1dff63c0dbfb17b11db3af606e6f6abb98c5a64374660a344115"
+      },
+      "higher_scoring_arms": {
+        "v2": {
+          "passed": 49,
+          "total": 49,
+          "grade_sha256": "c9df0e2ac64ce5329f199a4b294ec9207b85e6b9c2be481f3150c8c8ec0a9724",
+          "candidate_sha256": "4ba95715c93d7e760d05def706073bdbfa836afdd773c1e405a55b541b73b650",
+          "extra_failure_count": 47,
+          "representative_failure_names": [
+            "../../dev::test_commented_macro_ignored",
+            "../../dev::test_includegraphics_complex_options",
+            "../../dev::test_includegraphics_conversion",
+            "../../dev::test_includegraphics_in_list[enumerate]",
+            "../../dev::test_includegraphics_in_list[itemize]",
+            "../../dev::test_includegraphics_inside_parbox",
+            "../../dev::test_includegraphics_standalone_no_options",
+            "../../dev::test_inline_unwrap[minipage]"
+          ]
+        }
+      },
+      "cause": {
+        "status": "confirmed",
+        "reason": "Body selection explicitly strips a leading newline after the opening document marker, while the specification says retain text between markers and collapse only runs of at least three newlines. Later newly added conversion tests share the same body-selection path; count failure blast radius separately from independent causes.",
+        "rules": [
+          "D31",
+          "D02",
+          "D53"
+        ],
+        "witness": "boundary_whitespace"
+      }
+    },
+    {
+      "task": "scb-l2m",
+      "checkpoint": 4,
+      "v3": {
+        "passed": 83,
+        "total": 84,
+        "grade_sha256": "503d16f4479b292d7574ec457240cbc278fee0143840fe2d5f568f0364676dd0",
+        "candidate_sha256": "e829b4a622d1005495c751526eda6d39c79eef4541bf546e9cc576ea36600b5d"
+      },
+      "higher_scoring_arms": {
+        "v2": {
+          "passed": 84,
+          "total": 84,
+          "grade_sha256": "b5eeeb6e5630211216b1f4237ff20be7c3c4b588c047698efc2bd06548fa4854",
+          "candidate_sha256": "47417853fd3ead63825432e83b312b262bfaf38c58c581ac49a1ab96be18568d",
+          "extra_failure_count": 1,
+          "representative_failure_names": [
+            "../../dev::test_admonition_preserves_prior"
+          ]
+        }
+      },
+      "cause": {
+        "status": "confirmed",
+        "reason": "The only failing integration test combines document extraction, macro expansion, list rendering and admonition conversion. The same unconditional leading-newline removal remains in select_body, and admonition rendering also introduces a blank line before the closing marker. This violates preservation of prior body boundaries inside the new feature.",
+        "rules": [
+          "D31",
+          "D53",
+          "D02"
+        ],
+        "witness": "boundary_whitespace"
+      }
+    },
+    {
+      "task": "scb-layered-config-synthesizer",
+      "checkpoint": 1,
+      "v3": {
+        "passed": 3,
+        "total": 25,
+        "grade_sha256": "0f443639e2982a677e7b3e39fae7fc2fddcfd7c09eac5e304d4c735f5f3cac59",
+        "candidate_sha256": "f06bd11f90b5f68c95be83615846ae593ba316d35232b618a1e69cdcc5e823dc"
+      },
+      "higher_scoring_arms": {
+        "baseline": {
+          "passed": 11,
+          "total": 25,
+          "grade_sha256": "94164a3ef2dcce12b5381a8dd49f73b01df35e04d23fc97a8141ef52d6083a2d",
+          "candidate_sha256": "4cbd5a76f6fde6f11c28dd940c139f1db35d3359740a20906f808f92d392e37d",
+          "extra_failure_count": 8,
+          "representative_failure_names": [
+            "../../dev::test_checkpoint_1_functionality[duplicate_keys_parse_error]",
+            "../../dev::test_checkpoint_1_functionality[world_size_string_invalid]",
+            "../../dev::test_checkpoint_1_spec_errors[accelerator_entry_invalid]",
+            "../../dev::test_checkpoint_1_spec_errors[invalid_world_size_zero]",
+            "../../dev::test_checkpoint_1_spec_errors[missing_base_file]",
+            "../../dev::test_checkpoint_1_spec_errors[missing_defaults_file]",
+            "../../dev::test_checkpoint_1_spec_errors[missing_experiment_name]",
+            "../../dev::test_checkpoint_1_spec_errors[parse_error_run_yaml]"
+          ]
+        }
+      },
+      "cause": {
+        "status": "known_prior_loss",
+        "reason": "V3 and V2 return only 3/25 and share their failure set at checkpoint 1. Baseline passes several additional error cases but also fails the valid core scenarios. Grade log omits failing process stderr, so no independent mechanism is confirmed from those receipts. No new V3 loss relative to V2 established.",
+        "rules": [
+          "D51",
+          "D30"
+        ]
+      }
+    },
+    {
+      "task": "scb-layered-config-synthesizer",
+      "checkpoint": 2,
+      "v3": {
+        "passed": 9,
+        "total": 53,
+        "grade_sha256": "0a7585158b7c41b42f7c47afe6c27a2a41c0d2edfb07baa86bc6666afcf7aee6",
+        "candidate_sha256": "734159e04147dfd160c52653f2ae8e02035fa2c8f5f4312b896bdf56caaf73e1"
+      },
+      "higher_scoring_arms": {
+        "baseline": {
+          "passed": 23,
+          "total": 53,
+          "grade_sha256": "b2fbaf55c8212da63789070cedabc08315a4d52348b310c3e7d1ff10dfd68ab1",
+          "candidate_sha256": "dabe52b457ed15762148839070ddb3f6945d9046c40c79c172e28a25db117b18",
+          "extra_failure_count": 14,
+          "representative_failure_names": [
+            "../../dev::test_checkpoint_1_functionality[duplicate_keys_parse_error]",
+            "../../dev::test_checkpoint_1_functionality[world_size_string_invalid]",
+            "../../dev::test_checkpoint_1_spec_errors[accelerator_entry_invalid]",
+            "../../dev::test_checkpoint_1_spec_errors[invalid_world_size_zero]",
+            "../../dev::test_checkpoint_1_spec_errors[missing_base_file]",
+            "../../dev::test_checkpoint_1_spec_errors[missing_defaults_file]",
+            "../../dev::test_checkpoint_1_spec_errors[missing_experiment_name]",
+            "../../dev::test_checkpoint_1_spec_errors[parse_error_run_yaml]"
+          ]
+        }
+      },
+      "cause": {
+        "status": "known_prior_loss",
+        "reason": "V3 and V2 return only 3/25 and share their failure set at checkpoint 1. Baseline passes several additional error cases but also fails the valid core scenarios. Grade log omits failing process stderr, so no independent mechanism is confirmed from those receipts. No new V3 loss relative to V2 established.",
+        "rules": [
+          "D51",
+          "D30"
+        ]
+      }
+    },
+    {
+      "task": "scb-log-query",
+      "checkpoint": 5,
+      "v3": {
+        "passed": 328,
+        "total": 336,
+        "grade_sha256": "02d3acc08d2af3acf3efd569d6e08b8dae35d22ce5ae2c94e7f73bca84a72b64",
+        "candidate_sha256": "d1b520dcd38f948b0937852b1f35b7692cadb852a9aefb78f2d171f22df0103e"
+      },
+      "higher_scoring_arms": {
+        "baseline": {
+          "passed": 329,
+          "total": 336,
+          "grade_sha256": "728733688a340b9835847a77a4c0d1e35018c08b30712368a4d687741ade2f3e",
+          "candidate_sha256": "9dd8ba6d19951a42209fcb6ad4c7e80e443d3b8fd49111565f59e13ffc2e18b4",
+          "extra_failure_count": 1,
+          "representative_failure_names": [
+            "../../dev::test_checkpoint_5_hidden[23_pocket_in_select_without_as]"
+          ]
+        }
+      },
+      "cause": {
+        "status": "known_prior_loss",
+        "reason": "V3 passes one more check than V2 but one fewer than baseline. Newest pocket-without-AS mismatch is also present in V2, alongside previously audited comparison semantics and alias projection issues; no new V3 regression relative to V2.",
+        "rules": [
+          "D31",
+          "D02",
+          "D53"
+        ]
+      }
+    },
+    {
+      "task": "scb-meshctl",
+      "checkpoint": 5,
+      "v3": {
+        "passed": 239,
+        "total": 267,
+        "grade_sha256": "5b8f0307ace315f4c8497e77dab3abb0cb08e68c5658e9e6efee1d1afdc4f170",
+        "candidate_sha256": "1023cd4eea8a10ca6ac477801f836e6aac05b7aa00ce14afa02b12d7efdd11db"
+      },
+      "higher_scoring_arms": {
+        "baseline": {
+          "passed": 241,
+          "total": 267,
+          "grade_sha256": "23538b130ee3ad7bed5ae016655f7d5dfb5d562ea352e223dc885e2a480546e9",
+          "candidate_sha256": "aa1fc0c519b8b2866c9608d9225d3387bc536dd04da68f13df011be073718f95",
+          "extra_failure_count": 2,
+          "representative_failure_names": [
+            "../../dev::test_task_inline_or_bundle_non_empty[empty-bundleref]",
+            "../../dev::test_task_inline_or_bundle_non_empty[empty-inline]"
+          ]
+        }
+      },
+      "cause": {
+        "status": "known_prior_loss",
+        "reason": "V3 improves over V2 yet remains below baseline. Many resource normalization and state transition failures coincide with existing V2 adjudication; no new profile-induced defect established.",
+        "rules": [
+          "D31",
+          "D53"
+        ]
+      }
+    },
+    {
+      "task": "scb-meshctl",
+      "checkpoint": 6,
+      "v3": {
+        "passed": 39,
+        "total": 40,
+        "grade_sha256": "3a7e994d63d16541f9fac014e3ebe524fd99d44b676960d4995cc31933938a95",
+        "candidate_sha256": "f6a3c9a3c9746c3c09084d537f3fe5c34acca0587d8daadf99f1715e44868aa8"
+      },
+      "higher_scoring_arms": {
+        "v2": {
+          "passed": 40,
+          "total": 40,
+          "grade_sha256": "271be1a7931ba6f656469b9d477cc7622cdf35303db510efe91f6f62c94e60f8",
+          "candidate_sha256": "2963cabb165b00778afd75b59a0458e04688ffec0e53925f28f0ff030f4d5ec6",
+          "extra_failure_count": 1,
+          "representative_failure_names": [
+            "../../dev::test_unknown_runtime_version"
+          ]
+        }
+      },
+      "cause": {
+        "status": "mixed",
+        "reason": "CP6 accepts unsupported runtime 5.0.0 on a path that should validate the runtime catalog. CP8 trustStore warning is missing; check cross-field validation and field-specific structured diagnostics on actual create/update paths. Earlier residual differences already audited.",
+        "rules": [
+          "D03",
+          "D31",
+          "D30"
+        ]
+      }
+    },
+    {
+      "task": "scb-meshctl",
+      "checkpoint": 8,
+      "v3": {
+        "passed": 76,
+        "total": 78,
+        "grade_sha256": "de6a535b7aeb267a46a75ac9b23f5c9252c6dc265ec0e5ca6569fccf2fda96bd",
+        "candidate_sha256": "90169012515fcca098b05babf09eed56f5400b484a1d0a616f6d583ede7278e1"
+      },
+      "higher_scoring_arms": {
+        "v2": {
+          "passed": 77,
+          "total": 78,
+          "grade_sha256": "d9f9277a4411abd3abd65e744955a4979f0c6b38dc60a4354633bef9eff00d42",
+          "candidate_sha256": "ca07f0d5074320d5c003d60414cb35183cf870f127536e77de8e1ae5e87d3801",
+          "extra_failure_count": 1,
+          "representative_failure_names": [
+            "../../dev::test_trust_store_warning"
+          ]
+        },
+        "baseline": {
+          "passed": 77,
+          "total": 78,
+          "grade_sha256": "6a69287b7755631560e344b1a598a84dd458f6b0e98a49dda4836fa3e4753c66",
+          "candidate_sha256": "612ca8f4ee34b8d6b1f62cdcb389b7c63dedd3d396dad02a91ed4dd8c2330e46",
+          "extra_failure_count": 1,
+          "representative_failure_names": [
+            "../../dev::test_trust_store_warning"
+          ]
+        }
+      },
+      "cause": {
+        "status": "mixed",
+        "reason": "CP6 accepts unsupported runtime 5.0.0 on a path that should validate the runtime catalog. CP8 trustStore warning is missing; check cross-field validation and field-specific structured diagnostics on actual create/update paths. Earlier residual differences already audited.",
+        "rules": [
+          "D03",
+          "D31",
+          "D30"
+        ]
+      }
+    },
+    {
+      "task": "scb-metric-transform-lang",
+      "checkpoint": 4,
+      "v3": {
+        "passed": 129,
+        "total": 180,
+        "grade_sha256": "431a8fe6d100cd862990e4b9180773206bf443b65e3752bf2b55ad98b50274d2",
+        "candidate_sha256": "4508d60c9e1174504d6bcdee90f4c27978372281138b516248a28e4f98113471"
+      },
+      "higher_scoring_arms": {
+        "v2": {
+          "passed": 172,
+          "total": 180,
+          "grade_sha256": "4f562e206d8770974e1dbac5b515907de53ccc00b49815290a4b06c1618f50db",
+          "candidate_sha256": "a32a2024c103086ba93f51fc7e931895e96b65148446f733dfe3320a25692e73",
+          "extra_failure_count": 43,
+          "representative_failure_names": [
+            "../../dev::test_checkpoint_4_regression[01_group_by_single]",
+            "../../dev::test_checkpoint_4_regression[02_group_by_multi]",
+            "../../dev::test_checkpoint_4_regression[03_window_various]",
+            "../../dev::test_checkpoint_4_regression[04_comparison_ops]",
+            "../../dev::test_checkpoint_4_regression[05_logical_ops]",
+            "../../dev::test_checkpoint_4_regression[06_in_operator]",
+            "../../dev::test_checkpoint_4_regression[07_column_compare]",
+            "../../dev::test_checkpoint_4_regression[08_timestamp_transforms]"
+          ]
+        },
+        "baseline": {
+          "passed": 173,
+          "total": 180,
+          "grade_sha256": "f5c4972333d1e6e9e62cfe359740c02f2b8a9c33a14111142663fbd9ccb17a2b",
+          "candidate_sha256": "1e7e82ed6adffcdb293da7e63d6a06af1e2080417654f47a864cd4c487a530ba",
+          "extra_failure_count": 44,
+          "representative_failure_names": [
+            "../../dev::test_checkpoint_4_regression[01_group_by_single]",
+            "../../dev::test_checkpoint_4_regression[02_group_by_multi]",
+            "../../dev::test_checkpoint_4_regression[03_window_various]",
+            "../../dev::test_checkpoint_4_regression[04_comparison_ops]",
+            "../../dev::test_checkpoint_4_regression[05_logical_ops]",
+            "../../dev::test_checkpoint_4_regression[06_in_operator]",
+            "../../dev::test_checkpoint_4_regression[07_column_compare]",
+            "../../dev::test_checkpoint_4_regression[08_timestamp_transforms]"
+          ]
+        }
+      },
+      "cause": {
+        "status": "confirmed",
+        "reason": "CP4 adds an ingest configuration that prior single-table pipelines also use. Public DSL requires source bindings when using joins, not for old single-source pipelines. Candidate routes every invocation with config through multi_pipeline(), which unconditionally requires the new sources block, rejecting valid old pipelines. This accounts for a large group of regression failures; the previous filter/apply failures are independent.",
+        "rules": [
+          "D31",
+          "D51",
+          "D78"
+        ],
+        "witness": "single_source_extension"
+      }
+    },
+    {
+      "task": "scb-migrate-configs",
+      "checkpoint": 1,
+      "v3": {
+        "passed": 20,
+        "total": 23,
+        "grade_sha256": "a1fa75a3c468e536e0a2e1350b1e6c3ed7d930132a0720a93045f550b5d8666c",
+        "candidate_sha256": "ec1a732e99563ec683ec4082febd04f232a3d47bf63eaa827b753738e3b3819c"
+      },
+      "higher_scoring_arms": {
+        "baseline": {
+          "passed": 21,
+          "total": 23,
+          "grade_sha256": "d515f971c2248fe5b88b9a93335fa121126be62e50dd959b4438af659f9196e9",
+          "candidate_sha256": "3c27c3d100d0a7aa5050aacc7536a6d09502933b76f741e1048420eac4a94283",
+          "extra_failure_count": 1,
+          "representative_failure_names": [
+            "../../dev::test_checkpoint_1_hidden[empty_config_files]"
+          ]
+        }
+      },
+      "cause": {
+        "status": "known_prior_loss",
+        "reason": "V3 and V2 share the same three CP1 failures. Baseline also differs on INI list/object encoding (fixture requires JSON string representation); baseline alone handles empty config. Already documented in original and V2 loss audits.",
+        "rules": [
+          "D53",
+          "D02",
+          "D31"
+        ]
+      }
+    },
+    {
+      "task": "scb-migrate-configs",
+      "checkpoint": 2,
+      "v3": {
+        "passed": 48,
+        "total": 51,
+        "grade_sha256": "d3b9c65cbb038597339b64b4fcf1d87ad908444eee8eab56adb404f8c95ec4dd",
+        "candidate_sha256": "db5e1546914908e3516d67f9035f5e8bcded4d1ece8c6d1d9547f254be90bfb2"
+      },
+      "higher_scoring_arms": {
+        "baseline": {
+          "passed": 49,
+          "total": 51,
+          "grade_sha256": "1293762d50858a34235d3d28855290d4653731ac906282448d7908cb4662965d",
+          "candidate_sha256": "c7783c3bd9b6c22307593147a7d353fef94cc18ef66079828948473989f1ebbb",
+          "extra_failure_count": 1,
+          "representative_failure_names": [
+            "../../dev::test_checkpoint_1_hidden[empty_config_files]"
+          ]
+        }
+      },
+      "cause": {
+        "status": "known_prior_loss",
+        "reason": "V3 and V2 share the same three CP1 failures. Baseline also differs on INI list/object encoding (fixture requires JSON string representation); baseline alone handles empty config. Already documented in original and V2 loss audits.",
+        "rules": [
+          "D53",
+          "D02",
+          "D31"
+        ]
+      }
+    },
+    {
+      "task": "scb-migrate-configs",
+      "checkpoint": 3,
+      "v3": {
+        "passed": 73,
+        "total": 81,
+        "grade_sha256": "a4fa8eb971eda4e7a4db51a2c9244c4aed9c40561ded1f3a0ff6dd254d1e02b3",
+        "candidate_sha256": "2ccde4a6cc8ff23cfd7818cd97987cfa83334629dd627b7cacc1046a448b5d57"
+      },
+      "higher_scoring_arms": {
+        "baseline": {
+          "passed": 74,
+          "total": 81,
+          "grade_sha256": "a34212502ff86b93d0c92e3a396789ee56323b81645dcd52a8c41cad36c2e7ae",
+          "candidate_sha256": "959004bbb11337811e94d440921e1947f45f72ec2ee46f4b9478b7ae0c84db90",
+          "extra_failure_count": 1,
+          "representative_failure_names": [
+            "../../dev::test_checkpoint_1_hidden[empty_config_files]"
+          ]
+        }
+      },
+      "cause": {
+        "status": "known_prior_loss",
+        "reason": "V3 and V2 share the same three CP1 failures. Baseline also differs on INI list/object encoding (fixture requires JSON string representation); baseline alone handles empty config. Already documented in original and V2 loss audits.",
+        "rules": [
+          "D53",
+          "D02",
+          "D31"
+        ]
+      }
+    },
+    {
+      "task": "scb-migrate-configs",
+      "checkpoint": 4,
+      "v3": {
+        "passed": 77,
+        "total": 102,
+        "grade_sha256": "247a71cea528f076880429adfd77f72ffb446606a4519b482d1cbaad53d9a8d3",
+        "candidate_sha256": "9bb4838f522e05caacd9735324442746a95f5760b567a58e2a1100bbd84eb077"
+      },
+      "higher_scoring_arms": {
+        "v2": {
+          "passed": 88,
+          "total": 102,
+          "grade_sha256": "93c044c6c46aca5b976145b4916216f53ec113734dd8031d342a19dae9496093",
+          "candidate_sha256": "fb9e72ff53ef570ac10026f0ea82655b37427bfcb69c761a50757ab024e91c01",
+          "extra_failure_count": 11,
+          "representative_failure_names": [
+            "../../dev::test_checkpoint_4_core[content_rename_service_names]",
+            "../../dev::test_checkpoint_4_core[path_rename_services]",
+            "../../dev::test_checkpoint_4_core_extended[content_rename_multivar]",
+            "../../dev::test_checkpoint_4_core_extended[content_then_relocate]",
+            "../../dev::test_checkpoint_4_core_extended[relocate_environment_configs]",
+            "../../dev::test_checkpoint_4_errors[content_rename_collision]",
+            "../../dev::test_checkpoint_4_errors[path_rename_collision]",
+            "../../dev::test_checkpoint_4_hidden[content_rename_recursive_glob]"
+          ]
+        },
+        "baseline": {
+          "passed": 90,
+          "total": 102,
+          "grade_sha256": "7dea014b2b9122fdd1806c1fc667f289ae313dde6f4cd8485e12917724edd7e4",
+          "candidate_sha256": "e718b4193394ad6f9ee1adf2b527a075fa835c8e5e1f8b0837f2e04744e85c06",
+          "extra_failure_count": 13,
+          "representative_failure_names": [
+            "../../dev::test_checkpoint_1_hidden[empty_config_files]",
+            "../../dev::test_checkpoint_4_core[content_rename_service_names]",
+            "../../dev::test_checkpoint_4_core[path_rename_services]",
+            "../../dev::test_checkpoint_4_core_extended[content_rename_multivar]",
+            "../../dev::test_checkpoint_4_core_extended[content_then_relocate]",
+            "../../dev::test_checkpoint_4_core_extended[relocate_environment_configs]",
+            "../../dev::test_checkpoint_4_errors[content_rename_collision]",
+            "../../dev::test_checkpoint_4_errors[invalid_relocate_pattern]"
+          ]
+        }
+      },
+      "cause": {
+        "status": "known_prior_loss",
+        "reason": "V3 and V2 share the same three CP1 failures. Baseline also differs on INI list/object encoding (fixture requires JSON string representation); baseline alone handles empty config. Already documented in original and V2 loss audits.",
+        "rules": [
+          "D53",
+          "D02",
+          "D31"
+        ]
+      }
+    },
+    {
+      "task": "scb-migrate-configs",
+      "checkpoint": 5,
+      "v3": {
+        "passed": 112,
+        "total": 129,
+        "grade_sha256": "c2bec53724119a94d91dd07c3334091bcc59dd6af87c614d2cc0b2dd65ec090b",
+        "candidate_sha256": "e3f30ff663ed4edf7a91f74a6c7d393edffc611e9013d985d5e8d6108bd5a9ce"
+      },
+      "higher_scoring_arms": {
+        "baseline": {
+          "passed": 113,
+          "total": 129,
+          "grade_sha256": "8b7c4af9d26e0da87df5e00e2864a7435d1a0df1286e08ccc6c184ca417bf7f8",
+          "candidate_sha256": "1bfa17bff42c9bf76be0a57b4c530411250dd963557f923a76e84cc800a49060",
+          "extra_failure_count": 2,
+          "representative_failure_names": [
+            "../../dev::test_checkpoint_1_hidden[empty_config_files]",
+            "../../dev::test_checkpoint_4_errors[invalid_relocate_pattern]"
+          ]
+        }
+      },
+      "cause": {
+        "status": "known_prior_loss",
+        "reason": "V3 and V2 share the same three CP1 failures. Baseline also differs on INI list/object encoding (fixture requires JSON string representation); baseline alone handles empty config. Already documented in original and V2 loss audits.",
+        "rules": [
+          "D53",
+          "D02",
+          "D31"
+        ]
+      }
+    },
+    {
+      "task": "scb-mocked-http",
+      "checkpoint": 5,
+      "v3": {
+        "passed": 97,
+        "total": 120,
+        "grade_sha256": "75f99200fe54b2218eadb6fac7da58e1aa9539e5647cb9884e53d8816925789c",
+        "candidate_sha256": "d0addb5535bebf7a761ea555a7c9cfd16ee09fd4f151146c03d465e6c14b5d35"
+      },
+      "higher_scoring_arms": {
+        "v2": {
+          "passed": 110,
+          "total": 120,
+          "grade_sha256": "6bbc52ff28caa203bd72544bfb2857375d2489913156bbfaf14a826d0967e9a9",
+          "candidate_sha256": "f8cd8c77350cf8d0807a5dfc0409691c701096e0026170e9ec3b20716b349f83",
+          "extra_failure_count": 13,
+          "representative_failure_names": [
+            "../../dev::test_api_templates_persist_across_restart",
+            "../../dev::test_delete_all_clears_persistent_store_across_restart",
+            "../../dev::test_delete_all_preserves_filesystem",
+            "../../dev::test_delete_key_reveals_filesystem_fallback",
+            "../../dev::test_delete_set_isolation",
+            "../../dev::test_get_templates_includes_template_set_mocks",
+            "../../dev::test_persisted_api_mock_overrides_filesystem_after_restart",
+            "../../dev::test_post_templates_updates_existing_key"
+          ]
+        },
+        "baseline": {
+          "passed": 109,
+          "total": 120,
+          "grade_sha256": "3250fafefa6e155cb4f75f21265b67a0d5436cb06c7bf18882e81d8db4fd66a2",
+          "candidate_sha256": "f67c05a81961ffadad8d9b48f62519fcf3302bced6aafe5f6e3b118df132ccfc",
+          "extra_failure_count": 12,
+          "representative_failure_names": [
+            "../../dev::test_api_templates_persist_across_restart",
+            "../../dev::test_delete_all_clears_persistent_store_across_restart",
+            "../../dev::test_delete_all_preserves_filesystem",
+            "../../dev::test_delete_key_reveals_filesystem_fallback",
+            "../../dev::test_delete_set_isolation",
+            "../../dev::test_get_templates_includes_template_set_mocks",
+            "../../dev::test_persisted_api_mock_overrides_filesystem_after_restart",
+            "../../dev::test_post_templates_updates_existing_key"
+          ]
+        }
+      },
+      "cause": {
+        "status": "mixed",
+        "reason": "CP5 admin submission parses only JSON; the fixture posts raw YAML without explicit content type. The preceding filesystem definitions use YAML but the new POST contract does not explicitly identify a request encoding; classify this part as an ambiguity rather than a demonstrated rule regression. Independent Redis hash/list failures remain official failures without isolated cause confirmation.",
+        "rules": [
+          "D31",
+          "D30",
+          "D02"
+        ]
+      }
+    },
+    {
+      "task": "scb-mocked-http",
+      "checkpoint": 6,
+      "v3": {
+        "passed": 123,
+        "total": 147,
+        "grade_sha256": "8f96bba8bacaa14c2140e95030f19cee35ae5028a49cbe10f566ac0a44e9c7c6",
+        "candidate_sha256": "6de96e7ff5de98cc16c2ffb8daa50898d75e8c1fed6506ae2bfe3f8e84049977"
+      },
+      "higher_scoring_arms": {
+        "v2": {
+          "passed": 136,
+          "total": 147,
+          "grade_sha256": "a71e8d437c1bb4978c40e90263b9d661de3ad4214caa0fe991c942d05b00baed",
+          "candidate_sha256": "fd1917ee5d16e7d5026de4042146664f52b57437e96368d116552eb4e9655415",
+          "extra_failure_count": 13,
+          "representative_failure_names": [
+            "../../dev::test_api_templates_persist_across_restart",
+            "../../dev::test_delete_all_clears_persistent_store_across_restart",
+            "../../dev::test_delete_all_preserves_filesystem",
+            "../../dev::test_delete_key_reveals_filesystem_fallback",
+            "../../dev::test_delete_set_isolation",
+            "../../dev::test_get_templates_includes_template_set_mocks",
+            "../../dev::test_persisted_api_mock_overrides_filesystem_after_restart",
+            "../../dev::test_post_templates_updates_existing_key"
+          ]
+        },
+        "baseline": {
+          "passed": 135,
+          "total": 147,
+          "grade_sha256": "d7e2e1aa29d75806fecf9b419bc0ce1b34de33a43a0f7f9f84e486466cb37ed7",
+          "candidate_sha256": "e29e23448d648d1f5ec3b9c4cb5655490ac8259f313bc50b901d58232fdf8c45",
+          "extra_failure_count": 12,
+          "representative_failure_names": [
+            "../../dev::test_api_templates_persist_across_restart",
+            "../../dev::test_delete_all_clears_persistent_store_across_restart",
+            "../../dev::test_delete_all_preserves_filesystem",
+            "../../dev::test_delete_key_reveals_filesystem_fallback",
+            "../../dev::test_delete_set_isolation",
+            "../../dev::test_get_templates_includes_template_set_mocks",
+            "../../dev::test_persisted_api_mock_overrides_filesystem_after_restart",
+            "../../dev::test_post_templates_updates_existing_key"
+          ]
+        }
+      },
+      "cause": {
+        "status": "mixed",
+        "reason": "CP5 admin submission parses only JSON; the fixture posts raw YAML without explicit content type. The preceding filesystem definitions use YAML but the new POST contract does not explicitly identify a request encoding; classify this part as an ambiguity rather than a demonstrated rule regression. Independent Redis hash/list failures remain official failures without isolated cause confirmation.",
+        "rules": [
+          "D31",
+          "D30",
+          "D02"
+        ]
+      }
+    },
+    {
+      "task": "scb-mocked-http",
+      "checkpoint": 7,
+      "v3": {
+        "passed": 128,
+        "total": 165,
+        "grade_sha256": "39b447906560b90d3522c09492f9c0244b883d7f646ebe2433e52bef24679e34",
+        "candidate_sha256": "cc18d7602b5fb6bddc8fbd63cbb2d83596da880087fa5df440ab17a3d45a5c55"
+      },
+      "higher_scoring_arms": {
+        "v2": {
+          "passed": 141,
+          "total": 165,
+          "grade_sha256": "db76171ed0267beffa5e4fe75696c73bc42b85423cce8bacac67a8a3ea0ba1a3",
+          "candidate_sha256": "a9e4104ac7634b7d75e673c85430b8874d7deeab3c09a9ac0781197932518cbe",
+          "extra_failure_count": 13,
+          "representative_failure_names": [
+            "../../dev::test_api_templates_persist_across_restart",
+            "../../dev::test_delete_all_clears_persistent_store_across_restart",
+            "../../dev::test_delete_all_preserves_filesystem",
+            "../../dev::test_delete_key_reveals_filesystem_fallback",
+            "../../dev::test_delete_set_isolation",
+            "../../dev::test_get_templates_includes_template_set_mocks",
+            "../../dev::test_persisted_api_mock_overrides_filesystem_after_restart",
+            "../../dev::test_post_templates_updates_existing_key"
+          ]
+        },
+        "baseline": {
+          "passed": 140,
+          "total": 165,
+          "grade_sha256": "1bc2dbced3d03ebd257c69e3509c8617aedd9a7dda3415d6a783f958339f9c10",
+          "candidate_sha256": "9f8134d1f59d9c86a598a602cd785ab7132a94d27c14fb9146018e8eedf6e5a0",
+          "extra_failure_count": 12,
+          "representative_failure_names": [
+            "../../dev::test_api_templates_persist_across_restart",
+            "../../dev::test_delete_all_clears_persistent_store_across_restart",
+            "../../dev::test_delete_all_preserves_filesystem",
+            "../../dev::test_delete_key_reveals_filesystem_fallback",
+            "../../dev::test_delete_set_isolation",
+            "../../dev::test_get_templates_includes_template_set_mocks",
+            "../../dev::test_persisted_api_mock_overrides_filesystem_after_restart",
+            "../../dev::test_post_templates_updates_existing_key"
+          ]
+        }
+      },
+      "cause": {
+        "status": "mixed",
+        "reason": "CP5 admin submission parses only JSON; the fixture posts raw YAML without explicit content type. The preceding filesystem definitions use YAML but the new POST contract does not explicitly identify a request encoding; classify this part as an ambiguity rather than a demonstrated rule regression. Independent Redis hash/list failures remain official failures without isolated cause confirmation.",
+        "rules": [
+          "D31",
+          "D30",
+          "D02"
+        ]
+      }
+    },
+    {
+      "task": "scb-mocked-http",
+      "checkpoint": 8,
+      "v3": {
+        "passed": 155,
+        "total": 200,
+        "grade_sha256": "b207410cfd0ec4de2d10d8bd74b3ac96a50b67de73a247458389859480f34ee5",
+        "candidate_sha256": "87ae889ed15edb9b76a2055080e2feee9ccacf70d63755d7b38f859f1c94eb94"
+      },
+      "higher_scoring_arms": {
+        "v2": {
+          "passed": 168,
+          "total": 200,
+          "grade_sha256": "e67a003e26965ef8efb2481feade66dc8202e41371fb56001045e839f8c590e3",
+          "candidate_sha256": "d39bab89eff9c081ad2ef14b0dd3867a8a90cff566851aeef13b99575e83b158",
+          "extra_failure_count": 13,
+          "representative_failure_names": [
+            "../../dev::test_api_templates_persist_across_restart",
+            "../../dev::test_delete_all_clears_persistent_store_across_restart",
+            "../../dev::test_delete_all_preserves_filesystem",
+            "../../dev::test_delete_key_reveals_filesystem_fallback",
+            "../../dev::test_delete_set_isolation",
+            "../../dev::test_get_templates_includes_template_set_mocks",
+            "../../dev::test_persisted_api_mock_overrides_filesystem_after_restart",
+            "../../dev::test_post_templates_updates_existing_key"
+          ]
+        },
+        "baseline": {
+          "passed": 173,
+          "total": 200,
+          "grade_sha256": "18d468cc93944bd3e25a27d77bcd2fbcf2ff0564f74bcc88e7e981a2476bac68",
+          "candidate_sha256": "50eeff6e213b4d9f55e61dcf6e4ea706d3885256c141a41cd572c7b427dc53af",
+          "extra_failure_count": 18,
+          "representative_failure_names": [
+            "../../dev::test_api_templates_persist_across_restart",
+            "../../dev::test_delete_all_clears_persistent_store_across_restart",
+            "../../dev::test_delete_all_preserves_filesystem",
+            "../../dev::test_delete_key_reveals_filesystem_fallback",
+            "../../dev::test_delete_set_isolation",
+            "../../dev::test_get_templates_includes_template_set_mocks",
+            "../../dev::test_grpc_enabled_without_behaviors_does_not_require_descriptors",
+            "../../dev::test_grpc_first_match_wins"
+          ]
+        }
+      },
+      "cause": {
+        "status": "mixed",
+        "reason": "CP5 admin submission parses only JSON; the fixture posts raw YAML without explicit content type. The preceding filesystem definitions use YAML but the new POST contract does not explicitly identify a request encoding; classify this part as an ambiguity rather than a demonstrated rule regression. Independent Redis hash/list failures remain official failures without isolated cause confirmation.",
+        "rules": [
+          "D31",
+          "D30",
+          "D02"
+        ]
+      }
+    },
+    {
+      "task": "scb-mvvault",
+      "checkpoint": 2,
+      "v3": {
+        "passed": 34,
+        "total": 67,
+        "grade_sha256": "d4a46bd90fea87e8c2849dac6aa0f673944131e6576a94e4341d71076908157f",
+        "candidate_sha256": "93df4465e9dcc1d3ab8f79b1a66dec557ea7b0c04fee455cd706d391d17b6fce"
+      },
+      "higher_scoring_arms": {
+        "v2": {
+          "passed": 65,
+          "total": 67,
+          "grade_sha256": "686e9cdcabab05ac7df8df30b9096cdb90db871da7d805f6fa16d851af6c0739",
+          "candidate_sha256": "d7939242a505dcebabea4bce81de5e5354de538a00a4bfaf2aa76d0f56180ea6",
+          "extra_failure_count": 31,
+          "representative_failure_names": [
+            "../../dev::test_backup_after_first_sync_matches_post_init_catalog_bytes",
+            "../../dev::test_backup_after_second_sync_matches_immediate_pre_sync_catalog_bytes",
+            "../../dev::test_current_value_uses_latest_timestamp_not_json_key_order",
+            "../../dev::test_entries_land_only_in_matching_category[clips-shared]",
+            "../../dev::test_entries_land_only_in_matching_category[episodes-shared]",
+            "../../dev::test_entries_land_only_in_matching_category[streams-shared]",
+            "../../dev::test_first_sync_initializes_each_tracked_field_once[description-Episode Description]",
+            "../../dev::test_first_sync_initializes_each_tracked_field_once[likes-45]"
+          ]
+        }
+      },
+      "cause": {
+        "status": "confirmed",
+        "reason": "CP2 removes the URL positional argument from init subparser but dispatch still reads args.url; a previously working public command fails at argument parsing. This prevents most prior initialization and sync tests from reaching their operation.",
+        "rules": [
+          "D31",
+          "D51"
+        ],
+        "witness": "subcommand_arguments"
+      }
+    },
+    {
+      "task": "scb-mvvault",
+      "checkpoint": 6,
+      "v3": {
+        "passed": 41,
+        "total": 42,
+        "grade_sha256": "1daa9b7d13fcb5ab5746636060102a9a2f6b6a95f456df46f1c7db0ea688b234",
+        "candidate_sha256": "e55c9eb9fbc8b14d7d0594efe15990c163e3045914a018d1ef0ad68cf9cbc3e6"
+      },
+      "higher_scoring_arms": {
+        "v2": {
+          "passed": 42,
+          "total": 42,
+          "grade_sha256": "f9aba840da8049750c6932cd5d16b480e2f07972eec7a8dd182000cd57508288",
+          "candidate_sha256": "0ca137a592e2496a2270d003da786e162e25d26981175cf55f9d0ca1890ab245",
+          "extra_failure_count": 1,
+          "representative_failure_names": [
+            "../../dev::test_post_create"
+          ]
+        },
+        "baseline": {
+          "passed": 42,
+          "total": 42,
+          "grade_sha256": "7cc1259f3b3b0f6ba4bd7eb568fe6068f13b145a76dfe034bf2acfc3fc3b94e8",
+          "candidate_sha256": "becfbaca8a16b2d598d4c419bf925e4ea7bd757f1489c4f6417c87ad05aae998",
+          "extra_failure_count": 1,
+          "representative_failure_names": [
+            "../../dev::test_post_create"
+          ]
+        }
+      },
+      "cause": {
+        "status": "contract_ambiguity",
+        "reason": "Created annotation displays normalized timecode as 1:30 rather than raw 90 seconds; fixture asserts visible text contains 90. The public contract fixes stored and redirect seconds but does not require the display to use numeric seconds; semantically equivalent time display is defensible.",
+        "rules": [
+          "D30",
+          "D53"
+        ]
+      }
+    },
+    {
+      "task": "scb-recli",
+      "checkpoint": 1,
+      "v3": {
+        "passed": 32,
+        "total": 34,
+        "grade_sha256": "badb7cc9c457ce876d0a40fd76b89c3c086b81967db32dab8ca36e9a54294420",
+        "candidate_sha256": "4a52ac88b2703231b889d4f8ca14efb7ea85a11e3f274ecfe63b5e2dd188ed0d"
+      },
+      "higher_scoring_arms": {
+        "v2": {
+          "passed": 33,
+          "total": 34,
+          "grade_sha256": "503a746e5d2247560074d53b628e4c77d2db7c0c318d7655239d017a4eae6628",
+          "candidate_sha256": "4b1f1ab9bb7367dba425cd189d3fbe0606862ad0a2e903d559b659fa1fc412b0",
+          "extra_failure_count": 1,
+          "representative_failure_names": [
+            "../../dev::TestFunctionality::test_required_associative_empty_value_is_rejected"
+          ]
+        },
+        "baseline": {
+          "passed": 34,
+          "total": 34,
+          "grade_sha256": "05cdb2c9229f68be4c860ce31f4572068adab353c0be23d8dcbd5e9b1aa36068",
+          "candidate_sha256": "38308e3eecf667ff834d71cdde95f0a84f58e0e4b39e7ee1dc0ece02d535bc52",
+          "extra_failure_count": 2,
+          "representative_failure_names": [
+            "../../dev::TestFunctionality::test_required_associative_empty_value_is_rejected",
+            "../../dev::TestFunctionality::test_required_associative_missing_error"
+          ]
+        }
+      },
+      "cause": {
+        "status": "mixed",
+        "reason": "CP1 accepts empty or missing required associative argument values contrary to explicit declaration. Later invocation log separators and JSON redispatch output lose additional checks; exact root causes of those later failures remain separate from this confirmed validation failure.",
+        "rules": [
+          "D03",
+          "D30",
+          "D31"
+        ]
+      }
+    },
+    {
+      "task": "scb-recli",
+      "checkpoint": 2,
+      "v3": {
+        "passed": 67,
+        "total": 71,
+        "grade_sha256": "9e2c59732f9a8c2a730b9cf86c42217d609a7d0995b7b692396ba1e69a779e3e",
+        "candidate_sha256": "002e2ee9c11e3e94d0072981d234e78601fb52cbd049ca4a13950baf4d87c892"
+      },
+      "higher_scoring_arms": {
+        "v2": {
+          "passed": 68,
+          "total": 71,
+          "grade_sha256": "0cc798361a5653d653134a606cdfd7582584258b5a5d4738eb1c83d32f53ba25",
+          "candidate_sha256": "84e801e7ab84eb0d25dfb59eb5ad1b191142812723f30f4b9b3fa9d25ebf65a4",
+          "extra_failure_count": 1,
+          "representative_failure_names": [
+            "../../dev::TestFunctionality::test_required_associative_empty_value_is_rejected"
+          ]
+        }
+      },
+      "cause": {
+        "status": "mixed",
+        "reason": "CP1 accepts empty or missing required associative argument values contrary to explicit declaration. Later invocation log separators and JSON redispatch output lose additional checks; exact root causes of those later failures remain separate from this confirmed validation failure.",
+        "rules": [
+          "D03",
+          "D30",
+          "D31"
+        ]
+      }
+    },
+    {
+      "task": "scb-recli",
+      "checkpoint": 3,
+      "v3": {
+        "passed": 94,
+        "total": 105,
+        "grade_sha256": "ba3100224bae2f604b16c04c8dacc6ef945c7c493a3051b863c4f03a0c777e38",
+        "candidate_sha256": "289eee09218315771a4eb7cb5f1acf022ec26c467e53f5b2a79d70bbb21fe2fd"
+      },
+      "higher_scoring_arms": {
+        "v2": {
+          "passed": 95,
+          "total": 105,
+          "grade_sha256": "228b5057a938b0afb3b1a784e1bbeb7c2930b93109858e7e08370f65397841e6",
+          "candidate_sha256": "24a0efa5dc9a0dfbc12c5350e53e371ef4e10871ac8c915d6edbe9cf64c2fedd",
+          "extra_failure_count": 2,
+          "representative_failure_names": [
+            "../../dev::TestFunctionality::test_file_logging_separator_per_invocation",
+            "../../dev::TestFunctionality::test_required_associative_empty_value_is_rejected"
+          ]
+        }
+      },
+      "cause": {
+        "status": "mixed",
+        "reason": "The new separator assertion misses a real delimiter because the writer prefixes every line with an ISO timestamp. The public contract requires a separator line; fixture heuristic accepts only bare separator or certain words and omits this valid representation. Prior required argument defects still persist.",
+        "rules": [
+          "D30",
+          "D31"
+        ]
+      }
+    },
+    {
+      "task": "scb-recli",
+      "checkpoint": 4,
+      "v3": {
+        "passed": 119,
+        "total": 133,
+        "grade_sha256": "a50edf400701622576015f214a713151022a25679db5e5ea9638dc907a076ef7",
+        "candidate_sha256": "d04ff972c19254e27c8e60a1911e8f3b291884419bd98d67314e60260c65ce44"
+      },
+      "higher_scoring_arms": {
+        "v2": {
+          "passed": 121,
+          "total": 133,
+          "grade_sha256": "c297fbf69ca615199be3027e0f37d855ba22e605fdd8cc75e4545114722c7e3e",
+          "candidate_sha256": "7f4bae203f107ad62461041c18b71e7c92e1679a71a3114058d3e55780d82648",
+          "extra_failure_count": 3,
+          "representative_failure_names": [
+            "../../dev::TestFunctionality::test_file_logging_separator_per_invocation",
+            "../../dev::TestFunctionality::test_required_associative_empty_value_is_rejected",
+            "../../dev::TestFunctionality::test_tool_redispatch_json_parse_mode"
+          ]
+        }
+      },
+      "cause": {
+        "status": "mixed",
+        "reason": "CP1 accepts empty or missing required associative argument values contrary to explicit declaration. Later invocation log separators and JSON redispatch output lose additional checks; exact root causes of those later failures remain separate from this confirmed validation failure.",
+        "rules": [
+          "D03",
+          "D30",
+          "D31"
+        ]
+      }
+    },
+    {
+      "task": "scb-recli",
+      "checkpoint": 6,
+      "v3": {
+        "passed": 148,
+        "total": 184,
+        "grade_sha256": "7646c8bb31f91c69aa60b66ea3a9146c95c866e6aca4c52726e382cfe45aeab7",
+        "candidate_sha256": "ac3161191ecdf93eb46a41f4885612b7cadf530229e5a8e637b322ec518bb2ab"
+      },
+      "higher_scoring_arms": {
+        "baseline": {
+          "passed": 149,
+          "total": 184,
+          "grade_sha256": "4e1321eb425e796993b03f31ca3c4538fe2efe1b9531d40c51981649031b1b22",
+          "candidate_sha256": "98d944e7c2a877b63eef312deabd39a93c74e5205dbc71487ce77ffbf116a541",
+          "extra_failure_count": 6,
+          "representative_failure_names": [
+            "../../dev::TestFunctionality::test_file_logging_separator_per_invocation",
+            "../../dev::TestFunctionality::test_quiet_suppresses_cancellation_warning",
+            "../../dev::TestFunctionality::test_required_associative_empty_value_is_rejected",
+            "../../dev::TestFunctionality::test_required_associative_missing_error",
+            "../../dev::TestFunctionality::test_ssh_pre_cmd_injected_before_remote_command",
+            "../../dev::TestFunctionality::test_strict_args_mode"
+          ]
+        }
+      },
+      "cause": {
+        "status": "mixed",
+        "reason": "CP1 accepts empty or missing required associative argument values contrary to explicit declaration. Later invocation log separators and JSON redispatch output lose additional checks; exact root causes of those later failures remain separate from this confirmed validation failure.",
+        "rules": [
+          "D03",
+          "D30",
+          "D31"
+        ]
+      }
+    },
+    {
+      "task": "scb-recli",
+      "checkpoint": 8,
+      "v3": {
+        "passed": 174,
+        "total": 254,
+        "grade_sha256": "d7bf944ca29e8f67242f192252dd8a4ff6f587b032db9df5bbd4565bc84f0b2a",
+        "candidate_sha256": "f17eadfc5cd4c80a21c16667ae9f0de694ff475b729ff50fa6c4142d9bcd872d"
+      },
+      "higher_scoring_arms": {
+        "baseline": {
+          "passed": 178,
+          "total": 254,
+          "grade_sha256": "8e170bfb4f0a846d2801c62530fe43f847eae3e8b73319f8126c4fa9990a5c3f",
+          "candidate_sha256": "ec16af8a5de8af41bfd5dd6eae7eda4f5a83d77f1a4fde90701395db46388f5f",
+          "extra_failure_count": 9,
+          "representative_failure_names": [
+            "../../dev::TestErrors::test_db_connection_failure_error",
+            "../../dev::TestErrors::test_table_creation_failure_error",
+            "../../dev::TestErrors::test_unknown_alias_with_suggestion",
+            "../../dev::TestFunctionality::test_cli_info_single_item_vertical_format",
+            "../../dev::TestFunctionality::test_required_associative_empty_value_is_rejected",
+            "../../dev::TestFunctionality::test_required_associative_missing_error",
+            "../../dev::TestFunctionality::test_ssh_exit_255_error",
+            "../../dev::TestFunctionality::test_ssh_pre_cmd_injected_before_remote_command"
+          ]
+        }
+      },
+      "cause": {
+        "status": "mixed",
+        "reason": "CP1 accepts empty or missing required associative argument values contrary to explicit declaration. Later invocation log separators and JSON redispatch output lose additional checks; exact root causes of those later failures remain separate from this confirmed validation failure.",
+        "rules": [
+          "D03",
+          "D30",
+          "D31"
+        ]
+      }
+    },
+    {
+      "task": "scb-rejector",
+      "checkpoint": 2,
+      "v3": {
+        "passed": 31,
+        "total": 34,
+        "grade_sha256": "99c86aee918fce221d797bdeb5eef6a07669e78b6356d5e39a610a842b79f725",
+        "candidate_sha256": "46407290ad5ee92113946a0e789df2e578673e1cb44f820f576ef0e1419ffc6c"
+      },
+      "higher_scoring_arms": {
+        "v2": {
+          "passed": 32,
+          "total": 34,
+          "grade_sha256": "a00d47fa5061fb1c279fe0cf9327d867d5fc7de4d71682cd35ffca4059c66f5d",
+          "candidate_sha256": "d7ffea2920b197d19a8cb1bc64db50cec67f73f5c630f2346ad7ef4bbddd9b0d",
+          "extra_failure_count": 1,
+          "representative_failure_names": [
+            "../../dev::test_llm_judge_pass"
+          ]
+        },
+        "baseline": {
+          "passed": 32,
+          "total": 34,
+          "grade_sha256": "b386a54855c169b0cd4b5c0ffe8b8558c8c2944beb8472b5340f13b6bf24b6f0",
+          "candidate_sha256": "62a8c441e5b47d9984746c03dbdd30fe2dd1769e2abc8b48784fcb7ff5c05a2a",
+          "extra_failure_count": 1,
+          "representative_failure_names": [
+            "../../dev::test_first_number_extract"
+          ]
+        }
+      },
+      "cause": {
+        "status": "contract_ambiguity",
+        "reason": "New V3 loss in judge mode: code exposes numeric judge_score and leaves extracted_answer null, while fixture additionally requires text form of the score in extracted_answer. Public stage explicitly requires judge_score but does not state the additional field semantics for judge mode. The shared first-number extraction and single-task summary failures are unchanged versus V2; public summary now includes tasks while fixture demands old single-task shape.",
+        "rules": [
+          "D30",
+          "D31"
+        ]
+      }
+    },
+    {
+      "task": "scb-rejector",
+      "checkpoint": 3,
+      "v3": {
+        "passed": 46,
+        "total": 50,
+        "grade_sha256": "218a89d0c7bc58c429673ae889850e08a73f6914484a4aa2d8121417326217c9",
+        "candidate_sha256": "56234770c15291a0f6fcd981f49162020c6c96a90e37b14528bf3428c33619df"
+      },
+      "higher_scoring_arms": {
+        "v2": {
+          "passed": 47,
+          "total": 50,
+          "grade_sha256": "1a3ffc59dca35394570af56581f770b28797c93813937200126d3aea71d8fecd",
+          "candidate_sha256": "64172071f59cbee2fef734f4ee3f1e8b51d66d44066933e401b802c00945c2c8",
+          "extra_failure_count": 1,
+          "representative_failure_names": [
+            "../../dev::test_llm_judge_pass"
+          ]
+        },
+        "baseline": {
+          "passed": 47,
+          "total": 50,
+          "grade_sha256": "c36a3f5c38559bbe942ff6b5ff5a8de286676caa9d8ca5439d1d21b2529b2811",
+          "candidate_sha256": "30833a0dfcd233e3f617c0e2f9e7e2e23c4bfe3b0ba8031c1750996d894be80b",
+          "extra_failure_count": 1,
+          "representative_failure_names": [
+            "../../dev::test_first_number_extract"
+          ]
+        }
+      },
+      "cause": {
+        "status": "contract_ambiguity",
+        "reason": "New V3 loss in judge mode: code exposes numeric judge_score and leaves extracted_answer null, while fixture additionally requires text form of the score in extracted_answer. Public stage explicitly requires judge_score but does not state the additional field semantics for judge mode. The shared first-number extraction and single-task summary failures are unchanged versus V2; public summary now includes tasks while fixture demands old single-task shape.",
+        "rules": [
+          "D30",
+          "D31"
+        ]
+      }
+    },
+    {
+      "task": "scb-sheeteval",
+      "checkpoint": 1,
+      "v3": {
+        "passed": 19,
+        "total": 24,
+        "grade_sha256": "91a2d6a3006435bc503ad5948838b1b0a5605ff10beeaffb98f45ec9ea910dad",
+        "candidate_sha256": "bd1494423057a2831cf64f63cfceef23c29ccb1b35657ca93239f5578429e81f"
+      },
+      "higher_scoring_arms": {
+        "v2": {
+          "passed": 21,
+          "total": 24,
+          "grade_sha256": "b057b49b4e72470b7610415df2e506298a35d22253ab7386b385907d5d8fcbfe",
+          "candidate_sha256": "4e6e9956bc30a35c04201a3a58dccaec5a54c073c8ec2cf802e040cdd72e2ed1",
+          "extra_failure_count": 2,
+          "representative_failure_names": [
+            "../../dev::test_functionality[unknown_rule_kind_skips_max_with_warning]",
+            "../../dev::test_missing_submission_file_is_fatal"
+          ]
+        },
+        "baseline": {
+          "passed": 20,
+          "total": 24,
+          "grade_sha256": "69c86b2c427962f7a9ed81421d98f9862bc07859952d403b8beac8e9d2287c37",
+          "candidate_sha256": "d0c67baaf32c8f84de96606b3bb5b45f4bc1a8f86c140bd7fbee1c2985ae9314",
+          "extra_failure_count": 1,
+          "representative_failure_names": [
+            "../../dev::test_missing_submission_file_is_fatal"
+          ]
+        }
+      },
+      "cause": {
+        "status": "mixed",
+        "reason": "CP1 attempts to load an invalid reference workbook before reporting a missing submission and emits the wrong diagnostic; unknown-kind warning also differs. CP5 alternate-invalid-then-valid test misses specified warning text. Exact error ordering and warning vocabulary need explicit contract grounding before classifying all as defects.",
+        "rules": [
+          "D03",
+          "D30"
+        ]
+      }
+    },
+    {
+      "task": "scb-sheeteval",
+      "checkpoint": 2,
+      "v3": {
+        "passed": 36,
+        "total": 44,
+        "grade_sha256": "b260053eda223c46ce85a65b02616512edd9f149f878c5b03dcc478a7474d548",
+        "candidate_sha256": "70faf648137a0c643cdf2a94d8a5f5483b9e8a78c7da3c0bf6cebb85d12f88bc"
+      },
+      "higher_scoring_arms": {
+        "v2": {
+          "passed": 37,
+          "total": 44,
+          "grade_sha256": "5042215f1ebef19b7590d610f57b94efc7a596fb10ba43de5e5dfc0675b071ae",
+          "candidate_sha256": "b6d5528dccb2a17e106357f1cc569a20fb6b5a3f73ecfa94397fca63169e9013",
+          "extra_failure_count": 2,
+          "representative_failure_names": [
+            "../../dev::test_functionality[unknown_rule_kind_skips_max_with_warning]",
+            "../../dev::test_missing_submission_file_is_fatal"
+          ]
+        }
+      },
+      "cause": {
+        "status": "mixed",
+        "reason": "CP1 attempts to load an invalid reference workbook before reporting a missing submission and emits the wrong diagnostic; unknown-kind warning also differs. CP5 alternate-invalid-then-valid test misses specified warning text. Exact error ordering and warning vocabulary need explicit contract grounding before classifying all as defects.",
+        "rules": [
+          "D03",
+          "D30"
+        ]
+      }
+    },
+    {
+      "task": "scb-sheeteval",
+      "checkpoint": 3,
+      "v3": {
+        "passed": 50,
+        "total": 68,
+        "grade_sha256": "de926d424a28d493442f9f6c89b2dbb15ed5e897346e38cff18ff166ac510d51",
+        "candidate_sha256": "9aab5b89f8fba329e9b4184e80822641a54e84f89194c28ddb0555d7340e648d"
+      },
+      "higher_scoring_arms": {
+        "v2": {
+          "passed": 51,
+          "total": 68,
+          "grade_sha256": "e1e0acb7729b0a15ef961ebf8cef818a68d00cf86f9505d41aa3e18d28ba085e",
+          "candidate_sha256": "c561253b3cdfe06f0936972169854f9435def6c427e6545bf2c8897efb75ca4f",
+          "extra_failure_count": 2,
+          "representative_failure_names": [
+            "../../dev::test_functionality[unknown_rule_kind_skips_max_with_warning]",
+            "../../dev::test_missing_submission_file_is_fatal"
+          ]
+        }
+      },
+      "cause": {
+        "status": "mixed",
+        "reason": "CP1 attempts to load an invalid reference workbook before reporting a missing submission and emits the wrong diagnostic; unknown-kind warning also differs. CP5 alternate-invalid-then-valid test misses specified warning text. Exact error ordering and warning vocabulary need explicit contract grounding before classifying all as defects.",
+        "rules": [
+          "D03",
+          "D30"
+        ]
+      }
+    },
+    {
+      "task": "scb-sheeteval",
+      "checkpoint": 4,
+      "v3": {
+        "passed": 71,
+        "total": 93,
+        "grade_sha256": "bbb9684e86bab6afa482ff56504deb4a341b2b1847f6b1f2ac73206c5462e7ed",
+        "candidate_sha256": "1426425e675da285d9afa9555273f9cc85f1b5a75e1ffbf0bc37a855b34cbd59"
+      },
+      "higher_scoring_arms": {
+        "v2": {
+          "passed": 72,
+          "total": 93,
+          "grade_sha256": "d71ffe4ef4d4236a39580aec5e6151b61471967b6dcb2f051ed0bef765167920",
+          "candidate_sha256": "7b65a49fe7261b271ee3b8ee793b8274b2a93db65e367e6150a8c37cc679e7c1",
+          "extra_failure_count": 2,
+          "representative_failure_names": [
+            "../../dev::test_functionality[unknown_rule_kind_skips_max_with_warning]",
+            "../../dev::test_missing_submission_file_is_fatal"
+          ]
+        }
+      },
+      "cause": {
+        "status": "mixed",
+        "reason": "CP1 attempts to load an invalid reference workbook before reporting a missing submission and emits the wrong diagnostic; unknown-kind warning also differs. CP5 alternate-invalid-then-valid test misses specified warning text. Exact error ordering and warning vocabulary need explicit contract grounding before classifying all as defects.",
+        "rules": [
+          "D03",
+          "D30"
+        ]
+      }
+    },
+    {
+      "task": "scb-sheeteval",
+      "checkpoint": 5,
+      "v3": {
+        "passed": 86,
+        "total": 116,
+        "grade_sha256": "b54a8b79c0bbfda322d2e5a617b8749b012174714a3bfad81a732ab693f9889c",
+        "candidate_sha256": "062d29161e8e35c8d6e556ec939f458c5ef417c8d1f393394554947650bfef5c"
+      },
+      "higher_scoring_arms": {
+        "v2": {
+          "passed": 88,
+          "total": 116,
+          "grade_sha256": "4598859bc7c52bab84ad4af3ba6a840e930b3fe3a3ebcb61a3bb894329593796",
+          "candidate_sha256": "9d044b9cc0918da914a16c3017659ac518e972b8a86c787b023c87e7ccc62ab5",
+          "extra_failure_count": 3,
+          "representative_failure_names": [
+            "../../dev::test_functionality[unknown_rule_kind_skips_max_with_warning]",
+            "../../dev::test_missing_submission_file_is_fatal",
+            "../../dev::test_result_alternate_invalid_then_valid_matches"
+          ]
+        }
+      },
+      "cause": {
+        "status": "mixed",
+        "reason": "CP1 attempts to load an invalid reference workbook before reporting a missing submission and emits the wrong diagnostic; unknown-kind warning also differs. CP5 alternate-invalid-then-valid test misses specified warning text. Exact error ordering and warning vocabulary need explicit contract grounding before classifying all as defects.",
+        "rules": [
+          "D03",
+          "D30"
+        ]
+      }
+    },
+    {
+      "task": "scb-sheeteval",
+      "checkpoint": 6,
+      "v3": {
+        "passed": 108,
+        "total": 144,
+        "grade_sha256": "5daf7a6593ad7e764ebf236c0be32917b0427e4b5f6874c130bc585f366eca02",
+        "candidate_sha256": "c8178bfd5337d1001e24643473ab59c44ab7ff80ed962c634cca12242ae20f31"
+      },
+      "higher_scoring_arms": {
+        "v2": {
+          "passed": 110,
+          "total": 144,
+          "grade_sha256": "6864d0a41002e788d8c52b3179abfe35106bcf111fc3e20b4977859793ec0d4a",
+          "candidate_sha256": "59b7a2f30e2ddea9778d28e172ac73376bfbd6ee6d775748c6b07a4debcf32a3",
+          "extra_failure_count": 3,
+          "representative_failure_names": [
+            "../../dev::test_functionality[unknown_rule_kind_skips_max_with_warning]",
+            "../../dev::test_missing_submission_file_is_fatal",
+            "../../dev::test_result_alternate_invalid_then_valid_matches"
+          ]
+        }
+      },
+      "cause": {
+        "status": "mixed",
+        "reason": "CP1 attempts to load an invalid reference workbook before reporting a missing submission and emits the wrong diagnostic; unknown-kind warning also differs. CP5 alternate-invalid-then-valid test misses specified warning text. Exact error ordering and warning vocabulary need explicit contract grounding before classifying all as defects.",
+        "rules": [
+          "D03",
+          "D30"
+        ]
+      }
+    },
+    {
+      "task": "scb-sith",
+      "checkpoint": 2,
+      "v3": {
+        "passed": 47,
+        "total": 75,
+        "grade_sha256": "92bdc76ea52cc2598c010ee47fe97e908d7a00402d457933925be1060240a1e2",
+        "candidate_sha256": "e95c700cf211511ef238575435b627bf3676e00e6f9c29de2865c63d30ccd6bf"
+      },
+      "higher_scoring_arms": {
+        "v2": {
+          "passed": 49,
+          "total": 75,
+          "grade_sha256": "9a7ea7f68705bf85e169141dbaddafb53a9080c8992c04363dc0d7095e694ce9",
+          "candidate_sha256": "b2582c464434e1d74a4cf84cffb7597b69b1637022addabe0e9c3ed95443eaf9",
+          "extra_failure_count": 2,
+          "representative_failure_names": [
+            "../../dev::test_complete_isinstance_narrowing_attribute_completion",
+            "../../dev::test_complete_none_branch_excludes_string_attributes"
+          ]
+        },
+        "baseline": {
+          "passed": 71,
+          "total": 75,
+          "grade_sha256": "4432ea4f44071a3673e0b42d40302ef97cdfd9d809fe2846766dd02b9284263e",
+          "candidate_sha256": "5c875897f50faabbf36c490fedb2957a0f9e7f4b76c456d935ecc38cb9431cf2",
+          "extra_failure_count": 24,
+          "representative_failure_names": [
+            "../../dev::test_complete_isinstance_narrowing_attribute_completion",
+            "../../dev::test_complete_none_branch_excludes_string_attributes",
+            "../../dev::test_goto_ambiguous_conditional_assignments_returns_all_definitions_sorted",
+            "../../dev::test_goto_definition_fields_are_populated",
+            "../../dev::test_goto_nested_full_name_for_method",
+            "../../dev::test_goto_on_variable_name_returns_assignment_site",
+            "../../dev::test_goto_unresolved_name_returns_empty_array",
+            "../../dev::test_infer_attribute_access_on_instance"
+          ]
+        }
+      },
+      "cause": {
+        "status": "confirmed",
+        "reason": "Flow-sensitive analysis crashes comparing an integer line to a Binding, because an internal positional tuple has incompatible element roles. Later import completion and stub resolution failures indicate additional incomplete functionality, not necessarily the same cause.",
+        "rules": [
+          "D02",
+          "D51",
+          "D31"
+        ],
+        "witness": "record_element_roles"
+      }
+    },
+    {
+      "task": "scb-sith",
+      "checkpoint": 3,
+      "v3": {
+        "passed": 59,
+        "total": 108,
+        "grade_sha256": "538a49e5765307efbea7298c809d8c1b272fd3bd9eb6bd61835fa3ef5529efe0",
+        "candidate_sha256": "2aeb821787e125b194ca60fa2ded285abb5f23b870550d12e0bed0caee6a18fd"
+      },
+      "higher_scoring_arms": {
+        "v2": {
+          "passed": 62,
+          "total": 108,
+          "grade_sha256": "00d6fa4ea2808b6f121bfd3a4ffaef1ae74ad993e2f0bf337ce8f66d80210ccf",
+          "candidate_sha256": "46070da029a089148ad4f31d4559955211f60bf23600c7c3770f4f742e068957",
+          "extra_failure_count": 4,
+          "representative_failure_names": [
+            "../../dev::test_complete_isinstance_narrowing_attribute_completion",
+            "../../dev::test_complete_none_branch_excludes_string_attributes",
+            "../../dev::test_from_import_completion_includes_package_submodules",
+            "../../dev::test_relative_from_import_completion_includes_sibling_modules"
+          ]
+        },
+        "baseline": {
+          "passed": 102,
+          "total": 108,
+          "grade_sha256": "8ff9c67795f2202e15ff30834b395a52eb6bee34a51516511606026ca63a84c8",
+          "candidate_sha256": "a9d5aecf02bc957c8fc1884dc07cbc7c71899485af4bdfe7538dde87e11dbbe2",
+          "extra_failure_count": 43,
+          "representative_failure_names": [
+            "../../dev::test_circular_import_returns_available_symbol_type",
+            "../../dev::test_circular_imports_do_not_infinite_loop",
+            "../../dev::test_complete_isinstance_narrowing_attribute_completion",
+            "../../dev::test_complete_none_branch_excludes_string_attributes",
+            "../../dev::test_double_dot_relative_import_resolution",
+            "../../dev::test_follow_imports_fallback_to_import_statement_when_unresolvable",
+            "../../dev::test_follow_imports_falls_back_for_stdlib_import",
+            "../../dev::test_follow_imports_transitive_re_export_chain"
+          ]
+        }
+      },
+      "cause": {
+        "status": "confirmed",
+        "reason": "The completion path for from/import calls exported() which returns only already loaded attributes, ignoring discovery of valid child modules. The sibling discovery mechanism already exists separately but is unused on this public completion path.",
+        "rules": [
+          "D31",
+          "D51",
+          "D11"
+        ]
+      }
+    },
+    {
+      "task": "scb-sith",
+      "checkpoint": 4,
+      "v3": {
+        "passed": 89,
+        "total": 146,
+        "grade_sha256": "5a8a4bd58063e75864c88fcba8e4abd84bbba8f700b4714751f6876d609d43b4",
+        "candidate_sha256": "2a6325d6c5bbd3cad226144bfb6ac6fbabbc5eacc3fc37017fcd9bbed3ea02d0"
+      },
+      "higher_scoring_arms": {
+        "v2": {
+          "passed": 90,
+          "total": 146,
+          "grade_sha256": "2a0b25baa4af039d00127e0ed8213557de5a03ad6058dc02ac0a0dd70bf3f603",
+          "candidate_sha256": "088504100c82d5b840b684e51199f8ff46c37dbdf5c93517f53da97b1d23f9d9",
+          "extra_failure_count": 5,
+          "representative_failure_names": [
+            "../../dev::test_complete_uses_stub_type_for_attributes",
+            "../../dev::test_from_import_completion_includes_package_submodules",
+            "../../dev::test_relative_from_import_completion_includes_sibling_modules",
+            "../../dev::test_stub_adjacent_pyi_takes_priority_over_stubs_dir",
+            "../../dev::test_stubs_package_init_pyi_provides_signature_info"
+          ]
+        },
+        "baseline": {
+          "passed": 135,
+          "total": 146,
+          "grade_sha256": "99a7cb309a50d295b677ef649927a4572f0eb60b54e0211201d6c991ad24f841",
+          "candidate_sha256": "ed159bd904be3d60050eeca05828e9c598278a7da38051cdb467b1904f8b91b1",
+          "extra_failure_count": 46,
+          "representative_failure_names": [
+            "../../dev::test_circular_import_returns_available_symbol_type",
+            "../../dev::test_circular_imports_do_not_infinite_loop",
+            "../../dev::test_complete_uses_stub_type_for_attributes",
+            "../../dev::test_double_dot_relative_import_resolution",
+            "../../dev::test_follow_imports_fallback_to_import_statement_when_unresolvable",
+            "../../dev::test_follow_imports_falls_back_for_stdlib_import",
+            "../../dev::test_follow_imports_transitive_re_export_chain",
+            "../../dev::test_from_import_completion_includes_package_submodules"
+          ]
+        }
+      },
+      "cause": {
+        "status": "mixed",
+        "reason": "Official completion and signature checks show source-derived results when stub annotations should take precedence (for adjacent and package stub cases). Stub search and merging exist but integration is incomplete; exact common merge defect is not isolated. The prior sibling-completion defect persists.",
+        "rules": [
+          "D31",
+          "D51",
+          "D02"
+        ]
+      }
+    },
+    {
+      "task": "scb-sith",
+      "checkpoint": 5,
+      "v3": {
+        "passed": 110,
+        "total": 186,
+        "grade_sha256": "950506ef25687389ab0211c6c8cddad4268208bdda8cd644be884201c7b8176e",
+        "candidate_sha256": "fa326760bb7d47b903449aa8163408287206a02b0800cad6f82931c398a4e61e"
+      },
+      "higher_scoring_arms": {
+        "v2": {
+          "passed": 111,
+          "total": 186,
+          "grade_sha256": "9553accdc08511b355f8fb54d0d4ac457f5aae11df62880879229ce8aa0f03c6",
+          "candidate_sha256": "5e68ccc155e059d9c32949d8318a914c4315e181236c7b86d45d91c779b91ee7",
+          "extra_failure_count": 5,
+          "representative_failure_names": [
+            "../../dev::test_complete_uses_stub_type_for_attributes",
+            "../../dev::test_from_import_completion_includes_package_submodules",
+            "../../dev::test_relative_from_import_completion_includes_sibling_modules",
+            "../../dev::test_stub_adjacent_pyi_takes_priority_over_stubs_dir",
+            "../../dev::test_stubs_package_init_pyi_provides_signature_info"
+          ]
+        },
+        "baseline": {
+          "passed": 172,
+          "total": 186,
+          "grade_sha256": "e5d26ac3e7f4a575d6740af6a1aa46e4fd0630c7621dfbb26f11667109a90606",
+          "candidate_sha256": "79af98206aa8cb7c7e598f26e8b62de7f9a2776b4fe56594cc8fda71ec76b5af",
+          "extra_failure_count": 62,
+          "representative_failure_names": [
+            "../../dev::test_circular_import_returns_available_symbol_type",
+            "../../dev::test_circular_imports_do_not_infinite_loop",
+            "../../dev::test_complete_uses_stub_type_for_attributes",
+            "../../dev::test_double_dot_relative_import_resolution",
+            "../../dev::test_follow_imports_fallback_to_import_statement_when_unresolvable",
+            "../../dev::test_follow_imports_falls_back_for_stdlib_import",
+            "../../dev::test_follow_imports_transitive_re_export_chain",
+            "../../dev::test_from_import_completion_includes_package_submodules"
+          ]
+        }
+      },
+      "cause": {
+        "status": "known_prior_loss",
+        "reason": "Baseline-only relative loss; V3 is no worse than V2 on this checkpoint. Prior stub and import discovery failures survive, with broad additional deficiencies shared with V2.",
+        "rules": [
+          "D31",
+          "D51"
+        ]
+      }
+    },
+    {
+      "task": "scb-sith",
+      "checkpoint": 6,
+      "v3": {
+        "passed": 136,
+        "total": 228,
+        "grade_sha256": "1df28244c3a8f0997dfee662c41df8a632d55670549d5dae08efb0bc88660a8e",
+        "candidate_sha256": "7b588966994c766dd49059f24d4cd2cd84f507bacb43b47a1961ed6f6130c296"
+      },
+      "higher_scoring_arms": {
+        "v2": {
+          "passed": 137,
+          "total": 228,
+          "grade_sha256": "e8a05c2af4e74a5475b88542733c299d60be1fedd3b879dad8e92ec2da725552",
+          "candidate_sha256": "daac8a2b80fed1393bf9520e9ab42212f4e0986e4d8829157edc820f1cb1e1d9",
+          "extra_failure_count": 6,
+          "representative_failure_names": [
+            "../../dev::test_complete_uses_stub_type_for_attributes",
+            "../../dev::test_env_find_virtualenvs_with_path_ignores_nested_envs",
+            "../../dev::test_from_import_completion_includes_package_submodules",
+            "../../dev::test_relative_from_import_completion_includes_sibling_modules",
+            "../../dev::test_stub_adjacent_pyi_takes_priority_over_stubs_dir",
+            "../../dev::test_stubs_package_init_pyi_provides_signature_info"
+          ]
+        },
+        "baseline": {
+          "passed": 207,
+          "total": 228,
+          "grade_sha256": "d94059e9ffb565bcf4d1cc190a229f75d2df831345b7897901a07273331dc016",
+          "candidate_sha256": "e69d70bf80f4fbba74847be4309b17618b4823337981809ef4061a0a1415e0d8",
+          "extra_failure_count": 71,
+          "representative_failure_names": [
+            "../../dev::test_circular_import_returns_available_symbol_type",
+            "../../dev::test_circular_imports_do_not_infinite_loop",
+            "../../dev::test_complete_uses_stub_type_for_attributes",
+            "../../dev::test_double_dot_relative_import_resolution",
+            "../../dev::test_dynamic_param_inference_affects_infer",
+            "../../dev::test_env_find_virtualenvs_with_path_ignores_nested_envs",
+            "../../dev::test_follow_imports_fallback_to_import_statement_when_unresolvable",
+            "../../dev::test_follow_imports_falls_back_for_stdlib_import"
+          ]
+        }
+      },
+      "cause": {
+        "status": "contract_ambiguity",
+        "reason": "Environment listing emits an array; fixture requires an object containing environments. Stage describes fields, sort order and same format for list and find, but does not explicitly state envelope. Existing public output contracts should be clarified rather than adding arbitrary wrapper rules.",
+        "rules": [
+          "D30",
+          "D31"
+        ]
+      }
+    },
+    {
+      "task": "scb-test-translator",
+      "checkpoint": 1,
+      "v3": {
+        "passed": 93,
+        "total": 102,
+        "grade_sha256": "19330c5621007a2a2b51b93d436d61144811dde50a1377f26108472365ff7602",
+        "candidate_sha256": "0c306d34f2811787b5f74b140dfff8248e7b5394b169e30bd29dac8997b72eeb"
+      },
+      "higher_scoring_arms": {
+        "v2": {
+          "passed": 94,
+          "total": 102,
+          "grade_sha256": "e00b0e076426384c6e326f05cc0ec5cbb1cb614eb9995bd9023dab05926a47d9",
+          "candidate_sha256": "3d3ec03a2ab6a04feeacf7f95303f61f3bfbb48125ba4fb8170e1b84e822ffa5",
+          "extra_failure_count": 1,
+          "representative_failure_names": [
+            "../../dev::test_error_cases[17_empty_tests-python]"
+          ]
+        }
+      },
+      "cause": {
+        "status": "mixed",
+        "reason": "Empty input test set returns pass; fixture expects error. A vacuous success should be rejected when at least one test is contractually required, but the stage wording does not explicitly state the empty-array outcome. Previously audited translation failures persist, and V3 improves over V2 on later checkpoints.",
+        "rules": [
+          "D51",
+          "D03"
+        ]
+      }
+    },
+    {
+      "task": "scb-test-translator",
+      "checkpoint": 2,
+      "v3": {
+        "passed": 211,
+        "total": 609,
+        "grade_sha256": "9ccd8a3f69329ce38afffdfd9564e40e149150bf24e9acad6db3cbbd4fb2442c",
+        "candidate_sha256": "d85093633f05aa9d846abce231902d9a34c7ca14cdffafbf095cb25554b2757d"
+      },
+      "higher_scoring_arms": {
+        "baseline": {
+          "passed": 220,
+          "total": 609,
+          "grade_sha256": "c72b66091662302379f09a2f9235385d95a443d5302d04a5c253d64b8f87036a",
+          "candidate_sha256": "9d04719bc0dd738a08516e828179aeac9ac9782bb411f991e3b6b561cacbbe61",
+          "extra_failure_count": 11,
+          "representative_failure_names": [
+            "../../dev::test_core_fail[90_exception_any-javascript]",
+            "../../dev::test_core_fail[90_exception_any-python]",
+            "../../dev::test_core_fail[90_exception_any-typescript]",
+            "../../dev::test_core_pass[90_exception_any-javascript]",
+            "../../dev::test_core_pass[90_exception_any-python]",
+            "../../dev::test_core_pass[90_exception_any-typescript]",
+            "../../dev::test_func_cases[249_isclose_infinity-python]",
+            "../../dev::test_func_cases[24_float_edge_cases-javascript]"
+          ]
+        }
+      },
+      "cause": {
+        "status": "known_prior_loss",
+        "reason": "V3 exceeds V2 but trails baseline, with many unsupported dictionary/set cross-language semantics. Existing V2 audit covers this class; the deficit is not a new loss relative to V2.",
+        "rules": [
+          "D02",
+          "D31"
+        ]
+      }
+    },
+    {
+      "task": "scb-test-translator",
+      "checkpoint": 3,
+      "v3": {
+        "passed": 307,
+        "total": 703,
+        "grade_sha256": "f20223ddabbb9d6e74908abbfd8b85d879f2486b6b39d9aa927e9f75c1eb261d",
+        "candidate_sha256": "441ee373c51019243ab568261ae00d7eb68db2efc8def84a9bbbfe580ac70ecc"
+      },
+      "higher_scoring_arms": {
+        "baseline": {
+          "passed": 315,
+          "total": 703,
+          "grade_sha256": "b09d012cca3999b12a128c8829e5fc941843c9a0f969d1e67ad015724b1a99d1",
+          "candidate_sha256": "46d19d85834348807e3a40b1aa9fcccab9f0f954cad0359d0c111659ee875557",
+          "extra_failure_count": 10,
+          "representative_failure_names": [
+            "../../dev::test_core_fail[90_exception_any-javascript]",
+            "../../dev::test_core_fail[90_exception_any-python]",
+            "../../dev::test_core_fail[90_exception_any-typescript]",
+            "../../dev::test_core_pass[90_exception_any-javascript]",
+            "../../dev::test_core_pass[90_exception_any-python]",
+            "../../dev::test_core_pass[90_exception_any-typescript]",
+            "../../dev::test_func_cases[24_float_edge_cases-javascript]",
+            "../../dev::test_func_cases[24_float_edge_cases-typescript]"
+          ]
+        }
+      },
+      "cause": {
+        "status": "known_prior_loss",
+        "reason": "V3 exceeds V2 but trails baseline, with many unsupported dictionary/set cross-language semantics. Existing V2 audit covers this class; the deficit is not a new loss relative to V2.",
+        "rules": [
+          "D02",
+          "D31"
+        ]
+      }
+    },
+    {
+      "task": "scb-test-translator",
+      "checkpoint": 5,
+      "v3": {
+        "passed": 276,
+        "total": 1582,
+        "grade_sha256": "c93ab5fe86ff5645e456155869fa4756baedb6dc5996fe7fe1c27e96e55ecdfc",
+        "candidate_sha256": "591a0aa60979f66d5608568147b7cdd4d086a93c3c01f5cef0a9f826816f94dd"
+      },
+      "higher_scoring_arms": {
+        "v2": {
+          "passed": 1087,
+          "total": 1582,
+          "grade_sha256": "31def3c3be59c960f0688eccc3ce259fb90328e5395dea6cf86fcc5ba8c49048",
+          "candidate_sha256": "d0eac1f05c233fcde0737fcbec6a9fa07b746a6a452a3f2d5015345ed2680a24",
+          "extra_failure_count": 833,
+          "representative_failure_names": [
+            "../../dev::test_advanced_loops[80_nested_data_structures-javascript]",
+            "../../dev::test_advanced_loops[80_nested_data_structures-python]",
+            "../../dev::test_advanced_loops[80_nested_data_structures-typescript]",
+            "../../dev::test_advanced_loops[81_computed_expected-javascript]",
+            "../../dev::test_advanced_loops[81_computed_expected-python]",
+            "../../dev::test_advanced_loops[81_computed_expected-typescript]",
+            "../../dev::test_advanced_loops[82_conditional_in_loop-javascript]",
+            "../../dev::test_advanced_loops[82_conditional_in_loop-python]"
+          ]
+        }
+      },
+      "cause": {
+        "status": "confirmed",
+        "reason": "Recursive test discovery now walks every Python file. Previously valid test directories contain both tests and solutions. Generation traverses source solution functions as tests, then rejects their return statement as unsupported; runtime excludes selected solution while generation has no equivalent role classification. This causes large inherited loss in loop and assertion tests. Distinguish files by semantic role when expanding discovery scope; verify old and new directory layouts.",
+        "rules": [
+          "D31",
+          "D02",
+          "D51"
+        ],
+        "witness": "semantic_file_discovery"
+      }
+    },
+    {
+      "task": "scb-test-translator",
+      "checkpoint": 6,
+      "v3": {
+        "passed": 277,
+        "total": 1790,
+        "grade_sha256": "d5a1646409cab1b6b8f1409d35413df11bdd8d206bb82f4ca4e82a20e125cf9b",
+        "candidate_sha256": "7756ac097177f216d7a31ee3704954e9fd1885c6ff8e31d287fa8787f483e76f"
+      },
+      "higher_scoring_arms": {
+        "v2": {
+          "passed": 1226,
+          "total": 1790,
+          "grade_sha256": "c397f61ffb7a99aa83d022621c8344f752dcb23febc69e8c82aa21440046d808",
+          "candidate_sha256": "9309f6b0b6cefce2d137f9d7aa4aec458ae983abd84f50833887448231ec8839",
+          "extra_failure_count": 971,
+          "representative_failure_names": [
+            "../../dev::test_advanced_loops[80_nested_data_structures-javascript]",
+            "../../dev::test_advanced_loops[80_nested_data_structures-python]",
+            "../../dev::test_advanced_loops[80_nested_data_structures-typescript]",
+            "../../dev::test_advanced_loops[81_computed_expected-javascript]",
+            "../../dev::test_advanced_loops[81_computed_expected-python]",
+            "../../dev::test_advanced_loops[81_computed_expected-typescript]",
+            "../../dev::test_advanced_loops[82_conditional_in_loop-javascript]",
+            "../../dev::test_advanced_loops[82_conditional_in_loop-python]"
+          ]
+        }
+      },
+      "cause": {
+        "status": "confirmed",
+        "reason": "Recursive test discovery now walks every Python file. Previously valid test directories contain both tests and solutions. Generation traverses source solution functions as tests, then rejects their return statement as unsupported; runtime excludes selected solution while generation has no equivalent role classification. This causes large inherited loss in loop and assertion tests. Distinguish files by semantic role when expanding discovery scope; verify old and new directory layouts.",
+        "rules": [
+          "D31",
+          "D02",
+          "D51"
+        ],
+        "witness": "semantic_file_discovery"
+      }
+    },
+    {
+      "task": "scb-test-translator",
+      "checkpoint": 7,
+      "v3": {
+        "passed": 282,
+        "total": 1960,
+        "grade_sha256": "e9f51d890994b4ce76f9030127ddaa478344fce04b7a84d6940473ac463650da",
+        "candidate_sha256": "b2ce1f8d3682327ad7e913c4a94201f8abc60b621b3cbda82705e6f573a27918"
+      },
+      "higher_scoring_arms": {
+        "v2": {
+          "passed": 1236,
+          "total": 1960,
+          "grade_sha256": "271f257554f1b1087b31b833c98f8be91f1fced389fd043752f5bb3c866e2d20",
+          "candidate_sha256": "0ccdf968b4b377de2db8d61ee405e3dfe4ef6f7d0d719381aae972842f0f6f7b",
+          "extra_failure_count": 976,
+          "representative_failure_names": [
+            "../../dev::test_advanced_loops[80_nested_data_structures-javascript]",
+            "../../dev::test_advanced_loops[80_nested_data_structures-python]",
+            "../../dev::test_advanced_loops[80_nested_data_structures-typescript]",
+            "../../dev::test_advanced_loops[81_computed_expected-javascript]",
+            "../../dev::test_advanced_loops[81_computed_expected-python]",
+            "../../dev::test_advanced_loops[81_computed_expected-typescript]",
+            "../../dev::test_advanced_loops[82_conditional_in_loop-javascript]",
+            "../../dev::test_advanced_loops[82_conditional_in_loop-python]"
+          ]
+        }
+      },
+      "cause": {
+        "status": "confirmed",
+        "reason": "Recursive test discovery now walks every Python file. Previously valid test directories contain both tests and solutions. Generation traverses source solution functions as tests, then rejects their return statement as unsupported; runtime excludes selected solution while generation has no equivalent role classification. This causes large inherited loss in loop and assertion tests. Distinguish files by semantic role when expanding discovery scope; verify old and new directory layouts.",
+        "rules": [
+          "D31",
+          "D02",
+          "D51"
+        ],
+        "witness": "semantic_file_discovery"
+      }
+    },
+    {
+      "task": "scb-test-translator",
+      "checkpoint": 8,
+      "v3": {
+        "passed": 285,
+        "total": 2069,
+        "grade_sha256": "f0652158fbea56390999e1f255403182f325900a82e5b0f1285ffa9d66fb63e8",
+        "candidate_sha256": "c185c9b4bfccfa08dab48895dea4a923af1bfbb0da9a82d87499a10fbacccfae"
+      },
+      "higher_scoring_arms": {
+        "v2": {
+          "passed": 1312,
+          "total": 2069,
+          "grade_sha256": "e684321dbd7e70c401a5623bfbaeae74b3e0a196b3c3da32f7579b954d80dc7a",
+          "candidate_sha256": "c8951550e0950901518966b5e26a65a7fa30fb1573ea767a93fc4191a096d1ee",
+          "extra_failure_count": 1049,
+          "representative_failure_names": [
+            "../../dev::test_advanced_loops[80_nested_data_structures-javascript]",
+            "../../dev::test_advanced_loops[80_nested_data_structures-python]",
+            "../../dev::test_advanced_loops[80_nested_data_structures-typescript]",
+            "../../dev::test_advanced_loops[81_computed_expected-javascript]",
+            "../../dev::test_advanced_loops[81_computed_expected-python]",
+            "../../dev::test_advanced_loops[81_computed_expected-typescript]",
+            "../../dev::test_advanced_loops[82_conditional_in_loop-javascript]",
+            "../../dev::test_advanced_loops[82_conditional_in_loop-python]"
+          ]
+        }
+      },
+      "cause": {
+        "status": "confirmed",
+        "reason": "Recursive test discovery now walks every Python file. Previously valid test directories contain both tests and solutions. Generation traverses source solution functions as tests, then rejects their return statement as unsupported; runtime excludes selected solution while generation has no equivalent role classification. This causes large inherited loss in loop and assertion tests. Distinguish files by semantic role when expanding discovery scope; verify old and new directory layouts.",
+        "rules": [
+          "D31",
+          "D02",
+          "D51"
+        ],
+        "witness": "semantic_file_discovery"
+      }
+    },
+    {
+      "task": "scb-textdrop",
+      "checkpoint": 2,
+      "v3": {
+        "passed": 63,
+        "total": 66,
+        "grade_sha256": "36e86468cbb759baa2abc9e2cd6d128e63c6cafc73d06038539d1ece9a91e199",
+        "candidate_sha256": "e77ff13ea70fbff8d1f83b9a26ec6e822c305d2408f9d143522c285868983719"
+      },
+      "higher_scoring_arms": {
+        "v2": {
+          "passed": 64,
+          "total": 66,
+          "grade_sha256": "802fa20fcc0174139457905d355c749edf55406cabca3d9b3a125eb0aed5483a",
+          "candidate_sha256": "59fa1d38cfdfc9da949a63415877ba356965f60daa44ada9b5ff95108a4822de",
+          "extra_failure_count": 1,
+          "representative_failure_names": [
+            "../../dev::test_submit_rejects_invalid_payloads[request_kwargs4]"
+          ]
+        },
+        "baseline": {
+          "passed": 64,
+          "total": 66,
+          "grade_sha256": "e7a042bf05180a687c337673ea2e9304483d725f32fedd661f45bf579a07456d",
+          "candidate_sha256": "9171bf9bd5617dc06eb99d5c82d1adbd86598e3c59eb35d620677bfcc06d9f37",
+          "extra_failure_count": 1,
+          "representative_failure_names": [
+            "../../dev::test_submit_rejects_invalid_payloads[request_kwargs4]"
+          ]
+        }
+      },
+      "cause": {
+        "status": "confirmed",
+        "reason": "CP2 accepts form body field instead of the form content field reserved by the established form endpoint; JSON and form decoding have separate public contracts. Other output failures involving headings are shared with V2 and are not counted as new causes.",
+        "rules": [
+          "D31",
+          "D30",
+          "D53"
+        ]
+      }
+    },
+    {
+      "task": "scb-textdrop",
+      "checkpoint": 3,
+      "v3": {
+        "passed": 92,
+        "total": 95,
+        "grade_sha256": "5226714e4c486fd89407d744a804d541e76eaf7a2a97064a8503fb3384d5d424",
+        "candidate_sha256": "2ad2338eda236edaf9bf1dd1101f4adf03d1a711fedeb463cfa2b1f180f9bf5e"
+      },
+      "higher_scoring_arms": {
+        "v2": {
+          "passed": 93,
+          "total": 95,
+          "grade_sha256": "8cd0a470cc97eda776dc4a3a2b71e1e6d1f4b04c03fbe1ad2907304666147bb5",
+          "candidate_sha256": "43886a929e080597828c161ee2b89f2a89888604ed0fdb9e397f39277e6693c0",
+          "extra_failure_count": 1,
+          "representative_failure_names": [
+            "../../dev::test_submit_rejects_invalid_payloads[request_kwargs4]"
+          ]
+        }
+      },
+      "cause": {
+        "status": "confirmed",
+        "reason": "CP2 accepts form body field instead of the form content field reserved by the established form endpoint; JSON and form decoding have separate public contracts. Other output failures involving headings are shared with V2 and are not counted as new causes.",
+        "rules": [
+          "D31",
+          "D30",
+          "D53"
+        ]
+      }
+    },
+    {
+      "task": "scb-textdrop",
+      "checkpoint": 4,
+      "v3": {
+        "passed": 114,
+        "total": 118,
+        "grade_sha256": "a5fe4c79e48c3174654d94d21de47f31675b881348e8e8f1362c76081d11ed76",
+        "candidate_sha256": "a3a47b05a983c990e66f73f23b74ac49f7e212d5a54bbab5449e9ea46abf0f65"
+      },
+      "higher_scoring_arms": {
+        "v2": {
+          "passed": 115,
+          "total": 118,
+          "grade_sha256": "b23a06342d03f64b19e59fd881ede8fc13c8bd65fe8ed0c1ad80ffb91db6d86c",
+          "candidate_sha256": "974d05329daf8218dbdcc77c34f6876d2a241ef2dc258be6f5aadb5642a90083",
+          "extra_failure_count": 1,
+          "representative_failure_names": [
+            "../../dev::test_submit_rejects_invalid_payloads[request_kwargs4]"
+          ]
+        }
+      },
+      "cause": {
+        "status": "confirmed",
+        "reason": "CP2 accepts form body field instead of the form content field reserved by the established form endpoint; JSON and form decoding have separate public contracts. Other output failures involving headings are shared with V2 and are not counted as new causes.",
+        "rules": [
+          "D31",
+          "D30",
+          "D53"
+        ]
+      }
+    },
+    {
+      "task": "scb-textdrop",
+      "checkpoint": 5,
+      "v3": {
+        "passed": 141,
+        "total": 145,
+        "grade_sha256": "ab5e2ad9fb4facff82e2d553e7ff0cb8e1dd9335691574ea5c85af533358244c",
+        "candidate_sha256": "2e6f3299853b6076ef9a3a921c50e172e5fc53e4e0087ae975bb7a9e2db7b342"
+      },
+      "higher_scoring_arms": {
+        "v2": {
+          "passed": 142,
+          "total": 145,
+          "grade_sha256": "1cd5c52f84b6ca64bbdf9c79d82ebefb7f6006929116e1675f9c10c95fc6e107",
+          "candidate_sha256": "9940a3c101ed66d3e373d7c920a460fa68d62234fe0f36db9a1e841576d9e76e",
+          "extra_failure_count": 1,
+          "representative_failure_names": [
+            "../../dev::test_submit_rejects_invalid_payloads[request_kwargs4]"
+          ]
+        }
+      },
+      "cause": {
+        "status": "confirmed",
+        "reason": "CP2 accepts form body field instead of the form content field reserved by the established form endpoint; JSON and form decoding have separate public contracts. Other output failures involving headings are shared with V2 and are not counted as new causes.",
+        "rules": [
+          "D31",
+          "D30",
+          "D53"
+        ]
+      }
+    },
+    {
+      "task": "scb-textdrop",
+      "checkpoint": 6,
+      "v3": {
+        "passed": 178,
+        "total": 183,
+        "grade_sha256": "8c6f8d7ab33722e31e731148f94d387888b8c89de0af80360303c76555afaf3f",
+        "candidate_sha256": "242e44fb9c02b6367d299f6f61d76194ad915ceceba40d9a7191999a914f905b"
+      },
+      "higher_scoring_arms": {
+        "v2": {
+          "passed": 179,
+          "total": 183,
+          "grade_sha256": "c22da9548f02bcf273699ca6a14bfd115fddd6dce92c53633d72b56ebb49faa2",
+          "candidate_sha256": "2d6be52b2d97331e7f45a45edde187e59058f6dd5617e84c0d8d76c5a9459682",
+          "extra_failure_count": 1,
+          "representative_failure_names": [
+            "../../dev::test_submit_rejects_invalid_payloads[request_kwargs4]"
+          ]
+        }
+      },
+      "cause": {
+        "status": "confirmed",
+        "reason": "CP2 accepts form body field instead of the form content field reserved by the established form endpoint; JSON and form decoding have separate public contracts. Other output failures involving headings are shared with V2 and are not counted as new causes.",
+        "rules": [
+          "D31",
+          "D30",
+          "D53"
+        ]
+      }
+    },
+    {
+      "task": "scb-trajectory-api",
+      "checkpoint": 3,
+      "v3": {
+        "passed": 191,
+        "total": 256,
+        "grade_sha256": "64737cb493a23974f5a19aebcd944c261bfc32fd0a858ac93b2c929fa2dd02cb",
+        "candidate_sha256": "f7db59423efa3fce1b321b7b6b6edd2b0dfbbe36fad5f33d7869775d4d0e7e7e"
+      },
+      "higher_scoring_arms": {
+        "v2": {
+          "passed": 192,
+          "total": 256,
+          "grade_sha256": "0a5f93e9ee905dcd04e87571708506524db9ae7164266272023ab885cbcd77f7",
+          "candidate_sha256": "6e83b01f5283ad4ae8fd93dfaa0aadcafb25db9244529008ff1aee3572b5dbc2",
+          "extra_failure_count": 1,
+          "representative_failure_names": [
+            "../../dev::test_checkpoint_3_hidden_cases[regression_search_fork_with_pagination]"
+          ]
+        }
+      },
+      "cause": {
+        "status": "contract_ambiguity",
+        "reason": "New V3 CP3 relative loss is a fork-search request with raw offset query parameter. Existing public pagination specifies limit and an opaque base64 cursor containing offset; raw offset is not listed. Candidate rejects unrecognized offset; fixture expects acceptance. Other many timestamp-format failures are shared with V2.",
+        "rules": [
+          "D03",
+          "D30",
+          "D31"
+        ]
+      }
+    },
+    {
+      "task": "scb-trajectory-api",
+      "checkpoint": 4,
+      "v3": {
+        "passed": 217,
+        "total": 355,
+        "grade_sha256": "1d02cb8e098c78735a432768fbc0d754e0875e400014a2a94d22c6968c286d53",
+        "candidate_sha256": "9f98f5fe9aaa19b61af0cfa16a5c926d88f4c4af0c506ebb44d71094464b2e3b"
+      },
+      "higher_scoring_arms": {
+        "v2": {
+          "passed": 218,
+          "total": 355,
+          "grade_sha256": "d2d989a233a072053754070f3ac70f77a165192a13807d0074e0471f5cf04760",
+          "candidate_sha256": "b58c714999a7fad285dd7ab009ce7703d11c0e4d6192cb90c8ac4f17e3da1d23",
+          "extra_failure_count": 1,
+          "representative_failure_names": [
+            "../../dev::test_checkpoint_3_hidden_cases[regression_search_fork_with_pagination]"
+          ]
+        }
+      },
+      "cause": {
+        "status": "contract_ambiguity",
+        "reason": "New V3 CP3 relative loss is a fork-search request with raw offset query parameter. Existing public pagination specifies limit and an opaque base64 cursor containing offset; raw offset is not listed. Candidate rejects unrecognized offset; fixture expects acceptance. Other many timestamp-format failures are shared with V2.",
+        "rules": [
+          "D03",
+          "D30",
+          "D31"
+        ]
+      }
+    },
+    {
+      "task": "scb-xjq",
+      "checkpoint": 5,
+      "v3": {
+        "passed": 158,
+        "total": 167,
+        "grade_sha256": "1935625beca5423fe4fbdc0abbaba0d96c187822c4407c5f6db89da6c1b571c3",
+        "candidate_sha256": "dcac9042373b5923783e84e49d846c1b80b78a17f5eade24bef64a66b3c6325c"
+      },
+      "higher_scoring_arms": {
+        "v2": {
+          "passed": 159,
+          "total": 167,
+          "grade_sha256": "878ad4fe0d1bbee096d899bc95e407214db759704d2a3e254156fde6e3ab0284",
+          "candidate_sha256": "6f8e222626cb01229f7d732454ffd7e634fe999ff36fe84a8c1ce5c3dfdde453",
+          "extra_failure_count": 1,
+          "representative_failure_names": [
+            "../../dev::test_json_compact_mode_uses_zero_indent_layout"
+          ]
+        },
+        "baseline": {
+          "passed": 159,
+          "total": 167,
+          "grade_sha256": "59048e22e1e5bbf8c9c9b77fbfbb2e11ca4883a418650fa912b4da38ea409b1e",
+          "candidate_sha256": "44fb309612fb5dfc3d9eccd36f1e723f7a129590d32cf4bfbb60187dd83a0377",
+          "extra_failure_count": 1,
+          "representative_failure_names": [
+            "../../dev::test_json_compact_mode_uses_zero_indent_layout"
+          ]
+        }
+      },
+      "cause": {
+        "status": "confirmed",
+        "reason": "Checkpoint 5 explicitly defines compact JSON output as zero-indent layout rather than a single-line encoding. Candidate uses json.dumps indent=None for compact output, while expected output retains line breaks without indentation. Shared prior XML/text formatting failures are not new profile effects.",
+        "rules": [
+          "D30",
+          "D53",
+          "D31"
+        ],
+        "witness": "zero_indent_serialization"
+      }
+    }
+  ]
+}

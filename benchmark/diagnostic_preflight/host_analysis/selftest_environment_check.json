@@ -1,0 +1,19 @@
+{
+  "task": "ex-python-paasio",
+  "runtime": "isolated Python 3.12.13 Docker with bounded writable tmpfs",
+  "results": {
+    "direct": {
+      "status": "passed",
+      "tests": 6
+    },
+    "plan": {
+      "status": "passed",
+      "tests": 6
+    },
+    "details": {
+      "status": "passed",
+      "tests": 6
+    }
+  },
+  "historic_plan_details_false_reason": "Original sandbox denied creating temporary files"
+}

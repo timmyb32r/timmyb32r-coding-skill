@@ -1,0 +1,118 @@
+[
+  {
+    "id": "flower-malformed",
+    "task": "ex-python-flower-field",
+    "test_sha256": "4e4948769b6f5a81188f57a33264582a2b545cd5a3322d07365843d66ea72b53",
+    "status": "confirmed",
+    "reason": "Public error message is supplied."
+  },
+  {
+    "id": "garden-plural",
+    "task": "ex-python-kindergarten-garden",
+    "test_sha256": "dc48dc7bda3ccd77615fa25ad32eee70d1e8692edbba7c92e4a30781ab42c208",
+    "status": "confirmed_semantic",
+    "reason": "Examples require plural forms; capitalization is ambiguous.",
+    "semantic_witness": {
+      "test": "from kindergarten_garden import Garden\nactual = Garden('VR\\nRV', ['Alice']).plants('Alice')\nassert [plant.casefold() for plant in actual] == ['violets', 'radishes', 'radishes', 'violets']\n",
+      "test_sha256": "fb0759659a58bf54e384e0a7fbe4d2e9333778e07011bdd7db284394efa38922"
+    }
+  },
+  {
+    "id": "ledger-progress",
+    "task": "ex-python-ledger",
+    "test_sha256": "72a457d5a81f722e46e75b8859b80b4f5753df3b635fcc2c6d88e4fffebf978f",
+    "status": "confirmed",
+    "reason": "Finite input must produce its ledger row."
+  },
+  {
+    "id": "wrapper-protocol",
+    "task": "ex-python-paasio",
+    "test_sha256": "cbdd790569dbda8d957fa6efbb570654d528c7cc4f66d8eedb3876ea0f2233a8",
+    "status": "confirmed",
+    "reason": "Context-manager delegation is a public contract."
+  },
+  {
+    "id": "counter-zero",
+    "task": "ex-python-save-the-cow",
+    "test_sha256": "a62e7354ae3343033cfa7737d336e01f605bddda239530d822e305e0273ccf39",
+    "status": "ambiguous",
+    "reason": "The ten-guess boundary is required, but the witness assumes an enum name and state property absent from the starter."
+  },
+  {
+    "id": "transpose-text",
+    "task": "ex-python-transpose",
+    "test_sha256": "09cc153e6e55d4f416c3bc39d418af7e9e1f885b3808b27ab41422fbe86c3865",
+    "status": "confirmed",
+    "reason": "Public input/output representation is text."
+  },
+  {
+    "id": "complex-underflow",
+    "task": "ex-python-complex-numbers",
+    "test_sha256": "5944aff6d99f18ed129be2df3cf6d7c572f89df0e085664e344c786954973f1d",
+    "status": "confirmed",
+    "reason": "Nonzero finite self-division has a finite representable result."
+  },
+  {
+    "id": "forth-leading-zero",
+    "task": "ex-python-forth",
+    "test_sha256": "66bd3b5036aa00ab7a52e9eea5672c9b5375b67bb870b2998ceb67929daf9a46",
+    "status": "confirmed",
+    "reason": "Decimal digit tokens with a representable value remain valid regardless of leading zeros."
+  },
+  {
+    "id": "undirected-edge",
+    "task": "ex-go-dot-dsl",
+    "test_sha256": "9424496388a45041b564fc8b0bb7bc2400ed7cce5f02d901ea6e4d6584c448ae",
+    "status": "ambiguous",
+    "reason": "Undirected endpoints are interchangeable, but parallel edges are not forbidden."
+  },
+  {
+    "id": "playlist-order",
+    "task": "ex-go-simple-linked-list",
+    "test_sha256": "f400951d1f2770418906e1fa55a910e5a514868acdd8cb37aac19bd5bcb4cc25",
+    "status": "confirmed",
+    "reason": "The playlist constructor preserves the supplied sequence."
+  },
+  {
+    "id": "letter-only",
+    "task": "ex-go-parallel-letter-frequency",
+    "test_sha256": "2e6a19343c0dc382186ff695cb610d448a64220aeede19cae19120d0e3242275",
+    "status": "ambiguous",
+    "reason": "The prose specifies letters, while starter comments explicitly specify runes."
+  },
+  {
+    "id": "forth-casefold",
+    "task": "ex-go-forth",
+    "test_sha256": "b5231f7a921082d4aa8eb40bbff37673a4cfd44b7d5bb9b17b386fce8bfe738e",
+    "status": "confirmed",
+    "reason": "Public word syntax permits letters and requires case-insensitivity; only numeric digits are ASCII restricted."
+  },
+  {
+    "id": "unique-completion",
+    "task": "ex-go-piecing-it-together",
+    "test_sha256": "062bbcb9d92d3652f3525b8a8ad50aae0d41fe6fc942e16c31ec776a700d310c",
+    "status": "confirmed",
+    "reason": "A unique completion cannot be claimed when multiple valid candidates exist."
+  },
+  {
+    "id": "contradiction-before-search",
+    "task": "ex-go-piecing-it-together",
+    "test_sha256": "e27a1abcd8bcd462b6625b0ae6fd063902bfaefbaeda7ab834c6c3ff15f96491",
+    "status": "confirmed",
+    "reason": "Public contradictory-input category applies before incomplete-input classification."
+  },
+  {
+    "id": "manual-oracle-bowling",
+    "task": "ex-go-bowling",
+    "test_sha256": "c7bf719b9fc86b63d9564230cf02f780d24189de85f43594e29ad5ab4368b9fe",
+    "status": "confirmed",
+    "reason": "Manual independent scoring computes the required result."
+  },
+  {
+    "id": "garden-visible-example-go",
+    "task": "ex-go-kindergarten-garden",
+    "test_sha256": "d547457fd376b8d33a2a372909469db7ece51c80885831b87d25134da68d0196",
+    "status": "confirmed",
+    "reason": "Visible examples support plural forms; witness ignores case."
+  }
+]

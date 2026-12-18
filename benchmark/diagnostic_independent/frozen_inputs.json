@@ -1,0 +1,13 @@
+{
+  "profiles_file_sha256": "265cee48a9ad44645cba5fda06d450a23405170e4c6383e0aaf328d9f5b640f1",
+  "guidance_sha256": {
+    "previous": "316ceba1a625c5a0b4be76fd04633dd87a1758a178d261b2435dc4fdc3c56499",
+    "v2": "39081330b0480dfce3ffe348bbbdf7a4acfb3e6faac1901989ccbdec17809f6d",
+    "contract": "43be097c524749301f41291d4a8dd9b78e14da62f23424d5dedcbd57a95d1a16",
+    "checklist": "b99fae0746898dfc0d1d0c9555c652c67e16d84d8dfe3a1470bded44029c5f88"
+  },
+  "fixtures_sha256": {
+    "selection": "19dbf99c75863255e0a2aaa35fbc661897128df9f66dd4195ed02c17b7a293cb",
+    "confirmation": "65e0835d23dc4381fe5ba341cfd771f81bd0ae047e8e7f3b7a6053700a95a8e4"
+  }
+}

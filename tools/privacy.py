@@ -23,7 +23,7 @@ MAX_TOTAL = 96 << 20
 SUFFIXES = set(
     ".md .py .go .java .rs .h .hpp .cc .cpp .txt .json .yaml .yml .toml .html .sh .css .js".split()
 )
-SPECIAL = {"Makefile", "LICENSE", ".gitignore", ".gitattributes", "go.mod", "go.sum"}
+SPECIAL = {"Dockerfile", "Makefile", "LICENSE", ".gitignore", ".gitattributes", "go.mod", "go.sum"}
 SIGNALS = {
     "local-path": r"(?i)(?:[/\\](?:users|home|private[/\\]tmp|volumes|tmp|root)[/\\]|\b[a-z]:[/\\]|~[/\\]|file[:]//)",
     "mail": r"[\w.+-]{1,64}@[\w-]+(?:\.[\w-]+)+",

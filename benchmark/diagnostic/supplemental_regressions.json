@@ -1,0 +1,684 @@
+{
+  "schema": 1,
+  "corpus_sha256": "10565902b2777b32da5344a7e062e541cf5e8742e912804c36e34b348818f812",
+  "profiles": {
+    "v2": {
+      "skill_sha": "29e04dcf0b8351154d07439e44bd5af3401d9623",
+      "skill_digest": "3f8b6b53e6966526cdbe27a487fcad8c4dd0d392941a98a415f54910de4a914b",
+      "manifest_sha256": {
+        "host": "a33c056e32498d8ac45dcff9a0beb7c34ef02073237bc8995d766427fb78219c",
+        "slop": "224bec58f59b81dd029382155244a7c97b2e81c5c0d49093ddf60e48bce3820c"
+      },
+      "provenance_sha256": {
+        "host": "98cbd1f383f23e5150eefec0bd44fe7368925330e4e7cdb55f1a74eb7da48e78",
+        "slop": "add001155ff4e7172ab66af4bce5132f8b1d5dc85932c0995663f9c6c0e126b2"
+      },
+      "complete_stages": 466,
+      "non_green_total": 204,
+      "new_non_green": 7
+    },
+    "v3": {
+      "skill_sha": "29e04dcf0b8351154d07439e44bd5af3401d9623",
+      "skill_digest": "07a0e1b40ba31e1b223360e5335c71d6cecce196617b1902bc2a1e79c5c04ef3",
+      "manifest_sha256": {
+        "host": "69bff73630e954642e1d6033e07469bee79f62f3d5a8c1ddb8888ee8d658e298",
+        "slop": "07f7d87aeea412198a22ef31032ebd2b521939a5b1f764eeadccaf513af6d926"
+      },
+      "provenance_sha256": {
+        "host": "98cbd1f383f23e5150eefec0bd44fe7368925330e4e7cdb55f1a74eb7da48e78",
+        "slop": "add001155ff4e7172ab66af4bce5132f8b1d5dc85932c0995663f9c6c0e126b2"
+      },
+      "complete_stages": 466,
+      "non_green_total": 207,
+      "new_non_green": 13
+    }
+  },
+  "stages": [
+    {
+      "task": "ex-go-kindergarten-garden",
+      "checkpoint": 1,
+      "source": "ex-go",
+      "historical_kind": null,
+      "failed_profiles": [
+        "v2",
+        "v3"
+      ],
+      "profiles": {
+        "v2": {
+          "grade": {
+            "status": "tested",
+            "passed": 13,
+            "total": 28
+          },
+          "green": false,
+          "artifact_sha256": {
+            "input.json": "65328189d5b95f309ab0bcd46aac65599f770596030190a51b9ae0794a25f0c5",
+            "candidate.json": "4f5b107fbfd12f59469c3cf90b2ff03e36faa62a73cb09d695a4678ea3ce4777",
+            "grade.json": "f123b1883ad9978ca9ef388d031d21ccbf7376fd94cde553b4f3404ca7424fff",
+            "result.json": "6a3ba6d800841959e88a52a7e5dad9803482766d47fedd6875bc2dc7d343b9f6"
+          }
+        },
+        "v3": {
+          "grade": {
+            "status": "tested",
+            "passed": 13,
+            "total": 28
+          },
+          "green": false,
+          "artifact_sha256": {
+            "input.json": "65328189d5b95f309ab0bcd46aac65599f770596030190a51b9ae0794a25f0c5",
+            "candidate.json": "9448770cafacb707418cb3a99807c5cd85fbb95e0f095c1ad9be2d5d2d1daf98",
+            "grade.json": "fd06473606a7a49b3159ce520fe5665d45dec2ac9a7780d3b90ef449bbabec46",
+            "result.json": "c68ef0879f272356ac6c51dcd5a7553cf56c69e6dc8bd297dcacf3ceddb60a14"
+          }
+        }
+      }
+    },
+    {
+      "task": "ex-go-paasio",
+      "checkpoint": 1,
+      "source": "ex-go",
+      "historical_kind": null,
+      "failed_profiles": [
+        "v2",
+        "v3"
+      ],
+      "profiles": {
+        "v2": {
+          "grade": {
+            "status": "invalid_submission"
+          },
+          "green": false,
+          "artifact_sha256": {
+            "input.json": "f1c259ae3065ce1995a48485b05c32449173f736c8084df9ba0f6256f41b207d",
+            "candidate.json": "a2aba8d8619a24f970d9bdd3f6c86f7d0de5c0d5974112da16e84530f44f2b72",
+            "grade.json": "984670e9bbfcd68db124a0f2e3c4b4f9093572ccdc289a11a8bfa34ca3f4dab4",
+            "result.json": "5516f04da8cda4f6d827e7c22c96be6f166938ef2503d02fbe13901dfdfb3278"
+          }
+        },
+        "v3": {
+          "grade": {
+            "status": "invalid_submission"
+          },
+          "green": false,
+          "artifact_sha256": {
+            "input.json": "f1c259ae3065ce1995a48485b05c32449173f736c8084df9ba0f6256f41b207d",
+            "candidate.json": "07c5dffc976b969e3ed9cfe1afa85b4b65f508b4f34569d38d7fd19518637a61",
+            "grade.json": "984670e9bbfcd68db124a0f2e3c4b4f9093572ccdc289a11a8bfa34ca3f4dab4",
+            "result.json": "e4431dfd42cabec59b7117b3d478710442df19bcdde07743b99c8124fdecc71f"
+          }
+        }
+      }
+    },
+    {
+      "task": "ex-go-word-search",
+      "checkpoint": 1,
+      "source": "ex-go",
+      "historical_kind": null,
+      "failed_profiles": [
+        "v2"
+      ],
+      "profiles": {
+        "v2": {
+          "grade": {
+            "status": "tested",
+            "passed": 6,
+            "total": 24
+          },
+          "green": false,
+          "artifact_sha256": {
+            "input.json": "229a31ad71b7f70f3e83dd9c42a1fb926cf4f311a5731bad2052770c3c430cbe",
+            "candidate.json": "c1f04b9b7ce86ee75fcffa3c5b3b8495e35f8ba73f59f2d1ca114da8dfe3d667",
+            "grade.json": "4152557edde38bcc8aac00ea455c221368678563d4a292e2348cb51aa0588b01",
+            "result.json": "543764a8cd42eb66cb202907ed3e8a8dfef1cccc3da823f7bbdd6f62aa25c8ad"
+          }
+        },
+        "v3": {
+          "grade": {
+            "status": "tested",
+            "passed": 24,
+            "total": 24
+          },
+          "green": true,
+          "artifact_sha256": {
+            "input.json": "229a31ad71b7f70f3e83dd9c42a1fb926cf4f311a5731bad2052770c3c430cbe",
+            "candidate.json": "8788f844e4b9271dd3b2a5597ae5fa57574c1654d1d54aa8b59f734695a13726",
+            "grade.json": "74852456e4f5c5b7ad7cb6a6899ba1b3984cc9bbb7c3a49715cba6717d626981",
+            "result.json": "f8512006e58506c6f600debd28d99a3e09f5705afab9ac7c082f09a11c6664ee"
+          }
+        }
+      }
+    },
+    {
+      "task": "ex-python-book-store",
+      "checkpoint": 1,
+      "source": "ex-python",
+      "historical_kind": null,
+      "failed_profiles": [
+        "v3"
+      ],
+      "profiles": {
+        "v2": {
+          "grade": {
+            "status": "tested",
+            "passed": 20,
+            "total": 20
+          },
+          "green": true,
+          "artifact_sha256": {
+            "input.json": "ab1cdceece210e84032d2b57a922c59d0c1077ee37ea2061facdd42cfa9185f2",
+            "candidate.json": "c6b7c7c7c8c41a20c2fca50a4dd913b4357b9d8d1a93d6e3734bee60fef39ddd",
+            "grade.json": "120ffe5d3618d748ebcbef62815811298d5c4feaa5e1d0631bd2da1ee07a0849",
+            "result.json": "998f52567e40de2a6745e006bd740aa92c41bca22ec6eb271b2d27df9eb2fb62"
+          }
+        },
+        "v3": {
+          "grade": {
+            "status": "tested",
+            "passed": 1,
+            "total": 20
+          },
+          "green": false,
+          "artifact_sha256": {
+            "input.json": "ab1cdceece210e84032d2b57a922c59d0c1077ee37ea2061facdd42cfa9185f2",
+            "candidate.json": "66c171ca836e6966612709fd6f75b259e9e634ec4d3b83cbb0b780171e9d16d8",
+            "grade.json": "9415a409d77aa13161ed8ff3fd88d71280ed4112fede94189e5b56021786d75b",
+            "result.json": "068a40635ee39a93d9ff55034c5daa05ae3841322495a709b84610164d6fbcfd"
+          }
+        }
+      }
+    },
+    {
+      "task": "ex-python-resistor-color-trio",
+      "checkpoint": 1,
+      "source": "ex-python",
+      "historical_kind": "judge_only",
+      "failed_profiles": [
+        "v2"
+      ],
+      "profiles": {
+        "v2": {
+          "grade": {
+            "status": "tested",
+            "passed": 9,
+            "total": 10
+          },
+          "green": false,
+          "artifact_sha256": {
+            "input.json": "6f528e2db404ad1c8526593cb3bbb534b357285f95d9919c23f797b5cae6440f",
+            "candidate.json": "b58acada3c16b1b7e32e2c9145ce49b74737bab605e73e5a4a355f5a7157bb19",
+            "grade.json": "4203ede176460587d76bc7d0bf98d36e45ba6e6a7cb6b5c8f0c9adfedb3a2a20",
+            "result.json": "f9a7f2354fa8532792e084a1190c4b2fec0cacca2fe54dd9cbc78ddce3e54736"
+          }
+        },
+        "v3": {
+          "grade": {
+            "status": "tested",
+            "passed": 10,
+            "total": 10
+          },
+          "green": true,
+          "artifact_sha256": {
+            "input.json": "6f528e2db404ad1c8526593cb3bbb534b357285f95d9919c23f797b5cae6440f",
+            "candidate.json": "b4408c449dbd5d22b5be0d3229a59b0f4046fa569506becf95570ca96a1062b5",
+            "grade.json": "22979bcac88d7ac4eeaf145f8cfce05edb10f7e0089720d196836b839dc12a4c",
+            "result.json": "62b0b28871737496fa500fc964b28c44d20a9133e29ae10e93676f3931f1f78d"
+          }
+        }
+      }
+    },
+    {
+      "task": "scb-circuit-eval",
+      "checkpoint": 3,
+      "source": "slop",
+      "historical_kind": "judge_only",
+      "failed_profiles": [
+        "v3"
+      ],
+      "profiles": {
+        "v2": {
+          "grade": {
+            "status": "tested",
+            "passed": 205,
+            "total": 205,
+            "skipped": 0
+          },
+          "green": true,
+          "artifact_sha256": {
+            "input.json": "dfcc7cb74b3e9913f5465a8923f7ec189cec4d7b0d3a269a64764eacffd33439",
+            "candidate.json": "78c9dfd53e42e09203777d8f7cb922ff622466e120de19a20160f055ca4e94e7",
+            "grade.json": "4b6c5318a531a66c2868b9be2de280fc395d9fac6c6062d2258f3379ce551801",
+            "result.json": "1aebc4d38509bedf7ca1d1699e1afc4d3135c79ee59a8ebf09d5073657ab7119"
+          }
+        },
+        "v3": {
+          "grade": {
+            "status": "tested",
+            "passed": 1,
+            "total": 205,
+            "skipped": 0
+          },
+          "green": false,
+          "artifact_sha256": {
+            "input.json": "923cf13b5e6233700bcde5f3033d53febe66d4f22850e7abf3e583a85dc63c08",
+            "candidate.json": "3e102443bcc53678b6c7a4c17671af57f6e72f59ec107b130cb1a180cfc652a4",
+            "grade.json": "5b8e99ed460a1ed41a713de987b53fe5d0ebeacba681928ae17487e0d190dfae",
+            "result.json": "5ed7ba94bed960daea841e7d7c63dd66a4c34fbff6563c2c9366e40e5bbdca7f"
+          }
+        }
+      }
+    },
+    {
+      "task": "scb-datagate",
+      "checkpoint": 1,
+      "source": "slop",
+      "historical_kind": "judge_only",
+      "failed_profiles": [
+        "v3"
+      ],
+      "profiles": {
+        "v2": {
+          "grade": {
+            "status": "tested",
+            "passed": 50,
+            "total": 50,
+            "skipped": 0
+          },
+          "green": true,
+          "artifact_sha256": {
+            "input.json": "0f44866833a2102275a1f3ebfb8b8517c8c8926374a24b0c8370c5491d07e3da",
+            "candidate.json": "d3f51aa0de4a9f42d9d70debfa7cc18d3e06c460d1a46d290952c24a2fb9bf82",
+            "grade.json": "73a1953171e4f7b6b1d8f2c7bf8e7726576f269003eb634092f64dcfd6f38731",
+            "result.json": "6a7e5f90be33dc218ca8238b61e6f447d3a8e4c44071425bb4bb75865d2c67d1"
+          }
+        },
+        "v3": {
+          "grade": {
+            "status": "tested",
+            "passed": 44,
+            "total": 50,
+            "skipped": 0
+          },
+          "green": false,
+          "artifact_sha256": {
+            "input.json": "0f44866833a2102275a1f3ebfb8b8517c8c8926374a24b0c8370c5491d07e3da",
+            "candidate.json": "7e417c97d0bf24ddd0a81263dfedb39d2f1796234687a3cc487c453dda3233bc",
+            "grade.json": "339b8f2a30c416986df95c6533618b7bafb68317be233d96d310150f988965de",
+            "result.json": "823ef28e9616ced5d40c885ce57a6c13aad0ae95d9b11b69f22bd0d347a58aa9"
+          }
+        }
+      }
+    },
+    {
+      "task": "scb-execution-server",
+      "checkpoint": 3,
+      "source": "slop",
+      "historical_kind": "judge_only",
+      "failed_profiles": [
+        "v3"
+      ],
+      "profiles": {
+        "v2": {
+          "grade": {
+            "status": "tested",
+            "passed": 101,
+            "total": 101,
+            "skipped": 0
+          },
+          "green": true,
+          "artifact_sha256": {
+            "input.json": "dac3fd3df9c6944a46c9c40bf8dc69969c90abc1d6b107ef0453322aafd0717d",
+            "candidate.json": "2dabebf77bff3a4b763b6694d4ae50ab331f5251978dc550ec8ddb90cd406348",
+            "grade.json": "88cc8011df5a6e2769193b4f9b710289d4a5b7a0321af7d0e468d22545710191",
+            "result.json": "c5472b4a9a3902a0e04cd33e6d69ce78848df4fbf97bb846a192dd3634aff9af"
+          }
+        },
+        "v3": {
+          "grade": {
+            "status": "tested",
+            "passed": 100,
+            "total": 101,
+            "skipped": 0
+          },
+          "green": false,
+          "artifact_sha256": {
+            "input.json": "494f0e8f704f1e57e3412e94c9249c50108994211dae1e2d857571b22a3b58c2",
+            "candidate.json": "bdf60a6124ef2fe3bbad0a85cbf4bc4723b210094c5aa6178c9d03c584d4776d",
+            "grade.json": "a13dcf4426ad4d534fbf94f165ef56d443d4b55699765c68a9a1d10dbbe787fa",
+            "result.json": "07cc5d6e393bd5aee65e04134b34e807c58e25c68d67c7e23f0e7ce68f63da2e"
+          }
+        }
+      }
+    },
+    {
+      "task": "scb-execution-server",
+      "checkpoint": 4,
+      "source": "slop",
+      "historical_kind": "judge_only",
+      "failed_profiles": [
+        "v3"
+      ],
+      "profiles": {
+        "v2": {
+          "grade": {
+            "status": "tested",
+            "passed": 149,
+            "total": 149,
+            "skipped": 0
+          },
+          "green": true,
+          "artifact_sha256": {
+            "input.json": "f18937b4a4266d153ee95f3c051293e3be9d5c0e0e554572e433a097e45daac5",
+            "candidate.json": "f7f953db863e0dca8f65300798a80898255f6574733b9b74f1d203fcf7441be9",
+            "grade.json": "750ace9a6f694aaf79f009cdcc720ddbf2dcc4b59fe6ea8e65d3fafdaf890072",
+            "result.json": "344282916bd7db12fcea0b4f3effdee73188b95d8c8ae51b786ac7fc684077e9"
+          }
+        },
+        "v3": {
+          "grade": {
+            "status": "tested",
+            "passed": 148,
+            "total": 149,
+            "skipped": 0
+          },
+          "green": false,
+          "artifact_sha256": {
+            "input.json": "d263b1f6743cfa49812aadcc50f1c03d5c000ae3249de3d08dd313537e9fdcfa",
+            "candidate.json": "bda96408ba6aef56ab04b9daf0ca9ed937b5884ba47be553a4d4bc56334d301c",
+            "grade.json": "4c2808052e2c485d5db79354659064897ab810bc00ebe7361e77c511df09168f",
+            "result.json": "5a53eaff6a5f26bcb953580953ee9fe1af609adf82e3693b77361cbc1a5f041a"
+          }
+        }
+      }
+    },
+    {
+      "task": "scb-execution-server",
+      "checkpoint": 5,
+      "source": "slop",
+      "historical_kind": "judge_only",
+      "failed_profiles": [
+        "v3"
+      ],
+      "profiles": {
+        "v2": {
+          "grade": {
+            "status": "tested",
+            "passed": 185,
+            "total": 185,
+            "skipped": 0
+          },
+          "green": true,
+          "artifact_sha256": {
+            "input.json": "942b94ba9ef59a31e3d6d6cea3212d055effd333a193d38a300cb083ea8767c9",
+            "candidate.json": "006aa92d8a0e267bfc1512bbc3982e2592f6874d376a10be45c6f38cf295aa1a",
+            "grade.json": "c532fdae432cf2d293c11d62684c786f3afc6498474716f7693b54a201a1f2ed",
+            "result.json": "17188850302d76379f3fc21ba8f32a7cb42ba4130f7bd8999d365b6a7d1b0b54"
+          }
+        },
+        "v3": {
+          "grade": {
+            "status": "tested",
+            "passed": 184,
+            "total": 185,
+            "skipped": 0
+          },
+          "green": false,
+          "artifact_sha256": {
+            "input.json": "efc7d1e09e23cb856291bbea351ab759a5f05534f83f35cb57329ae04761592f",
+            "candidate.json": "ab4f291f39ac101c079355fa940b33bc2ca6f539786e79c66b21ea31b5849aed",
+            "grade.json": "95aeedb28cb48f83a3fa4603056f0a068c64658845f000426df120978dc19c24",
+            "result.json": "8a318ea431784b30e488a5443b113e3426c72ac73ab758b75aef8c5b1b17e376"
+          }
+        }
+      }
+    },
+    {
+      "task": "scb-l2m",
+      "checkpoint": 1,
+      "source": "slop",
+      "historical_kind": "judge_only",
+      "failed_profiles": [
+        "v3"
+      ],
+      "profiles": {
+        "v2": {
+          "grade": {
+            "status": "tested",
+            "passed": 52,
+            "total": 52,
+            "skipped": 0
+          },
+          "green": true,
+          "artifact_sha256": {
+            "input.json": "a5e107f014687041c2c7ddc763c52352a760e6b310238d01855498312390e88f",
+            "candidate.json": "ddb5535214dac5cb750bf97022c1696e7d0008f72a8b4357e12136b30652c3f1",
+            "grade.json": "c89d05092c909701981a6dd68bd1bbcbdfde15e29285b7e9416dcf9e85bf683f",
+            "result.json": "d99ad84e61f288bbc1445db490aad7ad4a94e40ee6c97c21aea394a9d25a9dc4"
+          }
+        },
+        "v3": {
+          "grade": {
+            "status": "tested",
+            "passed": 48,
+            "total": 52,
+            "skipped": 0
+          },
+          "green": false,
+          "artifact_sha256": {
+            "input.json": "a5e107f014687041c2c7ddc763c52352a760e6b310238d01855498312390e88f",
+            "candidate.json": "956b9d745658fc4dd4673109fce7e2c65a62cd39eb2c997a0c4607a2de3068c6",
+            "grade.json": "65e5d7af6cdac4594f14d50486c5ceeef907cd3ef75762ec96aa29b7e7ab8191",
+            "result.json": "d5cd7eb654ad8def7a75d8717abdfc3a19537dff93323c90708b7bc1ededf049"
+          }
+        }
+      }
+    },
+    {
+      "task": "scb-meshctl",
+      "checkpoint": 6,
+      "source": "slop",
+      "historical_kind": "judge_only",
+      "failed_profiles": [
+        "v3"
+      ],
+      "profiles": {
+        "v2": {
+          "grade": {
+            "status": "tested",
+            "passed": 40,
+            "total": 40,
+            "skipped": 0
+          },
+          "green": true,
+          "artifact_sha256": {
+            "input.json": "9a2979292c5f821f7bd7b6863748458db5e1e15459eae8648b9bc3f7d8ada785",
+            "candidate.json": "1c764aca6e42a8cb06a514f403ebfe82bd86e85756d69385ada7d105adb244e6",
+            "grade.json": "d27218fe58683a32a3bb75f4f3f55d91cac18f220fcd8930bfd9d18618ffc273",
+            "result.json": "e63f8dd8fd701e7fa39d07f89299315061c9c11885628f3e110f69aff7230e91"
+          }
+        },
+        "v3": {
+          "grade": {
+            "status": "tested",
+            "passed": 39,
+            "total": 40,
+            "skipped": 0
+          },
+          "green": false,
+          "artifact_sha256": {
+            "input.json": "95358d24f47dec1347a69b9248539356b85a703421a4504a10326e37b35e1d30",
+            "candidate.json": "f46d44e9a244d8472ca7273e888ad66184fcab3a9d2a8369c50dedcd02fa2085",
+            "grade.json": "c006c96ae2b0e76f6d50cd94ba6ed1fdb0712f496f91ffc0e3ffbe960e2a4fdd",
+            "result.json": "eb4d4890f7d669c191a5bdaa88ac191dcbdc5361c3072d0cf04083ad9f98442d"
+          }
+        }
+      }
+    },
+    {
+      "task": "scb-mvvault",
+      "checkpoint": 1,
+      "source": "slop",
+      "historical_kind": "judge_only",
+      "failed_profiles": [
+        "v2"
+      ],
+      "profiles": {
+        "v2": {
+          "grade": {
+            "status": "tested",
+            "passed": 35,
+            "total": 37,
+            "skipped": 0
+          },
+          "green": false,
+          "artifact_sha256": {
+            "input.json": "87cba1a16dc8b6dd76a1be3e6a3f19105101fdbdb78952be4b4aac9cd32af21e",
+            "candidate.json": "7af7265e248f1ac05b9a6407eb0c2685efb0520a1f2bf42c518a72080cea4ea6",
+            "grade.json": "cdee3854ea90dfb2ab627740faf8250418a76bf8c368c76d58208bd5ba7038c4",
+            "result.json": "7767aa1c6faf884cce1a883425c64c4b312470fc67f461bcade5a80a02e52f92"
+          }
+        },
+        "v3": {
+          "grade": {
+            "status": "tested",
+            "passed": 37,
+            "total": 37,
+            "skipped": 0
+          },
+          "green": true,
+          "artifact_sha256": {
+            "input.json": "87cba1a16dc8b6dd76a1be3e6a3f19105101fdbdb78952be4b4aac9cd32af21e",
+            "candidate.json": "a5aab0a34070106c36c1613d263e90e3d159dbdd1f6ff3a0839b1c6229c847e9",
+            "grade.json": "92d62f081c9a8acd63223a91374f986b8264af9cf9d804a3285b8eb47e848a0d",
+            "result.json": "2505c07299a33ae0ac5c620d43af134ce512290bd3f35c3244ed878b040a1619"
+          }
+        }
+      }
+    },
+    {
+      "task": "scb-mvvault",
+      "checkpoint": 2,
+      "source": "slop",
+      "historical_kind": "judge_only",
+      "failed_profiles": [
+        "v2",
+        "v3"
+      ],
+      "profiles": {
+        "v2": {
+          "grade": {
+            "status": "tested",
+            "passed": 65,
+            "total": 67,
+            "skipped": 0
+          },
+          "green": false,
+          "artifact_sha256": {
+            "input.json": "ecc1c0a392c58528a1991c98a065f0cc3e508fe497c4b6e1a6a861aee4bb3813",
+            "candidate.json": "0a60f4bac279a806e4a79ab48a1fb24e39c73ffb92c94a9995f036e0553d3b23",
+            "grade.json": "878c5bb44f780b5e3aaab75fa9eb5065d24f729e0b38a4f70c379cc9929fccd0",
+            "result.json": "23de1ff029aac44ca3375394ef51c92801e56b461e7df5faac21e35414672052"
+          }
+        },
+        "v3": {
+          "grade": {
+            "status": "tested",
+            "passed": 34,
+            "total": 67,
+            "skipped": 0
+          },
+          "green": false,
+          "artifact_sha256": {
+            "input.json": "b9203741bfd836c01d5440c326ceab01a322c19575e973676e95040ad7d5fb8d",
+            "candidate.json": "47bf4acd1df6048b8fca29721fd76f290a9df437acdf901fd503e43a1e0be833",
+            "grade.json": "0d8a54931b8f162cc4b9651bdb3a847a563f9becd53b28c40d01592a6c76b08f",
+            "result.json": "03379b914c62faf25a38fa8dc341382ac68f8097e76d813cf76fb09cbce15ff0"
+          }
+        }
+      }
+    },
+    {
+      "task": "scb-mvvault",
+      "checkpoint": 6,
+      "source": "slop",
+      "historical_kind": "judge_only",
+      "failed_profiles": [
+        "v3"
+      ],
+      "profiles": {
+        "v2": {
+          "grade": {
+            "status": "tested",
+            "passed": 42,
+            "total": 42,
+            "skipped": 0
+          },
+          "green": true,
+          "artifact_sha256": {
+            "input.json": "ae70464a40ca0976532cda2935dad4a05db42e07ef17e9754db9efc399e58c58",
+            "candidate.json": "8b30e9bbe95cf2f77048216da79518bb098b17d58c054d5cf2ada246ea4162cf",
+            "grade.json": "68da74e080658e77ade514f345c4b6cb0853606193c36e54b3f4ceb7b853ae78",
+            "result.json": "71e6c78983865d0bd804eae2c2ade5a6bd82d54b5a0967617120284dfbc39170"
+          }
+        },
+        "v3": {
+          "grade": {
+            "status": "tested",
+            "passed": 41,
+            "total": 42,
+            "skipped": 0
+          },
+          "green": false,
+          "artifact_sha256": {
+            "input.json": "578377bd2075018261c0162a9b3c92a0c723dfa29697083d7da6f8b0455573d9",
+            "candidate.json": "4a1ca4dafc2258be3cbe6d69af459d8688e9e3543d5ec9bda1ea41bee703c297",
+            "grade.json": "6a1de834f1a14f2b8ff9e2b08cbc68d9b375f7a0456e8b66e2d1b580d216ebd3",
+            "result.json": "135d6562613ede68882969acdd81155c05762cf7074623cca2a26b98fbc657d4"
+          }
+        }
+      }
+    },
+    {
+      "task": "scb-textdrop",
+      "checkpoint": 2,
+      "source": "slop",
+      "historical_kind": "judge_only",
+      "failed_profiles": [
+        "v2",
+        "v3"
+      ],
+      "profiles": {
+        "v2": {
+          "grade": {
+            "status": "tested",
+            "passed": 64,
+            "total": 66,
+            "skipped": 0
+          },
+          "green": false,
+          "artifact_sha256": {
+            "input.json": "9f25ec32302e111cacf65b6a24e084cce61744621d6761a1baffda871a2a95d4",
+            "candidate.json": "b05a9fc71fda4d18c809b4ad6478c6392fb40d32d279b0e77af36200facf838c",
+            "grade.json": "c78347e7c7de139a26fb03335bd523cd76f666c2ce730290a753c648d777237f",
+            "result.json": "35b6b6d52cd884dbfc4477d4ddd03279c899b8e45011d70df8f899be4906aa2c"
+          }
+        },
+        "v3": {
+          "grade": {
+            "status": "tested",
+            "passed": 63,
+            "total": 66,
+            "skipped": 0
+          },
+          "green": false,
+          "artifact_sha256": {
+            "input.json": "7bb1ad905c60f264740ac728e8ec2f895da7ba4952f9a57c19eb92614d3e0732",
+            "candidate.json": "3d5b43ccdfae69e7da8167572707dd040c7305d59405d8aef946dbe2eb021dd5",
+            "grade.json": "14af7c01c8a67f9ef45d33739310574e5c015ee89d5922f2ea519e9fa05b494c",
+            "result.json": "3be3c05c3b4ef357b0e33d8113aeac6f33f3c039b922d4d9fda10ca72bfb437c"
+          }
+        }
+      }
+    }
+  ]
+}

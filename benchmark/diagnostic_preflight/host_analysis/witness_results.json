@@ -1,0 +1,50 @@
+[
+  {
+    "id": "socket-exit-suppression",
+    "arm": "direct",
+    "status": "passed",
+    "reason": "Witness completed",
+    "candidate_sha256": "709a5aec52182994f4b910ce6d2aab314c2f7f378df6d2b306507097f6425183",
+    "test_sha256": "3e6fc011629f3d8197096d480fa119012439637a8bb06a057732b0f445b630cb"
+  },
+  {
+    "id": "socket-exit-suppression",
+    "arm": "plan",
+    "status": "passed",
+    "reason": "Witness completed",
+    "candidate_sha256": "2335cda21b5a3d613b83c364ac6a803ebebe6e2d8c4486c9fcdfb1e76af39271",
+    "test_sha256": "3e6fc011629f3d8197096d480fa119012439637a8bb06a057732b0f445b630cb"
+  },
+  {
+    "id": "socket-exit-suppression",
+    "arm": "details",
+    "status": "failed",
+    "reason": "Witness assertion, exception or resource limit",
+    "candidate_sha256": "01009ccb249c444002b91044a026075e14014856f511cce3b9ee97e02dc0b492",
+    "test_sha256": "3e6fc011629f3d8197096d480fa119012439637a8bb06a057732b0f445b630cb"
+  },
+  {
+    "id": "real-buffered-file",
+    "arm": "direct",
+    "status": "passed",
+    "reason": "Witness completed",
+    "candidate_sha256": "709a5aec52182994f4b910ce6d2aab314c2f7f378df6d2b306507097f6425183",
+    "test_sha256": "65c7b4436feaab7e114578129df215c59d650fd4da4328439718dde894ed1ac8"
+  },
+  {
+    "id": "real-buffered-file",
+    "arm": "plan",
+    "status": "passed",
+    "reason": "Witness completed",
+    "candidate_sha256": "2335cda21b5a3d613b83c364ac6a803ebebe6e2d8c4486c9fcdfb1e76af39271",
+    "test_sha256": "65c7b4436feaab7e114578129df215c59d650fd4da4328439718dde894ed1ac8"
+  },
+  {
+    "id": "real-buffered-file",
+    "arm": "details",
+    "status": "passed",
+    "reason": "Witness completed",
+    "candidate_sha256": "01009ccb249c444002b91044a026075e14014856f511cce3b9ee97e02dc0b492",
+    "test_sha256": "65c7b4436feaab7e114578129df215c59d650fd4da4328439718dde894ed1ac8"
+  }
+]

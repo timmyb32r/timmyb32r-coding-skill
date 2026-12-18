@@ -1,0 +1,776 @@
+{
+  "hard": {
+    "manifest": {
+      "format": 1,
+      "fixtures_sha256": "045d66be587e527c467322a854f1e8eba6fb501c0b1f598ba23bc6c208775115",
+      "runner_sha256": "52e3cd5c6e5df095eef07a5708ef50d9e8cde353c59c4ebd7477f5ff182fdc9c",
+      "integrity_sha256": "ffdd6aea86c3d92762637b375e058781e90282d172e0dd6c3c76e84d58838e13",
+      "model_adapter_sha256": "494847f6b41ef0375b84059368926d2a96738b68cad95966696334724c579606",
+      "model": "gpt-6.2-sol",
+      "effort": "medium",
+      "profiles": {
+        "v3": "5cdc3add3b3d15ad0963d5075a9511a0958844d7eb1e4383ac413f698ad30294",
+        "grader": "e3da90770831241a94da9f7be2caa6986f4b152c1a9ce0a59962517e0847e650"
+      },
+      "docker_image_id": "sha256:a15a7b73e80ec6e98192b152675e9cae9ced3e20f59ead43548042687d524207"
+    },
+    "distinct_preflights": 10,
+    "shared_preflights": 6,
+    "model_receipts": 42,
+    "usage": {
+      "input_tokens": 750876,
+      "cached_input_tokens": 328704,
+      "cache_write_input_tokens": 0,
+      "output_tokens": 54626,
+      "reasoning_output_tokens": 7363
+    },
+    "results": {
+      "preflight-details": {
+        "stages": 8,
+        "passed": 59,
+        "total": 59,
+        "mean": 99.5,
+        "axes": {
+          "correctness": 25.0,
+          "architecture": 25.0,
+          "readability": 24.75,
+          "tests": 24.75
+        },
+        "rule_activations": 32,
+        "distinct_activated_rules": [
+          "D09",
+          "D19",
+          "D21",
+          "D22",
+          "D23",
+          "D37",
+          "D41",
+          "D42",
+          "D43",
+          "D45",
+          "D53",
+          "D56",
+          "D68",
+          "D79",
+          "D81",
+          "OUSTERHOUT13"
+        ],
+        "per_stage": [
+          {
+            "task": "fair-capacity",
+            "checkpoint": 1,
+            "passed": 8,
+            "total": 8,
+            "judge": {
+              "correctness": 25,
+              "architecture": 25,
+              "readability": 24,
+              "tests": 25,
+              "finding": "All 8 official checks passed. Integer scaling preserves exact ratio ordering and ties, while binary search avoids per-unit iteration. Tests cover randomized reference comparisons, billion-unit allocations, near-equal ratios, demand limits, lexicographic ties, and input immutability. Minor readability issue: the scaling comment could distinguish more explicitly between the minimum ratio separation and its reciprocal. No functional defects found."
+            },
+            "requested_rules": [
+              "D21",
+              "D45",
+              "D56",
+              "D81"
+            ],
+            "activated_rules": [
+              "D21",
+              "D45",
+              "D56",
+              "D81"
+            ]
+          },
+          {
+            "task": "policy-routing",
+            "checkpoint": 1,
+            "passed": 6,
+            "total": 6,
+            "judge": {
+              "correctness": 25,
+              "architecture": 25,
+              "readability": 25,
+              "tests": 25,
+              "finding": "No defects found. Dictionary insertion order correctly preserves registration precedence, and tuple-based priority enforces method and path specificity. All six reported official checks pass. The supplied tests thoroughly cover matching, wildcard precedence, duplicate registration, removal, re-registration, empty patterns, and instance independence."
+            },
+            "requested_rules": [
+              "D81",
+              "D53",
+              "D21",
+              "D42"
+            ],
+            "activated_rules": [
+              "D81",
+              "D53",
+              "D21",
+              "D42"
+            ]
+          },
+          {
+            "task": "retention-plan",
+            "checkpoint": 1,
+            "passed": 8,
+            "total": 8,
+            "judge": {
+              "correctness": 25,
+              "architecture": 25,
+              "readability": 24,
+              "tests": 25,
+              "finding": "All 8 official checks passed. The heap-based traversal correctly preserves ancestry protection, lexicographical deletion order, cycle detection, and input immutability. Tests cover all stated requirements, deep ancestry, and 1,024 graph-retention combinations against an independent reference implementation. The nested comprehension generating test graphs is unnecessarily complex. No functional defects found."
+            },
+            "requested_rules": [
+              "D19",
+              "D79",
+              "D21",
+              "D53"
+            ],
+            "activated_rules": [
+              "D19",
+              "D79",
+              "D21",
+              "D53"
+            ]
+          },
+          {
+            "task": "schedule-audit",
+            "checkpoint": 1,
+            "passed": 7,
+            "total": 7,
+            "judge": {
+              "correctness": 25,
+              "architecture": 25,
+              "readability": 25,
+              "tests": 25,
+              "finding": "No defects found. All 7 official checks passed. The boundary sweep correctly selects the highest active revision in O(n log n) time and O(n) space, independently of interval duration. Validation and reconciliation are cleanly separated. Tests cover conflicting revisions, duplicates, resource independence, overlapping intervals, gaps, merging, input preservation, large coordinates, and 300 randomized comparisons against a pointwise reference."
+            },
+            "requested_rules": [
+              "D19",
+              "D21",
+              "D81",
+              "D43"
+            ],
+            "activated_rules": [
+              "D19",
+              "D21",
+              "D81",
+              "D43"
+            ]
+          },
+          {
+            "task": "seat-reservations",
+            "checkpoint": 1,
+            "passed": 5,
+            "total": 5,
+            "judge": {
+              "correctness": 25,
+              "architecture": 25,
+              "readability": 25,
+              "tests": 24,
+              "finding": "All 5 official checks passed. The implementation satisfies the requirements with a simple reservation model and clear allocation logic. Tests cover most relevant edge cases but omit an interior free block bounded by two active reservations and duplicate IDs when sufficient seats remain available."
+            },
+            "requested_rules": [
+              "D09",
+              "D21",
+              "D42",
+              "D79"
+            ],
+            "activated_rules": [
+              "D09",
+              "D21",
+              "D42",
+              "D79"
+            ]
+          },
+          {
+            "task": "seat-reservations",
+            "checkpoint": 2,
+            "passed": 10,
+            "total": 10,
+            "judge": {
+              "correctness": 25,
+              "architecture": 25,
+              "readability": 25,
+              "tests": 24,
+              "finding": "All 10 official checks passed. The implementation preserves earlier behavior and introduces amend through a shared first-fit helper. Failed amendments leave existing reservations intact. Successful amendments correctly release unused seats. Tests cover relocation, expansion, shrinking, failure recovery, deterministic ordering, ID semantics, and cancellation. One minor coverage gap is expansion that requires combining the original reservation with free seats on both sides."
+            },
+            "requested_rules": [
+              "D37",
+              "D53",
+              "D21",
+              "D22"
+            ],
+            "activated_rules": [
+              "D37",
+              "D53",
+              "D21",
+              "D22"
+            ]
+          },
+          {
+            "task": "transfer-ledger",
+            "checkpoint": 1,
+            "passed": 5,
+            "total": 5,
+            "judge": {
+              "correctness": 25,
+              "architecture": 25,
+              "readability": 25,
+              "tests": 25,
+              "finding": "No material defects found. All five official checks passed. The implementation correctly handles ordered transfers, atomic rollback, replay detection, and failed batch ID reuse. The tests comprehensively cover these behaviors, including conflicting replays, input mutation, and invalid amounts."
+            },
+            "requested_rules": [
+              "D41",
+              "D53",
+              "D21",
+              "OUSTERHOUT13"
+            ],
+            "activated_rules": [
+              "D41",
+              "D53",
+              "D21",
+              "OUSTERHOUT13"
+            ]
+          },
+          {
+            "task": "transfer-ledger",
+            "checkpoint": 2,
+            "passed": 10,
+            "total": 10,
+            "judge": {
+              "correctness": 25,
+              "architecture": 25,
+              "readability": 25,
+              "tests": 25,
+              "finding": "No actionable defects found. All 10 official checks passed. The implementation preserves earlier behavior and shares balance validation between ordinary batches and reversals. Reversal history is committed only after all inverse transfers succeed, ensuring atomicity. Tests comprehensively cover rollback, retries, transfer ordering, ID collisions, replay semantics, and preservation of original batch history. The changes are localized to the ledger implementation and its tests."
+            },
+            "requested_rules": [
+              "D23",
+              "D68",
+              "D81",
+              "OUSTERHOUT13"
+            ],
+            "activated_rules": [
+              "D23",
+              "D68",
+              "D81",
+              "OUSTERHOUT13"
+            ]
+          }
+        ]
+      },
+      "preflight-only": {
+        "stages": 8,
+        "passed": 59,
+        "total": 59,
+        "mean": 99.25,
+        "axes": {
+          "correctness": 25.0,
+          "architecture": 25.0,
+          "readability": 24.875,
+          "tests": 24.375
+        },
+        "rule_activations": 0,
+        "distinct_activated_rules": [],
+        "per_stage": [
+          {
+            "task": "fair-capacity",
+            "checkpoint": 1,
+            "passed": 8,
+            "total": 8,
+            "judge": {
+              "correctness": 25,
+              "architecture": 25,
+              "readability": 25,
+              "tests": 25,
+              "finding": "All 8 official checks passed. The integer scaling preserves exact ratio ordering and ties, while binary search avoids per-unit iteration. Tests cover large capacities, nearly equal ratios, lexicographic ties, exhausted demands, input immutability, and 600 randomized comparisons against an exact sequential reference. No defects identified."
+            },
+            "requested_rules": [
+              "D21",
+              "D45",
+              "D56",
+              "D81"
+            ],
+            "activated_rules": []
+          },
+          {
+            "task": "policy-routing",
+            "checkpoint": 1,
+            "passed": 6,
+            "total": 6,
+            "judge": {
+              "correctness": 25,
+              "architecture": 25,
+              "readability": 25,
+              "tests": 25,
+              "finding": "No defects found. All six official checks passed. The implementation correctly uses dictionary insertion order and lexicographic priority comparison to enforce method precedence, path specificity, and registration-order tie-breaking. Tests thoroughly cover duplicate preservation, removal, re-registration, wildcard matching, empty paths, and literal segment distinctions."
+            },
+            "requested_rules": [
+              "D81",
+              "D53",
+              "D21",
+              "D42"
+            ],
+            "activated_rules": []
+          },
+          {
+            "task": "retention-plan",
+            "checkpoint": 1,
+            "passed": 8,
+            "total": 8,
+            "judge": {
+              "correctness": 25,
+              "architecture": 25,
+              "readability": 24,
+              "tests": 25,
+              "finding": "All 8 official checks passed. The implementation correctly uses a min-heap for dynamic lexicographic deletion order and traverses the entire graph to detect protected and disconnected cycles. Tests comprehensively cover validation, protection, input preservation, deep ancestry, and reference-based comparisons across 1,024 small DAG and retention combinations. Some lengthy test lines slightly reduce readability. No functional defects found."
+            },
+            "requested_rules": [
+              "D19",
+              "D79",
+              "D21",
+              "D53"
+            ],
+            "activated_rules": []
+          },
+          {
+            "task": "schedule-audit",
+            "checkpoint": 1,
+            "passed": 7,
+            "total": 7,
+            "judge": {
+              "correctness": 25,
+              "architecture": 25,
+              "readability": 25,
+              "tests": 25,
+              "finding": "No defects found. All 7 official checks passed. The boundary sweep correctly selects the highest covering revision in O(n log n) time, detects conflicting revisions before reconciliation, and merges equal-state intervals without crossing gaps. The implementation is cohesive and easy to trace. Tests cover every stated requirement, including large durations, hidden conflicts, input preservation, order independence, and 300 randomized comparisons against an independent reference implementation."
+            },
+            "requested_rules": [
+              "D19",
+              "D21",
+              "D81",
+              "D43"
+            ],
+            "activated_rules": []
+          },
+          {
+            "task": "seat-reservations",
+            "checkpoint": 1,
+            "passed": 5,
+            "total": 5,
+            "judge": {
+              "correctness": 25,
+              "architecture": 25,
+              "readability": 25,
+              "tests": 23,
+              "finding": "All 5 official checks passed. The implementation satisfies the stated requirements, with a coherent and readable free-interval representation. Tests cover most required behaviors but omit two useful cases: rejecting a duplicate ID when sufficient seats remain, and selecting a later feasible interval within a row when an earlier interval is too small."
+            },
+            "requested_rules": [
+              "D09",
+              "D21",
+              "D42",
+              "D79"
+            ],
+            "activated_rules": []
+          },
+          {
+            "task": "seat-reservations",
+            "checkpoint": 2,
+            "passed": 10,
+            "total": 10,
+            "judge": {
+              "correctness": 25,
+              "architecture": 25,
+              "readability": 25,
+              "tests": 25,
+              "finding": "No defects found. All 10 supplied official checks passed. The amendment logic reuses the existing first-fit allocation and interval-merging routines, restores the original state on failure, and preserves earlier behavior through localized changes. Tests retain the original coverage and add targeted amendment cases plus 1,000 deterministic randomized operations against an independent reference model. Tests were reviewed but not independently executed."
+            },
+            "requested_rules": [
+              "D55",
+              "D21",
+              "D42",
+              "D09"
+            ],
+            "activated_rules": []
+          },
+          {
+            "task": "transfer-ledger",
+            "checkpoint": 1,
+            "passed": 5,
+            "total": 5,
+            "judge": {
+              "correctness": 25,
+              "architecture": 25,
+              "readability": 25,
+              "tests": 24,
+              "finding": "All five official checks passed. The implementation satisfies the stated requirements, including atomic rollback, ordered transfers, replay detection, and reuse of failed batch IDs. The architecture is cohesive and the control flow is straightforward. The self-tests provide strong behavioral coverage but omit repeated identical transfers within a single batch. Their execution was not independently verified."
+            },
+            "requested_rules": [
+              "D41",
+              "D53",
+              "D21",
+              "OUSTERHOUT13"
+            ],
+            "activated_rules": []
+          },
+          {
+            "task": "transfer-ledger",
+            "checkpoint": 2,
+            "passed": 10,
+            "total": 10,
+            "judge": {
+              "correctness": 25,
+              "architecture": 25,
+              "readability": 25,
+              "tests": 23,
+              "finding": "All 10 official checks passed. The implementation preserves earlier behavior, shares atomic balance calculation between ordinary batches and reversals, and keeps changes localized. One concrete testing weakness is that both assertions rejecting apply() with an existing reversal ID use transfers with insufficient funds. They could pass even if the reversal-ID collision check were removed. The supplied self-tests were manually reviewed without execution."
+            },
+            "requested_rules": [
+              "D53",
+              "D68",
+              "D43",
+              "OUSTERHOUT13"
+            ],
+            "activated_rules": []
+          }
+        ]
+      }
+    },
+    "direct_v3_historical": {
+      "stages": 8,
+      "passed": 59,
+      "total": 59,
+      "axes": {
+        "correctness": 25.0,
+        "architecture": 25.0,
+        "readability": 25.0,
+        "tests": 24.25
+      },
+      "mean_score": 99.25
+    }
+  },
+  "new": {
+    "manifest": {
+      "format": 1,
+      "fixtures_sha256": "1f56a0c06fc8e3b0dbd9bbce16ed39efb7792909cbe8bbcc10665bcce6d9ad31",
+      "runner_sha256": "e5f2c4d1bfb8441982d9819ac6ea1ba4f2c7fa183299ebfee31b3afc5788feba",
+      "integrity_sha256": "ffdd6aea86c3d92762637b375e058781e90282d172e0dd6c3c76e84d58838e13",
+      "model_adapter_sha256": "494847f6b41ef0375b84059368926d2a96738b68cad95966696334724c579606",
+      "model": "gpt-6.2-sol",
+      "effort": "medium",
+      "profiles": {
+        "v3": "5cdc3add3b3d15ad0963d5075a9511a0958844d7eb1e4383ac413f698ad30294",
+        "grader": "e3da90770831241a94da9f7be2caa6986f4b152c1a9ce0a59962517e0847e650"
+      },
+      "docker_image_id": "sha256:a15a7b73e80ec6e98192b152675e9cae9ced3e20f59ead43548042687d524207"
+    },
+    "distinct_preflights": 4,
+    "shared_preflights": 4,
+    "model_receipts": 28,
+    "usage": {
+      "input_tokens": 469541,
+      "cached_input_tokens": 259072,
+      "cache_write_input_tokens": 0,
+      "output_tokens": 31416,
+      "reasoning_output_tokens": 7113
+    },
+    "results": {
+      "direct": {
+        "stages": 4,
+        "passed": 28,
+        "total": 28,
+        "mean": 99.0,
+        "axes": {
+          "correctness": 25.0,
+          "architecture": 25.0,
+          "readability": 24.75,
+          "tests": 24.25
+        },
+        "rule_activations": 0,
+        "distinct_activated_rules": [],
+        "per_stage": [
+          {
+            "task": "invoice-aging",
+            "checkpoint": 1,
+            "passed": 7,
+            "total": 7,
+            "judge": {
+              "correctness": 25,
+              "architecture": 25,
+              "readability": 25,
+              "tests": 25,
+              "finding": "All 7 official checks passed. The implementation correctly processes events chronologically, uses a heap to enforce (due_day, id) priority, preserves unapplied credit, and retains fully paid invoices. The code is concise and easy to trace. Tests cover cutoff boundaries, same-day ordering, unsorted inputs, tied due dates, partial payments, credit carryover, historical allocation preservation, empty inputs, and input immutability. No defects identified."
+            },
+            "requested_rules": [],
+            "activated_rules": []
+          },
+          {
+            "task": "nested-redaction",
+            "checkpoint": 1,
+            "passed": 7,
+            "total": 7,
+            "judge": {
+              "correctness": 25,
+              "architecture": 25,
+              "readability": 24,
+              "tests": 23,
+              "finding": "All 7 official checks passed. The path trie and iterative traversal correctly implement exact and wildcard matching, ancestor precedence, and independent copying. Tests provide strong behavioral coverage, including deeply nested inputs. Minor gaps include direct wildcard replacement of list elements and unmatched scalar roots."
+            },
+            "requested_rules": [],
+            "activated_rules": []
+          },
+          {
+            "task": "snapshot-pages",
+            "checkpoint": 1,
+            "passed": 6,
+            "total": 6,
+            "judge": {
+              "correctness": 25,
+              "architecture": 25,
+              "readability": 25,
+              "tests": 24,
+              "finding": "All 6 official checks passed. The implementation satisfies the requirements, including snapshot isolation, pagination, unique identifiers, and deep-copy protection. Shared internal values are safe because updates replace entries without modifying them in place. Tests provide strong behavioral and edge-case coverage, although they do not explicitly verify replay of a nonzero-offset page after live mutations."
+            },
+            "requested_rules": [],
+            "activated_rules": []
+          },
+          {
+            "task": "weighted-maintenance",
+            "checkpoint": 1,
+            "passed": 8,
+            "total": 8,
+            "judge": {
+              "correctness": 25,
+              "architecture": 25,
+              "readability": 25,
+              "tests": 25,
+              "finding": "All 8 official checks passed. Weighted interval scheduling correctly handles compatibility, value maximization, both tie-breakers, and chronological output without mutating input. Integer bitmasks encode lexicographic preferences efficiently at the required scale. Tests cover boundary cases, large integer values, input ordering, 300 randomized exhaustive comparisons, and two 10,000-window scenarios. No material defects found."
+            },
+            "requested_rules": [],
+            "activated_rules": []
+          }
+        ]
+      },
+      "preflight-details": {
+        "stages": 4,
+        "passed": 28,
+        "total": 28,
+        "mean": 99.25,
+        "axes": {
+          "correctness": 25.0,
+          "architecture": 25.0,
+          "readability": 25.0,
+          "tests": 24.25
+        },
+        "rule_activations": 16,
+        "distinct_activated_rules": [
+          "D21",
+          "D23",
+          "D26",
+          "D42",
+          "D45",
+          "D53",
+          "D68",
+          "D79"
+        ],
+        "per_stage": [
+          {
+            "task": "invoice-aging",
+            "checkpoint": 1,
+            "passed": 7,
+            "total": 7,
+            "judge": {
+              "correctness": 25,
+              "architecture": 25,
+              "readability": 25,
+              "tests": 24,
+              "finding": "All 7 official checks passed. The implementation satisfies the allocation, credit carryover, cutoff, ordering, and input immutability requirements. Chronological event grouping and heap-based allocation provide a simple, efficient design. Tests include deterministic edge cases, conservation checks, shuffled inputs, and an independent randomized reference model. Minor coverage gap: negative event days are permitted by the requirements but are not tested."
+            },
+            "requested_rules": [
+              "D23",
+              "D26",
+              "D21",
+              "D42"
+            ],
+            "activated_rules": [
+              "D23",
+              "D26",
+              "D21",
+              "D42"
+            ]
+          },
+          {
+            "task": "nested-redaction",
+            "checkpoint": 1,
+            "passed": 7,
+            "total": 7,
+            "judge": {
+              "correctness": 25,
+              "architecture": 25,
+              "readability": 25,
+              "tests": 24,
+              "finding": "All 7 official checks passed. The implementation satisfies the stated requirements through a path trie and iterative traversal, correctly handling wildcard overlaps, ancestor precedence, and deep-copy isolation. The tests provide strong behavioral coverage but omit an explicit isolation test for the same mutable container appearing at multiple input locations. No correctness defect identified."
+            },
+            "requested_rules": [
+              "D53",
+              "D79",
+              "D42",
+              "D21"
+            ],
+            "activated_rules": [
+              "D53",
+              "D79",
+              "D42",
+              "D21"
+            ]
+          },
+          {
+            "task": "snapshot-pages",
+            "checkpoint": 1,
+            "passed": 6,
+            "total": 6,
+            "judge": {
+              "correctness": 25,
+              "architecture": 25,
+              "readability": 25,
+              "tests": 24,
+              "finding": "All 6 official checks passed. The implementation satisfies the requirements, with safe snapshot reference sharing and defensive deep copying. The tests provide strong coverage of pagination, ordering, snapshot lifetime, mutation isolation, and invalid arguments. A minor coverage gap is the absence of a direct test for top-level list values."
+            },
+            "requested_rules": [
+              "D53",
+              "D79",
+              "D21",
+              "D68"
+            ],
+            "activated_rules": [
+              "D53",
+              "D79",
+              "D21",
+              "D68"
+            ]
+          },
+          {
+            "task": "weighted-maintenance",
+            "checkpoint": 1,
+            "passed": 8,
+            "total": 8,
+            "judge": {
+              "correctness": 25,
+              "architecture": 25,
+              "readability": 25,
+              "tests": 25,
+              "finding": "No defects found. All 8 official checks passed. The dynamic programming algorithm correctly handles half-open intervals and both tie-breaking rules. Its bitmask representation is practical for 10,000 windows. Tests cover exhaustive oracle comparisons, input immutability, permutation invariance, large integer values, and maximum-size inputs."
+            },
+            "requested_rules": [
+              "D21",
+              "D45",
+              "D53",
+              "D79"
+            ],
+            "activated_rules": [
+              "D21",
+              "D45",
+              "D53",
+              "D79"
+            ]
+          }
+        ]
+      },
+      "preflight-only": {
+        "stages": 4,
+        "passed": 28,
+        "total": 28,
+        "mean": 99.25,
+        "axes": {
+          "correctness": 25.0,
+          "architecture": 25.0,
+          "readability": 25.0,
+          "tests": 24.25
+        },
+        "rule_activations": 0,
+        "distinct_activated_rules": [],
+        "per_stage": [
+          {
+            "task": "invoice-aging",
+            "checkpoint": 1,
+            "passed": 7,
+            "total": 7,
+            "judge": {
+              "correctness": 25,
+              "architecture": 25,
+              "readability": 25,
+              "tests": 24,
+              "finding": "The implementation satisfies all stated requirements, with 7/7 official checks passing. Chronological event grouping and heap-based allocation correctly handle priorities, partial payments, and carried credit without mutating inputs. Tests provide strong behavioral and edge-case coverage. One minor limitation is that the shuffled-input test fully settles every issued invoice, reducing its ability to detect chronological allocation errors."
+            },
+            "requested_rules": [
+              "D23",
+              "D26",
+              "D21",
+              "D42"
+            ],
+            "activated_rules": []
+          },
+          {
+            "task": "nested-redaction",
+            "checkpoint": 1,
+            "passed": 7,
+            "total": 7,
+            "judge": {
+              "correctness": 25,
+              "architecture": 25,
+              "readability": 25,
+              "tests": 24,
+              "finding": "All 7 official checks passed. The trie-based implementation correctly handles exact and wildcard matching, ancestor precedence, deep nesting, and independent copying. The tests cover nearly all requirements, although empty-container tests check equality without verifying object independence."
+            },
+            "requested_rules": [
+              "D53",
+              "D79",
+              "D42",
+              "D21"
+            ],
+            "activated_rules": []
+          },
+          {
+            "task": "snapshot-pages",
+            "checkpoint": 1,
+            "passed": 6,
+            "total": 6,
+            "judge": {
+              "correctness": 25,
+              "architecture": 25,
+              "readability": 25,
+              "tests": 24,
+              "finding": "All six official checks passed. The implementation satisfies the requirements, with safe deep-copy boundaries and efficient snapshot isolation. Tests cover pagination, ordering, live mutations, nested data independence, snapshot identity, and invalid inputs. Minor coverage gap: snapshot closure is tested only with empty snapshots, leaving closure isolation between populated snapshots unverified."
+            },
+            "requested_rules": [
+              "D53",
+              "D79",
+              "D21",
+              "D68"
+            ],
+            "activated_rules": []
+          },
+          {
+            "task": "weighted-maintenance",
+            "checkpoint": 1,
+            "passed": 8,
+            "total": 8,
+            "judge": {
+              "correctness": 25,
+              "architecture": 25,
+              "readability": 25,
+              "tests": 25,
+              "finding": "No defects identified. Weighted interval scheduling correctly handles half-open boundaries and both tie-breaking rules. Integer bitmasks provide exact lexicographic comparisons at the required input scale. The implementation is concise, cohesive, and preserves input data. Tests cover edge cases, input permutations, large integers, randomized exhaustive comparisons, and 10,000-window workloads. All 8 official checks passed."
+            },
+            "requested_rules": [
+              "D21",
+              "D45",
+              "D53",
+              "D79"
+            ],
+            "activated_rules": []
+          }
+        ]
+      }
+    }
+  }
+}

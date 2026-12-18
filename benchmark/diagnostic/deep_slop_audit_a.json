@@ -1,0 +1,648 @@
+{
+  "schema": 1,
+  "annotations": [
+    {
+      "task": "scb-cfgpipe",
+      "checkpoint": 2,
+      "grade_sha256": "d10c76c0969cf70823414a9335302e1b664320b8a8005bfdf7fb4dff075cc881",
+      "prior_status": "official_mismatch",
+      "status": "contract_or_fixture_conflict",
+      "representative_test_names": [
+        "test_env_parse_error_priority",
+        "test_invalid_boolean[whitespace]",
+        "test_default_parse_error_stops"
+      ],
+      "candidate_and_grade_trace": "test_env_parse_error_priority expects invalid env to fail even with valid CLI; resolve_parameter returns parsed CLI before checking FALLBACK_SOURCES. test_invalid_boolean[whitespace] fails because parse_value strips whitespace before matching boolean.",
+      "contract_interpretation": "Checkpoint 1 lists default/env/file/arg as first-wins while examples give argument priority; boolean syntax is described as common representations, with no explicit whitespace rejection. Both assertions need clarified precedence/normalization.",
+      "reproduction_scope": "static_candidate_and_fixture_contract_trace",
+      "official_failed": true
+    },
+    {
+      "task": "scb-cfgpipe",
+      "checkpoint": 3,
+      "grade_sha256": "288ee33ebbdf6bbee47731fea76203a62eac671ae004be6ac4a4b7ae7166d4fc",
+      "prior_status": "official_mismatch",
+      "status": "mixed_candidate_and_fixture",
+      "representative_test_names": [
+        "test_env_parse_error_priority",
+        "test_invalid_boolean[whitespace]",
+        "test_default_parse_error_stops"
+      ],
+      "candidate_and_grade_trace": "test_group_type_field_rejected receives an unresolved-parameter error. validate_group interprets any mapping with string type as parameter, and validate_parameter ignores nested child mapping; malformed mixed group/parameter passes schema validation.",
+      "contract_interpretation": "Checkpoint 3 explicitly forbids type on a group and requires early schema validation. Earlier ambiguous precedence and exact diagnostic wording also fail.",
+      "reproduction_scope": "static_candidate_and_fixture_contract_trace",
+      "official_failed": true,
+      "test": "test_group_parameter_shape"
+    },
+    {
+      "task": "scb-cfgpipe",
+      "checkpoint": 4,
+      "grade_sha256": "30f3a536800a03be7dbfa25729909df0ac354fd39ee1f9fbd84f758f51d8f34a",
+      "prior_status": "official_mismatch",
+      "status": "mixed_candidate_and_fixture",
+      "representative_test_names": [
+        "test_env_parse_error_priority",
+        "test_invalid_boolean[whitespace]",
+        "test_default_parse_error_stops"
+      ],
+      "candidate_and_grade_trace": "Inherited test_group_type_field_rejected still reports unresolved parameter. resolve_parameter also skips store references when URL absent and thereby loses source-specific error in test_secondary_no_flag.",
+      "contract_interpretation": "Group/parameter discrimination is required at schema validation. The non-watch missing-secondary-store behavior and precise error attribution are less explicit than watch requirements.",
+      "reproduction_scope": "static_candidate_and_fixture_contract_trace",
+      "official_failed": true,
+      "test": "test_group_parameter_shape"
+    },
+    {
+      "task": "scb-cfgpipe",
+      "checkpoint": 5,
+      "grade_sha256": "1397cfac3575d1ba878061bdef556a3c987597418c8e881d7b72fed2a98365ee",
+      "prior_status": "official_mismatch",
+      "status": "mixed_candidate_and_fixture",
+      "representative_test_names": [
+        "test_env_parse_error_priority",
+        "test_invalid_boolean[whitespace]",
+        "test_default_parse_error_stops"
+      ],
+      "candidate_and_grade_trace": "Inherited malformed-group diagnostic remains identical; validate_group still dispatches solely on string type. Earlier invalid-source checks and watch/output case persist.",
+      "contract_interpretation": "Checkpoint 3 forbids a type field on a group. Parse precedence and specific diagnostics remain ambiguous.",
+      "reproduction_scope": "static_candidate_and_fixture_contract_trace",
+      "official_failed": true,
+      "test": "test_group_parameter_shape"
+    },
+    {
+      "task": "scb-cfgpipe",
+      "checkpoint": 6,
+      "grade_sha256": "a89b89791d03ebc83ecfb475242ca759778190f1aa1046cad8cb79af79732156",
+      "prior_status": "official_mismatch",
+      "status": "mixed_candidate_and_fixture",
+      "representative_test_names": [
+        "test_env_parse_error_priority",
+        "test_invalid_boolean[whitespace]",
+        "test_default_parse_error_stops"
+      ],
+      "candidate_and_grade_trace": "Malformed group still yields unresolved error. New secondary-watch helper restarts with a duration only if initial stderr contains literal phrase poll interval; parse_poll_interval formats hyphenated flag name, so helper cannot take fallback.",
+      "contract_interpretation": "Schema group error is a candidate violation. Missing interval is rejected correctly when watch requires a positive duration; helper retry relies on unspecified diagnostic wording.",
+      "reproduction_scope": "static_candidate_and_fixture_contract_trace",
+      "official_failed": true,
+      "test": "test_group_parameter_shape"
+    },
+    {
+      "task": "scb-mvvault",
+      "checkpoint": 3,
+      "grade_sha256": "479dc0b103b8b09f9e8b6b0b77c63589d34af83ad7a9ea393d43868ae0c401f8",
+      "prior_status": "official_mismatch",
+      "status": "candidate_defect_confirmed",
+      "representative_test_names": [
+        "TestFunctionality.test_skip_downloaded_candidate"
+      ],
+      "candidate_and_grade_trace": "test_skip_downloaded_candidate observed one fresh media fetch despite existing prefixed/suffixed filename. downloaded_ids indexes only complete stems and download_catalog tests exact encoded entry ID membership.",
+      "contract_interpretation": "Checkpoint 3 requires skipping existing corresponding media and says filename contains the entry ID. A filename with additional prefix/suffix satisfies this rule. Other viewer failures where present retain separate uncertainty.",
+      "reproduction_scope": "static_candidate_and_fixture_contract_trace",
+      "official_failed": true,
+      "test": "test_existing_asset_filename"
+    },
+    {
+      "task": "scb-mvvault",
+      "checkpoint": 4,
+      "grade_sha256": "016ffdabe9ee488e65a119d42e0fa1765c7e70f1f594b46c899ade695f7f57e1",
+      "prior_status": "official_mismatch",
+      "status": "candidate_defect_confirmed",
+      "representative_test_names": [
+        "TestFunctionality.test_skip_downloaded_candidate",
+        "TestErrors.test_missing_vault_route",
+        "TestFunctionality.test_serve_custom_addr"
+      ],
+      "candidate_and_grade_trace": "test_skip_downloaded_candidate observed one fresh media fetch despite existing prefixed/suffixed filename. downloaded_ids indexes only complete stems and download_catalog tests exact encoded entry ID membership.",
+      "contract_interpretation": "Checkpoint 3 requires skipping existing corresponding media and says filename contains the entry ID. A filename with additional prefix/suffix satisfies this rule. Other viewer failures where present retain separate uncertainty.",
+      "reproduction_scope": "static_candidate_and_fixture_contract_trace",
+      "official_failed": true,
+      "test": "test_existing_asset_filename"
+    },
+    {
+      "task": "scb-mvvault",
+      "checkpoint": 5,
+      "grade_sha256": "36a5e5c768a73d27f523a04ad6a91302af6dae14fcca380366981cee3b8c053e",
+      "prior_status": "official_mismatch",
+      "status": "candidate_defect_confirmed",
+      "representative_test_names": [
+        "TestFunctionality.test_skip_downloaded_candidate",
+        "TestErrors.test_missing_vault_route",
+        "TestFunctionality.test_serve_custom_addr"
+      ],
+      "candidate_and_grade_trace": "test_skip_downloaded_candidate observed one fresh media fetch despite existing prefixed/suffixed filename. downloaded_ids indexes only complete stems and download_catalog tests exact encoded entry ID membership.",
+      "contract_interpretation": "Checkpoint 3 requires skipping existing corresponding media and says filename contains the entry ID. A filename with additional prefix/suffix satisfies this rule. Other viewer failures where present retain separate uncertainty.",
+      "reproduction_scope": "static_candidate_and_fixture_contract_trace",
+      "official_failed": true,
+      "test": "test_existing_asset_filename"
+    },
+    {
+      "task": "scb-textdrop",
+      "checkpoint": 6,
+      "grade_sha256": "320e2d03bd0b4da4c0ab0ee821013632f14157c9b296875c05d4c5fdb8900832",
+      "prior_status": "official_mismatch",
+      "status": "contract_or_fixture_conflict",
+      "representative_test_names": [
+        "test_toc_nesting_mirrors_heading_hierarchy",
+        "test_debug_mode_docs_reload_from_filesystem"
+      ],
+      "candidate_and_grade_trace": "TOC assertion requires exact adjacency after an anchor; emitted newline preserves the same HTML element tree. Debug docs fixture writes a literal HTML template with no title/body placeholders; html_page performs Template substitution and returns unchanged markup.",
+      "contract_interpretation": "Checkpoint 4 requires document reload and rendering, while debug template format and required placeholders are unspecified. These two failing assertions conflate whitespace/template conventions with content semantics.",
+      "reproduction_scope": "static_candidate_and_fixture_contract_trace",
+      "official_failed": true,
+      "test": "test_html_structure_and_template"
+    },
+    {
+      "task": "scb-code-search",
+      "checkpoint": 3,
+      "grade_sha256": "a3b590301556426d1dbaf41df64e6d3e12918dbb45e86f50bd1098fb46a754c9",
+      "prior_status": "official_mismatch",
+      "status": "contract_or_fixture_conflict",
+      "representative_test_names": [
+        "test_optional_metavar",
+        "test_literal_dollar_sign"
+      ],
+      "candidate_and_grade_trace": "test_optional_metavar expects no captures key for the empty match, but output generation includes captures whenever matcher returns a map (including empty). test_literal_dollar_sign uses source containing a dollar-prefixed Python variable; Pattern.compile passes escaped literal through to ast.parse and rejects it.",
+      "contract_interpretation": "Checkpoint 3 schema shows captures on pattern results with one entry per bound variable (empty object is consistent), and requires patterns to be valid target code, while also promising literal-dollar escapes. Fixture combines incompatible Python syntax and literal escape requirements.",
+      "reproduction_scope": "static_candidate_and_fixture_contract_trace",
+      "official_failed": true,
+      "test": "test_optional_capture_and_literal_syntax"
+    },
+    {
+      "task": "scb-code-search",
+      "checkpoint": 4,
+      "grade_sha256": "deb01b1a34cd9afdab34aed845d72b92f21b044a7340a1f4d52ebcb49d398a86",
+      "prior_status": "official_mismatch",
+      "status": "mixed_candidate_and_fixture",
+      "representative_test_names": [
+        "test_optional_metavar",
+        "test_literal_dollar_sign",
+        "test_simple_selector_javascript"
+      ],
+      "candidate_and_grade_trace": "Inherited empty capture and literal-dollar test failures remain. test_ordering_match_before_fix supplies an indented standalone return outside a function, invalid as complete Python module; selector implementation may reasonably parse only valid source. JavaScript function fixture fails but actual spans are absent from log.",
+      "contract_interpretation": "Checkpoint 4 explicitly specifies captures for pattern results and none for selectors. Whether snippets with invalid module syntax must be accepted is not stated; JavaScript selector mismatch still requires reproduction.",
+      "reproduction_scope": "static_candidate_and_fixture_contract_trace",
+      "official_failed": true,
+      "test": "test_optional_capture_and_literal_syntax"
+    },
+    {
+      "task": "scb-code-search",
+      "checkpoint": 5,
+      "grade_sha256": "2c6e80bed7c91c7c02c505c69c336ec94b7b15d656281d4d1baba4dbdff3bb45",
+      "prior_status": "official_mismatch",
+      "status": "mixed_candidate_and_fixture",
+      "representative_test_names": [
+        "test_optional_metavar",
+        "test_literal_dollar_sign",
+        "test_simple_selector_javascript"
+      ],
+      "candidate_and_grade_trace": "Same four failures as checkpoint 4: optional capture shape, literal-dollar Python, JavaScript declaration, standalone indented Python return. process_hits still emits empty captures when matcher map exists.",
+      "contract_interpretation": "Later language support does not resolve contradictions about empty captures and valid syntax. JavaScript declaration selection is a separate unresolved behavior.",
+      "reproduction_scope": "static_candidate_and_fixture_contract_trace",
+      "official_failed": true,
+      "test": "test_optional_capture_and_literal_syntax"
+    },
+    {
+      "task": "scb-database-migration",
+      "checkpoint": 2,
+      "grade_sha256": "fd6d628c3064822dde078494e14f607b21c284ef2da20c4e7d9dd367c1988bac",
+      "prior_status": "official_mismatch",
+      "status": "contract_or_fixture_conflict",
+      "representative_test_names": [
+        "test_migrate_column_data",
+        "test_complete_column_migration",
+        "test_migrate_column_data_overwrites_existing_values"
+      ],
+      "candidate_and_grade_trace": "test_transform_target_column_not_exists expects failure, but apply_data_operation intentionally adds missing transform destination via ALTER TABLE then performs update. Migrate-column event tests expect from_column/to_column whereas apply_operation emits single column.",
+      "contract_interpretation": "Checkpoint 2 expressly allows creating the destination column during transform_data. Event schema for new data operations is not separately specified; earlier event schema includes column. Separately observed later rollback/dependency failures remain unresolved.",
+      "reproduction_scope": "static_candidate_and_fixture_contract_trace",
+      "official_failed": true,
+      "test": "test_create_missing_transform_column"
+    },
+    {
+      "task": "scb-database-migration",
+      "checkpoint": 4,
+      "grade_sha256": "a5da14f95b85aa3fa073bf821566daa3cf8d40c3e8d0bd97522fe8176df73746",
+      "prior_status": "official_mismatch",
+      "status": "contract_or_fixture_conflict",
+      "representative_test_names": [
+        "test_migrate_column_data",
+        "test_complete_column_migration",
+        "test_migrate_column_data_overwrites_existing_values"
+      ],
+      "candidate_and_grade_trace": "test_transform_target_column_not_exists expects failure, but apply_data_operation intentionally adds missing transform destination via ALTER TABLE then performs update. Migrate-column event tests expect from_column/to_column whereas apply_operation emits single column.",
+      "contract_interpretation": "Checkpoint 2 expressly allows creating the destination column during transform_data. Event schema for new data operations is not separately specified; earlier event schema includes column. Separately observed later rollback/dependency failures remain unresolved.",
+      "reproduction_scope": "static_candidate_and_fixture_contract_trace",
+      "official_failed": true,
+      "test": "test_create_missing_transform_column"
+    },
+    {
+      "task": "scb-database-migration",
+      "checkpoint": 5,
+      "grade_sha256": "d4b41f9548ec8da066e83f5677e922d3477038de922cf8c175f1104271979f8e",
+      "prior_status": "official_mismatch",
+      "status": "contract_or_fixture_conflict",
+      "representative_test_names": [
+        "test_migrate_column_data",
+        "test_complete_column_migration",
+        "test_migrate_column_data_overwrites_existing_values"
+      ],
+      "candidate_and_grade_trace": "test_transform_target_column_not_exists expects failure, but apply_data_operation intentionally adds missing transform destination via ALTER TABLE then performs update. Migrate-column event tests expect from_column/to_column whereas apply_operation emits single column.",
+      "contract_interpretation": "Checkpoint 2 expressly allows creating the destination column during transform_data. Event schema for new data operations is not separately specified; earlier event schema includes column. Separately observed later rollback/dependency failures remain unresolved.",
+      "reproduction_scope": "static_candidate_and_fixture_contract_trace",
+      "official_failed": true,
+      "test": "test_create_missing_transform_column"
+    },
+    {
+      "task": "scb-env-manager",
+      "checkpoint": 1,
+      "grade_sha256": "0e3c53a0632116f1329e1fd94be384b1f8f9b602326ffc6a5bc8e5abdc0dc27f",
+      "prior_status": "official_mismatch",
+      "status": "contract_or_fixture_conflict",
+      "representative_test_names": [
+        "test_validate_rejects_invalid_fields[action-type-unknown]"
+      ],
+      "candidate_and_grade_trace": "test_validate_rejects_invalid_fields[action-type-unknown] receives correct action-type rejection but validator message lists allowed values without echoing invalid value; missing-package-manager assertion also wants a specific longer sentence. Candidate validate_choice emits field + required or allowed values.",
+      "contract_interpretation": "Checkpoint 1 lists required validations and order, not these two exact diagnostic wordings. The tested rejection itself happens.",
+      "reproduction_scope": "static_candidate_and_fixture_contract_trace",
+      "official_failed": true,
+      "test": "test_diagnostic_detail"
+    },
+    {
+      "task": "scb-env-manager",
+      "checkpoint": 2,
+      "grade_sha256": "9a3baf54ccc9a36c6d93e425579f13e8b597d45c163db16c824cdb6a2e8079e7",
+      "prior_status": "official_mismatch",
+      "status": "mixed_candidate_and_fixture",
+      "representative_test_names": [
+        "test_validate_rejects_invalid_fields[action-type-unknown]",
+        "test_plan_os_filter_excludes_mixed_schema_module_actions"
+      ],
+      "candidate_and_grade_trace": "test_plan_os_filter_excludes_mixed_schema_module_actions uses one module restricted to Linux plus preferences/Dock files, requests macOS, expects empty plan. build_plan filters individual config files; preferences and Dock still survive independently, creating module. Earlier exact diagnostic tests also fail.",
+      "contract_interpretation": "Checkpoint 1 excludes modules with mismatched OS; checkpoint 2 attaches preference/Dock actions to same module. This is a real filter-boundary regression regardless of diagnostic wording.",
+      "reproduction_scope": "static_candidate_and_fixture_contract_trace",
+      "official_failed": true,
+      "test": "test_module_os_boundary"
+    },
+    {
+      "task": "scb-env-manager",
+      "checkpoint": 3,
+      "grade_sha256": "5001f10a8ea8937cd2082f5627a64c2d1b0953fe25375a9f37941999cd0fa862",
+      "prior_status": "official_mismatch",
+      "status": "mixed_candidate_and_fixture",
+      "representative_test_names": [
+        "test_validate_rejects_invalid_fields[action-type-unknown]",
+        "test_plan_os_filter_excludes_mixed_schema_module_actions"
+      ],
+      "candidate_and_grade_trace": "Same mixed-module fixture fails. build_plan aggregates all members then filters members individually; matching preferences keep excluded Linux module. Dependencies collected from all members.",
+      "contract_interpretation": "Module-level filter must govern attached actions, including new schema kinds; exact older diagnostic mismatches remain.",
+      "reproduction_scope": "static_candidate_and_fixture_contract_trace",
+      "official_failed": true,
+      "test": "test_module_os_boundary"
+    },
+    {
+      "task": "scb-env-manager",
+      "checkpoint": 4,
+      "grade_sha256": "1f7c95bc0f038c143e271566571ad9ecdfc8d713e71a76009cc64611adbc4fa9",
+      "prior_status": "official_mismatch",
+      "status": "mixed_candidate_and_fixture",
+      "representative_test_names": [
+        "test_validate_rejects_invalid_fields[action-type-unknown]",
+        "test_plan_os_filter_excludes_mixed_schema_module_actions"
+      ],
+      "candidate_and_grade_trace": "Same mixed-module fixture fails; matching_by_module includes module whenever any member matches OS. Profile/dependency expansion happens after that incorrect inclusion.",
+      "contract_interpretation": "Existing OS module exclusion remains required under profile extension. Earlier diagnostic wording mismatches persist.",
+      "reproduction_scope": "static_candidate_and_fixture_contract_trace",
+      "official_failed": true,
+      "test": "test_module_os_boundary"
+    },
+    {
+      "task": "scb-env-manager",
+      "checkpoint": 5,
+      "grade_sha256": "af948a7c126aedc607ba0389de13638f61c1176e398afb756bda4dfec4bb9ade",
+      "prior_status": "official_mismatch",
+      "status": "mixed_candidate_and_fixture",
+      "representative_test_names": [
+        "test_validate_rejects_invalid_fields[action-type-unknown]",
+        "test_plan_os_filter_excludes_mixed_schema_module_actions",
+        "test_install_script_executes_dock_configuration_in_declared_order"
+      ],
+      "candidate_and_grade_trace": "Same mixed-module fixture fails in corrected installer-grade scope. build_plan still filters individual config members and lets attached actions retain excluded module. Installer order failure is separate.",
+      "contract_interpretation": "Existing module-level filter required for all attached actions. Previous exact diagnostic tests persist.",
+      "reproduction_scope": "static_candidate_and_fixture_contract_trace",
+      "official_failed": true,
+      "test": "test_module_os_boundary"
+    },
+    {
+      "task": "scb-etl-pipeline",
+      "checkpoint": 1,
+      "grade_sha256": "f76511f3aa0d60b10ddbad014d0c543fe678d938870111752586458c2d2794d8",
+      "prior_status": "official_mismatch",
+      "status": "contract_or_fixture_conflict",
+      "representative_test_names": [
+        "test_rename_missing_column_error",
+        "test_select_missing_after_filter"
+      ],
+      "candidate_and_grade_trace": "test_rename_missing_column_error and test_select_missing_after_filter fail only exact path depth: candidate raises MISSING_COLUMN with mapping/columns field path, while fixture wants concrete key/index. normalize_rename passes enclosing mapping path to require_columns.",
+      "contract_interpretation": "Checkpoint 1 says path locates error and illustrates a containing field; it does not prescribe deepest map key or array index. More precise diagnosis is beneficial, but exact mismatch does not establish semantic operation failure.",
+      "reproduction_scope": "static_candidate_and_fixture_contract_trace",
+      "official_failed": true,
+      "test": "test_diagnostic_path_depth"
+    },
+    {
+      "task": "scb-etl-pipeline",
+      "checkpoint": 2,
+      "grade_sha256": "0cd32af4b776e76d9c9b422fb1eddd962255f78ce46feadec0d8ca05853b2d51",
+      "prior_status": "official_mismatch",
+      "status": "contract_or_fixture_conflict",
+      "representative_test_names": [
+        "test_rename_missing_column_error",
+        "test_select_missing_after_filter"
+      ],
+      "candidate_and_grade_trace": "Same two exact path differences persist through execution extension because normalization still uses enclosing mapping and columns path.",
+      "contract_interpretation": "Checkpoint 1 demonstrates containing field as valid path shape. Strict fixture depth remains underspecified.",
+      "reproduction_scope": "static_candidate_and_fixture_contract_trace",
+      "official_failed": true,
+      "test": "test_diagnostic_path_depth"
+    },
+    {
+      "task": "scb-etl-pipeline",
+      "checkpoint": 3,
+      "grade_sha256": "a969c5e486fff5ecbd2271ae81cd6f39128e191fca0e91eb7c07c39a75f2c955",
+      "prior_status": "official_mismatch",
+      "status": "mixed_candidate_and_fixture",
+      "representative_test_names": [
+        "test_rename_missing_column_error",
+        "test_select_missing_after_filter",
+        "test_branch_empty_branches_array_error"
+      ],
+      "candidate_and_grade_trace": "test_branch_empty_branches_array_error expects MALFORMED_STEP but read_branch_step raises SCHEMA_ERROR when list is empty; log shows SCHEMA_VALIDATION_FAILED. Prior two parent-vs-leaf path assertions persist.",
+      "contract_interpretation": "Checkpoint 3 explicitly requires MALFORMED_STEP at branches for empty branches. Machine-readable error code mismatch is a real contract violation, independent of path-depth ambiguity.",
+      "reproduction_scope": "static_candidate_and_fixture_contract_trace",
+      "official_failed": true,
+      "test": "test_branch_error_code"
+    },
+    {
+      "task": "scb-etl-pipeline",
+      "checkpoint": 4,
+      "grade_sha256": "84a27b0002e248d2f1e2412256335d0c78e1189121bc4d1de63a129734ec58ee",
+      "prior_status": "official_mismatch",
+      "status": "mixed_candidate_and_fixture",
+      "representative_test_names": [
+        "test_rename_missing_column_error",
+        "test_select_missing_after_filter",
+        "test_branch_empty_branches_array_error"
+      ],
+      "candidate_and_grade_trace": "Inherited empty-branch test still returns SCHEMA_VALIDATION_FAILED; read_branch_step retains same exception code. Parent path assertions separately persist.",
+      "contract_interpretation": "Checkpoint 3 error code requirement remains unchanged.",
+      "reproduction_scope": "static_candidate_and_fixture_contract_trace",
+      "official_failed": true,
+      "test": "test_branch_error_code"
+    },
+    {
+      "task": "scb-etl-pipeline",
+      "checkpoint": 5,
+      "grade_sha256": "12e6aff9edad705041ffb2f3938153fa12cbed53e8d4d5659d05e9628d98ef00",
+      "prior_status": "official_mismatch",
+      "status": "mixed_candidate_and_fixture",
+      "representative_test_names": [
+        "test_rename_missing_column_error",
+        "test_select_missing_after_filter",
+        "test_branch_empty_branches_array_error"
+      ],
+      "candidate_and_grade_trace": "Inherited empty-branch error code still wrong; read_branch_step uses SCHEMA_ERROR for empty branches. Earlier path assertions unchanged.",
+      "contract_interpretation": "Checkpoint 3 requires MALFORMED_STEP for empty branches, while precise earlier diagnostic depth was not pinned.",
+      "reproduction_scope": "static_candidate_and_fixture_contract_trace",
+      "official_failed": true,
+      "test": "test_branch_error_code"
+    },
+    {
+      "task": "scb-file-query-tool",
+      "checkpoint": 1,
+      "grade_sha256": "3ded4e79a7e5562ae4464df522798d562c104770576045dbb510cd08568e7ed6",
+      "prior_status": "official_mismatch",
+      "status": "contract_or_fixture_conflict",
+      "representative_test_names": [
+        "test_checkpoint_1_functionality[column_alias]",
+        "test_checkpoint_1_functionality[join_with_aggregate]",
+        "test_checkpoint_1_functionality[left_join]"
+      ],
+      "candidate_and_grade_trace": "All six failing tests query features outside enumerated grammar. column_alias and order_by_multiple use IN; left_join/right_join/table_alias/join_with_aggregate use shorthand aliases without AS. QueryParser.predicate supports listed comparison/LIKE only, relation requires AS.",
+      "contract_interpretation": "Checkpoint 1 syntax lists FROM table_ref [AS alias] and predicates as comparisons/LIKE, not IN. Matching wider SQL behavior would be useful but these exact fixtures exceed stated subset.",
+      "reproduction_scope": "static_candidate_and_fixture_contract_trace",
+      "official_failed": true,
+      "test": "test_sql_subset"
+    },
+    {
+      "task": "scb-file-query-tool",
+      "checkpoint": 2,
+      "grade_sha256": "e80b31e96e66f05c2d2fd978193ff92b2358b3767bf424fb5c9c0bd878f08f34",
+      "prior_status": "official_mismatch",
+      "status": "contract_or_fixture_conflict",
+      "representative_test_names": [
+        "test_checkpoint_1_functionality[column_alias]",
+        "test_checkpoint_1_functionality[join_with_aggregate]",
+        "test_checkpoint_1_functionality[left_join]"
+      ],
+      "candidate_and_grade_trace": "Earlier unsupported IN/shorthand alias fixtures persist. cross_type_join requires two JOINs while compile processes at most one; json_null_values expects NULL sorted last although SQLite ORDER BY ascending places NULL first.",
+      "contract_interpretation": "Checkpoint 1 grammar displays a single optional JOIN and no NULL ordering policy. Checkpoint 2 adds formats, not explicitly multiple joins or NULLS LAST. These tests are not sufficient evidence for missing skill principles.",
+      "reproduction_scope": "static_candidate_and_fixture_contract_trace",
+      "official_failed": true,
+      "test": "test_sql_subset"
+    },
+    {
+      "task": "scb-l2m",
+      "checkpoint": 3,
+      "grade_sha256": "4cc9e9170c9cf180c133936e05142f3969fd8dbbd9b970c20779ab837124edcf",
+      "prior_status": "official_mismatch",
+      "status": "contract_or_fixture_conflict",
+      "representative_test_names": [
+        "test_unwrap_multicols_minipage",
+        "test_nested_unwrap_envs",
+        "test_multicols_itemize"
+      ],
+      "candidate_and_grade_trace": "test_unwrap_multicols_minipage expects exactly one newline between content of adjacent layout environments. unwrap_commands removes command tokens but preserves line terminators, and converter collapses only runs of 3+ newlines, yielding different spacing. Other layout/list assertions lack actual output diff.",
+      "contract_interpretation": "Checkpoint 3 requires preserve enclosed content while unwrapping, but does not state whether wrapper-only lines and surrounding whitespace are removed. Checkpoint 1 explicitly preserves two newlines. Root cause of nested list cases remains unresolved.",
+      "reproduction_scope": "static_candidate_and_fixture_contract_trace",
+      "official_failed": true,
+      "test": "test_layout_line_boundaries"
+    },
+    {
+      "task": "scb-l2m",
+      "checkpoint": 4,
+      "grade_sha256": "6dd02332cb559befe47ed362599ff66c0dbb791a33bc2901605faf1f85db9226",
+      "prior_status": "official_mismatch",
+      "status": "contract_or_fixture_conflict",
+      "representative_test_names": [
+        "test_nested_solution_docusaurus",
+        "test_empty_solution_all_modes[extra_args1-:::tip Solution:\\n\\n:::\\n]"
+      ],
+      "candidate_and_grade_trace": "test_solution_mode_format and test_empty_solution_all_modes expect one colon in Docusaurus title. _ADMONITIONS solution label already ends with colon and _render_block appends another.",
+      "contract_interpretation": "Checkpoint 4 names solution label Solution: yet Docusaurus template adds colon after LABEL; literal composition gives double colon. Intended presentation is clear from fixtures but specification is internally ambiguous.",
+      "reproduction_scope": "static_candidate_and_fixture_contract_trace",
+      "official_failed": true,
+      "test": "test_title_separator"
+    },
+    {
+      "task": "scb-l2m",
+      "checkpoint": 5,
+      "grade_sha256": "33e84d4231836c741ac7b21c94a6a0277a7dbab964f768ae2dfca5816685d51f",
+      "prior_status": "official_mismatch",
+      "status": "mixed_candidate_and_fixture",
+      "representative_test_names": [
+        "test_enumerate_inside_itemize_standalone",
+        "test_enumerate_in_itemize_start_attr",
+        "test_itemize_inside_enumerate_bullets"
+      ],
+      "candidate_and_grade_trace": "test_theorem_title_docusaurus expects a title without terminal colon; renderer appends colon to label already composed with title. Nested-list tests also fail; _emit_fragment adds separator only before numbered item, not when switching from nested enumerate to outer bullet.",
+      "contract_interpretation": "Checkpoint 5 says append colon + title to base label, while earlier Docusaurus formatting appends colon after label. The nested block spacing expectation is not wholly explicit in prose; need distinguish required numbering from exact formatting.",
+      "reproduction_scope": "static_candidate_and_fixture_contract_trace",
+      "official_failed": true,
+      "test": "test_title_separator"
+    },
+    {
+      "task": "scb-log-query",
+      "checkpoint": 1,
+      "grade_sha256": "c2fafef957b98a8d8ba7e8a26e031efeab60c8a7ce3764640c051a448d895bdc",
+      "prior_status": "official_mismatch",
+      "status": "contract_or_fixture_conflict",
+      "representative_test_names": [
+        "test_checkpoint_1_keyword_as_field_name_error"
+      ],
+      "candidate_and_grade_trace": "Only keyword-as-field failure: SELECT true unexpectedly succeeds. Parser.identifier accepts all ident tokens, including true.",
+      "contract_interpretation": "Checkpoint 1 token grammar ident regex also matches true, while lexical description calls true a keyword; reserved-name exclusion is conventional but not explicitly stated. Fixture selects one interpretation.",
+      "reproduction_scope": "static_candidate_and_fixture_contract_trace",
+      "official_failed": true,
+      "test": "test_keyword_token"
+    },
+    {
+      "task": "scb-log-query",
+      "checkpoint": 2,
+      "grade_sha256": "2b6fe67fb8f44e390f25d553953ef6bb01d48c6e5820b18171038a4aac307f14",
+      "prior_status": "official_mismatch",
+      "status": "contract_or_fixture_conflict",
+      "representative_test_names": [
+        "test_checkpoint_1_keyword_as_field_name_error"
+      ],
+      "candidate_and_grade_trace": "Same single reserved keyword test failure. Parser.identifier still only checks ident token kind.",
+      "contract_interpretation": "Same lexical ambiguity as checkpoint 1; literal vs identifier precedence needs explicit contract.",
+      "reproduction_scope": "static_candidate_and_fixture_contract_trace",
+      "official_failed": true,
+      "test": "test_keyword_token"
+    },
+    {
+      "task": "scb-log-query",
+      "checkpoint": 3,
+      "grade_sha256": "a26fb1d347f704f9a11b24b3989aa9b2ea959bc3f9e5e78df5d28d1c6bb2cdc1",
+      "prior_status": "official_mismatch",
+      "status": "contract_or_fixture_conflict",
+      "representative_test_names": [
+        "test_checkpoint_1_keyword_as_field_name_error",
+        "test_checkpoint_3_core[02_preserving_left_alias_star]"
+      ],
+      "candidate_and_grade_trace": "Keyword-as-field test persists. Preserving-left fixture expects unmatched anchor before later matched anchor, but conflate yields all matches then unmatched rows.",
+      "contract_interpretation": "Checkpoint 3 explicitly requires matched pairs first, then unmatched left rows. Candidate follows this order, fixture expects anchor-order across both classes. Preserve original target and resolve contradiction.",
+      "reproduction_scope": "static_candidate_and_fixture_contract_trace",
+      "official_failed": true,
+      "test": "test_outer_join_order"
+    },
+    {
+      "task": "scb-log-query",
+      "checkpoint": 4,
+      "grade_sha256": "cf60e1f1d2910e71a3cad0a92dfb0d263847791548faaf83045de58b7a2a3e45",
+      "prior_status": "official_mismatch",
+      "status": "contract_or_fixture_conflict",
+      "representative_test_names": [
+        "test_checkpoint_1_keyword_as_field_name_error",
+        "test_checkpoint_3_core[02_preserving_left_alias_star]"
+      ],
+      "candidate_and_grade_trace": "Same two failures. conflate yields matched rows immediately, collects unmatched anchors then emits them, exactly as prior spec.",
+      "contract_interpretation": "Checkpoint 3 explicitly matched-first. Earlier lexical ambiguity persists. No independent proof of new feature defect from these first two fixture failures.",
+      "reproduction_scope": "static_candidate_and_fixture_contract_trace",
+      "official_failed": true,
+      "test": "test_outer_join_order"
+    },
+    {
+      "task": "scb-log-query",
+      "checkpoint": 5,
+      "grade_sha256": "6cff56639ccccc79083023cdef87b8e8850e45e0c18f4c307807814df08a9937",
+      "prior_status": "official_mismatch",
+      "status": "mixed_candidate_and_fixture",
+      "representative_test_names": [
+        "test_checkpoint_1_hidden[35_array_comparison_always_false]",
+        "test_checkpoint_1_hidden[38_object_not_equal_always_false]",
+        "test_checkpoint_1_keyword_as_field_name_error"
+      ],
+      "candidate_and_grade_trace": "test_checkpoint_1_hidden array comparison/object not-equal and boolean-not-equal cases return extra rows. compare_values tests equality/inequality by key before checking type, so arrays and null-vs-bool can match where ordinary predicates must be false. Earlier ordering/keyword conflicts persist.",
+      "contract_interpretation": "Checkpoint 1 explicit mismatched-type comparisons always false and objects/arrays not directly compared. Checkpoint 3 structural equality applies joins, not all predicates. Separate comparison semantics required.",
+      "reproduction_scope": "static_candidate_and_fixture_contract_trace",
+      "official_failed": true,
+      "test": "test_typed_predicate"
+    },
+    {
+      "task": "scb-metric-transform-lang",
+      "checkpoint": 2,
+      "grade_sha256": "c7806ddc83eadfe20cf9c2aa19b6e0605f852e08332c8dfcb661420a3e3fea69",
+      "prior_status": "official_mismatch",
+      "status": "official_mismatch",
+      "representative_test_names": [
+        "test_checkpoint_2_core_extended[06_string_ops_basic]",
+        "test_checkpoint_2_core_extended[07_string_ops_with_params]",
+        "test_checkpoint_2_core_extended[08_multiple_params_various_types]"
+      ],
+      "candidate_and_grade_trace": "Core and hidden fixture failures are generic assertions without actual output values. Candidate compile_pipeline handles filter/apply/calc ordering and compile_transform supports selected operations, but no direct failing expression traced from the first fixture.",
+      "contract_interpretation": "Checkpoint 2 extends DSL with function forms and stage ordering. Additional instrumented fixture evaluation needed; do not infer root cause from case label alone.",
+      "reproduction_scope": "static_candidate_and_fixture_contract_trace",
+      "official_failed": true
+    },
+    {
+      "task": "scb-metric-transform-lang",
+      "checkpoint": 3,
+      "grade_sha256": "e42efa9f5bd2d69fe6d7c967670b87548f46b209a58f4639284822ad713be4fc",
+      "prior_status": "official_mismatch",
+      "status": "contract_or_fixture_conflict",
+      "representative_test_names": [
+        "test_checkpoint_2_core_extended[16_regression_filter_apply]",
+        "test_checkpoint_2_hidden[06_params_in_apply]",
+        "test_checkpoint_3_hidden[04_many_files]"
+      ],
+      "candidate_and_grade_trace": "test_checkpoint_3_hidden[08_null_aware_aggregations] expects zero count for all-null group; reduce_bucket returns None before count branch when values empty. Other filter/apply and parameter cases lack detailed output.",
+      "contract_interpretation": "Checkpoint 3 explicitly all-null aggregate inputs produce null except count(*), then states count(col) counts non-null values; zero vs null is unresolved in prose but fixture chooses zero. Other failures remain unresolved.",
+      "reproduction_scope": "static_candidate_and_fixture_contract_trace",
+      "official_failed": true,
+      "test": "test_null_aggregate_contract"
+    },
+    {
+      "task": "scb-metric-transform-lang",
+      "checkpoint": 4,
+      "grade_sha256": "0d6765b8eba5b80ef4315cafc9a25e694838e761e640bf5d9dcafdd6883c3f1b",
+      "prior_status": "official_mismatch",
+      "status": "mixed_candidate_and_fixture",
+      "representative_test_names": [
+        "test_checkpoint_2_core_extended[16_regression_filter_apply]",
+        "test_checkpoint_2_hidden[06_params_in_apply]",
+        "test_checkpoint_3_hidden[04_many_files]"
+      ],
+      "candidate_and_grade_trace": "Inherited all-null count mismatch remains: reduce_bucket still returns None for empty values. Added outer join cases and other filter/apply cases generic assertions; actual outputs absent.",
+      "contract_interpretation": "Same count ambiguity, plus potential separate join defects require independent comparison by fixture.",
+      "reproduction_scope": "static_candidate_and_fixture_contract_trace",
+      "official_failed": true,
+      "test": "test_null_aggregate_contract"
+    },
+    {
+      "task": "scb-metric-transform-lang",
+      "checkpoint": 5,
+      "grade_sha256": "e032828bc9663e50d3dde125c0f26a5e24989efa44d3743d6d3a33e6b413f956",
+      "prior_status": "official_mismatch",
+      "status": "mixed_candidate_and_fixture",
+      "representative_test_names": [
+        "test_checkpoint_5_hidden[01_join_left_outer]",
+        "test_checkpoint_5_hidden[02_join_right_outer]",
+        "test_checkpoint_5_hidden[03_join_full_outer]"
+      ],
+      "candidate_and_grade_trace": "Null-count regression fixtures remain red and reduce_bucket retains empty→None before count branch. Outer join and parameter cases also fail with generic assertion only.",
+      "contract_interpretation": "Count ambiguity remains inherited, while other actual join/parameter behaviors still need executable witness.",
+      "reproduction_scope": "static_candidate_and_fixture_contract_trace",
+      "official_failed": true,
+      "test": "test_null_aggregate_contract"
+    }
+  ]
+}

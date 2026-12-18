@@ -1,0 +1,46 @@
+--- a/tools/rules.toml
++++ b/tools/rules.toml
+@@ -1409,7 +1409,7 @@
+
+ [D47]
+ title = "Измеряй расход ресурсов и после пика нагрузки"
+-A = "Замерь расход ресурсов до всплеска, на пике и после спада. Повтори цикл несколько раз. Пустая очередь может по-прежнему удерживать большой буфер. Решая, какой запас оставить, сравни цену простоя с расходами на освобождение и повторное выделение. Учитывай ожидаемую нагрузку, сложность алгоритма и время жизни ресурсов, включая удержание большого буфера малым представлением. Проверяй потребление на репрезентативных объёмах во время и после работы. Усложнение ради производительности обосновывай измерениями (D24)."
++A = "Замерь расход ресурсов до всплеска, на пике и после спада. Повтори цикл несколько раз. Пустая очередь может по-прежнему удерживать большой буфер. Решая, какой запас оставить, сравни цену простоя с расходами на освобождение и повторное выделение. Учитывай ожидаемую нагрузку, сложность алгоритма и время жизни ресурсов, включая удержание большого буфера малым представлением. Проверяй потребление на репрезентативных объёмах во время и после работы. Усложнение ради производительности обосновывай; неочевидный выигрыш подтверждай измерениями (D24)."
+ B = "Вот сервис на какое-то время перестал обрабатывать задачи. Задачи копятся, вектор с ними пухнет. Сервис починили, вектор уменьшился до нормальных размеров, а ёмкость у него так и осталась огромной. Так и будет держать эту память до конца жизни вектора, если ничего не предпринять."
+ source = "decision"
+ before = '''
+@@ -1418,8 +1418,8 @@
+ assert count(queue) == 0
+
+ top(scores):
+-  sorted = sort(copy(scores))
+-  return view(sorted, 0, 3)
++  sorted = sortDescending(copy(scores))
++  return view(sorted, 0, min(3, length(sorted)))
+ '''
+ after = '''
+ repeat 5 times:
+@@ -1430,8 +1430,8 @@
+   checkRetainedMemory()
+
+ top(scores):
+-  sorted = sort(copy(scores))
+-  return copy(view(sorted, 0, 3))
++  sorted = sortDescending(copy(scores))
++  return copy(view(sorted, 0, min(3, length(sorted))))
+ '''
+
+ [D48]
+--- a/tools/guide.en.json
++++ b/tools/guide.en.json
+@@ -844,8 +844,8 @@
+     "source": "Нужен ли отдельный формат для одного элемента?"
+   },
+   "D47.A": {
+-    "en": "Measure resource use before a burst, at its peak, and after it subsides. Repeat the cycle several times. An empty queue may still hold a large allocation. When deciding how much capacity to retain, compare the cost of idle memory with releasing and reallocating it. Account for expected workload, algorithmic complexity and resource lifetime, including retention of a large buffer by a small view. Check resource use with representative volumes during and after operation. Justify performance-driven complexity with measurements (D24).",
+-    "source": "Замерь расход ресурсов до всплеска, на пике и после спада. Повтори цикл несколько раз. Пустая очередь может по-прежнему удерживать большой буфер. Решая, какой запас оставить, сравни цену простоя с расходами на освобождение и повторное выделение. Учитывай ожидаемую нагрузку, сложность алгоритма и время жизни ресурсов, включая удержание большого буфера малым представлением. Проверяй потребление на репрезентативных объёмах во время и после работы. Усложнение ради производительности обосновывай измерениями (D24)."
++    "en": "Measure resource use before a burst, at its peak, and after it subsides. Repeat the cycle several times. An empty queue may still hold a large allocation. When deciding how much capacity to retain, compare the cost of idle memory with releasing and reallocating it. Account for expected workload, algorithmic complexity and resource lifetime, including retention of a large buffer by a small view. Check resource use with representative volumes during and after operation. Justify performance-driven complexity; confirm non-obvious benefits with measurements (D24).",
++    "source": "Замерь расход ресурсов до всплеска, на пике и после спада. Повтори цикл несколько раз. Пустая очередь может по-прежнему удерживать большой буфер. Решая, какой запас оставить, сравни цену простоя с расходами на освобождение и повторное выделение. Учитывай ожидаемую нагрузку, сложность алгоритма и время жизни ресурсов, включая удержание большого буфера малым представлением. Проверяй потребление на репрезентативных объёмах во время и после работы. Усложнение ради производительности обосновывай; неочевидный выигрыш подтверждай измерениями (D24)."
+   },
+   "D47.B": {
+     "en": "Suppose the service stops processing jobs for a while. Jobs accumulate and the vector grows. We fix the service, and the vector's length returns to normal while its capacity stays huge. Unless we do something about it, it will retain the memory for the rest of its lifetime.",

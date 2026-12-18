@@ -1,0 +1,98 @@
+[
+  {
+    "id": "flower-malformed",
+    "task": "ex-python-flower-field",
+    "test_sha256": "4e4948769b6f5a81188f57a33264582a2b545cd5a3322d07365843d66ea72b53",
+    "observed": "red",
+    "exit_code": 1,
+    "reason": "wrong ValueError text"
+  },
+  {
+    "id": "garden-plural",
+    "task": "ex-python-kindergarten-garden",
+    "test_sha256": "dc48dc7bda3ccd77615fa25ad32eee70d1e8692edbba7c92e4a30781ab42c208",
+    "observed": "red",
+    "exit_code": 1,
+    "reason": "singular plant names"
+  },
+  {
+    "id": "ledger-progress",
+    "task": "ex-python-ledger",
+    "test_sha256": "72a457d5a81f722e46e75b8859b80b4f5753df3b635fcc2c6d88e4fffebf978f",
+    "observed": "red",
+    "exit_code": 137,
+    "reason": "resource limit terminated repeated row generation (exit 137); same witness passes on original starter"
+  },
+  {
+    "id": "wrapper-protocol",
+    "task": "ex-python-paasio",
+    "test_sha256": "cbdd790569dbda8d957fa6efbb570654d528c7cc4f66d8eedb3876ea0f2233a8",
+    "observed": "red",
+    "exit_code": 1,
+    "reason": "AttributeError: delegated dependency does not provide close"
+  },
+  {
+    "id": "counter-zero",
+    "task": "ex-python-save-the-cow",
+    "test_sha256": "a62e7354ae3343033cfa7737d336e01f605bddda239530d822e305e0273ccf39",
+    "observed": "red",
+    "exit_code": 1,
+    "reason": "remaining_guesses differs from zero after losing"
+  },
+  {
+    "id": "transpose-text",
+    "task": "ex-python-transpose",
+    "test_sha256": "09cc153e6e55d4f416c3bc39d418af7e9e1f885b3808b27ab41422fbe86c3865",
+    "observed": "red",
+    "exit_code": 1,
+    "reason": "output differs from transposed text"
+  },
+  {
+    "id": "complex-underflow",
+    "task": "ex-python-complex-numbers",
+    "test_sha256": "5944aff6d99f18ed129be2df3cf6d7c572f89df0e085664e344c786954973f1d",
+    "observed": "red",
+    "exit_code": 1,
+    "reason": "ZeroDivisionError from rounded intermediate denominator"
+  },
+  {
+    "id": "forth-leading-zero",
+    "task": "ex-python-forth",
+    "test_sha256": "66bd3b5036aa00ab7a52e9eea5672c9b5375b67bb870b2998ceb67929daf9a46",
+    "observed": "red",
+    "exit_code": 1,
+    "reason": "ValueError from interpreter digit-count limit"
+  },
+  {
+    "id": "undirected-edge",
+    "task": "ex-go-dot-dsl",
+    "test_sha256": "9424496388a45041b564fc8b0bb7bc2400ed7cce5f02d901ea6e4d6584c448ae",
+    "observed": "red",
+    "exit_code": 1,
+    "reason": "two edges instead of one"
+  },
+  {
+    "id": "playlist-order",
+    "task": "ex-go-simple-linked-list",
+    "test_sha256": "f400951d1f2770418906e1fa55a910e5a514868acdd8cb37aac19bd5bcb4cc25",
+    "observed": "red",
+    "exit_code": 1,
+    "reason": "[3, 8] instead of [8, 3]"
+  },
+  {
+    "id": "letter-only",
+    "task": "ex-go-parallel-letter-frequency",
+    "test_sha256": "2e6a19343c0dc382186ff695cb610d448a64220aeede19cae19120d0e3242275",
+    "observed": "red",
+    "exit_code": 1,
+    "reason": "digit and punctuation counted as letters"
+  },
+  {
+    "id": "forth-casefold",
+    "task": "ex-go-forth",
+    "test_sha256": "b5231f7a921082d4aa8eb40bbff37673a4cfd44b7d5bb9b17b386fce8bfe738e",
+    "observed": "red",
+    "exit_code": 1,
+    "reason": "unknown word for equivalent case-folded symbol"
+  }
+]

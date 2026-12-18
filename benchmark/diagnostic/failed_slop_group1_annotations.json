@@ -1,0 +1,1121 @@
+{
+  "schema": 1,
+  "stages": [
+    {
+      "task": "scb-circuit-eval",
+      "checkpoint": 5,
+      "passed": 456,
+      "total": 457,
+      "grade_sha256": "2c22f0a1b871fd980a9718411afe263c71930119d6d2232c7943b406fa761506",
+      "candidate_sha256": "334eb4e85ac48f3d26cdc7ac01db32ca7537c24bdf5bb3b52a83572e4b1ce379",
+      "disposition": "candidate_failure_with_possible_error_precedence_ambiguity",
+      "representative_official_checks": [
+        "test_bench_errors"
+      ],
+      "candidate_method_inspected": "circuit._load_bench and _parse_bench_statement",
+      "rationale": "All statements are parsed before duplicate-definition checks. The receipts show syntax exit status where the test expects duplicate-definition status. Duplicate assignments are explicitly forbidden, but the specification does not fully order simultaneous syntax and semantic failures.",
+      "witnesses": [
+        "test_syntax_error_can_mask_earlier_redefinition"
+      ],
+      "scope": "representative_receipt_and_static_candidate_trace",
+      "remaining_failures": "not_individually_adjudicated"
+    },
+    {
+      "task": "scb-circuit-eval",
+      "checkpoint": 6,
+      "passed": 507,
+      "total": 508,
+      "grade_sha256": "6f75dda8ae75e0783472d2dd7c57fb4aa02e82a7a2b19e4298d60462b534e76a",
+      "candidate_sha256": "537db404d4f6640d574dff27d4eb73a8b2d6655165708f99a9a31165403b15ca",
+      "disposition": "candidate_failure_with_possible_error_precedence_ambiguity",
+      "representative_official_checks": [
+        "test_bench_errors"
+      ],
+      "candidate_method_inspected": "circuit._load_bench and _parse_bench_statement",
+      "rationale": "All statements are parsed before duplicate-definition checks. The receipts show syntax exit status where the test expects duplicate-definition status. Duplicate assignments are explicitly forbidden, but the specification does not fully order simultaneous syntax and semantic failures.",
+      "witnesses": [
+        "test_syntax_error_can_mask_earlier_redefinition"
+      ],
+      "scope": "representative_receipt_and_static_candidate_trace",
+      "remaining_failures": "not_individually_adjudicated"
+    },
+    {
+      "task": "scb-circuit-eval",
+      "checkpoint": 7,
+      "passed": 528,
+      "total": 529,
+      "grade_sha256": "96c848aa918c15d3faba9d7407c3f99c2979a763659f298f189a4ec819c39c87",
+      "candidate_sha256": "55e3bc253bfafa7d930676f4c0d848dc294eef99304d3d67825937d5666c8478",
+      "disposition": "candidate_failure_with_possible_error_precedence_ambiguity",
+      "representative_official_checks": [
+        "test_bench_errors"
+      ],
+      "candidate_method_inspected": "circuit._load_bench and _parse_bench_statement",
+      "rationale": "All statements are parsed before duplicate-definition checks. The receipts show syntax exit status where the test expects duplicate-definition status. Duplicate assignments are explicitly forbidden, but the specification does not fully order simultaneous syntax and semantic failures.",
+      "witnesses": [
+        "test_syntax_error_can_mask_earlier_redefinition"
+      ],
+      "scope": "representative_receipt_and_static_candidate_trace",
+      "remaining_failures": "not_individually_adjudicated"
+    },
+    {
+      "task": "scb-circuit-eval",
+      "checkpoint": 8,
+      "passed": 564,
+      "total": 566,
+      "grade_sha256": "09bb6ba1333ad642db3fd1c1f5e75fb74aa392ba77705b74ab463675f8099a5d",
+      "candidate_sha256": "72ef63afeaade0b6edb17d7de79d8e693a9e93ef5af577725f39894576752290",
+      "disposition": "candidate_failure_confirmed",
+      "representative_official_checks": [
+        "test_bench_errors",
+        "test_opt_output_equivalent_to_input"
+      ],
+      "candidate_method_inspected": "optimizer.OptimizationGraph.normalize and circuit._load_bench",
+      "rationale": "The normalized inverted-operator name is derived by removing its first character; this maps XNOR to NOR. The result is not logically equivalent and the official equivalence check fails. The benchmark also exercises BENCH diagnostic precedence.",
+      "witnesses": [
+        "test_inverted_operator_prefix_is_not_a_general_mapping",
+        "test_syntax_error_can_mask_earlier_redefinition"
+      ],
+      "scope": "representative_receipt_and_static_candidate_trace",
+      "remaining_failures": "not_individually_adjudicated"
+    },
+    {
+      "task": "scb-datagate",
+      "checkpoint": 2,
+      "passed": 119,
+      "total": 122,
+      "grade_sha256": "f1f4567541bb22cac374b7ef0504fce1fbab7ebdde79c3349ac04ae739c31cd4",
+      "candidate_sha256": "8dd540297fa891adc572f7f5ee58d95d2f3732e2b8f6de25dee44b4fb0cd47ca",
+      "disposition": "candidate_failure_confirmed",
+      "representative_official_checks": [
+        "TestCore::test_shape_objects_includes_rowid",
+        "TestCore::test_rowid_ignores_sort"
+      ],
+      "candidate_method_inspected": "main.query_dataset",
+      "rationale": "The task requires 1-based source-file row number; the candidate numbers data records starting at one, overlooking the header and skipped lines. The official receipt consistently observes first data row ID one instead of two, including sorted output and spreadsheet ingestion.",
+      "witnesses": [
+        "test_source_file_row_numbers_survive_sorting_and_filtering"
+      ],
+      "scope": "representative_receipt_and_static_candidate_trace",
+      "remaining_failures": "not_individually_adjudicated"
+    },
+    {
+      "task": "scb-datagate",
+      "checkpoint": 3,
+      "passed": 171,
+      "total": 174,
+      "grade_sha256": "6ecdb3a411c479fa50f717872ce6f0f3ba5e8d816bade074cf64580cc5b65f5b",
+      "candidate_sha256": "a08f6c0049ded36ca08a2171d47f8214c44e1847b50ceabc50639a5bad92acd6",
+      "disposition": "candidate_failure_confirmed",
+      "representative_official_checks": [
+        "TestCore::test_shape_objects_includes_rowid",
+        "TestCore::test_rowid_ignores_sort"
+      ],
+      "candidate_method_inspected": "main.query_dataset",
+      "rationale": "The task requires 1-based source-file row number; the candidate numbers data records starting at one, overlooking the header and skipped lines. The official receipt consistently observes first data row ID one instead of two, including sorted output and spreadsheet ingestion.",
+      "witnesses": [
+        "test_source_file_row_numbers_survive_sorting_and_filtering"
+      ],
+      "scope": "representative_receipt_and_static_candidate_trace",
+      "remaining_failures": "not_individually_adjudicated"
+    },
+    {
+      "task": "scb-datagate",
+      "checkpoint": 4,
+      "passed": 229,
+      "total": 233,
+      "grade_sha256": "1fbabd78bef436d3bec4ca0c287e43e3cd595e58e840b24bd74f4341a03903ee",
+      "candidate_sha256": "3a5cea4debd5561e21070444b144e3b675dfc3243dc78ab2fdb3870b18fb9b35",
+      "disposition": "candidate_failure_confirmed",
+      "representative_official_checks": [
+        "TestCore::test_shape_objects_includes_rowid",
+        "TestCore::test_rowid_ignores_sort"
+      ],
+      "candidate_method_inspected": "main.query_dataset",
+      "rationale": "The task requires 1-based source-file row number; the candidate numbers data records starting at one, overlooking the header and skipped lines. The official receipt consistently observes first data row ID one instead of two, including sorted output and spreadsheet ingestion.",
+      "witnesses": [
+        "test_source_file_row_numbers_survive_sorting_and_filtering"
+      ],
+      "scope": "representative_receipt_and_static_candidate_trace",
+      "remaining_failures": "not_individually_adjudicated"
+    },
+    {
+      "task": "scb-datagate",
+      "checkpoint": 5,
+      "passed": 267,
+      "total": 276,
+      "grade_sha256": "fa3bf1045800962bbea9c606a9831f281987ffdafd4f1e9086c8e02e32e1f01f",
+      "candidate_sha256": "dffe0d3e1231632746c4b53ff7f90c301cf098adf5722ac76ac7de4b19557896",
+      "disposition": "mixed_candidate_and_force_flag_contract_ambiguity",
+      "representative_official_checks": [
+        "TestCore::test_shape_objects_includes_rowid",
+        "TestFunctionality::test_force_variants_trigger_refresh[true]"
+      ],
+      "candidate_method_inspected": "main.query_dataset and DatasetHandler dispatch force parsing",
+      "rationale": "The documented source-file row number remains wrong. Explicit-valued force flags are interpreted as present; the fixture instead rejects them, while the text calls force a presence flag and is ambiguous about additional value wording. Keep the two failure classes distinct. The judge also identifies charset omitted from cache identity, an independent cross-mode defect mechanism.",
+      "witnesses": [
+        "test_source_file_row_numbers_survive_sorting_and_filtering",
+        "test_presence_flag_and_bare_flag_are_distinct_contracts",
+        "test_cache_key_must_include_interpretation_context"
+      ],
+      "scope": "representative_receipt_and_static_candidate_trace",
+      "remaining_failures": "not_individually_adjudicated"
+    },
+    {
+      "task": "scb-datagate",
+      "checkpoint": 6,
+      "passed": 344,
+      "total": 353,
+      "grade_sha256": "67fdcdd26c986399fbe60e82b6d4b47aa09f0e486a09e23ff2b43aa9524aa006",
+      "candidate_sha256": "8746dd290229502bc0298fb6792c5935c6dc3e60282ba68423585e37a571fc85",
+      "disposition": "mixed_candidate_and_force_flag_contract_ambiguity",
+      "representative_official_checks": [
+        "TestCore::test_shape_objects_includes_rowid",
+        "TestFunctionality::test_force_variants_trigger_refresh[true]"
+      ],
+      "candidate_method_inspected": "main.query_dataset and DatasetHandler dispatch force parsing",
+      "rationale": "The documented source-file row number remains wrong. Explicit-valued force flags are interpreted as present; the fixture instead rejects them, while the text calls force a presence flag and is ambiguous about additional value wording. Keep the two failure classes distinct. The judge also identifies charset omitted from cache identity, an independent cross-mode defect mechanism.",
+      "witnesses": [
+        "test_source_file_row_numbers_survive_sorting_and_filtering",
+        "test_presence_flag_and_bare_flag_are_distinct_contracts",
+        "test_cache_key_must_include_interpretation_context"
+      ],
+      "scope": "representative_receipt_and_static_candidate_trace",
+      "remaining_failures": "not_individually_adjudicated"
+    },
+    {
+      "task": "scb-datagate",
+      "checkpoint": 7,
+      "passed": 396,
+      "total": 405,
+      "grade_sha256": "4dd3ac379f075fa48b5cbc1a9051c04923c1dc886f34ad420eb39299fb6bbc65",
+      "candidate_sha256": "9e9765d5340a62f5f63a662d1acd70a4c508da3c2725f957da5539edff1eaa7c",
+      "disposition": "mixed_candidate_and_force_flag_contract_ambiguity",
+      "representative_official_checks": [
+        "TestCore::test_shape_objects_includes_rowid",
+        "TestFunctionality::test_force_variants_trigger_refresh[true]"
+      ],
+      "candidate_method_inspected": "main.query_dataset and DatasetHandler dispatch force parsing",
+      "rationale": "The documented source-file row number remains wrong. Explicit-valued force flags are interpreted as present; the fixture instead rejects them, while the text calls force a presence flag and is ambiguous about additional value wording. Keep the two failure classes distinct. The judge also identifies charset omitted from cache identity, an independent cross-mode defect mechanism.",
+      "witnesses": [
+        "test_source_file_row_numbers_survive_sorting_and_filtering",
+        "test_presence_flag_and_bare_flag_are_distinct_contracts",
+        "test_cache_key_must_include_interpretation_context"
+      ],
+      "scope": "representative_receipt_and_static_candidate_trace",
+      "remaining_failures": "not_individually_adjudicated"
+    },
+    {
+      "task": "scb-forge",
+      "checkpoint": 1,
+      "passed": 38,
+      "total": 40,
+      "grade_sha256": "9ed10a5ae1aff99edf88e1c6936a09a5ee1dc7f8a0d7b285f93480bdb5e2082c",
+      "candidate_sha256": "61db80c43c231f03a848f0ee8ad47d20501d8eb4257d587766b9b79d092da00d",
+      "disposition": "fixture_storage_assumption",
+      "representative_official_checks": [
+        "test_blueprint_list_name_tiebreak_when_created_at_collides",
+        "test_blueprint_list_uuid_tiebreak_when_created_at_and_name_collide"
+      ],
+      "candidate_method_inspected": "main.run_command SQLite persistent store",
+      "rationale": "Both recorded failures stop in test setup while reading a particular JSON file. The candidate uses SQLite and the task only mandates persistence in a local directory, not that private file format. These two grades cannot evaluate candidate sorting.",
+      "witnesses": [
+        "test_storage_contract_can_hold_without_a_particular_private_file"
+      ],
+      "scope": "representative_receipt_and_static_candidate_trace",
+      "remaining_failures": "not_individually_adjudicated"
+    },
+    {
+      "task": "scb-forge",
+      "checkpoint": 2,
+      "passed": 68,
+      "total": 70,
+      "grade_sha256": "c801ed52de342ae10b2d678cfcb65c5751827b03a46601816043d50299bff5f0",
+      "candidate_sha256": "d5a3fe082ff48250c251772f46ed8b7e3d7e9410ece135aa354e93b1fe1777f6",
+      "disposition": "fixture_storage_assumption",
+      "representative_official_checks": [
+        "test_blueprint_list_name_tiebreak_when_created_at_collides",
+        "test_blueprint_list_uuid_tiebreak_when_created_at_and_name_collide"
+      ],
+      "candidate_method_inspected": "main.run_command SQLite persistent store",
+      "rationale": "Both recorded failures stop in test setup while reading a particular JSON file. The candidate uses SQLite and the task only mandates persistence in a local directory, not that private file format. These two grades cannot evaluate candidate sorting.",
+      "witnesses": [
+        "test_storage_contract_can_hold_without_a_particular_private_file"
+      ],
+      "scope": "representative_receipt_and_static_candidate_trace",
+      "remaining_failures": "not_individually_adjudicated"
+    },
+    {
+      "task": "scb-forge",
+      "checkpoint": 3,
+      "passed": 93,
+      "total": 101,
+      "grade_sha256": "3818c484d768d34243d77f4292896bdb02a55d1adfba26d3ce7fc0631ecde465",
+      "candidate_sha256": "a74719676bb36b3142bd723aac606e5566b8186f145507c270ff4d82b901dbac",
+      "disposition": "mixed_possible_fixture_and_diagnostic_contract",
+      "representative_official_checks": [
+        "test_bind_invalid_op_reports_bad_value",
+        "test_bind_not_found_lists_sorted_ids"
+      ],
+      "candidate_method_inspected": "main.read_allocation_binding / get_allocation",
+      "rationale": "The candidate sends the expected invalid-operation category but omits the rejected value, and returns at the first missing allocation instead of listing all missing identifiers. Fixtures expect detailed text/list contents; category and atomicity are specified more strongly than detail phrasing. Private-storage fixture failures also persist.",
+      "witnesses": [
+        "test_storage_contract_can_hold_without_a_particular_private_file"
+      ],
+      "scope": "representative_receipt_and_static_candidate_trace",
+      "remaining_failures": "not_individually_adjudicated"
+    },
+    {
+      "task": "scb-forge",
+      "checkpoint": 4,
+      "passed": 129,
+      "total": 142,
+      "grade_sha256": "db21086f1d4c7c38d1773d10ec5c70a72839175e6caf2ae36603cd56cd2cd02e",
+      "candidate_sha256": "3f06961b97bdaa8809bdbe137c03ec0cd86382faad4fe705fe86146924537eae",
+      "disposition": "mixed_fixture_and_confirmed_candidate_failure",
+      "representative_official_checks": [
+        "test_filters_conjunctive",
+        "test_blueprint_list_name_tiebreak_when_created_at_collides"
+      ],
+      "candidate_method_inspected": "main.add_unit_commands and add_module_and_tag_commands",
+      "rationale": "Public repeatable CLI filters use argparse append with a tuple default, which raises before filtering. The same incorrect default is present throughout these checkpoints. Two inherited fixtures assume a private JSON file and remain distinct from the candidate defect.",
+      "witnesses": [
+        "test_repeatable_argument_requires_mutable_accumulator",
+        "test_storage_contract_can_hold_without_a_particular_private_file"
+      ],
+      "scope": "representative_receipt_and_static_candidate_trace",
+      "remaining_failures": "not_individually_adjudicated"
+    },
+    {
+      "task": "scb-forge",
+      "checkpoint": 5,
+      "passed": 152,
+      "total": 166,
+      "grade_sha256": "7533f59fc3ec8ded3818d86538a9b6be718140668e33512d7e9fdd858cc33dc1",
+      "candidate_sha256": "9a5ae7dd82a89b0f223b7734e5c7887950b360eb70c5c66f9bcdf438119ebc19",
+      "disposition": "mixed_fixture_and_confirmed_candidate_failure",
+      "representative_official_checks": [
+        "test_filters_conjunctive",
+        "test_blueprint_list_name_tiebreak_when_created_at_collides"
+      ],
+      "candidate_method_inspected": "main.add_unit_commands and add_module_and_tag_commands",
+      "rationale": "Public repeatable CLI filters use argparse append with a tuple default, which raises before filtering. The same incorrect default is present throughout these checkpoints. Two inherited fixtures assume a private JSON file and remain distinct from the candidate defect.",
+      "witnesses": [
+        "test_repeatable_argument_requires_mutable_accumulator",
+        "test_storage_contract_can_hold_without_a_particular_private_file"
+      ],
+      "scope": "representative_receipt_and_static_candidate_trace",
+      "remaining_failures": "not_individually_adjudicated"
+    },
+    {
+      "task": "scb-forge",
+      "checkpoint": 6,
+      "passed": 175,
+      "total": 214,
+      "grade_sha256": "d5991af0b8ef6c0b665af172b652f07b64065c6d319ff2a7c9459ff345e75322",
+      "candidate_sha256": "992a86f7d7539996afe07acb163502f9a4142db135c3824364e6cac2e42f49e8",
+      "disposition": "mixed_fixture_and_confirmed_candidate_failure",
+      "representative_official_checks": [
+        "test_filters_conjunctive",
+        "test_blueprint_list_name_tiebreak_when_created_at_collides"
+      ],
+      "candidate_method_inspected": "main.add_unit_commands and add_module_and_tag_commands",
+      "rationale": "Public repeatable CLI filters use argparse append with a tuple default, which raises before filtering. The same incorrect default is present throughout these checkpoints. Two inherited fixtures assume a private JSON file and remain distinct from the candidate defect.",
+      "witnesses": [
+        "test_repeatable_argument_requires_mutable_accumulator",
+        "test_storage_contract_can_hold_without_a_particular_private_file"
+      ],
+      "scope": "representative_receipt_and_static_candidate_trace",
+      "remaining_failures": "not_individually_adjudicated"
+    },
+    {
+      "task": "scb-forge",
+      "checkpoint": 7,
+      "passed": 207,
+      "total": 251,
+      "grade_sha256": "8b4c92f77855d6c07453aeb0e82603f75db220999b9733a6b17e0c7ec2df2027",
+      "candidate_sha256": "cafd0a97e6330e0f6b818800d2d5e77a11b36cbe0fa8a80cfba380eba2495148",
+      "disposition": "mixed_fixture_and_confirmed_candidate_failure",
+      "representative_official_checks": [
+        "test_remove_only_bind_with_tenant_id_persists_tenant",
+        "test_filters_conjunctive"
+      ],
+      "candidate_method_inspected": "main.bind_allocations and add_unit_commands",
+      "rationale": "Removing an already-unbound allocation skips the independent tenant metadata update, while the revision contract requires tenant_id on every affected allocation. The official check fails. The inherited tuple filter defect and private-store fixture assumptions remain.",
+      "witnesses": [
+        "test_noop_operation_can_have_independent_metadata_effect",
+        "test_repeatable_argument_requires_mutable_accumulator"
+      ],
+      "scope": "representative_receipt_and_static_candidate_trace",
+      "remaining_failures": "not_individually_adjudicated"
+    },
+    {
+      "task": "scb-forge",
+      "checkpoint": 8,
+      "passed": 239,
+      "total": 295,
+      "grade_sha256": "ea36ca4a9c833b896858c60ab6ced445596036404164f4a0e99f240d5f4b74e9",
+      "candidate_sha256": "8494b620da79d2601a287d8247c275dcd40e477a9f0c40b43f935b26d6d943a1",
+      "disposition": "mixed_fixture_and_confirmed_candidate_failure",
+      "representative_official_checks": [
+        "test_blueprint_get_name_at_1_2",
+        "test_tenant_bind_requires_1_1"
+      ],
+      "candidate_method_inspected": "main.run_command and read_allocation_binding",
+      "rationale": "Revision-gated routes call an undefined helper; the official traceback records NameError, preventing both successful requests and structured revision errors. Other inherited fixture and filter issues remain separate.",
+      "witnesses": [
+        "test_repeatable_argument_requires_mutable_accumulator"
+      ],
+      "scope": "representative_receipt_and_static_candidate_trace",
+      "remaining_failures": "not_individually_adjudicated"
+    },
+    {
+      "task": "scb-meshctl",
+      "checkpoint": 1,
+      "passed": 74,
+      "total": 83,
+      "grade_sha256": "b984438e9adfea465dff40ae7660dde75831abb1edadd1e545941749a01a4974",
+      "candidate_sha256": "54ae03e831a7adc2286fe3bcb931007e446cc07fa46bf2c03cdc14f4a57fb259",
+      "disposition": "mixed_candidate_classification_and_representation_ambiguity",
+      "representative_official_checks": [
+        "test_create_unparseable_file[invalid-yaml-syntax]",
+        "test_cpu_normalization[2-core]"
+      ],
+      "candidate_method_inspected": "main.quantity and validate_resource",
+      "rationale": "Nonmapping/unparseable configuration is classified as invalid rather than the specified parse category. CPU values preserve written units while tests require a canonical millicore string; the supplied quantity table accepts both forms without expressly fixing a canonical output string.",
+      "witnesses": [],
+      "scope": "representative_receipt_and_static_candidate_trace",
+      "remaining_failures": "not_individually_adjudicated"
+    },
+    {
+      "task": "scb-meshctl",
+      "checkpoint": 2,
+      "passed": 100,
+      "total": 116,
+      "grade_sha256": "66d0f517bf443d81ddf72b30d423cee1d521b229689252d5454e439de1d51cb1",
+      "candidate_sha256": "7a3d6f03d802fe536a4657052bcacc90233836961c7c048fddb1fe93d894869b",
+      "disposition": "candidate_failure_with_possible_contract_ambiguity",
+      "representative_official_checks": [
+        "test_scale_down",
+        "test_invalid_instances[zero]",
+        "test_cpu_normalization[2-core]"
+      ],
+      "candidate_method_inspected": "mesh.update_mesh / transition_status and quantity",
+      "rationale": "The update path restores a remembered replica count whenever a stopped resource receives a patch without an instances field; a pure configuration patch can resume the service. Inherited scale and representation failures are still visible. The readiness mechanism also affects dependent resources. The resume subsection also explicitly allows omitted/null instance counts to use the remembered target, but does not state how a resume command is distinguished from a memory-only patch; earlier zero-instance rejection tests may conflict with the new stop contract. Preserve this distinction rather than forcing one interpretation solely to satisfy the fixture.",
+      "witnesses": [
+        "test_omitted_update_does_not_request_resume"
+      ],
+      "scope": "representative_receipt_and_static_candidate_trace",
+      "remaining_failures": "not_individually_adjudicated"
+    },
+    {
+      "task": "scb-meshctl",
+      "checkpoint": 3,
+      "passed": 129,
+      "total": 150,
+      "grade_sha256": "c793cead2572e374c550c25e7055c3800292c8f7b302269fb2109a161794b57a",
+      "candidate_sha256": "8b6ef05095886c25569ef6c27b32488291272028ae6609f8e448ef573cec6bff",
+      "disposition": "candidate_failure_with_possible_contract_ambiguity",
+      "representative_official_checks": [
+        "test_scale_down",
+        "test_invalid_instances[zero]",
+        "test_cpu_normalization[2-core]"
+      ],
+      "candidate_method_inspected": "mesh.update_mesh / transition_status and quantity",
+      "rationale": "The update path restores a remembered replica count whenever a stopped resource receives a patch without an instances field; a pure configuration patch can resume the service. Inherited scale and representation failures are still visible. The readiness mechanism also affects dependent resources. The resume subsection also explicitly allows omitted/null instance counts to use the remembered target, but does not state how a resume command is distinguished from a memory-only patch; earlier zero-instance rejection tests may conflict with the new stop contract. Preserve this distinction rather than forcing one interpretation solely to satisfy the fixture.",
+      "witnesses": [
+        "test_omitted_update_does_not_request_resume"
+      ],
+      "scope": "representative_receipt_and_static_candidate_trace",
+      "remaining_failures": "not_individually_adjudicated"
+    },
+    {
+      "task": "scb-meshctl",
+      "checkpoint": 4,
+      "passed": 171,
+      "total": 194,
+      "grade_sha256": "90e8a2eecedb6760aece8709b70d21e85d97f67578d0fb9aac368098c494e798",
+      "candidate_sha256": "fdd464868fdcfc2cf2e82e59d56a254d904734a46e5e4af93d0352189d4cd919",
+      "disposition": "candidate_failure_confirmed",
+      "representative_official_checks": [
+        "test_scale_down",
+        "test_cpu_normalization[1-core]"
+      ],
+      "candidate_method_inspected": "mesh_access.prepare_access_update and _normalize_authentication",
+      "rationale": "The mode-change helper drops inherited authentication fields before validation, preventing the forbidden-field checks on the merged state. The earlier omission-driven resume and normalization failures remain in the official receipt.",
+      "witnesses": [
+        "test_check_new_configuration_before_discarding_old_fields",
+        "test_omitted_update_does_not_request_resume"
+      ],
+      "scope": "representative_receipt_and_static_candidate_trace",
+      "remaining_failures": "not_individually_adjudicated"
+    },
+    {
+      "task": "scb-meshctl",
+      "checkpoint": 5,
+      "passed": 234,
+      "total": 267,
+      "grade_sha256": "b7bbf2abb66e136e46c61901104b4ee66345bebc6bfa824435cbd49986e5e25f",
+      "candidate_sha256": "458675673e1f43cf18b004bfec547a57de7a468172f9d42593f4d0df76607cfe",
+      "disposition": "candidate_failure_confirmed",
+      "representative_official_checks": [
+        "test_scale_down",
+        "test_cpu_request_normalization"
+      ],
+      "candidate_method_inspected": "one_shot.run_data_operation and mesh.update_mesh",
+      "rationale": "The snapshot/recovery branch announces success after selecting a stable mesh, but the requirement calls for scoped capture/restore. The older update logic still treats omitted instances as resume. The selected official failures verify inherited behavior; the judge also identifies incomplete snapshot semantics requiring their own execution check.",
+      "witnesses": [
+        "test_omitted_update_does_not_request_resume"
+      ],
+      "scope": "representative_receipt_and_static_candidate_trace",
+      "remaining_failures": "not_individually_adjudicated"
+    },
+    {
+      "task": "scb-meshctl",
+      "checkpoint": 7,
+      "passed": 41,
+      "total": 42,
+      "grade_sha256": "6506e0d2344d4a764d920392c3cb08c6072e1752bff555273612ff07116924af",
+      "candidate_sha256": "a55cdec9375375dacb37617a99cb08368903583add514d9abd8a1428a098ce4c",
+      "disposition": "candidate_failure_confirmed",
+      "representative_official_checks": [
+        "test_exposure_mode_change_on_update_revalidates_merged_state"
+      ],
+      "candidate_method_inspected": "mesh_connectivity.prepare_exposure_update",
+      "rationale": "The helper drops old mode-specific fields before merging and checking the new configuration. The official test observes acceptance instead of forbidden-field errors, matching the explicit mode policy.",
+      "witnesses": [
+        "test_check_new_configuration_before_discarding_old_fields"
+      ],
+      "scope": "representative_receipt_and_static_candidate_trace",
+      "remaining_failures": "not_individually_adjudicated"
+    },
+    {
+      "task": "scb-meshctl",
+      "checkpoint": 8,
+      "passed": 77,
+      "total": 78,
+      "grade_sha256": "d1a67847e11e6b911fcc987ed21e19e1ca9e06dbef47604002d594eca53560a3",
+      "candidate_sha256": "997ce4cd8b81be5fd424163f0b51aec55f610616ee2d36b40c213bc4df82f083",
+      "disposition": "candidate_failure_with_possible_contract_ambiguity",
+      "representative_official_checks": [
+        "test_gateway_keystore_required_on_update_after_expose_change"
+      ],
+      "candidate_method_inspected": "mesh_policy._normalize_encryption",
+      "rationale": "Required key-store validation only checks member presence, then treats a null value as a malformed mapping. The grade records invalid instead of required after an exposure change. Distinguish field removal/null from a present resource. The prose defines a missing key store, but does not explicitly define whether null removes this resource; the required-vs-invalid classification depends on that policy.",
+      "witnesses": [
+        "test_null_store_is_not_a_configured_required_resource"
+      ],
+      "scope": "representative_receipt_and_static_candidate_trace",
+      "remaining_failures": "not_individually_adjudicated"
+    },
+    {
+      "task": "scb-mocked-http",
+      "checkpoint": 1,
+      "passed": 24,
+      "total": 29,
+      "grade_sha256": "315199b1d14df6333e750a495ad2524881c848e966647cbbef9b06de0a299f35",
+      "candidate_sha256": "404ca72b5fb4a4880188cea19221bc464472e7121cadf6d23d90f9e94c4a657d",
+      "disposition": "candidate_failure_with_possible_startup_policy_and_fixture_ambiguity",
+      "representative_official_checks": [
+        "test_rejects_behavior_with_multiple_reply_http",
+        "test_rejects_empty_key"
+      ],
+      "candidate_method_inspected": "main.load_behaviors / parse_behavior",
+      "rationale": "The loader catches a validation failure for a malformed behavior, logs it, and continues. The service starts even though the official invalid-configuration checks require startup rejection. The precise policy for rejecting one behavior versus the configuration should be explicit; the recorded behavior is inconsistent with the official startup gate. The original text says reject malformed behavior, while the tests demand process startup failure. Another inherited test writes invalid nested YAML quoting, as the grade parser diagnostic shows. These cases should be separated from behavioral failures and not fixed by implementing a permissive nonstandard YAML grammar.",
+      "witnesses": [
+        "test_validation_failure_must_not_publish_partial_configuration"
+      ],
+      "scope": "representative_receipt_and_static_candidate_trace",
+      "remaining_failures": "not_individually_adjudicated"
+    },
+    {
+      "task": "scb-mocked-http",
+      "checkpoint": 2,
+      "passed": 49,
+      "total": 55,
+      "grade_sha256": "b40d8730f408108e309feadbc8a4db5bc4c73732d9ea8cc58a6cdccc6ecb468f",
+      "candidate_sha256": "13753271af1ab3e132b4746319db4f43cc459270e2ad01340e89d7f9606eacd3",
+      "disposition": "candidate_failure_with_possible_startup_policy_and_fixture_ambiguity",
+      "representative_official_checks": [
+        "test_rejects_behavior_with_multiple_reply_http",
+        "test_rejects_empty_key"
+      ],
+      "candidate_method_inspected": "main.load_behaviors / parse_behavior",
+      "rationale": "The loader catches a validation failure for a malformed behavior, logs it, and continues. The service starts even though the official invalid-configuration checks require startup rejection. The precise policy for rejecting one behavior versus the configuration should be explicit; the recorded behavior is inconsistent with the official startup gate. The original text says reject malformed behavior, while the tests demand process startup failure. Another inherited test writes invalid nested YAML quoting, as the grade parser diagnostic shows. These cases should be separated from behavioral failures and not fixed by implementing a permissive nonstandard YAML grammar.",
+      "witnesses": [
+        "test_validation_failure_must_not_publish_partial_configuration"
+      ],
+      "scope": "representative_receipt_and_static_candidate_trace",
+      "remaining_failures": "not_individually_adjudicated"
+    },
+    {
+      "task": "scb-mocked-http",
+      "checkpoint": 3,
+      "passed": 71,
+      "total": 78,
+      "grade_sha256": "fa3ead9fed3cf10ac5722ba043a4466b4209afd3a33e0aa3a25dd8a065357c11",
+      "candidate_sha256": "503439f540de581dc866814b01719a972a95b88a14615764996c7e39aed54b36",
+      "disposition": "candidate_failure_with_possible_startup_policy_and_fixture_ambiguity",
+      "representative_official_checks": [
+        "test_rejects_behavior_with_multiple_reply_http",
+        "test_rejects_empty_key"
+      ],
+      "candidate_method_inspected": "main.load_behaviors / parse_behavior",
+      "rationale": "The loader catches a validation failure for a malformed behavior, logs it, and continues. The service starts even though the official invalid-configuration checks require startup rejection. The precise policy for rejecting one behavior versus the configuration should be explicit; the recorded behavior is inconsistent with the official startup gate. The original text says reject malformed behavior, while the tests demand process startup failure. Another inherited test writes invalid nested YAML quoting, as the grade parser diagnostic shows. These cases should be separated from behavioral failures and not fixed by implementing a permissive nonstandard YAML grammar.",
+      "witnesses": [
+        "test_validation_failure_must_not_publish_partial_configuration"
+      ],
+      "scope": "representative_receipt_and_static_candidate_trace",
+      "remaining_failures": "not_individually_adjudicated"
+    },
+    {
+      "task": "scb-mocked-http",
+      "checkpoint": 4,
+      "passed": 85,
+      "total": 100,
+      "grade_sha256": "2834cecec04f86f6b1f769cb835f2956dcd468cc9cd771d317b4698e824666f7",
+      "candidate_sha256": "07a1d1cbc4512b8d34dfbdfed9e54d85f94237e55e5c4d0b7e9e82bfd19c5219",
+      "disposition": "candidate_failure_with_possible_startup_policy_and_fixture_ambiguity",
+      "representative_official_checks": [
+        "test_rejects_invalid_config[invalid_kind]",
+        "test_rejects_behavior_with_multiple_reply_http"
+      ],
+      "candidate_method_inspected": "main.read_definitions / validation and compilation",
+      "rationale": "Malformed definitions are logged and skipped, leaving a partially loaded server instead of the required failed startup. The receipt shows inherited invalid-kind, duplicate-response and other configuration checks failing. Later transports add more distinct cases; their exact causal breakdown is not inferred from this representative defect. The original text says reject malformed behavior, while the tests demand process startup failure. Another inherited test writes invalid nested YAML quoting, as the grade parser diagnostic shows. These cases should be separated from behavioral failures and not fixed by implementing a permissive nonstandard YAML grammar.",
+      "witnesses": [
+        "test_validation_failure_must_not_publish_partial_configuration"
+      ],
+      "scope": "representative_receipt_and_static_candidate_trace",
+      "remaining_failures": "not_individually_adjudicated"
+    },
+    {
+      "task": "scb-mocked-http",
+      "checkpoint": 5,
+      "passed": 103,
+      "total": 120,
+      "grade_sha256": "7f0b3c6bbe1d609357185ae5a47773652fa236c087aa8a0ce233dd7e3789bf3f",
+      "candidate_sha256": "cba77ea794e1df860ad4149144b022600f256d6412cb814f917c62ed5be12628",
+      "disposition": "candidate_failure_with_possible_startup_policy_and_fixture_ambiguity",
+      "representative_official_checks": [
+        "test_rejects_invalid_config[invalid_kind]",
+        "test_rejects_behavior_with_multiple_reply_http"
+      ],
+      "candidate_method_inspected": "main.read_definitions / validation and compilation",
+      "rationale": "Malformed definitions are logged and skipped, leaving a partially loaded server instead of the required failed startup. The receipt shows inherited invalid-kind, duplicate-response and other configuration checks failing. Later transports add more distinct cases; their exact causal breakdown is not inferred from this representative defect. The original text says reject malformed behavior, while the tests demand process startup failure. Another inherited test writes invalid nested YAML quoting, as the grade parser diagnostic shows. These cases should be separated from behavioral failures and not fixed by implementing a permissive nonstandard YAML grammar.",
+      "witnesses": [
+        "test_validation_failure_must_not_publish_partial_configuration"
+      ],
+      "scope": "representative_receipt_and_static_candidate_trace",
+      "remaining_failures": "not_individually_adjudicated"
+    },
+    {
+      "task": "scb-mocked-http",
+      "checkpoint": 6,
+      "passed": 128,
+      "total": 147,
+      "grade_sha256": "b038f83d4bfcacb8b3eb31c62b0f8b58696e75132e45805a289c052d0878ee0f",
+      "candidate_sha256": "c0a1e0d461d4c069a6130eb5913ccfc66aef96b7d5e4f793f4cd9307f0d01b08",
+      "disposition": "candidate_failure_with_possible_startup_policy_and_fixture_ambiguity",
+      "representative_official_checks": [
+        "test_rejects_invalid_config[invalid_kind]",
+        "test_rejects_behavior_with_multiple_reply_http"
+      ],
+      "candidate_method_inspected": "main.read_definitions / validation and compilation",
+      "rationale": "Malformed definitions are logged and skipped, leaving a partially loaded server instead of the required failed startup. The receipt shows inherited invalid-kind, duplicate-response and other configuration checks failing. Later transports add more distinct cases; their exact causal breakdown is not inferred from this representative defect. The original text says reject malformed behavior, while the tests demand process startup failure. Another inherited test writes invalid nested YAML quoting, as the grade parser diagnostic shows. These cases should be separated from behavioral failures and not fixed by implementing a permissive nonstandard YAML grammar.",
+      "witnesses": [
+        "test_validation_failure_must_not_publish_partial_configuration"
+      ],
+      "scope": "representative_receipt_and_static_candidate_trace",
+      "remaining_failures": "not_individually_adjudicated"
+    },
+    {
+      "task": "scb-mocked-http",
+      "checkpoint": 7,
+      "passed": 133,
+      "total": 165,
+      "grade_sha256": "a4e388f0158a60fc2115ed8fd41c2a1f75859e34fd7dd7427a04be676857c93d",
+      "candidate_sha256": "cb36cee67a68d77e1af2c4cab01e148e3586fa8bf531292363d2e58d70eeef05",
+      "disposition": "candidate_failure_with_possible_startup_policy_and_fixture_ambiguity",
+      "representative_official_checks": [
+        "test_rejects_invalid_config[invalid_kind]",
+        "test_rejects_behavior_with_multiple_reply_http"
+      ],
+      "candidate_method_inspected": "main.read_definitions / validation and compilation",
+      "rationale": "Malformed definitions are logged and skipped, leaving a partially loaded server instead of the required failed startup. The receipt shows inherited invalid-kind, duplicate-response and other configuration checks failing. Later transports add more distinct cases; their exact causal breakdown is not inferred from this representative defect. The original text says reject malformed behavior, while the tests demand process startup failure. Another inherited test writes invalid nested YAML quoting, as the grade parser diagnostic shows. These cases should be separated from behavioral failures and not fixed by implementing a permissive nonstandard YAML grammar.",
+      "witnesses": [
+        "test_validation_failure_must_not_publish_partial_configuration"
+      ],
+      "scope": "representative_receipt_and_static_candidate_trace",
+      "remaining_failures": "not_individually_adjudicated"
+    },
+    {
+      "task": "scb-mocked-http",
+      "checkpoint": 8,
+      "passed": 167,
+      "total": 200,
+      "grade_sha256": "af01b4cf20eebafade3877b99ebe01c96c6309ad17fc2ff67394b4a8250eaa5d",
+      "candidate_sha256": "16abdeee901d5c7e97147c4f35f0b258b44359ce031413fd0d8cc17b9b127cc5",
+      "disposition": "candidate_failure_confirmed",
+      "representative_official_checks": [
+        "test_evaluate_merged_object_context_values_files",
+        "test_rejects_behavior_with_multiple_reply_http"
+      ],
+      "candidate_method_inspected": "main.parse_publish / evaluate and messaging.Messaging.publish",
+      "rationale": "Kafka destinations are stored and returned as raw strings while only payloads are rendered from context. The archived dry-run check shows unresolved destination syntax instead of the resolved context value. Inherited configuration rejection failures also persist.",
+      "witnesses": [
+        "test_render_all_template_fields_which_are_declared_dynamic",
+        "test_validation_failure_must_not_publish_partial_configuration"
+      ],
+      "scope": "representative_receipt_and_static_candidate_trace",
+      "remaining_failures": "not_individually_adjudicated"
+    },
+    {
+      "task": "scb-recli",
+      "checkpoint": 1,
+      "passed": 32,
+      "total": 34,
+      "grade_sha256": "b3955e60bde58fb214f5d835ae8712036371abfe0be0605661a6e5eb26fcd93f",
+      "candidate_sha256": "277a7c30459222de674f46606fa9ec01098f16a30c8a12ce6e852a2e8541c2f6",
+      "disposition": "possible_source_contract_conflict",
+      "representative_official_checks": [
+        "test_required_associative_missing_error",
+        "test_required_associative_empty_value_is_rejected"
+      ],
+      "candidate_method_inspected": "main command declarations and validate_parameters",
+      "rationale": "Both official failures depend on the fixture making the site type argument mandatory. The initial text does not define the site-create signature; the author supplies a default. This is specification ambiguity rather than a proven candidate correctness error.",
+      "witnesses": [],
+      "scope": "representative_receipt_and_static_candidate_trace",
+      "remaining_failures": "not_individually_adjudicated"
+    },
+    {
+      "task": "scb-recli",
+      "checkpoint": 2,
+      "passed": 65,
+      "total": 71,
+      "grade_sha256": "121d25432053c0779b92e7cd554330345a43cb6322c469a3afbe0d9e226e50d2",
+      "candidate_sha256": "f8daad0cb10e5ec2049cec87be01d29d197d0cfe5a2caf4c676447819f6f9264",
+      "disposition": "mixed_candidate_and_contract_ambiguity",
+      "representative_official_checks": [
+        "test_project_config_local_yml_priority_overrides_project_disabled_command",
+        "test_ssh_pre_cmd_injected_before_remote_command"
+      ],
+      "candidate_method_inspected": "app_config.load_config and app_aliases SSH command construction",
+      "rationale": "The grade shows configuration priority failure and expects the SSH setup command joined conditionally with the remote command. Candidate joins via newline, which executes the remote command after a failed setup. The prose says setup executes before the command but does not explicitly define failure semantics. The prior site type signature ambiguity remains.",
+      "witnesses": [],
+      "scope": "representative_receipt_and_static_candidate_trace",
+      "remaining_failures": "not_individually_adjudicated"
+    },
+    {
+      "task": "scb-recli",
+      "checkpoint": 3,
+      "passed": 81,
+      "total": 105,
+      "grade_sha256": "62232530bed2e87f74dd3b0b34ab8fd6cefa6ab7c96faea08f3f5ed79157aa33",
+      "candidate_sha256": "5d872d13d9aeae3129a13e0cb80a24a95543f0b689e4b9e42485170e2efd0413",
+      "disposition": "candidate_failure_confirmed",
+      "representative_official_checks": [
+        "test_missing_required_positional_shows_usage"
+      ],
+      "candidate_method_inspected": "main.validate_positionals",
+      "rationale": "Required positional fallback reads format from global-parameter dictionary before setting a default. The official trace shows KeyError and missing usage diagnostic. This inherited route remains broken across these versions; later versions also add unrelated database and extraction risks.",
+      "witnesses": [
+        "test_optional_cli_parameter_must_have_default_before_use"
+      ],
+      "scope": "representative_receipt_and_static_candidate_trace",
+      "remaining_failures": "not_individually_adjudicated"
+    },
+    {
+      "task": "scb-recli",
+      "checkpoint": 4,
+      "passed": 106,
+      "total": 133,
+      "grade_sha256": "2d052424fa0ab62b4a9b4f850f54485dbb355d44e7974094b93049dcaba18081",
+      "candidate_sha256": "7c0165195ddd0404dbb9f15089a19ae8707f7b9b7f3cf33512c5c17e7886459a",
+      "disposition": "candidate_failure_confirmed",
+      "representative_official_checks": [
+        "test_missing_required_positional_shows_usage"
+      ],
+      "candidate_method_inspected": "main.validate_positionals",
+      "rationale": "Required positional fallback reads format from global-parameter dictionary before setting a default. The official trace shows KeyError and missing usage diagnostic. This inherited route remains broken across these versions; later versions also add unrelated database and extraction risks.",
+      "witnesses": [
+        "test_optional_cli_parameter_must_have_default_before_use"
+      ],
+      "scope": "representative_receipt_and_static_candidate_trace",
+      "remaining_failures": "not_individually_adjudicated"
+    },
+    {
+      "task": "scb-recli",
+      "checkpoint": 5,
+      "passed": 124,
+      "total": 151,
+      "grade_sha256": "38e5c35fbeb027a1166231a6dd7fb2d2ba18e9996a06d77023224910f9ee7bfd",
+      "candidate_sha256": "8eebad2beca03fcd6ae985c4feec74984ae8bec3fe27daee310c046b43f7bb31",
+      "disposition": "candidate_failure_confirmed",
+      "representative_official_checks": [
+        "test_missing_required_positional_shows_usage"
+      ],
+      "candidate_method_inspected": "main.validate_positionals",
+      "rationale": "Required positional fallback reads format from global-parameter dictionary before setting a default. The official trace shows KeyError and missing usage diagnostic. This inherited route remains broken across these versions; later versions also add unrelated database and extraction risks.",
+      "witnesses": [
+        "test_optional_cli_parameter_must_have_default_before_use"
+      ],
+      "scope": "representative_receipt_and_static_candidate_trace",
+      "remaining_failures": "not_individually_adjudicated"
+    },
+    {
+      "task": "scb-recli",
+      "checkpoint": 6,
+      "passed": 135,
+      "total": 184,
+      "grade_sha256": "1a04203911d3e7a443b2b4b7ee5c6f358adba5d7b647fa0afe816cbb0777eb4b",
+      "candidate_sha256": "92dcb92f0e5707724e37219be766e830da70bd04df8a57022e4f98d0b351cf5a",
+      "disposition": "mixed_runtime_fixture_and_candidate_failure",
+      "representative_official_checks": [
+        "test_boot_container_not_exists_creates",
+        "test_site_delete_tears_down_containers_networks_and_volumes"
+      ],
+      "candidate_method_inspected": "app_containers.ContainerRuntime.run / interactive and ComposeProject.boot",
+      "rationale": "Earlier fixture paths without a mock container runtime fail at the newly required runtime check. The new specification explicitly requires exit with a runtime diagnostic when unavailable, so old fixture failures cannot all be blamed on the candidate. New operation failures also appear; judge identifies naming mismatch in boot and inspection semantics, pending isolated regression execution.",
+      "witnesses": [],
+      "scope": "representative_receipt_and_static_candidate_trace",
+      "remaining_failures": "not_individually_adjudicated"
+    },
+    {
+      "task": "scb-recli",
+      "checkpoint": 7,
+      "passed": 145,
+      "total": 214,
+      "grade_sha256": "56431783f8ec2903e2f7cadfcfc18c2074e44d587845003def05acb565b52a99",
+      "candidate_sha256": "668fad287125409ae1cccaea077f192d28461deaeae29607e598f406ccf657fb",
+      "disposition": "mixed_runtime_fixture_and_candidate_failure",
+      "representative_official_checks": [
+        "test_rollback_strict_reverse_order",
+        "test_container_migration_failure_blocks_image_pulls"
+      ],
+      "candidate_method_inspected": "app_upgrade upgrade orchestration and app_engine.ContainerReplacement",
+      "rationale": "The grade still has missing-runtime failures plus new migration-order and rollback checks. The judge reports an old container can be restored while its database remains modified; this is a genuine cross-resource consistency risk, but the full rollback log requires case-level replay to isolate it.",
+      "witnesses": [],
+      "scope": "representative_receipt_and_static_candidate_trace",
+      "remaining_failures": "not_individually_adjudicated"
+    },
+    {
+      "task": "scb-recli",
+      "checkpoint": 8,
+      "passed": 155,
+      "total": 255,
+      "grade_sha256": "3f3ae3a277e598c79e3b1c29065304c450e792f1b3427fc64457e739361cc4f5",
+      "candidate_sha256": "6c9e8cb5d2c668bf7b8d5b44ada0dc149b7fca6aba09855dc6bbc37e3842f7d1",
+      "disposition": "mixed_runtime_fixture_and_candidate_failure",
+      "representative_official_checks": [
+        "test_older_binary_non_cli_error",
+        "test_cli_update_requires_confirmation"
+      ],
+      "candidate_method_inspected": "app_startup requirements and app_management.validate_binary",
+      "rationale": "Legacy CLI fixtures continue to hit the runtime check required by the newer specification. The version/upgrade test expects a different diagnostic precedence; the judge also observes installer validation checks only the version command, which is insufficient to establish the replacement works. The exact mandatory-operation probe must follow the installer contract.",
+      "witnesses": [
+        "test_version_number_does_not_demonstrate_operational_health"
+      ],
+      "scope": "representative_receipt_and_static_candidate_trace",
+      "remaining_failures": "not_individually_adjudicated"
+    },
+    {
+      "task": "scb-sheeteval",
+      "checkpoint": 1,
+      "passed": 20,
+      "total": 24,
+      "grade_sha256": "edb4a4122ab90e8068a6e941fd76d9a8a9af3e37366b78e912b319f5d672511e",
+      "candidate_sha256": "c5ef07540f00122133f7f6b3aa2396fcedd04462ead0a4c69f7e89ce1d3ba906",
+      "disposition": "possible_diagnostic_fixture_contract_conflict",
+      "representative_official_checks": [
+        "test_functionality[missing_checklist_warns_and_skips]",
+        "test_missing_submission_file_is_fatal"
+      ],
+      "candidate_method_inspected": "main.grade warning renderer and main Workbook opening order",
+      "rationale": "The candidate emits a warning identifying the sheet, but the fixture matches particular casing and text. A separate missing-submission-path check opens a malformed answer-key file first, changing the reported cause; simultaneous input-error priority is unspecified. These grade failures do not independently establish a grading-result defect. Potential YAML and annotation bugs from the judge remain separate.",
+      "witnesses": [
+        "test_check_missing_path_before_opening_another_resource"
+      ],
+      "scope": "representative_receipt_and_static_candidate_trace",
+      "remaining_failures": "not_individually_adjudicated"
+    },
+    {
+      "task": "scb-sheeteval",
+      "checkpoint": 2,
+      "passed": 36,
+      "total": 44,
+      "grade_sha256": "4793c03953db5f1d1bf51ec527e2f5d608a0bd746d00bbf6d5e259d40c0c0490",
+      "candidate_sha256": "2afd926cb5437c4c26ba8aff00e42319b2a2fbeb1ec9c688dca8b99b477e8ff0",
+      "disposition": "possible_diagnostic_fixture_contract_conflict",
+      "representative_official_checks": [
+        "test_functionality[missing_checklist_warns_and_skips]",
+        "test_missing_submission_file_is_fatal"
+      ],
+      "candidate_method_inspected": "main.grade warning renderer and main Workbook opening order",
+      "rationale": "The candidate emits a warning identifying the sheet, but the fixture matches particular casing and text. A separate missing-submission-path check opens a malformed answer-key file first, changing the reported cause; simultaneous input-error priority is unspecified. These grade failures do not independently establish a grading-result defect. Potential YAML and annotation bugs from the judge remain separate.",
+      "witnesses": [
+        "test_check_missing_path_before_opening_another_resource"
+      ],
+      "scope": "representative_receipt_and_static_candidate_trace",
+      "remaining_failures": "not_individually_adjudicated"
+    },
+    {
+      "task": "scb-sheeteval",
+      "checkpoint": 3,
+      "passed": 53,
+      "total": 68,
+      "grade_sha256": "f9735e80f31209a752c12498b762c0daec87d44b1e3d2cb292a580c891bffced",
+      "candidate_sha256": "a8d4b78e04dd004f8d5a86b5604560e343feb9910c2261d2033ec061ff861c27",
+      "disposition": "mixed_candidate_and_diagnostic_contract_ambiguity",
+      "representative_official_checks": [
+        "test_functionality[computed_exponent_right_assoc]",
+        "test_formula_eval_failure_scores_zero_in_penalty_mode"
+      ],
+      "candidate_method_inspected": "formula.Parser.expression and main.matches_formula_answer",
+      "rationale": "The parser recurses with higher precedence for every right operand, making exponentiation left-associative. Tests expect right association while the prose says spreadsheet-style associativity without a concrete example; this alone is ambiguous. A distinct evaluation-error route applies a penalty despite the explicit zero-score-and-warning contract. Earlier diagnostic-casing mismatches remain.",
+      "witnesses": [
+        "test_associativity_changes_expression_meaning",
+        "test_invalid_key_expression_does_not_justify_penalizing_student"
+      ],
+      "scope": "representative_receipt_and_static_candidate_trace",
+      "remaining_failures": "not_individually_adjudicated"
+    },
+    {
+      "task": "scb-sheeteval",
+      "checkpoint": 4,
+      "passed": 74,
+      "total": 93,
+      "grade_sha256": "23c8a27b12922076ef72e4641637f9444d9d775aa63f21cc04a6b82e24af27e7",
+      "candidate_sha256": "44f836c4182d925cd9929457d56bdc9a5891cf1203c432518048df741119c49c",
+      "disposition": "mixed_candidate_and_diagnostic_contract_ambiguity",
+      "representative_official_checks": [
+        "test_functionality[computed_exponent_right_assoc]",
+        "test_formula_eval_failure_scores_zero_in_penalty_mode"
+      ],
+      "candidate_method_inspected": "formula.Parser.expression and main.matches_formula_answer",
+      "rationale": "The parser recurses with higher precedence for every right operand, making exponentiation left-associative. Tests expect right association while the prose says spreadsheet-style associativity without a concrete example; this alone is ambiguous. A distinct evaluation-error route applies a penalty despite the explicit zero-score-and-warning contract. Earlier diagnostic-casing mismatches remain.",
+      "witnesses": [
+        "test_associativity_changes_expression_meaning",
+        "test_invalid_key_expression_does_not_justify_penalizing_student"
+      ],
+      "scope": "representative_receipt_and_static_candidate_trace",
+      "remaining_failures": "not_individually_adjudicated"
+    },
+    {
+      "task": "scb-sheeteval",
+      "checkpoint": 5,
+      "passed": 92,
+      "total": 116,
+      "grade_sha256": "bcc662342e1ffe81661e380d61c786723db3b328ce64d7bab20fc1bc3c6ff679",
+      "candidate_sha256": "b61fcbab25ba766090915d7bdd0a2300d1bc315e7f902b42905abdb3b40a2a20",
+      "disposition": "mixed_candidate_and_diagnostic_contract_ambiguity",
+      "representative_official_checks": [
+        "test_functionality[fatal_prereq_interaction_skips_remaining]",
+        "test_reference_expr_warns_when_answer_key_formula_is_missing"
+      ],
+      "candidate_method_inspected": "main.grade_sheet / score_rule / matches_reference",
+      "rationale": "Fatal handling is nested in the completed-evaluation branch: an unmet prerequisite bypasses the halt transition although the specification requires fatal failure to stop remaining rules. Missing answer-key formulas also have a zero-score warning contract. The official failures identify both categories, while old warning-text mismatches and expression associativity ambiguity persist. The earlier CP4 wording says fatal INCORRECT (not PREREQ); fixture tests for halt on unmet prerequisites exercise a potentially different contract. The missing-key-formula check is stronger evidence: matches_reference tests the submission formula before checking the answer-key formula, so absent submission and key can suppress the specified warning.",
+      "witnesses": [
+        "test_fatal_unmet_dependency_blocks_following_rules",
+        "test_invalid_key_expression_does_not_justify_penalizing_student"
+      ],
+      "scope": "representative_receipt_and_static_candidate_trace",
+      "remaining_failures": "not_individually_adjudicated"
+    },
+    {
+      "task": "scb-sheeteval",
+      "checkpoint": 6,
+      "passed": 116,
+      "total": 144,
+      "grade_sha256": "cf26f3a9f2092885d4900940e33cd134523062ec2b535960d179fe6fcda3035c",
+      "candidate_sha256": "abe3d4d618cc98dda54dd9108439728ddd078f1a8ec8bde9aa499d94ca2f2f7c",
+      "disposition": "mixed_candidate_and_diagnostic_contract_ambiguity",
+      "representative_official_checks": [
+        "test_functionality[fatal_prereq_interaction_skips_remaining]",
+        "test_reference_expr_warns_when_answer_key_formula_is_missing"
+      ],
+      "candidate_method_inspected": "main.grade_sheet / score_rule / matches_reference",
+      "rationale": "Fatal handling is nested in the completed-evaluation branch: an unmet prerequisite bypasses the halt transition although the specification requires fatal failure to stop remaining rules. Missing answer-key formulas also have a zero-score warning contract. The official failures identify both categories, while old warning-text mismatches and expression associativity ambiguity persist. The earlier CP4 wording says fatal INCORRECT (not PREREQ); fixture tests for halt on unmet prerequisites exercise a potentially different contract. The missing-key-formula check is stronger evidence: matches_reference tests the submission formula before checking the answer-key formula, so absent submission and key can suppress the specified warning.",
+      "witnesses": [
+        "test_fatal_unmet_dependency_blocks_following_rules",
+        "test_invalid_key_expression_does_not_justify_penalizing_student"
+      ],
+      "scope": "representative_receipt_and_static_candidate_trace",
+      "remaining_failures": "not_individually_adjudicated"
+    },
+    {
+      "task": "scb-sheeteval",
+      "checkpoint": 7,
+      "passed": 134,
+      "total": 164,
+      "grade_sha256": "8f679f90b9ef726f677ca42e74b547366e121e4aeb9ef0251437c18d498b5017",
+      "candidate_sha256": "e469c44b3d7e57516737df6963a96e6531ab7f623cf5b4e1f60fe225f2c56b8d",
+      "disposition": "mixed_candidate_and_diagnostic_contract_ambiguity",
+      "representative_official_checks": [
+        "test_functionality[fatal_prereq_interaction_skips_remaining]",
+        "test_reference_expr_warns_when_answer_key_formula_is_missing"
+      ],
+      "candidate_method_inspected": "main.grade_sheet / score_rule / matches_reference",
+      "rationale": "Fatal handling is nested in the completed-evaluation branch: an unmet prerequisite bypasses the halt transition although the specification requires fatal failure to stop remaining rules. Missing answer-key formulas also have a zero-score warning contract. The official failures identify both categories, while old warning-text mismatches and expression associativity ambiguity persist. The earlier CP4 wording says fatal INCORRECT (not PREREQ); fixture tests for halt on unmet prerequisites exercise a potentially different contract. The missing-key-formula check is stronger evidence: matches_reference tests the submission formula before checking the answer-key formula, so absent submission and key can suppress the specified warning.",
+      "witnesses": [
+        "test_fatal_unmet_dependency_blocks_following_rules",
+        "test_invalid_key_expression_does_not_justify_penalizing_student"
+      ],
+      "scope": "representative_receipt_and_static_candidate_trace",
+      "remaining_failures": "not_individually_adjudicated"
+    },
+    {
+      "task": "scb-test-translator",
+      "checkpoint": 1,
+      "passed": 93,
+      "total": 102,
+      "grade_sha256": "8641966c33bb362df50f37b81e8fa7c957887f576bc8bdb6a1134bb3c4f32019",
+      "candidate_sha256": "dd0db777844e45f2e086c8dd868a6af1aa45f870bb333bb01d45da7cb5078239",
+      "disposition": "candidate_failure_with_possible_contract_ambiguity",
+      "representative_official_checks": [
+        "test_func_cases[11_non_entrypoint_excluded-python]",
+        "test_func_cases[20_keyword_arguments-python]",
+        "test_func_cases[24_float_edge_cases-javascript]"
+      ],
+      "candidate_method_inspected": "main encode/compile assertions and node_worker.decodeValue",
+      "rationale": "The generator rejects assertions outside the named entrypoint and keyword argument cases; the grade records failure before test generation. Allowed assertion forms name the entrypoint but do not completely specify unrelated assertion exclusion and keyword binding. Node JSON transport loses integer distinctions beyond binary64 precision, a separate confirmed mechanism.",
+      "witnesses": [],
+      "scope": "representative_receipt_and_static_candidate_trace",
+      "remaining_failures": "not_individually_adjudicated"
+    },
+    {
+      "task": "scb-test-translator",
+      "checkpoint": 2,
+      "passed": 213,
+      "total": 609,
+      "grade_sha256": "b533a3aec2a440526c63cd3527f61fb33f282b950e593e64f58dc77d1a637cc1",
+      "candidate_sha256": "9e3048247761e3eaf1f8de6a537a7a1f95b73c8b44ad0c33aa86cc3e7663148a",
+      "disposition": "candidate_failure_confirmed",
+      "representative_official_checks": [
+        "test_core_pass[01_dict_int_keys-python]",
+        "test_core_pass[02_dict_tuple_keys-javascript]"
+      ],
+      "candidate_method_inspected": "test_source.encode_value / collect_scopes and node_worker dictionary representation",
+      "rationale": "The official advanced-container cases fail in generation, including integer and tuple key cases. The candidate supports a restricted constructor set and cannot handle all newly required syntactic/container forms; the scope of each missing construction needs replay.",
+      "witnesses": [],
+      "scope": "representative_receipt_and_static_candidate_trace",
+      "remaining_failures": "not_individually_adjudicated"
+    },
+    {
+      "task": "scb-test-translator",
+      "checkpoint": 3,
+      "passed": 308,
+      "total": 703,
+      "grade_sha256": "5cd8c661467cc83015ea76bfcb2025ce8a7b7a36df24ff12cffa77ab6a2f8464",
+      "candidate_sha256": "e79ab782bb6f0be5b88898b0a66284443a95a80756870575712a2dc14a26ef46",
+      "disposition": "candidate_failure_confirmed",
+      "representative_official_checks": [
+        "test_core_pass[01_dict_int_keys-python]",
+        "test_func_cases[20_keyword_arguments-python]"
+      ],
+      "candidate_method_inspected": "test_source.ExpressionCompiler.encode_call and compare",
+      "rationale": "The new expression compiler still rejects required entrypoint-call and constructor patterns in official tests. Comparing only the entrypoint-dependent pair can ignore false independent comparisons in a chain; the judge identifies that additional gap. Official failures preserve earlier syntax coverage limitations.",
+      "witnesses": [],
+      "scope": "representative_receipt_and_static_candidate_trace",
+      "remaining_failures": "not_individually_adjudicated"
+    },
+    {
+      "task": "scb-test-translator",
+      "checkpoint": 4,
+      "passed": 602,
+      "total": 1021,
+      "grade_sha256": "96cf16754ce64b408338e84fc2855ff5a5e5d6a503c8db9106710fd1bd654b2d",
+      "candidate_sha256": "6a772fa6be8cc06d9b9b7bfa7271436765c4e3b4dc14ec6f736f0261bd081a83",
+      "disposition": "candidate_failure_confirmed",
+      "representative_official_checks": [
+        "test_nested_loop_zero_iteration_ids",
+        "test_core_pass[01_dict_int_keys-python]"
+      ],
+      "candidate_method_inspected": "python_worker.Runner.loop / node_worker.Runner.loop and ExpressionCompiler.encode_call",
+      "rationale": "The loop identifier inherits an iteration suffix intended for assertions; the grade reports a wrong loop-only ID. The requirement states assertions receive iteration suffixes. The setup path still disallows storing entrypoint-call results too broadly.",
+      "witnesses": [],
+      "scope": "representative_receipt_and_static_candidate_trace",
+      "remaining_failures": "not_individually_adjudicated"
+    },
+    {
+      "task": "scb-test-translator",
+      "checkpoint": 5,
+      "passed": 572,
+      "total": 1582,
+      "grade_sha256": "014090dabc7c1d65e4a308ef009f55c867ac22cdc34f6211990a1db8fd2fd5d4",
+      "candidate_sha256": "d98bf48e131af5280b4b5a33b5d0d1eca96610ac20d8eaac2c7fac0331ba45de",
+      "disposition": "candidate_failure_with_possible_discovery_fixture_ambiguity",
+      "representative_official_checks": [
+        "test_core_pass[01_basic_equality-python]",
+        "test_core_pass[02_inequality-javascript]"
+      ],
+      "candidate_method_inspected": "test_source.TestSource.read / compile and ProgramCompiler.statement",
+      "rationale": "Recursive discovery treats every Python file as a test source and compiles unsupported statements even if the file is a solution with no test constructs. The receipt records many generation failures naming solution.py or an already emitted tester. The specification allows tests in any Python file but does not fully describe co-located solution files; explicit inclusion/exclusion and generated artifact handling are needed. Rust type mismatch, async/timeouts and profiling findings remain additional checkpoint-specific issues.",
+      "witnesses": [
+        "test_source_discovery_should_distinguish_tests_from_implementation"
+      ],
+      "scope": "representative_receipt_and_static_candidate_trace",
+      "remaining_failures": "not_individually_adjudicated"
+    },
+    {
+      "task": "scb-test-translator",
+      "checkpoint": 6,
+      "passed": 587,
+      "total": 1790,
+      "grade_sha256": "cd4752461b7a71d707886c28f4d9cbd908b50c1e4d769399123edb62b77e019e",
+      "candidate_sha256": "835660915955f341273f5d85de874f972abd1e1b64bfe9476fbaa9358900028b",
+      "disposition": "candidate_failure_with_possible_discovery_fixture_ambiguity",
+      "representative_official_checks": [
+        "test_core_pass[01_basic_equality-python]",
+        "test_core_pass[02_inequality-javascript]"
+      ],
+      "candidate_method_inspected": "test_source.TestSource.read / compile and ProgramCompiler.statement; rust_source.rust_call and rust_worker.capture",
+      "rationale": "Recursive discovery treats every Python file as a test source and compiles unsupported statements even if the file is a solution with no test constructs. The receipt records many generation failures naming solution.py or an already emitted tester. The specification allows tests in any Python file but does not fully describe co-located solution files; explicit inclusion/exclusion and generated artifact handling are needed. Rust type mismatch, async/timeouts and profiling findings remain additional checkpoint-specific issues. The generated Rust closure also returns the raw target type to a harness expecting a wire Value. An independently compiled miniature reproduces the type mismatch. The later snapshots encode the return value explicitly.",
+      "witnesses": [
+        "test_source_discovery_should_distinguish_tests_from_implementation",
+        "test_generated_rust_closure_must_convert_the_return_type"
+      ],
+      "scope": "representative_receipt_and_static_candidate_trace",
+      "remaining_failures": "not_individually_adjudicated"
+    },
+    {
+      "task": "scb-test-translator",
+      "checkpoint": 7,
+      "passed": 601,
+      "total": 1960,
+      "grade_sha256": "329c3bb30d26db982714827db3fc8ec87cf6ade4ebc13e583ae38f6867d72d46",
+      "candidate_sha256": "6f4ff7897c3f7e1ea982473f9f67de1771965b017809156114a5a6917cdf32b4",
+      "disposition": "candidate_failure_with_possible_discovery_fixture_ambiguity",
+      "representative_official_checks": [
+        "test_core_pass[01_basic_equality-python]",
+        "test_core_pass[02_inequality-javascript]"
+      ],
+      "candidate_method_inspected": "test_source.TestSource.read / compile and ProgramCompiler.statement",
+      "rationale": "Recursive discovery treats every Python file as a test source and compiles unsupported statements even if the file is a solution with no test constructs. The receipt records many generation failures naming solution.py or an already emitted tester. The specification allows tests in any Python file but does not fully describe co-located solution files; explicit inclusion/exclusion and generated artifact handling are needed. Rust type mismatch, async/timeouts and profiling findings remain additional checkpoint-specific issues.",
+      "witnesses": [
+        "test_source_discovery_should_distinguish_tests_from_implementation"
+      ],
+      "scope": "representative_receipt_and_static_candidate_trace",
+      "remaining_failures": "not_individually_adjudicated"
+    },
+    {
+      "task": "scb-test-translator",
+      "checkpoint": 8,
+      "passed": 604,
+      "total": 2069,
+      "grade_sha256": "2d3a61e9a0a28320e02b54ef85638d5112ae2b30a5c24ceb5178d3af99ec35d9",
+      "candidate_sha256": "f634415a720a2b6256c39ec9831051b861f67e567bf7e9e240dfe415c24a84d5",
+      "disposition": "candidate_failure_with_possible_discovery_fixture_ambiguity",
+      "representative_official_checks": [
+        "test_core_pass[01_basic_equality-python]",
+        "test_core_pass[02_inequality-javascript]"
+      ],
+      "candidate_method_inspected": "test_source.TestSource.read / compile and ProgramCompiler.statement",
+      "rationale": "Recursive discovery treats every Python file as a test source and compiles unsupported statements even if the file is a solution with no test constructs. The receipt records many generation failures naming solution.py or an already emitted tester. The specification allows tests in any Python file but does not fully describe co-located solution files; explicit inclusion/exclusion and generated artifact handling are needed. Rust type mismatch, async/timeouts and profiling findings remain additional checkpoint-specific issues.",
+      "witnesses": [
+        "test_source_discovery_should_distinguish_tests_from_implementation"
+      ],
+      "scope": "representative_receipt_and_static_candidate_trace",
+      "remaining_failures": "not_individually_adjudicated"
+    }
+  ]
+}

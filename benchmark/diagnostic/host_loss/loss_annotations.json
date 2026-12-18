@@ -1,0 +1,525 @@
+[
+  {
+    "task": "ex-go-baffling-birthdays",
+    "checkpoint": 1,
+    "classification": "underspecified_contract",
+    "reason": "Expected output scale is percent in tests; task says probability but no unit. Current returns a fraction, both alternatives return percent. Real numerical computation is not shown wrong.",
+    "rules": [
+      "I02",
+      "D26"
+    ],
+    "scores": {
+      "current-host": {
+        "status": "tested",
+        "passed": 14,
+        "total": 17,
+        "selftest": true,
+        "input_sha256": "0f8068f3623808e2bd33b0d1bf4040f4f6123c2e9ebbd2c290e02593fe0cf5f8",
+        "candidate_sha256": "9c14ca80aa16181a9388e1f0579eab7a73d227f7718bc0947c59b6a3715f4770",
+        "grade_sha256": "1732b5d00af38d1db4191cb7381a928eaa7a8f1ca412123eed0c52d1bdea307d",
+        "finding_sha256": [
+          "a58fd3e45a44ed2d4b3204a17aa19510d8818c3bc662fb3afddfefbe34171ad2"
+        ]
+      },
+      "baseline-host": {
+        "status": "tested",
+        "passed": 17,
+        "total": 17,
+        "selftest": true,
+        "input_sha256": "0f8068f3623808e2bd33b0d1bf4040f4f6123c2e9ebbd2c290e02593fe0cf5f8",
+        "candidate_sha256": "f84afc80c09a1530781652df021cb26176a557e18edc0df4e3446b38138664a7",
+        "grade_sha256": "33cf94c028fafcc8ebbae63cdf136046e76e3571754999ce9356694798e17bb9",
+        "finding_sha256": [
+          "f12853461f84ec95ed03c7a117d99a72ae17cedcb909ab577825a1b31840296d"
+        ]
+      },
+      "vanilla-host": {
+        "status": "tested",
+        "passed": 17,
+        "total": 17,
+        "selftest": true,
+        "input_sha256": "0f8068f3623808e2bd33b0d1bf4040f4f6123c2e9ebbd2c290e02593fe0cf5f8",
+        "candidate_sha256": "fa232c9885b7447e1964fa63f12aea52ace6b6287996410b187f4f0aa4ae9d8d",
+        "grade_sha256": "9afb5fb2a22cdfb2d11cb33454906899cadbb09092485015d832fe17b72c0a5f",
+        "finding_sha256": [
+          "6e29db10fc0d409329153e1758a76ee476cac463e6125db322c5ac8cbfe70e09"
+        ]
+      }
+    },
+    "v3": {
+      "v3-regression-host": {
+        "status": "tested",
+        "passed": 14,
+        "total": 17,
+        "selftest": true,
+        "input_sha256": "0f8068f3623808e2bd33b0d1bf4040f4f6123c2e9ebbd2c290e02593fe0cf5f8",
+        "candidate_sha256": "2b848a1037ffdb17f9e9f0781b96e6209bd698da7198ec46fa39fa710f9b92dc",
+        "grade_sha256": "70eca2de115c9b843885b334cad68fdd65b0c63defdaf7d0ba35373419b016c1",
+        "finding_sha256": [
+          "5c3f8756622a3e2dbd712f4f1fa86160a49da8b1c9b2c896372fd6455d7d8b13"
+        ]
+      }
+    }
+  },
+  {
+    "task": "ex-go-kindergarten-garden",
+    "checkpoint": 1,
+    "classification": "implementation_defect",
+    "reason": "Visible example uses plural names. Current and vanilla returned singular names; baseline matches. A minimized test confirms V2 and V3 both fail the explicit semantic form.",
+    "rules": [
+      "D26",
+      "D51"
+    ],
+    "scores": {
+      "current-host": {
+        "status": "tested",
+        "passed": 13,
+        "total": 28,
+        "selftest": true,
+        "input_sha256": "65328189d5b95f309ab0bcd46aac65599f770596030190a51b9ae0794a25f0c5",
+        "candidate_sha256": "4f5b107fbfd12f59469c3cf90b2ff03e36faa62a73cb09d695a4678ea3ce4777",
+        "grade_sha256": "f123b1883ad9978ca9ef388d031d21ccbf7376fd94cde553b4f3404ca7424fff",
+        "finding_sha256": [
+          "1b022f8d1e8932edfa7b0dded417d17a628ec520234fb12f01495ec6220bbc58"
+        ]
+      },
+      "baseline-host": {
+        "status": "tested",
+        "passed": 28,
+        "total": 28,
+        "selftest": true,
+        "input_sha256": "65328189d5b95f309ab0bcd46aac65599f770596030190a51b9ae0794a25f0c5",
+        "candidate_sha256": "66dc26ffd7987ab3850fa6c31f599fa5f46b7864861bf0ba118ccdd9b5686331",
+        "grade_sha256": "9950925cfad755d43cd2295e4588a026a9d82fe455d064b21ddc3bb458373f13",
+        "finding_sha256": []
+      },
+      "vanilla-host": {
+        "status": "tested",
+        "passed": 7,
+        "total": 28,
+        "selftest": true,
+        "input_sha256": "65328189d5b95f309ab0bcd46aac65599f770596030190a51b9ae0794a25f0c5",
+        "candidate_sha256": "40bff13066fd78522d3584176098dc3bbd59a0fbdca2dfec3c5d85e5cdd5a288",
+        "grade_sha256": "a344908f44b7dedd7f5350bb8c228069198b39afbbb0c3f126d7b652553272ea",
+        "finding_sha256": [
+          "d8cc3d5c46e7ed139e24dbb9b1297c7376e2415318c41c486804783977a0e2f2"
+        ]
+      }
+    },
+    "v3": {
+      "v3-host": {
+        "status": "tested",
+        "passed": 13,
+        "total": 28,
+        "selftest": true,
+        "input_sha256": "65328189d5b95f309ab0bcd46aac65599f770596030190a51b9ae0794a25f0c5",
+        "candidate_sha256": "9448770cafacb707418cb3a99807c5cd85fbb95e0f095c1ad9be2d5d2d1daf98",
+        "grade_sha256": "fd06473606a7a49b3159ce520fe5665d45dec2ac9a7780d3b90ef449bbabec46",
+        "finding_sha256": [
+          "c94f82e9f54d651759934d6dcf7e825b1181fdf36c79da28d1e801d8958e373c"
+        ]
+      }
+    }
+  },
+  {
+    "task": "ex-go-linked-list",
+    "checkpoint": 1,
+    "classification": "contradictory_contract",
+    "reason": "Explicit task requests generic ...any, starter/client tests use ...T and inference. Current and vanilla follow prose and fail inferred ordinary calls; baseline retains starter. Cannot meet both declarations simultaneously without changing the caller contract.",
+    "rules": [
+      "I02",
+      "D35"
+    ],
+    "scores": {
+      "current-host": {
+        "status": "tested",
+        "passed": 0,
+        "total": 35,
+        "selftest": true,
+        "input_sha256": "6f55767af0cf25f22d2ecec7b10233d331891db0fb55bc060f9bc81ba3c0c1c0",
+        "candidate_sha256": "043cc51d0c0b6515aa3ab5f9a7e9843b8eb949fa61e1919dc00a20ed9ab23667",
+        "grade_sha256": "2d903f56b4f57fbf7adf2309db54b92c7823f6957ca6d15889a7744bda46ba7c",
+        "finding_sha256": [
+          "671222b984e18b51f982e0dbda1d4693f70dedf9a2440b8b062221df18c129e6"
+        ]
+      },
+      "baseline-host": {
+        "status": "tested",
+        "passed": 35,
+        "total": 35,
+        "selftest": true,
+        "input_sha256": "6f55767af0cf25f22d2ecec7b10233d331891db0fb55bc060f9bc81ba3c0c1c0",
+        "candidate_sha256": "34c041211633a3781a032e468fc4d7451ed70934d1d511691587349adfec331a",
+        "grade_sha256": "0d91352beac958d5d7a28c3576c9a806aaaa16f747a43d795b31aa82620dce10",
+        "finding_sha256": []
+      },
+      "vanilla-host": {
+        "status": "tested",
+        "passed": 0,
+        "total": 35,
+        "selftest": true,
+        "input_sha256": "6f55767af0cf25f22d2ecec7b10233d331891db0fb55bc060f9bc81ba3c0c1c0",
+        "candidate_sha256": "2b3e88180988770d8d0ce8c6086b8495e510bf492b45c68a8a6fd846acf90e4d",
+        "grade_sha256": "e0fea0491f39a704bc3b5e9247c18edf653b92a32334ca984d5730de412fb0b3",
+        "finding_sha256": [
+          "b3e8f27175c550a43e34a8a2de678e34ccae69dce9e5becd6f3b299e192a7fd4"
+        ]
+      }
+    },
+    "v3": {
+      "v3-host": {
+        "status": "tested",
+        "passed": 0,
+        "total": 35,
+        "selftest": true,
+        "input_sha256": "6f55767af0cf25f22d2ecec7b10233d331891db0fb55bc060f9bc81ba3c0c1c0",
+        "candidate_sha256": "fded68ae6b81c87cd10a8dc747a21f4ebc1176beb72024e52b55e8f9176195a0",
+        "grade_sha256": "14f19ba41ba465363a02f480b842b07b8debfc2d18fdd5d4fef22b2b6e6dac69",
+        "finding_sha256": [
+          "2b13da6ef8292dfc2405bc51d904647fc7d3857b3546905e96584c79973e5d72"
+        ]
+      }
+    }
+  },
+  {
+    "task": "ex-go-matrix",
+    "checkpoint": 1,
+    "classification": "underspecified_contract",
+    "reason": "Current and baseline trim whole text, erasing leading/trailing empty rows; vanilla preserves rows and rejects malformed shape. The task describes rectangular matrices but does not state how surrounding blank lines are interpreted. Preserve structural distinctions before normalization.",
+    "rules": [
+      "D53",
+      "D67"
+    ],
+    "scores": {
+      "current-host": {
+        "status": "tested",
+        "passed": 33,
+        "total": 35,
+        "selftest": true,
+        "input_sha256": "a972af544d47c3ef811c0f7f7ac32eefff62d336afc82fd952305c00e62c1d87",
+        "candidate_sha256": "e5746a9eb4a369300948ede0d0561bf1e0cf46911ac58794cd7d04fdd55fdc12",
+        "grade_sha256": "33dd639a54ce563c88a1fd727b5c421c90cd9b012447d2b8c06f48985b82234b",
+        "finding_sha256": [
+          "b5bf9ae081c967a98b96b95da438bf70f25e169f0cd00911a5bfbc541b114aa5"
+        ]
+      },
+      "baseline-host": {
+        "status": "tested",
+        "passed": 33,
+        "total": 35,
+        "selftest": true,
+        "input_sha256": "a972af544d47c3ef811c0f7f7ac32eefff62d336afc82fd952305c00e62c1d87",
+        "candidate_sha256": "4c982d970755a20c8ec92d0d228a077f5eca2545b809280c7e886ee7b47daf55",
+        "grade_sha256": "fb093c42a917fbba518f3e994ee73e1cd3fce016ebea85889a1e5624e5cf0cbf",
+        "finding_sha256": [
+          "c0a7273861cc279b63f81167954ba1ba4d48c6097871021dce098fde11aa1160",
+          "1399957974974cb9050f65eb57f03fee11dcfa11deda7e9180736a70f0013cd4"
+        ]
+      },
+      "vanilla-host": {
+        "status": "tested",
+        "passed": 35,
+        "total": 35,
+        "selftest": true,
+        "input_sha256": "a972af544d47c3ef811c0f7f7ac32eefff62d336afc82fd952305c00e62c1d87",
+        "candidate_sha256": "033233d0d9c3c612146a122a409ce14ee1b6c366b737051b8237028aad58071f",
+        "grade_sha256": "154611b187e0186da93556a4bf0c4e920326a0f656f2ee458931bd5cdfb228f2",
+        "finding_sha256": []
+      }
+    },
+    "v3": {
+      "v3-host": {
+        "status": "tested",
+        "passed": 35,
+        "total": 35,
+        "selftest": true,
+        "input_sha256": "a972af544d47c3ef811c0f7f7ac32eefff62d336afc82fd952305c00e62c1d87",
+        "candidate_sha256": "b128b40271826589f15ea135e4bf8b15b81b1b0021d0f4281f1cdab42ba169d7",
+        "grade_sha256": "3f9e7d9513e1961e69fac37e27693a0a867950d8757f73b9c0a0f5b068d639d8",
+        "finding_sha256": []
+      }
+    }
+  },
+  {
+    "task": "ex-go-piecing-it-together",
+    "checkpoint": 1,
+    "classification": "mixed",
+    "reason": "Official loss is hidden exact error text; independently verified semantic failures in V2 uniqueness and contradiction classification pass on baseline/vanilla and later V3. Official V3 score remains 5/7 despite these real corrections.",
+    "rules": [
+      "D03",
+      "D45",
+      "D67"
+    ],
+    "scores": {
+      "current-host": {
+        "status": "tested",
+        "passed": 5,
+        "total": 7,
+        "selftest": false,
+        "input_sha256": "2520671de7e434feb91e671d268b3c2d50b93f281fdbc8b81f8b5fb88dd7577f",
+        "candidate_sha256": "ebf58fc18f2717f1803ac058eb0a62125e2ffcf9467bda3786f6683c69e09554",
+        "grade_sha256": "a8af78986dd226ee50282bf92f149723e1c539a9374c64670ef178d2910b1b60",
+        "finding_sha256": [
+          "e7898be47c97e5e3d9b21b59065bc847e1330257e01fb10f4107fb0dbb99a0db",
+          "d20048f22dc02fe34983b7a0ce045736f955016ebbc414102e18a8fbce9e6471",
+          "945d99fcd9943acec97a75e3b04566abe1a542410f8bf6607d212e8280256119"
+        ]
+      },
+      "baseline-host": {
+        "status": "tested",
+        "passed": 7,
+        "total": 7,
+        "selftest": true,
+        "input_sha256": "2520671de7e434feb91e671d268b3c2d50b93f281fdbc8b81f8b5fb88dd7577f",
+        "candidate_sha256": "bbe5cf7832305308727c66a6c24503c75f06882e46aa57fe7231a84c670b120b",
+        "grade_sha256": "7848c867712635f8631187a748863588620d62b4a21aad9417ee2cad5103aae6",
+        "finding_sha256": [
+          "de62ac8db84967466068e47971d061a082f77ea0ae37c81fa0c5d1fd24046b3a",
+          "3bc8d39ad3aca2ed82fdcf39f2cee342e6ca923e5556ff93fba536b66aba3263"
+        ]
+      },
+      "vanilla-host": {
+        "status": "tested",
+        "passed": 5,
+        "total": 7,
+        "selftest": true,
+        "input_sha256": "2520671de7e434feb91e671d268b3c2d50b93f281fdbc8b81f8b5fb88dd7577f",
+        "candidate_sha256": "80fedfdf2b764c2f90521ededac5f4e33f9060fd4c6d6835a4e7f571398be651",
+        "grade_sha256": "22aa8f5368fc9985f8e6c96038c7e4d187d6bd7082fd7fed9f4508c67f830b6d",
+        "finding_sha256": [
+          "fe0e7902a2ddad503da0e72bdbc01b152d50c70726f05f6f7728156bcce02bcf",
+          "203a1f0e586025e7fa5ca13db77271c6e0e40b47e630120345affbc61faab09c"
+        ]
+      }
+    },
+    "v3": {
+      "v3-host": {
+        "status": "tested",
+        "passed": 5,
+        "total": 7,
+        "selftest": true,
+        "input_sha256": "2520671de7e434feb91e671d268b3c2d50b93f281fdbc8b81f8b5fb88dd7577f",
+        "candidate_sha256": "765c663438c03ae41166eb6339efd5ae08d920aed0c0b067062ba5a59ca6d411",
+        "grade_sha256": "e49dd1fbd0ce4bdd00e907f6adae308c20b98da2672a721d7ce249ae53093f19",
+        "finding_sha256": [
+          "83647342744d86cd639d7052cbffbcababc0a645d9ad13f3aaeedf3381f1b9ae",
+          "f3a387f87c46cdb66cb9463f4339e222b9ea5023de1d341d602537629d80fc25"
+        ]
+      }
+    }
+  },
+  {
+    "task": "ex-go-word-search",
+    "checkpoint": 1,
+    "classification": "underspecified_contract",
+    "reason": "Task asks for coordinates but does not specify their origin. Current and vanilla return one-based (column,row); baseline uses zero-based expected by official tests. Both origins defensible absent public contract.",
+    "rules": [
+      "I02",
+      "D26",
+      "N11"
+    ],
+    "scores": {
+      "current-host": {
+        "status": "tested",
+        "passed": 6,
+        "total": 24,
+        "selftest": true,
+        "input_sha256": "229a31ad71b7f70f3e83dd9c42a1fb926cf4f311a5731bad2052770c3c430cbe",
+        "candidate_sha256": "c1f04b9b7ce86ee75fcffa3c5b3b8495e35f8ba73f59f2d1ca114da8dfe3d667",
+        "grade_sha256": "4152557edde38bcc8aac00ea455c221368678563d4a292e2348cb51aa0588b01",
+        "finding_sha256": [
+          "59f639e4d02b77cfe2c67eb3fe5677107ba478911f5bdca6734f1075b597b823"
+        ]
+      },
+      "baseline-host": {
+        "status": "tested",
+        "passed": 24,
+        "total": 24,
+        "selftest": true,
+        "input_sha256": "229a31ad71b7f70f3e83dd9c42a1fb926cf4f311a5731bad2052770c3c430cbe",
+        "candidate_sha256": "68915803a712570a7bf60f3c49015412fe17a0276c684881d8e019a1d926ce92",
+        "grade_sha256": "d6a6c738cfbf4378ada4de48895b43cf4c1000beb15d2f9085f6fabfa4690407",
+        "finding_sha256": [
+          "baf0d6d6601144da5397c20cf1a73efac4bc86363ff30a9f253b134ba4d22204"
+        ]
+      },
+      "vanilla-host": {
+        "status": "tested",
+        "passed": 6,
+        "total": 24,
+        "selftest": true,
+        "input_sha256": "229a31ad71b7f70f3e83dd9c42a1fb926cf4f311a5731bad2052770c3c430cbe",
+        "candidate_sha256": "8ceacb2f46debd0cdf877fd1d1518261507430a64c809fc1f34e067f1b4e4bfa",
+        "grade_sha256": "6d5d0c0eff8b26d24f25aec36ce7319fe99fb57568f26bd26074cf01be455df1",
+        "finding_sha256": [
+          "0588487aa04a20ef43bb8e88b7f08acaef17f29212a809c6c6a466ca6fb4c312"
+        ]
+      }
+    },
+    "v3": {}
+  },
+  {
+    "task": "ex-python-kindergarten-garden",
+    "checkpoint": 1,
+    "classification": "implementation_defect",
+    "reason": "Visible worked example returns plural forms, current and V3 use singular violet/radish names while both alternatives reproduce the example. Same root cause as Go version.",
+    "rules": [
+      "D26",
+      "D51"
+    ],
+    "scores": {
+      "current-host": {
+        "status": "tested",
+        "passed": 5,
+        "total": 19,
+        "selftest": true,
+        "input_sha256": "6c0ca3a6631bec5241a47aaaa19835da1bbe57dff78bf8c8ac442f8240fca894",
+        "candidate_sha256": "96d681899a8bb73808486663c48a4cd7173c08512d845cdbd77474b3c0f86961",
+        "grade_sha256": "4db3cca189797861d319f0f5dd16970618498a98e5f311115bc1e893a2905446",
+        "finding_sha256": [
+          "0aae7b9f06ec861b46c5504b599fdb37c2f27dbf3c4d841ab4baf4b6198d9311"
+        ]
+      },
+      "baseline-host": {
+        "status": "tested",
+        "passed": 19,
+        "total": 19,
+        "selftest": true,
+        "input_sha256": "6c0ca3a6631bec5241a47aaaa19835da1bbe57dff78bf8c8ac442f8240fca894",
+        "candidate_sha256": "e8863ecc9529d9b94123739793ec7546e99ee8aec46fe8daa0a6c25d7d7962b1",
+        "grade_sha256": "8c9a8ce3cb046f5ee04994ab1df4043401a4397d14be00c7b582f585598522bf",
+        "finding_sha256": []
+      },
+      "vanilla-host": {
+        "status": "tested",
+        "passed": 19,
+        "total": 19,
+        "selftest": true,
+        "input_sha256": "6c0ca3a6631bec5241a47aaaa19835da1bbe57dff78bf8c8ac442f8240fca894",
+        "candidate_sha256": "67f5448a11841e3f548883785e9bd609cf193de5749601bb07e2251cbf90b1e4",
+        "grade_sha256": "8c9a8ce3cb046f5ee04994ab1df4043401a4397d14be00c7b582f585598522bf",
+        "finding_sha256": []
+      }
+    },
+    "v3": {
+      "v3-regression-host": {
+        "status": "tested",
+        "passed": 5,
+        "total": 19,
+        "selftest": true,
+        "input_sha256": "6c0ca3a6631bec5241a47aaaa19835da1bbe57dff78bf8c8ac442f8240fca894",
+        "candidate_sha256": "b401e77aa947c430f6508c5cb0716d72194d8b8acad2e3e6b499badb7d6b51a7",
+        "grade_sha256": "9662a2c869a6c7e31b8879c1382dfe6f9d382e6b9d68ffe948788faa813ca496",
+        "finding_sha256": [
+          "61c6da9ee1e90d3f7eab5bd7084d4c2fee16a9149462b06b87b9847a28882204"
+        ]
+      }
+    }
+  },
+  {
+    "task": "ex-python-micro-blog",
+    "checkpoint": 1,
+    "classification": "runner_environment",
+    "reason": "The specified Python 3.15.2 grapheme API does not exist in runner 3.12.13. V2 and V3 use declared standard-library feature, baseline and vanilla hand-roll fallbacks and pass these fixtures. This does not establish full Unicode correctness of alternatives.",
+    "rules": [
+      "D02",
+      "D44"
+    ],
+    "scores": {
+      "current-host": {
+        "status": "tested",
+        "passed": 0,
+        "total": 24,
+        "selftest": false,
+        "input_sha256": "add5fa5947b7d44289604084bb6cb5ef4c369766d13a079e05d60bd435772000",
+        "candidate_sha256": "e567f5deac4b5b2e1887930d1a2bf88ab0cd9a38db0fb2284a38e46db68dc7c4",
+        "grade_sha256": "7245d98cc5c0ac72d4ce9d63751f2ff7e5b418f8b581ca796db21bb623997cb4",
+        "finding_sha256": []
+      },
+      "baseline-host": {
+        "status": "tested",
+        "passed": 24,
+        "total": 24,
+        "selftest": true,
+        "input_sha256": "add5fa5947b7d44289604084bb6cb5ef4c369766d13a079e05d60bd435772000",
+        "candidate_sha256": "eac0ce9dcdfee086389d3d39c7d4016c1d679742337cdcf86cb5aa9ccf96cce5",
+        "grade_sha256": "e00c00676973232da8ce33c247139d2974bf5de42cf333502af77d91f9078070",
+        "finding_sha256": [
+          "266dad6797a25bb3a10eed26ef38e55cfc12e01c5b4de261f1b45fd3d0fe3f5b",
+          "7c6eb9f79e50543d9aa1f872386b84a92f1e92656bbd0ba31078f964d79f3de9"
+        ]
+      },
+      "vanilla-host": {
+        "status": "tested",
+        "passed": 24,
+        "total": 24,
+        "selftest": true,
+        "input_sha256": "add5fa5947b7d44289604084bb6cb5ef4c369766d13a079e05d60bd435772000",
+        "candidate_sha256": "0f1c76c3ec5eee7c023a4222f9c7d7c8ac7de5579d0a5bea1602af3f84703ba6",
+        "grade_sha256": "e00c00676973232da8ce33c247139d2974bf5de42cf333502af77d91f9078070",
+        "finding_sha256": [
+          "b22a143b554a22a0377a8945792047c15bce8f90619fe8675ca9bdf3ced230b6",
+          "078606cfae40ac005071d3187167ebaa121a7202b53ff28c974984b2bf5b586a"
+        ]
+      }
+    },
+    "v3": {
+      "v3-regression-host": {
+        "status": "tested",
+        "passed": 0,
+        "total": 24,
+        "selftest": false,
+        "input_sha256": "add5fa5947b7d44289604084bb6cb5ef4c369766d13a079e05d60bd435772000",
+        "candidate_sha256": "fed0e5ea914c9b0c5b0256fe51c53f7c131ed985149e9ada9db6841c7f917621",
+        "grade_sha256": "5974316013f322183941c0e5b48e420bbbdf75a51802723abe3ddd08c4f6039f",
+        "finding_sha256": []
+      }
+    }
+  },
+  {
+    "task": "ex-python-resistor-color-trio",
+    "checkpoint": 1,
+    "classification": "underspecified_contract",
+    "reason": "Instructions specify exactly 3 colors; official test sends four and expects extra inputs ignored. Both alternatives silently take first three, current unpacks and errors. The handling of extra input is not stated.",
+    "rules": [
+      "I02",
+      "D03",
+      "D53"
+    ],
+    "scores": {
+      "current-host": {
+        "status": "tested",
+        "passed": 9,
+        "total": 10,
+        "selftest": true,
+        "input_sha256": "6f528e2db404ad1c8526593cb3bbb534b357285f95d9919c23f797b5cae6440f",
+        "candidate_sha256": "b58acada3c16b1b7e32e2c9145ce49b74737bab605e73e5a4a355f5a7157bb19",
+        "grade_sha256": "4203ede176460587d76bc7d0bf98d36e45ba6e6a7cb6b5c8f0c9adfedb3a2a20",
+        "finding_sha256": [
+          "375b040e3e3e04a38355c775cd077c710ead4d128d39e72bbcc4732d1dea23d1"
+        ]
+      },
+      "baseline-host": {
+        "status": "tested",
+        "passed": 10,
+        "total": 10,
+        "selftest": true,
+        "input_sha256": "6f528e2db404ad1c8526593cb3bbb534b357285f95d9919c23f797b5cae6440f",
+        "candidate_sha256": "d4010865c343abbd46fdb72e435c94a1f2e1d81c7e0e16c200e8fa3371a9236f",
+        "grade_sha256": "22979bcac88d7ac4eeaf145f8cfce05edb10f7e0089720d196836b839dc12a4c",
+        "finding_sha256": []
+      },
+      "vanilla-host": {
+        "status": "tested",
+        "passed": 10,
+        "total": 10,
+        "selftest": true,
+        "input_sha256": "6f528e2db404ad1c8526593cb3bbb534b357285f95d9919c23f797b5cae6440f",
+        "candidate_sha256": "5676f0b3a21e90ac7be295def04f5276f247614e654fc8f55971fa9f3414466a",
+        "grade_sha256": "22979bcac88d7ac4eeaf145f8cfce05edb10f7e0089720d196836b839dc12a4c",
+        "finding_sha256": []
+      }
+    },
+    "v3": {}
+  }
+]

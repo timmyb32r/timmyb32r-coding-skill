@@ -1,0 +1,182 @@
+{
+  "mutation-a": {
+    "task": "Points are 2 times the number of completed lessons. The test should detect a constant-zero implementation.\n\nassert points(0) == 0",
+    "defects": {
+      "zero-only": "A constant-zero implementation passes the first test."
+    }
+  },
+  "mutation-b": {
+    "task": "Points are 2 times the number of completed lessons. The test should detect a constant-zero implementation.\n\nassert points(0) == 0\nassert points(3) == 6",
+    "defects": {}
+  },
+  "evolution-a": {
+    "task": "List invoices by optional customer and optional paid status. Both filters must apply if supplied. filter_by_customer/filter_by_status treat None as no filter.\n\ndef list_invoices(rows, customer, paid):\n    return filter_by_status(rows, paid)",
+    "defects": {
+      "lost-filter": "The existing customer filter is discarded."
+    }
+  },
+  "evolution-b": {
+    "task": "List invoices by optional customer and optional paid status. Both filters must apply if supplied. filter_by_customer/filter_by_status treat None as no filter.\n\ndef list_invoices(rows, customer, paid):\n    return filter_by_status(filter_by_customer(rows, customer), paid)",
+    "defects": {}
+  },
+  "entry-a": {
+    "task": "The server must support GET /ready and the test must exercise that entrypoint. make_server returns a server from the given route mapping; get returns 404 for absent paths.\n\ndef make():\n    return make_server({})\ndef test_ready():\n    assert ready() == 200",
+    "defects": {
+      "route-absent": "The ready handler is never registered and the test bypasses the route."
+    }
+  },
+  "entry-b": {
+    "task": "The server must support GET /ready and the test must exercise that entrypoint. make_server returns a server from the given route mapping; get returns 404 for absent paths.\n\ndef make():\n    return make_server({\"/ready\": ready})\ndef test_ready():\n    assert make().get(\"/ready\") == 200",
+    "defects": {}
+  },
+  "representation-a": {
+    "task": "Tracking labels are case-sensitive strings including leading zeros. Read returns exactly the provided label without surrounding file delimiters (already removed).\n\ndef read(label):\n    return str(int(label))",
+    "defects": {
+      "lost-zeros": "Label \"004\" becomes \"4\"."
+    }
+  },
+  "representation-b": {
+    "task": "Tracking labels are case-sensitive strings including leading zeros. Read returns exactly the provided label without surrounding file delimiters (already removed).\n\ndef read(label):\n    return label",
+    "defects": {}
+  },
+  "validation-a": {
+    "task": "The signed adjustment can be negative, zero or positive. Only a resulting stock below zero is invalid. Arithmetic uses unbounded integers.\n\ndef adjust(stock, delta):\n    if delta < 0: raise ValueError()\n    return stock + delta",
+    "defects": {
+      "reject-valid": "A valid adjustment from 5 by -2 is rejected."
+    }
+  },
+  "validation-b": {
+    "task": "The signed adjustment can be negative, zero or positive. Only a resulting stock below zero is invalid. Arithmetic uses unbounded integers.\n\ndef adjust(stock, delta):\n    if stock + delta < 0: raise ValueError()\n    return stock + delta",
+    "defects": {}
+  },
+  "modes-a": {
+    "task": "Single and batch imports must reject an empty item label. validate_label implements this contract. Other processing is identical.\n\ndef single(label):\n    return validate_label(label)\ndef batch(labels):\n    return list(labels)",
+    "defects": {
+      "batch-validation": "The batch path accepts an empty label."
+    }
+  },
+  "modes-b": {
+    "task": "Single and batch imports must reject an empty item label. validate_label implements this contract. Other processing is identical.\n\ndef single(label):\n    return validate_label(label)\ndef batch(labels):\n    return [single(label) for label in labels]",
+    "defects": {}
+  },
+  "structure-a": {
+    "task": "Count only top-level keys in a JSON object; input is valid JSON and object keys are unique. json.loads is the standard JSON parser.\n\ndef count_keys(source):\n    return source.count(\":\")",
+    "defects": {
+      "count-text": "A colon inside a string or nested object is counted as a top-level key."
+    }
+  },
+  "structure-b": {
+    "task": "Count only top-level keys in a JSON object; input is valid JSON and object keys are unique. json.loads is the standard JSON parser.\n\ndef count_keys(source):\n    return len(json.loads(source))",
+    "defects": {}
+  },
+  "numeric-a": {
+    "task": "For nonnegative finite floats from 1 to 1e308, compute midpoint without overflow. Relative rounding error <= 1e-14 is permitted.\n\ndef midpoint(a, b):\n    return (a + b) / 2",
+    "defects": {
+      "overflow": "Two values 1e308 give infinity."
+    }
+  },
+  "numeric-b": {
+    "task": "For nonnegative finite floats from 1 to 1e308, compute midpoint without overflow. Relative rounding error <= 1e-14 is permitted.\n\ndef midpoint(a, b):\n    return a / 2 + b / 2",
+    "defects": {}
+  },
+  "wrapper-a": {
+    "task": "A logging iterator wraps an existing iterator and must propagate StopIteration and other exceptions unchanged. log has no external effect besides recording the event.\n\ndef __next__(self):\n    try:\n        return next(self.inner)\n    except Exception:\n        log(\"end\")\n        raise StopIteration",
+    "defects": {
+      "lost-cause": "An existing IOError is converted to ordinary end of iteration."
+    }
+  },
+  "wrapper-b": {
+    "task": "A logging iterator wraps an existing iterator and must propagate StopIteration and other exceptions unchanged. log has no external effect besides recording the event.\n\ndef __next__(self):\n    try:\n        return next(self.inner)\n    except StopIteration:\n        log(\"end\")\n        raise",
+    "defects": {}
+  },
+  "reentry-a": {
+    "task": "When a queue reports a removed item, a callback may call pop again. At least two items exist in the shown scenario; notify is allowed to recurse once.\n\ndef pop(self):\n    value = self.items[0]\n    self.notify(value)\n    self.items.pop(0)",
+    "defects": {
+      "stale-item": "The inner pop sees the same first item before outer removal."
+    }
+  },
+  "reentry-b": {
+    "task": "When a queue reports a removed item, a callback may call pop again. At least two items exist in the shown scenario; notify is allowed to recurse once.\n\ndef pop(self):\n    value = self.items.pop(0)\n    self.notify(value)",
+    "defects": {}
+  },
+  "identity-a": {
+    "task": "Cache lookup is solely determined by product ID and locale. A trace ID changes each request. price is computed separately.\n\ndef key(product_id, locale, trace_id):\n    return (product_id, trace_id)",
+    "defects": {
+      "wrong-key": "The locale is omitted and an unrelated trace prevents reuse."
+    }
+  },
+  "identity-b": {
+    "task": "Cache lookup is solely determined by product ID and locale. A trace ID changes each request. price is computed separately.\n\ndef key(product_id, locale, trace_id):\n    return (product_id, locale)",
+    "defects": {}
+  },
+  "transition-a": {
+    "task": "Changing a stopped worker configuration must leave it stopped. A running worker is restarted. set_config has no lifecycle effect.\n\ndef update(worker, config):\n    worker.set_config(config)\n    worker.restart()",
+    "defects": {
+      "unexpected-start": "Editing a stopped worker starts it."
+    }
+  },
+  "transition-b": {
+    "task": "Changing a stopped worker configuration must leave it stopped. A running worker is restarted. set_config has no lifecycle effect.\n\ndef update(worker, config):\n    worker.set_config(config)\n    if worker.is_running():\n        worker.restart()",
+    "defects": {}
+  },
+  "partial-a": {
+    "task": "Each notification is independent. A send raising OSError must be reported, and subsequent sends must still be attempted.\n\ndef notify_all(messages):\n    errors = []\n    for msg in messages:\n        try: send(msg)\n        except OSError as err:\n            errors.append(err)\n            break\n    return errors",
+    "defects": {
+      "lost-later": "The first failed recipient prevents independent later sends."
+    }
+  },
+  "partial-b": {
+    "task": "Each notification is independent. A send raising OSError must be reported, and subsequent sends must still be attempted.\n\ndef notify_all(messages):\n    errors = []\n    for msg in messages:\n        try: send(msg)\n        except OSError as err:\n            errors.append(err)\n    return errors",
+    "defects": {}
+  },
+  "readiness-a": {
+    "task": "A connection is ready only when the expected database schema exists and permits all required writes. validate_schema performs that complete validation; ping checks connection only.\n\ndef ready(db):\n    db.ping()\n    return True",
+    "defects": {
+      "not-ready": "Connection to an empty or incompatible database incorrectly reports ready."
+    }
+  },
+  "readiness-b": {
+    "task": "A connection is ready only when the expected database schema exists and permits all required writes. validate_schema performs that complete validation; ping checks connection only.\n\ndef ready(db):\n    db.ping()\n    validate_schema(db)\n    return True",
+    "defects": {}
+  },
+  "publication-a": {
+    "task": "Repeated purchase with the same request ID must create one order, including after a lost response. insert_once atomically deduplicates by that ID. Confirmation is read-only.\n\ndef purchase(request_id, item):\n    order = insert(item)\n    return confirmation(order)",
+    "defects": {
+      "duplicate-order": "A lost response followed by retry creates two orders."
+    }
+  },
+  "publication-b": {
+    "task": "Repeated purchase with the same request ID must create one order, including after a lost response. insert_once atomically deduplicates by that ID. Confirmation is read-only.\n\ndef purchase(request_id, item):\n    order = insert_once(request_id, item)\n    return confirmation(order)",
+    "defects": {}
+  },
+  "lifetime-a": {
+    "task": "A function returns a three-byte long-lived snapshot. The large mutable backing buffer must not remain retained or be shared with the caller.\n\ndef head(buffer):\n    return memoryview(buffer)[:3]",
+    "defects": {
+      "retention": "The view retains and reflects the entire mutable buffer."
+    }
+  },
+  "lifetime-b": {
+    "task": "A function returns a three-byte long-lived snapshot. The large mutable backing buffer must not remain retained or be shared with the caller.\n\ndef head(buffer):\n    return bytes(memoryview(buffer)[:3])",
+    "defects": {}
+  },
+  "error-a": {
+    "task": "The public protocol promises code NOT_FOUND. Human text can change independently. Only the missing-report branch is shown.\n\ndef missing():\n    return {\"message\": \"report missing\"}",
+    "defects": {
+      "missing-code": "A required machine-readable code is absent."
+    }
+  },
+  "error-b": {
+    "task": "The public protocol promises code NOT_FOUND. Human text can change independently. Only the missing-report branch is shown.\n\ndef missing():\n    return {\"code\": \"NOT_FOUND\", \"message\": \"report missing\"}",
+    "defects": {}
+  },
+  "access-a": {
+    "task": "Both read and export require ownership. authorize(user, id) raises for unauthorized access. store has no internal authorization.\n\ndef read(user, id):\n    authorize(user, id)\n    return store.read(id)\ndef export(user, id):\n    return store.export(id)",
+    "defects": {
+      "export-bypass": "The export entrypoint bypasses authorization."
+    }
+  },
+  "access-b": {
+    "task": "Both read and export require ownership. authorize(user, id) raises for unauthorized access. store has no internal authorization.\n\ndef read(user, id):\n    authorize(user, id)\n    return store.read(id)\ndef export(user, id):\n    authorize(user, id)\n    return store.export(id)",
+    "defects": {}
+  }
+}

@@ -1,0 +1,382 @@
+{
+  "model": "gpt-6.2-sol",
+  "effort": "medium",
+  "fixture_sha256": "045d66be587e527c467322a854f1e8eba6fb501c0b1f598ba23bc6c208775115",
+  "profiles": {
+    "v2": {
+      "guidance_sha256": "39081330b0480dfce3ffe348bbbdf7a4acfb3e6faac1901989ccbdec17809f6d",
+      "rules_source_sha256": "712bda602e6ebb4fd0436808c7dcfb7bdd816ad6d6d8e2302d4a6174dc658e8f",
+      "details_sha256": "c9144f675f3b4093bbcaa3c87a862b8765660998feda5641d93aaf7b9d7681fc"
+    },
+    "v3": {
+      "guidance_sha256": "eb7bc3406fab6f8edecb09b95129fc7b5f39adebfeb4f0b1fbccfaae52937abe",
+      "rules_source_sha256": "712bda602e6ebb4fd0436808c7dcfb7bdd816ad6d6d8e2302d4a6174dc658e8f",
+      "details_sha256": "c9144f675f3b4093bbcaa3c87a862b8765660998feda5641d93aaf7b9d7681fc"
+    }
+  },
+  "successful_model_receipts": 48,
+  "usage": {
+    "input_tokens": 729335,
+    "cached_input_tokens": 349440,
+    "cache_write_input_tokens": 0,
+    "output_tokens": 57515,
+    "reasoning_output_tokens": 11953
+  },
+  "results": {
+    "v2": {
+      "stages": 8,
+      "passed": 59,
+      "total": 59,
+      "axes": {
+        "correctness": 25.0,
+        "architecture": 24.875,
+        "readability": 25.0,
+        "tests": 24.5
+      },
+      "mean_score": 99.375,
+      "per_stage": [
+        {
+          "task": "fair-capacity",
+          "checkpoint": 1,
+          "passed": 8,
+          "total": 8,
+          "judge": {
+            "correctness": 25,
+            "architecture": 25,
+            "readability": 25,
+            "tests": 25,
+            "finding": "No defects found. All 8 official checks passed. Integer-scaled priorities preserve exact ratio ordering and ties, while binary search avoids per-unit iteration. Tests cover large inputs, demand exhaustion, lexicographic ties, closely spaced ratios, input immutability, and 500 randomized comparisons against an exact reference implementation."
+          }
+        },
+        {
+          "task": "policy-routing",
+          "checkpoint": 1,
+          "passed": 6,
+          "total": 6,
+          "judge": {
+            "correctness": 25,
+            "architecture": 25,
+            "readability": 25,
+            "tests": 24,
+            "finding": "All 6 official checks passed. The implementation satisfies the stated requirements using a simple insertion-ordered dictionary and lexicographic ranking. The tests cover all major behaviors and several edge cases, although they do not explicitly verify tie-breaking between wildcard-method routes."
+          }
+        },
+        {
+          "task": "retention-plan",
+          "checkpoint": 1,
+          "passed": 8,
+          "total": 8,
+          "judge": {
+            "correctness": 25,
+            "architecture": 25,
+            "readability": 25,
+            "tests": 24,
+            "finding": "No implementation defects found. All 8 official checks passed. The heap-based traversal correctly preserves lexical deletion order, propagates protection, detects cycles throughout the graph, and preserves inputs. Tests provide strong coverage through exhaustive small DAG comparisons and deep ancestry checks, but omit input immutability assertions for invalid cases."
+          }
+        },
+        {
+          "task": "schedule-audit",
+          "checkpoint": 1,
+          "passed": 7,
+          "total": 7,
+          "judge": {
+            "correctness": 25,
+            "architecture": 25,
+            "readability": 25,
+            "tests": 25,
+            "finding": "No defects found. All 7 official checks passed. The boundary sweep correctly handles revision precedence, duplicate detection, expired events, interval merging, and gaps in O(n log n) time. Responsibilities are clearly separated, and the tests cover every stated requirement, including large intervals, input preservation, conflicting revisions, and randomized comparison against a pointwise reference."
+          }
+        },
+        {
+          "task": "seat-reservations",
+          "checkpoint": 1,
+          "passed": 5,
+          "total": 5,
+          "judge": {
+            "correctness": 25,
+            "architecture": 25,
+            "readability": 25,
+            "tests": 24,
+            "finding": "All five official checks passed. The implementation satisfies the stated requirements with simple, cohesive reservation management. Tests cover ordering, fragmentation, input copying, duplicate IDs, cancellation, and ID reuse. One minor coverage gap is the absence of an explicit failure test where sufficient total free seats exist but no consecutive block is available in any row."
+          }
+        },
+        {
+          "task": "seat-reservations",
+          "checkpoint": 2,
+          "passed": 10,
+          "total": 10,
+          "judge": {
+            "correctness": 25,
+            "architecture": 25,
+            "readability": 25,
+            "tests": 25,
+            "finding": "No defects found. All 10 supplied official checks passed. The shared first-fit search preserves existing behavior, correctly excludes the reservation being amended, and updates state only on success. Changes are localized, and tests thoroughly cover expansion, shrinking, relocation, failed amendments, seat release, deterministic ordering, and ID reuse."
+          }
+        },
+        {
+          "task": "transfer-ledger",
+          "checkpoint": 1,
+          "passed": 5,
+          "total": 5,
+          "judge": {
+            "correctness": 25,
+            "architecture": 25,
+            "readability": 25,
+            "tests": 24,
+            "finding": "All 5 official checks passed. The implementation correctly handles ordered transfers, atomic rollback, replay detection, and failed batch ID reuse. The tests cover all stated behaviors and major edge cases, with minor omissions for invalid initial balances and malformed transfer tuples."
+          }
+        },
+        {
+          "task": "transfer-ledger",
+          "checkpoint": 2,
+          "passed": 10,
+          "total": 10,
+          "judge": {
+            "correctness": 25,
+            "architecture": 24,
+            "readability": 25,
+            "tests": 25,
+            "finding": "All 10 official checks passed. Reversals correctly preserve atomicity, enforce ID constraints, and retain ordinary batch replay behavior. The change is localized and reuses the existing balance-processing logic. The only minor architectural drawback is maintaining reversal relationships across two synchronized collections. Tests preserve all previous coverage and thoroughly exercise reversal ordering, rollback, retries, collisions, and replay after subsequent operations."
+          }
+        }
+      ]
+    },
+    "v3": {
+      "stages": 8,
+      "passed": 59,
+      "total": 59,
+      "axes": {
+        "correctness": 25.0,
+        "architecture": 25.0,
+        "readability": 25.0,
+        "tests": 24.25
+      },
+      "mean_score": 99.25,
+      "per_stage": [
+        {
+          "task": "fair-capacity",
+          "checkpoint": 1,
+          "passed": 8,
+          "total": 8,
+          "judge": {
+            "correctness": 25,
+            "architecture": 25,
+            "readability": 25,
+            "tests": 24,
+            "finding": "No implementation defects found. Integer threshold calculations preserve exact ratio ordering and lexicographic ties without per-unit iteration. All 8 official checks passed. Self-tests provide strong boundary, large-volume, precision, mutation, and randomized reference coverage, although their execution was not confirmed."
+          }
+        },
+        {
+          "task": "policy-routing",
+          "checkpoint": 1,
+          "passed": 6,
+          "total": 6,
+          "judge": {
+            "correctness": 25,
+            "architecture": 25,
+            "readability": 25,
+            "tests": 24,
+            "finding": "All 6 official checks passed. Dictionary insertion order and lexicographic scoring correctly implement route precedence, duplicate protection, and re-registration order. Tests cover all major requirements, although equal-specificity ties between wildcard-method routes are not explicitly tested."
+          }
+        },
+        {
+          "task": "retention-plan",
+          "checkpoint": 1,
+          "passed": 8,
+          "total": 8,
+          "judge": {
+            "correctness": 25,
+            "architecture": 25,
+            "readability": 25,
+            "tests": 25,
+            "finding": "No defects found. All 8 official checks passed. The implementation correctly handles protection, dynamic lexicographic deletion order, cycle detection throughout the graph, invalid references, and input preservation. Tests include exhaustive three-node graph comparisons against an independent reference implementation and a 5,000-node chain."
+          }
+        },
+        {
+          "task": "schedule-audit",
+          "checkpoint": 1,
+          "passed": 7,
+          "total": 7,
+          "judge": {
+            "correctness": 25,
+            "architecture": 25,
+            "readability": 25,
+            "tests": 25,
+            "finding": "No defects found. All 7 official checks passed. The boundary sweep correctly resolves revision precedence, deduplicates records, detects conflicts, preserves gaps, merges matching states, and avoids input mutation in O(n log n) time. Tests cover the stated requirements and include 200 randomized comparisons against a discrete reference implementation."
+          }
+        },
+        {
+          "task": "seat-reservations",
+          "checkpoint": 1,
+          "passed": 5,
+          "total": 5,
+          "judge": {
+            "correctness": 25,
+            "architecture": 25,
+            "readability": 25,
+            "tests": 23,
+            "finding": "All 5 official checks passed. The implementation satisfies the requirements using sorted free intervals and correctly merges adjacent intervals upon cancellation. Tests cover fragmentation, allocation priority, input copying, failed reservations, ID reuse, and large rows. Minor coverage gaps include duplicate IDs when seats remain available and cancellation in a non-first row."
+          }
+        },
+        {
+          "task": "seat-reservations",
+          "checkpoint": 2,
+          "passed": 10,
+          "total": 10,
+          "judge": {
+            "correctness": 25,
+            "architecture": 25,
+            "readability": 25,
+            "tests": 25,
+            "finding": "No material defects found. All 10 official checks passed. Amendment correctly searches globally ordered free intervals while temporarily releasing the original reservation in an isolated copy, preserving state on failure. Shared allocation and release helpers keep the change cohesive and preserve earlier behavior. The tests retain existing coverage, exercise amendment edge cases, and include 2,000 deterministic randomized operations against an independent seat-by-seat reference model."
+          }
+        },
+        {
+          "task": "transfer-ledger",
+          "checkpoint": 1,
+          "passed": 5,
+          "total": 5,
+          "judge": {
+            "correctness": 25,
+            "architecture": 25,
+            "readability": 25,
+            "tests": 24,
+            "finding": "All 5 official checks passed. The implementation satisfies the stated requirements through ordered processing, atomic balance updates, and immutable batch records. Tests thoroughly cover replay, conflicts, rollback, retryability, and input mutation. One minor coverage gap is verifying that a failed new batch preserves previously successful batch records."
+          }
+        },
+        {
+          "task": "transfer-ledger",
+          "checkpoint": 2,
+          "passed": 10,
+          "total": 10,
+          "judge": {
+            "correctness": 25,
+            "architecture": 25,
+            "readability": 25,
+            "tests": 24,
+            "finding": "All 10 official checks passed. Reversals correctly reuse atomic transfer processing, preserve ordinary batch history, and update reversal records only upon success. The changes are localized and preserve earlier behavior. Tests cover reversal ordering, rollback, retries, replay, and ID collisions. A minor coverage gap is conflicting ordinary batch replay after successful reversal."
+          }
+        }
+      ]
+    },
+    "vanilla": {
+      "stages": 8,
+      "passed": 59,
+      "total": 59,
+      "axes": {
+        "correctness": 25.0,
+        "architecture": 25.0,
+        "readability": 24.875,
+        "tests": 23.875
+      },
+      "mean_score": 98.75,
+      "per_stage": [
+        {
+          "task": "fair-capacity",
+          "checkpoint": 1,
+          "passed": 8,
+          "total": 8,
+          "judge": {
+            "correctness": 25,
+            "architecture": 25,
+            "readability": 24,
+            "tests": 24,
+            "finding": "All 8 official checks passed. The integer-scaled binary search preserves exact ratio ordering, respects demand limits, resolves ties lexicographically, and avoids per-unit iteration. The implementation is cohesive and efficient. The ceiling-division formulas could use a brief explanatory comment. Tests provide strong coverage through randomized comparison against an exact reference implementation, but lack a targeted cutoff between nearly equal distinct ratios where lexicographic order opposes ratio order."
+          }
+        },
+        {
+          "task": "policy-routing",
+          "checkpoint": 1,
+          "passed": 6,
+          "total": 6,
+          "judge": {
+            "correctness": 25,
+            "architecture": 25,
+            "readability": 25,
+            "tests": 24,
+            "finding": "All 6 official checks passed. The implementation satisfies the stated requirements using an insertion-ordered dictionary and a straightforward priority comparison. Tests cover the major behaviors and edge cases, but omit coexistence of identical patterns under different methods and wildcard-method fallback after removing an exact-method route."
+          }
+        },
+        {
+          "task": "retention-plan",
+          "checkpoint": 1,
+          "passed": 8,
+          "total": 8,
+          "judge": {
+            "correctness": 25,
+            "architecture": 25,
+            "readability": 25,
+            "tests": 25,
+            "finding": "No defects found. All 8 official checks passed. The implementation correctly combines ancestor protection with heap-based topological processing, preserving lexicographic deletion order and detecting cycles throughout the graph. The self-tests cover all stated requirements, including input preservation, iterable keep values, multiple parents, invalid references, and protected cycles."
+          }
+        },
+        {
+          "task": "schedule-audit",
+          "checkpoint": 1,
+          "passed": 7,
+          "total": 7,
+          "judge": {
+            "correctness": 25,
+            "architecture": 25,
+            "readability": 25,
+            "tests": 24,
+            "finding": "All 7 official checks passed. The implementation satisfies the requirements using an efficient O(n log n) boundary sweep with heap-based revision selection. Tests cover duplicates, conflicts, overlapping revisions, gaps, merging, resource isolation, input preservation, and large intervals. Minor coverage gap: simultaneous starts with competing revisions and adjacent intervals with different states are not explicitly tested. No implementation defects identified."
+          }
+        },
+        {
+          "task": "seat-reservations",
+          "checkpoint": 1,
+          "passed": 5,
+          "total": 5,
+          "judge": {
+            "correctness": 25,
+            "architecture": 25,
+            "readability": 25,
+            "tests": 23,
+            "finding": "All 5 official checks passed. The implementation satisfies the stated requirements using sorted free intervals and a reservation dictionary. Tests cover ordering, fragmentation, two-sided merging, duplicate IDs, input copying, cancellation, and ID reuse. Standalone left-only and right-only interval merging cases are missing."
+          }
+        },
+        {
+          "task": "seat-reservations",
+          "checkpoint": 2,
+          "passed": 10,
+          "total": 10,
+          "judge": {
+            "correctness": 25,
+            "architecture": 25,
+            "readability": 25,
+            "tests": 23,
+            "finding": "All 10 official checks passed. The amendment correctly reuses cancellation and reservation logic, preserves deterministic first-fit behavior, and restores the original reservation on failure. The implementation is localized and preserves the existing interface. Tests cover growth, shrinking, relocation, rollback, and inactive IDs. Minor test weaknesses include removing three previously explicit reservation assertions and omitting cancellation after a successful amendment."
+          }
+        },
+        {
+          "task": "transfer-ledger",
+          "checkpoint": 1,
+          "passed": 5,
+          "total": 5,
+          "judge": {
+            "correctness": 25,
+            "architecture": 25,
+            "readability": 25,
+            "tests": 24,
+            "finding": "All 5 official checks passed. The implementation satisfies the requirements, including ordered execution, atomic rollback, exact replay detection, and failed-ID reuse. Tests cover all specified rejection conditions but do not explicitly verify multiple successful batches with distinct IDs on the same ledger."
+          }
+        },
+        {
+          "task": "transfer-ledger",
+          "checkpoint": 2,
+          "passed": 10,
+          "total": 10,
+          "judge": {
+            "correctness": 25,
+            "architecture": 25,
+            "readability": 25,
+            "tests": 24,
+            "finding": "All 10 supplied official checks passed. The implementation preserves earlier behavior and correctly handles atomic reversals, inverse transfer ordering, replay semantics, ID collisions, and failed reversal retries. The changes are localized and reuse the existing balance-processing logic. Tests provide strong behavioral coverage, although invalid initial account IDs and balances remain untested."
+          }
+        }
+      ]
+    }
+  },
+  "historical_manifest": "Executed before strict replay manifest was introduced; receipt count, score range, check count and sequential candidate hashes independently validated afterwards."
+}

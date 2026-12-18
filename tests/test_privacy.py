@@ -45,6 +45,13 @@ class PrivacyTests(unittest.TestCase):
         (self.root / "discard.zip").touch()
         self.check(failure="file-type")
 
+    def test_dockerfile_is_scanned_like_other_text(self):
+        dockerfile = self.root / "Dockerfile"
+        dockerfile.write_text("FROM python:3.12\n", encoding="utf-8")
+        self.check()
+        dockerfile.write_text("COPY /" + "Users/fiction/private /app\n", encoding="utf-8")
+        self.check(failure="local-path")
+
     def test_names_and_data_are_not_logged(self):
         self.doc.rename(self.root / "snow-moon.md")
         deny = self.work / "filter"

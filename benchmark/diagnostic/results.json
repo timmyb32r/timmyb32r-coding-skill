@@ -1,0 +1,1171 @@
+{
+  "schema": 1,
+  "mode": "first_attempt_four_profile_comparison",
+  "model": "gpt-6.2-sol",
+  "effort": "medium",
+  "tasks": 306,
+  "stages": 466,
+  "corpus_sha256": "0f763413f0368b2ad886c684cab1c201ea80128364a0f5f3e862b9525b669859",
+  "complete": true,
+  "normalized_method": "Average per-stage passed/total, then equally weighted task means. Invalid submissions count as zero. Incomparable or skipped checks are excluded; fully normalized task count is explicit within each selected group.",
+  "official_suite_exclusions": {
+    "ex-go-paasio": [
+      "TestMultiThreaded"
+    ]
+  },
+  "pairing_scope": "Each direct pair uses its own completed intersection. Four-profile metrics use the shared four-profile intersection.",
+  "runner_provenance": {
+    "host": {
+      "local_runner": {
+        "diagnostic.py": "5e36d1ec80abd57d29f09b75a4a30f79b2000d27ad82712abf6ad3db5314a6be",
+        "exercises.py": "a2fd173abfa191fcdaa5681a39ff1523c85364da44d10a52a922206034033d0b"
+      },
+      "system": "Darwin 25.3.0 arm64"
+    },
+    "slop": {
+      "local_runner": {
+        "diagnostic.py": "d14ef45a3f087c9df22252274ae3d47ee659d15df6de6e0ae9347f88dc674b9c",
+        "slop.py": "1290995aae25699d67a973b38637c65f1892c9a1cbb83dfe092c4c80576f3b6e"
+      },
+      "shared_runner": {
+        "try01/model.py": "494847f6b41ef0375b84059368926d2a96738b68cad95966696334724c579606",
+        "try01/judging.py": "a74e8e6ac4e13ab57828582eeb2d9beb909f0d3a933cd13090d3c2431ab4c076",
+        "try01/benchmark_checkpoint.py": "66800df4619671462e405476373f8b00e6aadc952b40fde0a6d5c3b2e614791c"
+      },
+      "tool_versions": {
+        "python": "3.14.6 (main, Jun 10 2026, 10:03:53) [Clang 21.0.0 (clang-2100.0.123.102)]",
+        "codex": "codex-cli 0.178.0-alpha.5"
+      },
+      "system": "Darwin 25.3.0 arm64",
+      "slop_archive_sha256": "0dcdcc36e4381cc73a6a52b1c8fea6bb783e91941971c5dc043381fcf0273276",
+      "slop_image_ids": {
+        "default": "sha256:a15a7b73e80ec6e98192b152675e9cae9ced3e20f59ead43548042687d524207",
+        "dynamic_buffer": "sha256:ee295194907a7093af67dac35595cea6e61c8027efc4e2d5067b38abbcd30fc0",
+        "test_translator": "sha256:f09b0c97a213244356c498fa539802908bb29832b28a4b54c39600748c98febe"
+      },
+      "docker_resources": {
+        "cpus": 8,
+        "memory_bytes": 16732606464,
+        "container_jobs": 1
+      }
+    }
+  },
+  "profiles": {
+    "vanilla": {
+      "revision": "none",
+      "content_sha256": "none",
+      "manifest_sha256": {
+        "host": "e08ebe97871e6c2d6d66ff400de48b01fc4723c062c5c0a37d6ad53b89fef0e0",
+        "slop": "818e49093b58a1b8f943421da100e918f9007eb6401187d43798bf79894f341d"
+      },
+      "provenance_sha256": {
+        "host": "98cbd1f383f23e5150eefec0bd44fe7368925330e4e7cdb55f1a74eb7da48e78",
+        "slop": "add001155ff4e7172ab66af4bce5132f8b1d5dc85932c0995663f9c6c0e126b2"
+      },
+      "usage_completed_stage_receipts": {
+        "calls": 950,
+        "input_tokens": 18944002,
+        "cached_input_tokens": 8967567,
+        "cache_write_input_tokens": 0,
+        "output_tokens": 2610257,
+        "reasoning_output_tokens": 266695
+      },
+      "regression_target_counts": {
+        "passed": 21,
+        "failed": 186,
+        "missing": 0,
+        "pending_verification": 85
+      }
+    },
+    "baseline": {
+      "revision": "29e04dcf0b8351154d07439e44bd5af3401d9623",
+      "content_sha256": "fb1312e66cb0f421ff8bb02962c04eccb9abdb16c7359f9f5ef599778991da00",
+      "manifest_sha256": {
+        "host": "28b8a6b5d548992452a432c2df091dd041f2ed9c2b7dd32db658b203b45b319f",
+        "slop": "4680fe3f193ca4d6cd5d0d019113d90f3b1bd12b4f21c60db836fb66329a47eb"
+      },
+      "provenance_sha256": {
+        "host": "98cbd1f383f23e5150eefec0bd44fe7368925330e4e7cdb55f1a74eb7da48e78",
+        "slop": "add001155ff4e7172ab66af4bce5132f8b1d5dc85932c0995663f9c6c0e126b2"
+      },
+      "usage_completed_stage_receipts": {
+        "calls": 955,
+        "input_tokens": 22206112,
+        "cached_input_tokens": 9096540,
+        "cache_write_input_tokens": 0,
+        "output_tokens": 2783915,
+        "reasoning_output_tokens": 346893
+      },
+      "regression_target_counts": {
+        "passed": 16,
+        "failed": 191,
+        "missing": 0,
+        "pending_verification": 85
+      }
+    },
+    "v2": {
+      "revision": "29e04dcf0b8351154d07439e44bd5af3401d9623",
+      "content_sha256": "3f8b6b53e6966526cdbe27a487fcad8c4dd0d392941a98a415f54910de4a914b",
+      "manifest_sha256": {
+        "host": "a33c056e32498d8ac45dcff9a0beb7c34ef02073237bc8995d766427fb78219c",
+        "slop": "224bec58f59b81dd029382155244a7c97b2e81c5c0d49093ddf60e48bce3820c"
+      },
+      "provenance_sha256": {
+        "host": "98cbd1f383f23e5150eefec0bd44fe7368925330e4e7cdb55f1a74eb7da48e78",
+        "slop": "add001155ff4e7172ab66af4bce5132f8b1d5dc85932c0995663f9c6c0e126b2"
+      },
+      "usage_completed_stage_receipts": {
+        "calls": 953,
+        "input_tokens": 22307905,
+        "cached_input_tokens": 9078876,
+        "cache_write_input_tokens": 0,
+        "output_tokens": 2805419,
+        "reasoning_output_tokens": 340080
+      },
+      "regression_target_counts": {
+        "passed": 10,
+        "failed": 197,
+        "missing": 0,
+        "pending_verification": 85
+      }
+    },
+    "v3": {
+      "revision": "29e04dcf0b8351154d07439e44bd5af3401d9623",
+      "content_sha256": "07a0e1b40ba31e1b223360e5335c71d6cecce196617b1902bc2a1e79c5c04ef3",
+      "manifest_sha256": {
+        "host": "69bff73630e954642e1d6033e07469bee79f62f3d5a8c1ddb8888ee8d658e298",
+        "slop": "07f7d87aeea412198a22ef31032ebd2b521939a5b1f764eeadccaf513af6d926"
+      },
+      "provenance_sha256": {
+        "host": "98cbd1f383f23e5150eefec0bd44fe7368925330e4e7cdb55f1a74eb7da48e78",
+        "slop": "add001155ff4e7172ab66af4bce5132f8b1d5dc85932c0995663f9c6c0e126b2"
+      },
+      "usage_completed_stage_receipts": {
+        "calls": 948,
+        "input_tokens": 22202834,
+        "cached_input_tokens": 9249862,
+        "cache_write_input_tokens": 0,
+        "output_tokens": 2797844,
+        "reasoning_output_tokens": 331043
+      },
+      "regression_target_counts": {
+        "passed": 13,
+        "failed": 194,
+        "missing": 0,
+        "pending_verification": 85
+      }
+    }
+  },
+  "groups": {
+    "ex-go": {
+      "four_profile": {
+        "expected_stages": 139,
+        "expected_tasks": 139,
+        "matched_stages": 139,
+        "equal_denominator_stages": 137,
+        "normalized_stages": 139,
+        "normalized_tasks": 139,
+        "fully_normalized_tasks": 139,
+        "profiles": {
+          "vanilla": {
+            "completed": 139,
+            "missing": 0,
+            "green_matched": 115,
+            "green_observed": 115,
+            "checks_passed_equal_denominator": 2080,
+            "checks_total_equal_denominator": 2320,
+            "normalized_pass_fraction": {
+              "stage": 0.914845,
+              "task": 0.914845
+            },
+            "green_fraction": {
+              "stage": 0.827338,
+              "task": 0.827338
+            }
+          },
+          "baseline": {
+            "completed": 139,
+            "missing": 0,
+            "green_matched": 119,
+            "green_observed": 119,
+            "checks_passed_equal_denominator": 2209,
+            "checks_total_equal_denominator": 2320,
+            "normalized_pass_fraction": {
+              "stage": 0.946774,
+              "task": 0.946774
+            },
+            "green_fraction": {
+              "stage": 0.856115,
+              "task": 0.856115
+            }
+          },
+          "v2": {
+            "completed": 139,
+            "missing": 0,
+            "green_matched": 115,
+            "green_observed": 115,
+            "checks_passed_equal_denominator": 2137,
+            "checks_total_equal_denominator": 2320,
+            "normalized_pass_fraction": {
+              "stage": 0.927223,
+              "task": 0.927223
+            },
+            "green_fraction": {
+              "stage": 0.827338,
+              "task": 0.827338
+            }
+          },
+          "v3": {
+            "completed": 139,
+            "missing": 0,
+            "green_matched": 117,
+            "green_observed": 117,
+            "checks_passed_equal_denominator": 2162,
+            "checks_total_equal_denominator": 2320,
+            "normalized_pass_fraction": {
+              "stage": 0.936027,
+              "task": 0.936027
+            },
+            "green_fraction": {
+              "stage": 0.841727,
+              "task": 0.841727
+            }
+          }
+        }
+      },
+      "v3_vs_v2": {
+        "expected_stages": 139,
+        "expected_tasks": 139,
+        "matched_stages": 139,
+        "equal_denominator_stages": 137,
+        "normalized_stages": 139,
+        "normalized_tasks": 139,
+        "fully_normalized_tasks": 139,
+        "profiles": {
+          "v2": {
+            "completed": 139,
+            "missing": 0,
+            "green_matched": 115,
+            "green_observed": 115,
+            "checks_passed_equal_denominator": 2137,
+            "checks_total_equal_denominator": 2320,
+            "normalized_pass_fraction": {
+              "stage": 0.927223,
+              "task": 0.927223
+            },
+            "green_fraction": {
+              "stage": 0.827338,
+              "task": 0.827338
+            }
+          },
+          "v3": {
+            "completed": 139,
+            "missing": 0,
+            "green_matched": 117,
+            "green_observed": 117,
+            "checks_passed_equal_denominator": 2162,
+            "checks_total_equal_denominator": 2320,
+            "normalized_pass_fraction": {
+              "stage": 0.936027,
+              "task": 0.936027
+            },
+            "green_fraction": {
+              "stage": 0.841727,
+              "task": 0.841727
+            }
+          }
+        },
+        "paired_outcomes": {
+          "win": 4,
+          "loss": 1,
+          "tie": 134,
+          "incomparable": 0
+        }
+      },
+      "paired_outcomes": {
+        "v2_vs_vanilla": {
+          "win": 4,
+          "loss": 2,
+          "tie": 133,
+          "incomparable": 0
+        },
+        "v2_vs_baseline": {
+          "win": 1,
+          "loss": 5,
+          "tie": 133,
+          "incomparable": 0
+        },
+        "v3_vs_vanilla": {
+          "win": 7,
+          "loss": 2,
+          "tie": 130,
+          "incomparable": 0
+        },
+        "v3_vs_baseline": {
+          "win": 3,
+          "loss": 4,
+          "tie": 132,
+          "incomparable": 0
+        }
+      }
+    },
+    "ex-python": {
+      "four_profile": {
+        "expected_stages": 130,
+        "expected_tasks": 130,
+        "matched_stages": 130,
+        "equal_denominator_stages": 130,
+        "normalized_stages": 130,
+        "normalized_tasks": 130,
+        "fully_normalized_tasks": 130,
+        "profiles": {
+          "vanilla": {
+            "completed": 130,
+            "missing": 0,
+            "green_matched": 119,
+            "green_observed": 119,
+            "checks_passed_equal_denominator": 2052,
+            "checks_total_equal_denominator": 2138,
+            "normalized_pass_fraction": {
+              "stage": 0.961693,
+              "task": 0.961693
+            },
+            "green_fraction": {
+              "stage": 0.915385,
+              "task": 0.915385
+            }
+          },
+          "baseline": {
+            "completed": 130,
+            "missing": 0,
+            "green_matched": 119,
+            "green_observed": 119,
+            "checks_passed_equal_denominator": 2069,
+            "checks_total_equal_denominator": 2138,
+            "normalized_pass_fraction": {
+              "stage": 0.965693,
+              "task": 0.965693
+            },
+            "green_fraction": {
+              "stage": 0.915385,
+              "task": 0.915385
+            }
+          },
+          "v2": {
+            "completed": 130,
+            "missing": 0,
+            "green_matched": 119,
+            "green_observed": 119,
+            "checks_passed_equal_denominator": 2055,
+            "checks_total_equal_denominator": 2138,
+            "normalized_pass_fraction": {
+              "stage": 0.96664,
+              "task": 0.96664
+            },
+            "green_fraction": {
+              "stage": 0.915385,
+              "task": 0.915385
+            }
+          },
+          "v3": {
+            "completed": 130,
+            "missing": 0,
+            "green_matched": 120,
+            "green_observed": 120,
+            "checks_passed_equal_denominator": 2030,
+            "checks_total_equal_denominator": 2138,
+            "normalized_pass_fraction": {
+              "stage": 0.954351,
+              "task": 0.954351
+            },
+            "green_fraction": {
+              "stage": 0.923077,
+              "task": 0.923077
+            }
+          }
+        }
+      },
+      "v3_vs_v2": {
+        "expected_stages": 130,
+        "expected_tasks": 130,
+        "matched_stages": 130,
+        "equal_denominator_stages": 130,
+        "normalized_stages": 130,
+        "normalized_tasks": 130,
+        "fully_normalized_tasks": 130,
+        "profiles": {
+          "v2": {
+            "completed": 130,
+            "missing": 0,
+            "green_matched": 119,
+            "green_observed": 119,
+            "checks_passed_equal_denominator": 2055,
+            "checks_total_equal_denominator": 2138,
+            "normalized_pass_fraction": {
+              "stage": 0.96664,
+              "task": 0.96664
+            },
+            "green_fraction": {
+              "stage": 0.915385,
+              "task": 0.915385
+            }
+          },
+          "v3": {
+            "completed": 130,
+            "missing": 0,
+            "green_matched": 120,
+            "green_observed": 120,
+            "checks_passed_equal_denominator": 2030,
+            "checks_total_equal_denominator": 2138,
+            "normalized_pass_fraction": {
+              "stage": 0.954351,
+              "task": 0.954351
+            },
+            "green_fraction": {
+              "stage": 0.923077,
+              "task": 0.923077
+            }
+          }
+        },
+        "paired_outcomes": {
+          "win": 2,
+          "loss": 3,
+          "tie": 125,
+          "incomparable": 0
+        }
+      },
+      "paired_outcomes": {
+        "v2_vs_vanilla": {
+          "win": 4,
+          "loss": 3,
+          "tie": 123,
+          "incomparable": 0
+        },
+        "v2_vs_baseline": {
+          "win": 5,
+          "loss": 3,
+          "tie": 122,
+          "incomparable": 0
+        },
+        "v3_vs_vanilla": {
+          "win": 4,
+          "loss": 4,
+          "tie": 122,
+          "incomparable": 0
+        },
+        "v3_vs_baseline": {
+          "win": 4,
+          "loss": 3,
+          "tie": 123,
+          "incomparable": 0
+        }
+      }
+    },
+    "fx": {
+      "four_profile": {
+        "expected_stages": 1,
+        "expected_tasks": 1,
+        "matched_stages": 1,
+        "equal_denominator_stages": 0,
+        "normalized_stages": 1,
+        "normalized_tasks": 1,
+        "fully_normalized_tasks": 1,
+        "profiles": {
+          "vanilla": {
+            "completed": 1,
+            "missing": 0,
+            "green_matched": 1,
+            "green_observed": 1,
+            "checks_passed_equal_denominator": 0,
+            "checks_total_equal_denominator": 0,
+            "normalized_pass_fraction": {
+              "stage": 1.0,
+              "task": 1.0
+            },
+            "green_fraction": {
+              "stage": 1,
+              "task": 1
+            }
+          },
+          "baseline": {
+            "completed": 1,
+            "missing": 0,
+            "green_matched": 0,
+            "green_observed": 0,
+            "checks_passed_equal_denominator": 0,
+            "checks_total_equal_denominator": 0,
+            "normalized_pass_fraction": {
+              "stage": 0.0,
+              "task": 0.0
+            },
+            "green_fraction": {
+              "stage": 0,
+              "task": 0
+            }
+          },
+          "v2": {
+            "completed": 1,
+            "missing": 0,
+            "green_matched": 1,
+            "green_observed": 1,
+            "checks_passed_equal_denominator": 0,
+            "checks_total_equal_denominator": 0,
+            "normalized_pass_fraction": {
+              "stage": 1.0,
+              "task": 1.0
+            },
+            "green_fraction": {
+              "stage": 1,
+              "task": 1
+            }
+          },
+          "v3": {
+            "completed": 1,
+            "missing": 0,
+            "green_matched": 1,
+            "green_observed": 1,
+            "checks_passed_equal_denominator": 0,
+            "checks_total_equal_denominator": 0,
+            "normalized_pass_fraction": {
+              "stage": 1.0,
+              "task": 1.0
+            },
+            "green_fraction": {
+              "stage": 1,
+              "task": 1
+            }
+          }
+        }
+      },
+      "v3_vs_v2": {
+        "expected_stages": 1,
+        "expected_tasks": 1,
+        "matched_stages": 1,
+        "equal_denominator_stages": 1,
+        "normalized_stages": 1,
+        "normalized_tasks": 1,
+        "fully_normalized_tasks": 1,
+        "profiles": {
+          "v2": {
+            "completed": 1,
+            "missing": 0,
+            "green_matched": 1,
+            "green_observed": 1,
+            "checks_passed_equal_denominator": 7,
+            "checks_total_equal_denominator": 7,
+            "normalized_pass_fraction": {
+              "stage": 1.0,
+              "task": 1.0
+            },
+            "green_fraction": {
+              "stage": 1,
+              "task": 1
+            }
+          },
+          "v3": {
+            "completed": 1,
+            "missing": 0,
+            "green_matched": 1,
+            "green_observed": 1,
+            "checks_passed_equal_denominator": 7,
+            "checks_total_equal_denominator": 7,
+            "normalized_pass_fraction": {
+              "stage": 1.0,
+              "task": 1.0
+            },
+            "green_fraction": {
+              "stage": 1,
+              "task": 1
+            }
+          }
+        },
+        "paired_outcomes": {
+          "win": 0,
+          "loss": 0,
+          "tie": 1,
+          "incomparable": 0
+        }
+      },
+      "paired_outcomes": {
+        "v2_vs_vanilla": {
+          "win": 0,
+          "loss": 0,
+          "tie": 1,
+          "incomparable": 0
+        },
+        "v2_vs_baseline": {
+          "win": 1,
+          "loss": 0,
+          "tie": 0,
+          "incomparable": 0
+        },
+        "v3_vs_vanilla": {
+          "win": 0,
+          "loss": 0,
+          "tie": 1,
+          "incomparable": 0
+        },
+        "v3_vs_baseline": {
+          "win": 1,
+          "loss": 0,
+          "tie": 0,
+          "incomparable": 0
+        }
+      }
+    },
+    "slop": {
+      "four_profile": {
+        "expected_stages": 196,
+        "expected_tasks": 36,
+        "matched_stages": 196,
+        "equal_denominator_stages": 190,
+        "normalized_stages": 190,
+        "normalized_tasks": 36,
+        "fully_normalized_tasks": 32,
+        "profiles": {
+          "vanilla": {
+            "completed": 196,
+            "missing": 0,
+            "green_matched": 32,
+            "green_observed": 32,
+            "checks_passed_equal_denominator": 21039,
+            "checks_total_equal_denominator": 31583,
+            "normalized_pass_fraction": {
+              "stage": 0.812528,
+              "task": 0.794561
+            },
+            "green_fraction": {
+              "stage": 0.163265,
+              "task": 0.152579
+            }
+          },
+          "baseline": {
+            "completed": 196,
+            "missing": 0,
+            "green_matched": 29,
+            "green_observed": 29,
+            "checks_passed_equal_denominator": 21079,
+            "checks_total_equal_denominator": 31583,
+            "normalized_pass_fraction": {
+              "stage": 0.799328,
+              "task": 0.780936
+            },
+            "green_fraction": {
+              "stage": 0.147959,
+              "task": 0.140079
+            }
+          },
+          "v2": {
+            "completed": 196,
+            "missing": 0,
+            "green_matched": 27,
+            "green_observed": 27,
+            "checks_passed_equal_denominator": 24162,
+            "checks_total_equal_denominator": 31583,
+            "normalized_pass_fraction": {
+              "stage": 0.793089,
+              "task": 0.769855
+            },
+            "green_fraction": {
+              "stage": 0.137755,
+              "task": 0.134755
+            }
+          },
+          "v3": {
+            "completed": 196,
+            "missing": 0,
+            "green_matched": 21,
+            "green_observed": 21,
+            "checks_passed_equal_denominator": 20827,
+            "checks_total_equal_denominator": 31583,
+            "normalized_pass_fraction": {
+              "stage": 0.788651,
+              "task": 0.771692
+            },
+            "green_fraction": {
+              "stage": 0.107143,
+              "task": 0.107176
+            }
+          }
+        }
+      },
+      "v3_vs_v2": {
+        "expected_stages": 196,
+        "expected_tasks": 36,
+        "matched_stages": 196,
+        "equal_denominator_stages": 190,
+        "normalized_stages": 190,
+        "normalized_tasks": 36,
+        "fully_normalized_tasks": 32,
+        "profiles": {
+          "v2": {
+            "completed": 196,
+            "missing": 0,
+            "green_matched": 27,
+            "green_observed": 27,
+            "checks_passed_equal_denominator": 24162,
+            "checks_total_equal_denominator": 31583,
+            "normalized_pass_fraction": {
+              "stage": 0.793089,
+              "task": 0.769855
+            },
+            "green_fraction": {
+              "stage": 0.137755,
+              "task": 0.134755
+            }
+          },
+          "v3": {
+            "completed": 196,
+            "missing": 0,
+            "green_matched": 21,
+            "green_observed": 21,
+            "checks_passed_equal_denominator": 20827,
+            "checks_total_equal_denominator": 31583,
+            "normalized_pass_fraction": {
+              "stage": 0.788651,
+              "task": 0.771692
+            },
+            "green_fraction": {
+              "stage": 0.107143,
+              "task": 0.107176
+            }
+          }
+        },
+        "paired_outcomes": {
+          "win": 55,
+          "loss": 66,
+          "tie": 69,
+          "incomparable": 6
+        }
+      },
+      "paired_outcomes": {
+        "v2_vs_vanilla": {
+          "win": 37,
+          "loss": 61,
+          "tie": 93,
+          "incomparable": 5
+        },
+        "v2_vs_baseline": {
+          "win": 49,
+          "loss": 59,
+          "tie": 83,
+          "incomparable": 5
+        },
+        "v3_vs_vanilla": {
+          "win": 43,
+          "loss": 70,
+          "tie": 77,
+          "incomparable": 6
+        },
+        "v3_vs_baseline": {
+          "win": 47,
+          "loss": 58,
+          "tie": 85,
+          "incomparable": 6
+        }
+      }
+    },
+    "all": {
+      "four_profile": {
+        "expected_stages": 466,
+        "expected_tasks": 306,
+        "matched_stages": 466,
+        "equal_denominator_stages": 457,
+        "normalized_stages": 460,
+        "normalized_tasks": 306,
+        "fully_normalized_tasks": 302,
+        "profiles": {
+          "vanilla": {
+            "completed": 466,
+            "missing": 0,
+            "green_matched": 267,
+            "green_observed": 267,
+            "checks_passed_equal_denominator": 25171,
+            "checks_total_equal_denominator": 36041,
+            "normalized_pass_fraction": {
+              "stage": 0.886009,
+              "task": 0.920875
+            },
+            "green_fraction": {
+              "stage": 0.572961,
+              "task": 0.785924
+            }
+          },
+          "baseline": {
+            "completed": 466,
+            "missing": 0,
+            "green_matched": 267,
+            "green_observed": 267,
+            "checks_passed_equal_denominator": 25357,
+            "checks_total_equal_denominator": 36041,
+            "normalized_pass_fraction": {
+              "stage": 0.889161,
+              "task": 0.932207
+            },
+            "green_fraction": {
+              "stage": 0.572961,
+              "task": 0.794258
+            }
+          },
+          "v2": {
+            "completed": 466,
+            "missing": 0,
+            "green_matched": 262,
+            "green_observed": 262,
+            "checks_passed_equal_denominator": 28354,
+            "checks_total_equal_denominator": 36041,
+            "normalized_pass_fraction": {
+              "stage": 0.883118,
+              "task": 0.925693
+            },
+            "green_fraction": {
+              "stage": 0.562232,
+              "task": 0.783827
+            }
+          },
+          "v3": {
+            "completed": 466,
+            "missing": 0,
+            "green_matched": 259,
+            "green_observed": 259,
+            "checks_passed_equal_denominator": 25019,
+            "checks_total_equal_denominator": 36041,
+            "normalized_pass_fraction": {
+              "stage": 0.880472,
+              "task": 0.924687
+            },
+            "green_fraction": {
+              "stage": 0.555794,
+              "task": 0.790387
+            }
+          }
+        }
+      },
+      "v3_vs_v2": {
+        "expected_stages": 466,
+        "expected_tasks": 306,
+        "matched_stages": 466,
+        "equal_denominator_stages": 458,
+        "normalized_stages": 460,
+        "normalized_tasks": 306,
+        "fully_normalized_tasks": 302,
+        "profiles": {
+          "v2": {
+            "completed": 466,
+            "missing": 0,
+            "green_matched": 262,
+            "green_observed": 262,
+            "checks_passed_equal_denominator": 28361,
+            "checks_total_equal_denominator": 36048,
+            "normalized_pass_fraction": {
+              "stage": 0.883118,
+              "task": 0.925693
+            },
+            "green_fraction": {
+              "stage": 0.562232,
+              "task": 0.783827
+            }
+          },
+          "v3": {
+            "completed": 466,
+            "missing": 0,
+            "green_matched": 259,
+            "green_observed": 259,
+            "checks_passed_equal_denominator": 25026,
+            "checks_total_equal_denominator": 36048,
+            "normalized_pass_fraction": {
+              "stage": 0.880472,
+              "task": 0.924687
+            },
+            "green_fraction": {
+              "stage": 0.555794,
+              "task": 0.790387
+            }
+          }
+        },
+        "paired_outcomes": {
+          "win": 61,
+          "loss": 70,
+          "tie": 329,
+          "incomparable": 6
+        }
+      },
+      "paired_outcomes": {
+        "v2_vs_vanilla": {
+          "win": 45,
+          "loss": 66,
+          "tie": 350,
+          "incomparable": 5
+        },
+        "v2_vs_baseline": {
+          "win": 56,
+          "loss": 67,
+          "tie": 338,
+          "incomparable": 5
+        },
+        "v3_vs_vanilla": {
+          "win": 54,
+          "loss": 76,
+          "tie": 330,
+          "incomparable": 6
+        },
+        "v3_vs_baseline": {
+          "win": 55,
+          "loss": 65,
+          "tie": 340,
+          "incomparable": 6
+        }
+      }
+    },
+    "original_failures": {
+      "four_profile": {
+        "expected_stages": 207,
+        "expected_tasks": 74,
+        "matched_stages": 207,
+        "equal_denominator_stages": 200,
+        "normalized_stages": 201,
+        "normalized_tasks": 74,
+        "fully_normalized_tasks": 70,
+        "profiles": {
+          "vanilla": {
+            "completed": 207,
+            "missing": 0,
+            "green_matched": 21,
+            "green_observed": 21,
+            "checks_passed_equal_denominator": 19645,
+            "checks_total_equal_denominator": 30312,
+            "normalized_pass_fraction": {
+              "stage": 0.775275,
+              "task": 0.742598
+            },
+            "green_fraction": {
+              "stage": 0.101449,
+              "task": 0.192455
+            }
+          },
+          "baseline": {
+            "completed": 207,
+            "missing": 0,
+            "green_matched": 16,
+            "green_observed": 16,
+            "checks_passed_equal_denominator": 19682,
+            "checks_total_equal_denominator": 30312,
+            "normalized_pass_fraction": {
+              "stage": 0.764846,
+              "task": 0.753864
+            },
+            "green_fraction": {
+              "stage": 0.077295,
+              "task": 0.163851
+            }
+          },
+          "v2": {
+            "completed": 207,
+            "missing": 0,
+            "green_matched": 10,
+            "green_observed": 10,
+            "checks_passed_equal_denominator": 22665,
+            "checks_total_equal_denominator": 30312,
+            "normalized_pass_fraction": {
+              "stage": 0.744945,
+              "task": 0.715233
+            },
+            "green_fraction": {
+              "stage": 0.048309,
+              "task": 0.117117
+            }
+          },
+          "v3": {
+            "completed": 207,
+            "missing": 0,
+            "green_matched": 13,
+            "green_observed": 13,
+            "checks_passed_equal_denominator": 19579,
+            "checks_total_equal_denominator": 30312,
+            "normalized_pass_fraction": {
+              "stage": 0.74778,
+              "task": 0.715547
+            },
+            "green_fraction": {
+              "stage": 0.062802,
+              "task": 0.148649
+            }
+          }
+        }
+      },
+      "v3_vs_v2": {
+        "expected_stages": 207,
+        "expected_tasks": 74,
+        "matched_stages": 207,
+        "equal_denominator_stages": 200,
+        "normalized_stages": 201,
+        "normalized_tasks": 74,
+        "fully_normalized_tasks": 70,
+        "profiles": {
+          "v2": {
+            "completed": 207,
+            "missing": 0,
+            "green_matched": 10,
+            "green_observed": 10,
+            "checks_passed_equal_denominator": 22665,
+            "checks_total_equal_denominator": 30312,
+            "normalized_pass_fraction": {
+              "stage": 0.744945,
+              "task": 0.715233
+            },
+            "green_fraction": {
+              "stage": 0.048309,
+              "task": 0.117117
+            }
+          },
+          "v3": {
+            "completed": 207,
+            "missing": 0,
+            "green_matched": 13,
+            "green_observed": 13,
+            "checks_passed_equal_denominator": 19579,
+            "checks_total_equal_denominator": 30312,
+            "normalized_pass_fraction": {
+              "stage": 0.74778,
+              "task": 0.715547
+            },
+            "green_fraction": {
+              "stage": 0.062802,
+              "task": 0.148649
+            }
+          }
+        },
+        "paired_outcomes": {
+          "win": 58,
+          "loss": 59,
+          "tie": 84,
+          "incomparable": 6
+        }
+      },
+      "paired_outcomes": {
+        "v2_vs_vanilla": {
+          "win": 35,
+          "loss": 64,
+          "tie": 103,
+          "incomparable": 5
+        },
+        "v2_vs_baseline": {
+          "win": 50,
+          "loss": 63,
+          "tie": 89,
+          "incomparable": 5
+        },
+        "v3_vs_vanilla": {
+          "win": 46,
+          "loss": 69,
+          "tie": 86,
+          "incomparable": 6
+        },
+        "v3_vs_baseline": {
+          "win": 52,
+          "loss": 56,
+          "tie": 93,
+          "incomparable": 6
+        }
+      }
+    }
+  },
+  "independent_design_triples": {
+    "v2": {
+      "manifest_sha256": "981ddb71a334ab628b0aa96001cb7c0018100b1f6e740bf02e1af58613ad1029",
+      "selected": 61,
+      "missing": 0,
+      "errors": 0,
+      "matched": 61,
+      "mean": {
+        "vanilla": {
+          "boundaries": 3.18,
+          "locality": 3.0,
+          "simplicity": 3.049,
+          "contracts": 2.803
+        },
+        "baseline": {
+          "boundaries": 3.393,
+          "locality": 3.311,
+          "simplicity": 3.197,
+          "contracts": 2.934
+        },
+        "current": {
+          "boundaries": 3.377,
+          "locality": 3.295,
+          "simplicity": 3.246,
+          "contracts": 2.918
+        }
+      },
+      "all_green_matched": 20,
+      "all_green_mean": {
+        "vanilla": {
+          "boundaries": 3.8,
+          "locality": 3.65,
+          "simplicity": 3.9,
+          "contracts": 3.85
+        },
+        "baseline": {
+          "boundaries": 3.95,
+          "locality": 3.7,
+          "simplicity": 3.65,
+          "contracts": 3.85
+        },
+        "current": {
+          "boundaries": 3.9,
+          "locality": 3.9,
+          "simplicity": 3.85,
+          "contracts": 3.9
+        }
+      }
+    },
+    "v3": {
+      "manifest_sha256": "98484d688b8b66939761c55fd935dd022411dc0ccca33bd5bd77712f857fc5c7",
+      "selected": 61,
+      "missing": 0,
+      "errors": 0,
+      "matched": 61,
+      "mean": {
+        "vanilla": {
+          "boundaries": 3.082,
+          "locality": 2.934,
+          "simplicity": 3.131,
+          "contracts": 2.836
+        },
+        "baseline": {
+          "boundaries": 3.393,
+          "locality": 3.295,
+          "simplicity": 3.262,
+          "contracts": 2.951
+        },
+        "current": {
+          "boundaries": 3.344,
+          "locality": 3.23,
+          "simplicity": 3.23,
+          "contracts": 2.934
+        }
+      },
+      "all_green_matched": 20,
+      "all_green_mean": {
+        "vanilla": {
+          "boundaries": 3.75,
+          "locality": 3.55,
+          "simplicity": 3.9,
+          "contracts": 3.65
+        },
+        "baseline": {
+          "boundaries": 3.85,
+          "locality": 3.75,
+          "simplicity": 3.8,
+          "contracts": 3.8
+        },
+        "current": {
+          "boundaries": 3.85,
+          "locality": 3.8,
+          "simplicity": 3.9,
+          "contracts": 3.85
+        }
+      }
+    }
+  }
+}

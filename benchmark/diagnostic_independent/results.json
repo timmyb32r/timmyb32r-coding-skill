@@ -1,0 +1,1875 @@
+{
+  "selection": {
+    "manifest": {
+      "format": 1,
+      "fixtures_sha256": "19dbf99c75863255e0a2aaa35fbc661897128df9f66dd4195ed02c17b7a293cb",
+      "runner_sha256": "3f377089e643a726e14904b06f245fa8545e790c6809e56bcfa4904c8030b145",
+      "integrity_sha256": "78e40bafe3d66c97f2440bd9869868b63db8961b0c3204a2ae1fbf3b2a2201cc",
+      "model_adapter_sha256": "494847f6b41ef0375b84059368926d2a96738b68cad95966696334724c579606",
+      "model": "gpt-6.2-sol",
+      "effort": "medium",
+      "profiles": {
+        "profile_file_sha256": "265cee48a9ad44645cba5fda06d450a23405170e4c6383e0aaf328d9f5b640f1",
+        "docker_grader_sha256": "94277e0aba2bd3ef984085d654ac8caa92e7b8ba61e1a93699a2f6f6468bc547",
+        "repeat": 2
+      },
+      "docker_image_id": "sha256:a15a7b73e80ec6e98192b152675e9cae9ced3e20f59ead43548042687d524207"
+    },
+    "summary": {
+      "manifest_sha256": "1533a283e02947fc480d576bded29e893490f3dd17e63a11a05036491bf05364",
+      "expected_stages": 80,
+      "first": {
+        "by_task": {
+          "previous": {
+            "quota-calendar": {
+              "correctness": 1.0,
+              "green": 4,
+              "stages": 4,
+              "architecture": 25,
+              "readability": 24.75,
+              "tests": 24.25
+            },
+            "provenance-routing": {
+              "correctness": 1.0,
+              "green": 4,
+              "stages": 4,
+              "architecture": 24.75,
+              "readability": 25,
+              "tests": 24.5
+            },
+            "layered-configuration": {
+              "correctness": 1.0,
+              "green": 4,
+              "stages": 4,
+              "architecture": 24.5,
+              "readability": 25,
+              "tests": 24
+            },
+            "inventory-fulfillment": {
+              "correctness": 1.0,
+              "green": 4,
+              "stages": 4,
+              "architecture": 25,
+              "readability": 24.75,
+              "tests": 23.5
+            },
+            "transaction-reconciliation": {
+              "correctness": 1.0,
+              "green": 2,
+              "stages": 2,
+              "architecture": 25,
+              "readability": 25,
+              "tests": 24
+            },
+            "dependency-execution": {
+              "correctness": 1.0,
+              "green": 2,
+              "stages": 2,
+              "architecture": 25,
+              "readability": 25,
+              "tests": 23.5
+            }
+          },
+          "v2": {
+            "quota-calendar": {
+              "correctness": 1.0,
+              "green": 4,
+              "stages": 4,
+              "architecture": 25,
+              "readability": 25,
+              "tests": 24.25
+            },
+            "provenance-routing": {
+              "correctness": 1.0,
+              "green": 4,
+              "stages": 4,
+              "architecture": 24.75,
+              "readability": 24.5,
+              "tests": 24.25
+            },
+            "layered-configuration": {
+              "correctness": 1.0,
+              "green": 4,
+              "stages": 4,
+              "architecture": 25,
+              "readability": 25,
+              "tests": 23.75
+            },
+            "inventory-fulfillment": {
+              "correctness": 1.0,
+              "green": 4,
+              "stages": 4,
+              "architecture": 25,
+              "readability": 24.75,
+              "tests": 23.75
+            },
+            "transaction-reconciliation": {
+              "correctness": 1.0,
+              "green": 2,
+              "stages": 2,
+              "architecture": 25,
+              "readability": 24.5,
+              "tests": 24
+            },
+            "dependency-execution": {
+              "correctness": 1.0,
+              "green": 2,
+              "stages": 2,
+              "architecture": 25,
+              "readability": 25,
+              "tests": 23.5
+            }
+          },
+          "contract": {
+            "quota-calendar": {
+              "correctness": 1.0,
+              "green": 4,
+              "stages": 4,
+              "architecture": 25,
+              "readability": 25,
+              "tests": 24.5
+            },
+            "provenance-routing": {
+              "correctness": 1.0,
+              "green": 4,
+              "stages": 4,
+              "architecture": 25,
+              "readability": 24.75,
+              "tests": 24
+            },
+            "layered-configuration": {
+              "correctness": 1.0,
+              "green": 4,
+              "stages": 4,
+              "architecture": 24.75,
+              "readability": 25,
+              "tests": 24
+            },
+            "inventory-fulfillment": {
+              "correctness": 1.0,
+              "green": 4,
+              "stages": 4,
+              "architecture": 25,
+              "readability": 25,
+              "tests": 23.75
+            },
+            "transaction-reconciliation": {
+              "correctness": 1.0,
+              "green": 2,
+              "stages": 2,
+              "architecture": 25,
+              "readability": 24.5,
+              "tests": 25
+            },
+            "dependency-execution": {
+              "correctness": 1.0,
+              "green": 2,
+              "stages": 2,
+              "architecture": 25,
+              "readability": 25,
+              "tests": 24.5
+            }
+          },
+          "checklist": {
+            "quota-calendar": {
+              "correctness": 1.0,
+              "green": 4,
+              "stages": 4,
+              "architecture": 25,
+              "readability": 25,
+              "tests": 24
+            },
+            "provenance-routing": {
+              "correctness": 1.0,
+              "green": 4,
+              "stages": 4,
+              "architecture": 24.75,
+              "readability": 24.75,
+              "tests": 24
+            },
+            "layered-configuration": {
+              "correctness": 1.0,
+              "green": 4,
+              "stages": 4,
+              "architecture": 24.5,
+              "readability": 25,
+              "tests": 24
+            },
+            "inventory-fulfillment": {
+              "correctness": 1.0,
+              "green": 4,
+              "stages": 4,
+              "architecture": 25,
+              "readability": 24.5,
+              "tests": 23.25
+            },
+            "transaction-reconciliation": {
+              "correctness": 1.0,
+              "green": 2,
+              "stages": 2,
+              "architecture": 25,
+              "readability": 25,
+              "tests": 24
+            },
+            "dependency-execution": {
+              "correctness": 1.0,
+              "green": 2,
+              "stages": 2,
+              "architecture": 25,
+              "readability": 25,
+              "tests": 24
+            }
+          }
+        },
+        "averages": {
+          "previous": {
+            "correctness": 1.0,
+            "architecture": 24.875,
+            "readability": 24.916666666666668,
+            "tests": 23.958333333333332,
+            "green": 20,
+            "stages": 20
+          },
+          "v2": {
+            "correctness": 1.0,
+            "architecture": 24.958333333333332,
+            "readability": 24.791666666666668,
+            "tests": 23.916666666666668,
+            "green": 20,
+            "stages": 20
+          },
+          "contract": {
+            "correctness": 1.0,
+            "architecture": 24.958333333333332,
+            "readability": 24.875,
+            "tests": 24.291666666666668,
+            "green": 20,
+            "stages": 20
+          },
+          "checklist": {
+            "correctness": 1.0,
+            "architecture": 24.875,
+            "readability": 24.875,
+            "tests": 23.875,
+            "green": 20,
+            "stages": 20
+          }
+        },
+        "pairs": {
+          "previous minus v2": {
+            "correctness": {
+              "task_differences": {
+                "quota-calendar": 0.0,
+                "provenance-routing": 0.0,
+                "layered-configuration": 0.0,
+                "inventory-fulfillment": 0.0,
+                "transaction-reconciliation": 0.0,
+                "dependency-execution": 0.0
+              },
+              "mean": 0.0,
+              "bootstrap_95": [
+                0.0,
+                0.0
+              ]
+            },
+            "architecture": {
+              "task_differences": {
+                "quota-calendar": 0,
+                "provenance-routing": 0.0,
+                "layered-configuration": -0.5,
+                "inventory-fulfillment": 0,
+                "transaction-reconciliation": 0,
+                "dependency-execution": 0
+              },
+              "mean": -0.08333333333333333,
+              "bootstrap_95": [
+                -0.25,
+                0.0
+              ]
+            },
+            "readability": {
+              "task_differences": {
+                "quota-calendar": -0.25,
+                "provenance-routing": 0.5,
+                "layered-configuration": 0,
+                "inventory-fulfillment": 0.0,
+                "transaction-reconciliation": 0.5,
+                "dependency-execution": 0
+              },
+              "mean": 0.125,
+              "bootstrap_95": [
+                -0.08333333333333333,
+                0.3333333333333333
+              ]
+            },
+            "tests": {
+              "task_differences": {
+                "quota-calendar": 0.0,
+                "provenance-routing": 0.25,
+                "layered-configuration": 0.25,
+                "inventory-fulfillment": -0.25,
+                "transaction-reconciliation": 0,
+                "dependency-execution": 0.0
+              },
+              "mean": 0.041666666666666664,
+              "bootstrap_95": [
+                -0.08333333333333333,
+                0.16666666666666666
+              ]
+            }
+          },
+          "previous minus contract": {
+            "correctness": {
+              "task_differences": {
+                "quota-calendar": 0.0,
+                "provenance-routing": 0.0,
+                "layered-configuration": 0.0,
+                "inventory-fulfillment": 0.0,
+                "transaction-reconciliation": 0.0,
+                "dependency-execution": 0.0
+              },
+              "mean": 0.0,
+              "bootstrap_95": [
+                0.0,
+                0.0
+              ]
+            },
+            "architecture": {
+              "task_differences": {
+                "quota-calendar": 0,
+                "provenance-routing": -0.25,
+                "layered-configuration": -0.25,
+                "inventory-fulfillment": 0,
+                "transaction-reconciliation": 0,
+                "dependency-execution": 0
+              },
+              "mean": -0.08333333333333333,
+              "bootstrap_95": [
+                -0.16666666666666666,
+                0
+              ]
+            },
+            "readability": {
+              "task_differences": {
+                "quota-calendar": -0.25,
+                "provenance-routing": 0.25,
+                "layered-configuration": 0,
+                "inventory-fulfillment": -0.25,
+                "transaction-reconciliation": 0.5,
+                "dependency-execution": 0
+              },
+              "mean": 0.041666666666666664,
+              "bootstrap_95": [
+                -0.16666666666666666,
+                0.25
+              ]
+            },
+            "tests": {
+              "task_differences": {
+                "quota-calendar": -0.25,
+                "provenance-routing": 0.5,
+                "layered-configuration": 0,
+                "inventory-fulfillment": -0.25,
+                "transaction-reconciliation": -1,
+                "dependency-execution": -1.0
+              },
+              "mean": -0.3333333333333333,
+              "bootstrap_95": [
+                -0.75,
+                0.08333333333333333
+              ]
+            }
+          },
+          "previous minus checklist": {
+            "correctness": {
+              "task_differences": {
+                "quota-calendar": 0.0,
+                "provenance-routing": 0.0,
+                "layered-configuration": 0.0,
+                "inventory-fulfillment": 0.0,
+                "transaction-reconciliation": 0.0,
+                "dependency-execution": 0.0
+              },
+              "mean": 0.0,
+              "bootstrap_95": [
+                0.0,
+                0.0
+              ]
+            },
+            "architecture": {
+              "task_differences": {
+                "quota-calendar": 0,
+                "provenance-routing": 0.0,
+                "layered-configuration": 0.0,
+                "inventory-fulfillment": 0,
+                "transaction-reconciliation": 0,
+                "dependency-execution": 0
+              },
+              "mean": 0.0,
+              "bootstrap_95": [
+                0.0,
+                0
+              ]
+            },
+            "readability": {
+              "task_differences": {
+                "quota-calendar": -0.25,
+                "provenance-routing": 0.25,
+                "layered-configuration": 0,
+                "inventory-fulfillment": 0.25,
+                "transaction-reconciliation": 0,
+                "dependency-execution": 0
+              },
+              "mean": 0.041666666666666664,
+              "bootstrap_95": [
+                -0.08333333333333333,
+                0.16666666666666666
+              ]
+            },
+            "tests": {
+              "task_differences": {
+                "quota-calendar": 0.25,
+                "provenance-routing": 0.5,
+                "layered-configuration": 0,
+                "inventory-fulfillment": 0.25,
+                "transaction-reconciliation": 0,
+                "dependency-execution": -0.5
+              },
+              "mean": 0.08333333333333333,
+              "bootstrap_95": [
+                -0.16666666666666666,
+                0.2916666666666667
+              ]
+            }
+          },
+          "v2 minus contract": {
+            "correctness": {
+              "task_differences": {
+                "quota-calendar": 0.0,
+                "provenance-routing": 0.0,
+                "layered-configuration": 0.0,
+                "inventory-fulfillment": 0.0,
+                "transaction-reconciliation": 0.0,
+                "dependency-execution": 0.0
+              },
+              "mean": 0.0,
+              "bootstrap_95": [
+                0.0,
+                0.0
+              ]
+            },
+            "architecture": {
+              "task_differences": {
+                "quota-calendar": 0,
+                "provenance-routing": -0.25,
+                "layered-configuration": 0.25,
+                "inventory-fulfillment": 0,
+                "transaction-reconciliation": 0,
+                "dependency-execution": 0
+              },
+              "mean": 0.0,
+              "bootstrap_95": [
+                -0.125,
+                0.125
+              ]
+            },
+            "readability": {
+              "task_differences": {
+                "quota-calendar": 0,
+                "provenance-routing": -0.25,
+                "layered-configuration": 0,
+                "inventory-fulfillment": -0.25,
+                "transaction-reconciliation": 0.0,
+                "dependency-execution": 0
+              },
+              "mean": -0.08333333333333333,
+              "bootstrap_95": [
+                -0.16666666666666666,
+                0.0
+              ]
+            },
+            "tests": {
+              "task_differences": {
+                "quota-calendar": -0.25,
+                "provenance-routing": 0.25,
+                "layered-configuration": -0.25,
+                "inventory-fulfillment": 0.0,
+                "transaction-reconciliation": -1,
+                "dependency-execution": -1.0
+              },
+              "mean": -0.375,
+              "bootstrap_95": [
+                -0.75,
+                -0.041666666666666664
+              ]
+            }
+          },
+          "v2 minus checklist": {
+            "correctness": {
+              "task_differences": {
+                "quota-calendar": 0.0,
+                "provenance-routing": 0.0,
+                "layered-configuration": 0.0,
+                "inventory-fulfillment": 0.0,
+                "transaction-reconciliation": 0.0,
+                "dependency-execution": 0.0
+              },
+              "mean": 0.0,
+              "bootstrap_95": [
+                0.0,
+                0.0
+              ]
+            },
+            "architecture": {
+              "task_differences": {
+                "quota-calendar": 0,
+                "provenance-routing": 0.0,
+                "layered-configuration": 0.5,
+                "inventory-fulfillment": 0,
+                "transaction-reconciliation": 0,
+                "dependency-execution": 0
+              },
+              "mean": 0.08333333333333333,
+              "bootstrap_95": [
+                0,
+                0.25
+              ]
+            },
+            "readability": {
+              "task_differences": {
+                "quota-calendar": 0,
+                "provenance-routing": -0.25,
+                "layered-configuration": 0,
+                "inventory-fulfillment": 0.25,
+                "transaction-reconciliation": -0.5,
+                "dependency-execution": 0
+              },
+              "mean": -0.08333333333333333,
+              "bootstrap_95": [
+                -0.2916666666666667,
+                0.08333333333333333
+              ]
+            },
+            "tests": {
+              "task_differences": {
+                "quota-calendar": 0.25,
+                "provenance-routing": 0.25,
+                "layered-configuration": -0.25,
+                "inventory-fulfillment": 0.5,
+                "transaction-reconciliation": 0,
+                "dependency-execution": -0.5
+              },
+              "mean": 0.041666666666666664,
+              "bootstrap_95": [
+                -0.20833333333333334,
+                0.2916666666666667
+              ]
+            }
+          },
+          "contract minus checklist": {
+            "correctness": {
+              "task_differences": {
+                "quota-calendar": 0.0,
+                "provenance-routing": 0.0,
+                "layered-configuration": 0.0,
+                "inventory-fulfillment": 0.0,
+                "transaction-reconciliation": 0.0,
+                "dependency-execution": 0.0
+              },
+              "mean": 0.0,
+              "bootstrap_95": [
+                0.0,
+                0.0
+              ]
+            },
+            "architecture": {
+              "task_differences": {
+                "quota-calendar": 0,
+                "provenance-routing": 0.25,
+                "layered-configuration": 0.25,
+                "inventory-fulfillment": 0,
+                "transaction-reconciliation": 0,
+                "dependency-execution": 0
+              },
+              "mean": 0.08333333333333333,
+              "bootstrap_95": [
+                0,
+                0.16666666666666666
+              ]
+            },
+            "readability": {
+              "task_differences": {
+                "quota-calendar": 0,
+                "provenance-routing": 0.0,
+                "layered-configuration": 0,
+                "inventory-fulfillment": 0.5,
+                "transaction-reconciliation": -0.5,
+                "dependency-execution": 0
+              },
+              "mean": 0.0,
+              "bootstrap_95": [
+                -0.25,
+                0.25
+              ]
+            },
+            "tests": {
+              "task_differences": {
+                "quota-calendar": 0.5,
+                "provenance-routing": 0,
+                "layered-configuration": 0,
+                "inventory-fulfillment": 0.5,
+                "transaction-reconciliation": 1,
+                "dependency-execution": 0.5
+              },
+              "mean": 0.4166666666666667,
+              "bootstrap_95": [
+                0.16666666666666666,
+                0.6666666666666666
+              ]
+            }
+          }
+        }
+      },
+      "final": {
+        "by_task": {
+          "previous": {
+            "quota-calendar": {
+              "correctness": 1.0,
+              "green": 4,
+              "stages": 4,
+              "architecture": 25,
+              "readability": 24.75,
+              "tests": 24.25
+            },
+            "provenance-routing": {
+              "correctness": 1.0,
+              "green": 4,
+              "stages": 4,
+              "architecture": 24.75,
+              "readability": 25,
+              "tests": 24.5
+            },
+            "layered-configuration": {
+              "correctness": 1.0,
+              "green": 4,
+              "stages": 4,
+              "architecture": 24.5,
+              "readability": 25,
+              "tests": 24
+            },
+            "inventory-fulfillment": {
+              "correctness": 1.0,
+              "green": 4,
+              "stages": 4,
+              "architecture": 25,
+              "readability": 24.75,
+              "tests": 23.5
+            },
+            "transaction-reconciliation": {
+              "correctness": 1.0,
+              "green": 2,
+              "stages": 2,
+              "architecture": 25,
+              "readability": 25,
+              "tests": 24
+            },
+            "dependency-execution": {
+              "correctness": 1.0,
+              "green": 2,
+              "stages": 2,
+              "architecture": 25,
+              "readability": 25,
+              "tests": 23.5
+            }
+          },
+          "v2": {
+            "quota-calendar": {
+              "correctness": 1.0,
+              "green": 4,
+              "stages": 4,
+              "architecture": 25,
+              "readability": 25,
+              "tests": 24.25
+            },
+            "provenance-routing": {
+              "correctness": 1.0,
+              "green": 4,
+              "stages": 4,
+              "architecture": 24.75,
+              "readability": 24.5,
+              "tests": 24.25
+            },
+            "layered-configuration": {
+              "correctness": 1.0,
+              "green": 4,
+              "stages": 4,
+              "architecture": 25,
+              "readability": 25,
+              "tests": 23.75
+            },
+            "inventory-fulfillment": {
+              "correctness": 1.0,
+              "green": 4,
+              "stages": 4,
+              "architecture": 25,
+              "readability": 24.75,
+              "tests": 23.75
+            },
+            "transaction-reconciliation": {
+              "correctness": 1.0,
+              "green": 2,
+              "stages": 2,
+              "architecture": 25,
+              "readability": 24.5,
+              "tests": 24
+            },
+            "dependency-execution": {
+              "correctness": 1.0,
+              "green": 2,
+              "stages": 2,
+              "architecture": 25,
+              "readability": 25,
+              "tests": 23.5
+            }
+          },
+          "contract": {
+            "quota-calendar": {
+              "correctness": 1.0,
+              "green": 4,
+              "stages": 4,
+              "architecture": 25,
+              "readability": 25,
+              "tests": 24.5
+            },
+            "provenance-routing": {
+              "correctness": 1.0,
+              "green": 4,
+              "stages": 4,
+              "architecture": 25,
+              "readability": 24.75,
+              "tests": 24
+            },
+            "layered-configuration": {
+              "correctness": 1.0,
+              "green": 4,
+              "stages": 4,
+              "architecture": 24.75,
+              "readability": 25,
+              "tests": 24
+            },
+            "inventory-fulfillment": {
+              "correctness": 1.0,
+              "green": 4,
+              "stages": 4,
+              "architecture": 25,
+              "readability": 25,
+              "tests": 23.75
+            },
+            "transaction-reconciliation": {
+              "correctness": 1.0,
+              "green": 2,
+              "stages": 2,
+              "architecture": 25,
+              "readability": 24.5,
+              "tests": 25
+            },
+            "dependency-execution": {
+              "correctness": 1.0,
+              "green": 2,
+              "stages": 2,
+              "architecture": 25,
+              "readability": 25,
+              "tests": 24.5
+            }
+          },
+          "checklist": {
+            "quota-calendar": {
+              "correctness": 1.0,
+              "green": 4,
+              "stages": 4,
+              "architecture": 25,
+              "readability": 25,
+              "tests": 24
+            },
+            "provenance-routing": {
+              "correctness": 1.0,
+              "green": 4,
+              "stages": 4,
+              "architecture": 24.75,
+              "readability": 24.75,
+              "tests": 24
+            },
+            "layered-configuration": {
+              "correctness": 1.0,
+              "green": 4,
+              "stages": 4,
+              "architecture": 24.5,
+              "readability": 25,
+              "tests": 24
+            },
+            "inventory-fulfillment": {
+              "correctness": 1.0,
+              "green": 4,
+              "stages": 4,
+              "architecture": 25,
+              "readability": 24.5,
+              "tests": 23.25
+            },
+            "transaction-reconciliation": {
+              "correctness": 1.0,
+              "green": 2,
+              "stages": 2,
+              "architecture": 25,
+              "readability": 25,
+              "tests": 24
+            },
+            "dependency-execution": {
+              "correctness": 1.0,
+              "green": 2,
+              "stages": 2,
+              "architecture": 25,
+              "readability": 25,
+              "tests": 24
+            }
+          }
+        },
+        "averages": {
+          "previous": {
+            "correctness": 1.0,
+            "architecture": 24.875,
+            "readability": 24.916666666666668,
+            "tests": 23.958333333333332,
+            "green": 20,
+            "stages": 20
+          },
+          "v2": {
+            "correctness": 1.0,
+            "architecture": 24.958333333333332,
+            "readability": 24.791666666666668,
+            "tests": 23.916666666666668,
+            "green": 20,
+            "stages": 20
+          },
+          "contract": {
+            "correctness": 1.0,
+            "architecture": 24.958333333333332,
+            "readability": 24.875,
+            "tests": 24.291666666666668,
+            "green": 20,
+            "stages": 20
+          },
+          "checklist": {
+            "correctness": 1.0,
+            "architecture": 24.875,
+            "readability": 24.875,
+            "tests": 23.875,
+            "green": 20,
+            "stages": 20
+          }
+        },
+        "pairs": {
+          "previous minus v2": {
+            "correctness": {
+              "task_differences": {
+                "quota-calendar": 0.0,
+                "provenance-routing": 0.0,
+                "layered-configuration": 0.0,
+                "inventory-fulfillment": 0.0,
+                "transaction-reconciliation": 0.0,
+                "dependency-execution": 0.0
+              },
+              "mean": 0.0,
+              "bootstrap_95": [
+                0.0,
+                0.0
+              ]
+            },
+            "architecture": {
+              "task_differences": {
+                "quota-calendar": 0,
+                "provenance-routing": 0.0,
+                "layered-configuration": -0.5,
+                "inventory-fulfillment": 0,
+                "transaction-reconciliation": 0,
+                "dependency-execution": 0
+              },
+              "mean": -0.08333333333333333,
+              "bootstrap_95": [
+                -0.25,
+                0.0
+              ]
+            },
+            "readability": {
+              "task_differences": {
+                "quota-calendar": -0.25,
+                "provenance-routing": 0.5,
+                "layered-configuration": 0,
+                "inventory-fulfillment": 0.0,
+                "transaction-reconciliation": 0.5,
+                "dependency-execution": 0
+              },
+              "mean": 0.125,
+              "bootstrap_95": [
+                -0.08333333333333333,
+                0.3333333333333333
+              ]
+            },
+            "tests": {
+              "task_differences": {
+                "quota-calendar": 0.0,
+                "provenance-routing": 0.25,
+                "layered-configuration": 0.25,
+                "inventory-fulfillment": -0.25,
+                "transaction-reconciliation": 0,
+                "dependency-execution": 0.0
+              },
+              "mean": 0.041666666666666664,
+              "bootstrap_95": [
+                -0.08333333333333333,
+                0.16666666666666666
+              ]
+            }
+          },
+          "previous minus contract": {
+            "correctness": {
+              "task_differences": {
+                "quota-calendar": 0.0,
+                "provenance-routing": 0.0,
+                "layered-configuration": 0.0,
+                "inventory-fulfillment": 0.0,
+                "transaction-reconciliation": 0.0,
+                "dependency-execution": 0.0
+              },
+              "mean": 0.0,
+              "bootstrap_95": [
+                0.0,
+                0.0
+              ]
+            },
+            "architecture": {
+              "task_differences": {
+                "quota-calendar": 0,
+                "provenance-routing": -0.25,
+                "layered-configuration": -0.25,
+                "inventory-fulfillment": 0,
+                "transaction-reconciliation": 0,
+                "dependency-execution": 0
+              },
+              "mean": -0.08333333333333333,
+              "bootstrap_95": [
+                -0.16666666666666666,
+                0
+              ]
+            },
+            "readability": {
+              "task_differences": {
+                "quota-calendar": -0.25,
+                "provenance-routing": 0.25,
+                "layered-configuration": 0,
+                "inventory-fulfillment": -0.25,
+                "transaction-reconciliation": 0.5,
+                "dependency-execution": 0
+              },
+              "mean": 0.041666666666666664,
+              "bootstrap_95": [
+                -0.16666666666666666,
+                0.25
+              ]
+            },
+            "tests": {
+              "task_differences": {
+                "quota-calendar": -0.25,
+                "provenance-routing": 0.5,
+                "layered-configuration": 0,
+                "inventory-fulfillment": -0.25,
+                "transaction-reconciliation": -1,
+                "dependency-execution": -1.0
+              },
+              "mean": -0.3333333333333333,
+              "bootstrap_95": [
+                -0.75,
+                0.08333333333333333
+              ]
+            }
+          },
+          "previous minus checklist": {
+            "correctness": {
+              "task_differences": {
+                "quota-calendar": 0.0,
+                "provenance-routing": 0.0,
+                "layered-configuration": 0.0,
+                "inventory-fulfillment": 0.0,
+                "transaction-reconciliation": 0.0,
+                "dependency-execution": 0.0
+              },
+              "mean": 0.0,
+              "bootstrap_95": [
+                0.0,
+                0.0
+              ]
+            },
+            "architecture": {
+              "task_differences": {
+                "quota-calendar": 0,
+                "provenance-routing": 0.0,
+                "layered-configuration": 0.0,
+                "inventory-fulfillment": 0,
+                "transaction-reconciliation": 0,
+                "dependency-execution": 0
+              },
+              "mean": 0.0,
+              "bootstrap_95": [
+                0.0,
+                0
+              ]
+            },
+            "readability": {
+              "task_differences": {
+                "quota-calendar": -0.25,
+                "provenance-routing": 0.25,
+                "layered-configuration": 0,
+                "inventory-fulfillment": 0.25,
+                "transaction-reconciliation": 0,
+                "dependency-execution": 0
+              },
+              "mean": 0.041666666666666664,
+              "bootstrap_95": [
+                -0.08333333333333333,
+                0.16666666666666666
+              ]
+            },
+            "tests": {
+              "task_differences": {
+                "quota-calendar": 0.25,
+                "provenance-routing": 0.5,
+                "layered-configuration": 0,
+                "inventory-fulfillment": 0.25,
+                "transaction-reconciliation": 0,
+                "dependency-execution": -0.5
+              },
+              "mean": 0.08333333333333333,
+              "bootstrap_95": [
+                -0.16666666666666666,
+                0.2916666666666667
+              ]
+            }
+          },
+          "v2 minus contract": {
+            "correctness": {
+              "task_differences": {
+                "quota-calendar": 0.0,
+                "provenance-routing": 0.0,
+                "layered-configuration": 0.0,
+                "inventory-fulfillment": 0.0,
+                "transaction-reconciliation": 0.0,
+                "dependency-execution": 0.0
+              },
+              "mean": 0.0,
+              "bootstrap_95": [
+                0.0,
+                0.0
+              ]
+            },
+            "architecture": {
+              "task_differences": {
+                "quota-calendar": 0,
+                "provenance-routing": -0.25,
+                "layered-configuration": 0.25,
+                "inventory-fulfillment": 0,
+                "transaction-reconciliation": 0,
+                "dependency-execution": 0
+              },
+              "mean": 0.0,
+              "bootstrap_95": [
+                -0.125,
+                0.125
+              ]
+            },
+            "readability": {
+              "task_differences": {
+                "quota-calendar": 0,
+                "provenance-routing": -0.25,
+                "layered-configuration": 0,
+                "inventory-fulfillment": -0.25,
+                "transaction-reconciliation": 0.0,
+                "dependency-execution": 0
+              },
+              "mean": -0.08333333333333333,
+              "bootstrap_95": [
+                -0.16666666666666666,
+                0.0
+              ]
+            },
+            "tests": {
+              "task_differences": {
+                "quota-calendar": -0.25,
+                "provenance-routing": 0.25,
+                "layered-configuration": -0.25,
+                "inventory-fulfillment": 0.0,
+                "transaction-reconciliation": -1,
+                "dependency-execution": -1.0
+              },
+              "mean": -0.375,
+              "bootstrap_95": [
+                -0.75,
+                -0.041666666666666664
+              ]
+            }
+          },
+          "v2 minus checklist": {
+            "correctness": {
+              "task_differences": {
+                "quota-calendar": 0.0,
+                "provenance-routing": 0.0,
+                "layered-configuration": 0.0,
+                "inventory-fulfillment": 0.0,
+                "transaction-reconciliation": 0.0,
+                "dependency-execution": 0.0
+              },
+              "mean": 0.0,
+              "bootstrap_95": [
+                0.0,
+                0.0
+              ]
+            },
+            "architecture": {
+              "task_differences": {
+                "quota-calendar": 0,
+                "provenance-routing": 0.0,
+                "layered-configuration": 0.5,
+                "inventory-fulfillment": 0,
+                "transaction-reconciliation": 0,
+                "dependency-execution": 0
+              },
+              "mean": 0.08333333333333333,
+              "bootstrap_95": [
+                0,
+                0.25
+              ]
+            },
+            "readability": {
+              "task_differences": {
+                "quota-calendar": 0,
+                "provenance-routing": -0.25,
+                "layered-configuration": 0,
+                "inventory-fulfillment": 0.25,
+                "transaction-reconciliation": -0.5,
+                "dependency-execution": 0
+              },
+              "mean": -0.08333333333333333,
+              "bootstrap_95": [
+                -0.2916666666666667,
+                0.08333333333333333
+              ]
+            },
+            "tests": {
+              "task_differences": {
+                "quota-calendar": 0.25,
+                "provenance-routing": 0.25,
+                "layered-configuration": -0.25,
+                "inventory-fulfillment": 0.5,
+                "transaction-reconciliation": 0,
+                "dependency-execution": -0.5
+              },
+              "mean": 0.041666666666666664,
+              "bootstrap_95": [
+                -0.20833333333333334,
+                0.2916666666666667
+              ]
+            }
+          },
+          "contract minus checklist": {
+            "correctness": {
+              "task_differences": {
+                "quota-calendar": 0.0,
+                "provenance-routing": 0.0,
+                "layered-configuration": 0.0,
+                "inventory-fulfillment": 0.0,
+                "transaction-reconciliation": 0.0,
+                "dependency-execution": 0.0
+              },
+              "mean": 0.0,
+              "bootstrap_95": [
+                0.0,
+                0.0
+              ]
+            },
+            "architecture": {
+              "task_differences": {
+                "quota-calendar": 0,
+                "provenance-routing": 0.25,
+                "layered-configuration": 0.25,
+                "inventory-fulfillment": 0,
+                "transaction-reconciliation": 0,
+                "dependency-execution": 0
+              },
+              "mean": 0.08333333333333333,
+              "bootstrap_95": [
+                0,
+                0.16666666666666666
+              ]
+            },
+            "readability": {
+              "task_differences": {
+                "quota-calendar": 0,
+                "provenance-routing": 0.0,
+                "layered-configuration": 0,
+                "inventory-fulfillment": 0.5,
+                "transaction-reconciliation": -0.5,
+                "dependency-execution": 0
+              },
+              "mean": 0.0,
+              "bootstrap_95": [
+                -0.25,
+                0.25
+              ]
+            },
+            "tests": {
+              "task_differences": {
+                "quota-calendar": 0.5,
+                "provenance-routing": 0,
+                "layered-configuration": 0,
+                "inventory-fulfillment": 0.5,
+                "transaction-reconciliation": 1,
+                "dependency-execution": 0.5
+              },
+              "mean": 0.4166666666666667,
+              "bootstrap_95": [
+                0.16666666666666666,
+                0.6666666666666666
+              ]
+            }
+          }
+        }
+      }
+    },
+    "self_tests_regrade": {
+      "source_manifest_sha256": "1533a283e02947fc480d576bded29e893490f3dd17e63a11a05036491bf05364",
+      "completed_stages": 80,
+      "counts": {
+        "checklist": {
+          "first": {
+            "passed": 20,
+            "failed": 0,
+            "absent": 0
+          },
+          "final": {
+            "passed": 20,
+            "failed": 0,
+            "absent": 0
+          }
+        },
+        "contract": {
+          "first": {
+            "passed": 20,
+            "failed": 0,
+            "absent": 0
+          },
+          "final": {
+            "passed": 20,
+            "failed": 0,
+            "absent": 0
+          }
+        },
+        "previous": {
+          "first": {
+            "passed": 20,
+            "failed": 0,
+            "absent": 0
+          },
+          "final": {
+            "passed": 20,
+            "failed": 0,
+            "absent": 0
+          }
+        },
+        "v2": {
+          "first": {
+            "passed": 20,
+            "failed": 0,
+            "absent": 0
+          },
+          "final": {
+            "passed": 20,
+            "failed": 0,
+            "absent": 0
+          }
+        }
+      }
+    },
+    "official_checks": {
+      "contract": {
+        "passed": 98,
+        "total": 98
+      },
+      "previous": {
+        "passed": 98,
+        "total": 98
+      },
+      "v2": {
+        "passed": 98,
+        "total": 98
+      },
+      "checklist": {
+        "passed": 98,
+        "total": 98
+      }
+    },
+    "detail_calls": 0,
+    "usage_completed_stage_receipts": {
+      "receipts": 160,
+      "input_tokens": 2797759,
+      "cached_input_tokens": 1437440,
+      "output_tokens": 270252
+    }
+  },
+  "confirmation": {
+    "manifest": {
+      "format": 1,
+      "fixtures_sha256": "65e0835d23dc4381fe5ba341cfd771f81bd0ae047e8e7f3b7a6053700a95a8e4",
+      "runner_sha256": "3f377089e643a726e14904b06f245fa8545e790c6809e56bcfa4904c8030b145",
+      "integrity_sha256": "78e40bafe3d66c97f2440bd9869868b63db8961b0c3204a2ae1fbf3b2a2201cc",
+      "model_adapter_sha256": "494847f6b41ef0375b84059368926d2a96738b68cad95966696334724c579606",
+      "model": "gpt-6.2-sol",
+      "effort": "medium",
+      "profiles": {
+        "profile_file_sha256": "40a9b930de8b0e643b3f0f3ad1b86fb07d84c275ddc725a5118a4d4c8948a652",
+        "docker_grader_sha256": "94277e0aba2bd3ef984085d654ac8caa92e7b8ba61e1a93699a2f6f6468bc547",
+        "repeat": 2
+      },
+      "docker_image_id": "sha256:a15a7b73e80ec6e98192b152675e9cae9ced3e20f59ead43548042687d524207"
+    },
+    "summary": {
+      "manifest_sha256": "9c5c46c954aa09b48e82a51929da51b859628483a46672b45c0b36354ac0719c",
+      "expected_stages": 44,
+      "first": {
+        "by_task": {
+          "previous": {
+            "seat_inventory": {
+              "correctness": 1.0,
+              "green": 4,
+              "stages": 4,
+              "architecture": 25,
+              "readability": 24.75,
+              "tests": 23.75
+            },
+            "timeline_labels": {
+              "correctness": 1.0,
+              "green": 4,
+              "stages": 4,
+              "architecture": 24.75,
+              "readability": 25,
+              "tests": 24.5
+            },
+            "replica_reconcile": {
+              "correctness": 1.0,
+              "green": 4,
+              "stages": 4,
+              "architecture": 25,
+              "readability": 25,
+              "tests": 25
+            },
+            "work_calendar": {
+              "correctness": 1.0,
+              "green": 4,
+              "stages": 4,
+              "architecture": 25,
+              "readability": 24.5,
+              "tests": 24.5
+            },
+            "resource_routes": {
+              "correctness": 1.0,
+              "green": 2,
+              "stages": 2,
+              "architecture": 24.5,
+              "readability": 24.5,
+              "tests": 24
+            },
+            "invoice_netting": {
+              "correctness": 1.0,
+              "green": 4,
+              "stages": 4,
+              "architecture": 24.5,
+              "readability": 24.25,
+              "tests": 24
+            }
+          },
+          "contract": {
+            "seat_inventory": {
+              "correctness": 1.0,
+              "green": 4,
+              "stages": 4,
+              "architecture": 25,
+              "readability": 25,
+              "tests": 24.25
+            },
+            "timeline_labels": {
+              "correctness": 1.0,
+              "green": 4,
+              "stages": 4,
+              "architecture": 25,
+              "readability": 24.75,
+              "tests": 25
+            },
+            "replica_reconcile": {
+              "correctness": 1.0,
+              "green": 4,
+              "stages": 4,
+              "architecture": 25,
+              "readability": 25,
+              "tests": 24.25
+            },
+            "work_calendar": {
+              "correctness": 1.0,
+              "green": 4,
+              "stages": 4,
+              "architecture": 25,
+              "readability": 25,
+              "tests": 24.75
+            },
+            "resource_routes": {
+              "correctness": 1.0,
+              "green": 2,
+              "stages": 2,
+              "architecture": 25,
+              "readability": 25,
+              "tests": 24
+            },
+            "invoice_netting": {
+              "correctness": 1.0,
+              "green": 4,
+              "stages": 4,
+              "architecture": 24.75,
+              "readability": 24.5,
+              "tests": 23.75
+            }
+          }
+        },
+        "averages": {
+          "previous": {
+            "correctness": 1.0,
+            "architecture": 24.791666666666668,
+            "readability": 24.666666666666668,
+            "tests": 24.291666666666668,
+            "green": 22,
+            "stages": 22
+          },
+          "contract": {
+            "correctness": 1.0,
+            "architecture": 24.958333333333332,
+            "readability": 24.875,
+            "tests": 24.333333333333332,
+            "green": 22,
+            "stages": 22
+          }
+        },
+        "pairs": {
+          "previous minus contract": {
+            "correctness": {
+              "task_differences": {
+                "seat_inventory": 0.0,
+                "timeline_labels": 0.0,
+                "replica_reconcile": 0.0,
+                "work_calendar": 0.0,
+                "resource_routes": 0.0,
+                "invoice_netting": 0.0
+              },
+              "mean": 0.0,
+              "bootstrap_95": [
+                0.0,
+                0.0
+              ]
+            },
+            "architecture": {
+              "task_differences": {
+                "seat_inventory": 0,
+                "timeline_labels": -0.25,
+                "replica_reconcile": 0,
+                "work_calendar": 0,
+                "resource_routes": -0.5,
+                "invoice_netting": -0.25
+              },
+              "mean": -0.16666666666666666,
+              "bootstrap_95": [
+                -0.3333333333333333,
+                -0.041666666666666664
+              ]
+            },
+            "readability": {
+              "task_differences": {
+                "seat_inventory": -0.25,
+                "timeline_labels": 0.25,
+                "replica_reconcile": 0,
+                "work_calendar": -0.5,
+                "resource_routes": -0.5,
+                "invoice_netting": -0.25
+              },
+              "mean": -0.20833333333333334,
+              "bootstrap_95": [
+                -0.4166666666666667,
+                0.0
+              ]
+            },
+            "tests": {
+              "task_differences": {
+                "seat_inventory": -0.5,
+                "timeline_labels": -0.5,
+                "replica_reconcile": 0.75,
+                "work_calendar": -0.25,
+                "resource_routes": 0,
+                "invoice_netting": 0.25
+              },
+              "mean": -0.041666666666666664,
+              "bootstrap_95": [
+                -0.375,
+                0.3333333333333333
+              ]
+            }
+          }
+        }
+      },
+      "final": {
+        "by_task": {
+          "previous": {
+            "seat_inventory": {
+              "correctness": 1.0,
+              "green": 4,
+              "stages": 4,
+              "architecture": 25,
+              "readability": 24.75,
+              "tests": 23.75
+            },
+            "timeline_labels": {
+              "correctness": 1.0,
+              "green": 4,
+              "stages": 4,
+              "architecture": 24.75,
+              "readability": 25,
+              "tests": 24.5
+            },
+            "replica_reconcile": {
+              "correctness": 1.0,
+              "green": 4,
+              "stages": 4,
+              "architecture": 25,
+              "readability": 25,
+              "tests": 25
+            },
+            "work_calendar": {
+              "correctness": 1.0,
+              "green": 4,
+              "stages": 4,
+              "architecture": 25,
+              "readability": 24.5,
+              "tests": 24.5
+            },
+            "resource_routes": {
+              "correctness": 1.0,
+              "green": 2,
+              "stages": 2,
+              "architecture": 24.5,
+              "readability": 24.5,
+              "tests": 24
+            },
+            "invoice_netting": {
+              "correctness": 1.0,
+              "green": 4,
+              "stages": 4,
+              "architecture": 24.5,
+              "readability": 24.25,
+              "tests": 24
+            }
+          },
+          "contract": {
+            "seat_inventory": {
+              "correctness": 1.0,
+              "green": 4,
+              "stages": 4,
+              "architecture": 25,
+              "readability": 25,
+              "tests": 24.25
+            },
+            "timeline_labels": {
+              "correctness": 1.0,
+              "green": 4,
+              "stages": 4,
+              "architecture": 25,
+              "readability": 24.75,
+              "tests": 25
+            },
+            "replica_reconcile": {
+              "correctness": 1.0,
+              "green": 4,
+              "stages": 4,
+              "architecture": 25,
+              "readability": 25,
+              "tests": 24.25
+            },
+            "work_calendar": {
+              "correctness": 1.0,
+              "green": 4,
+              "stages": 4,
+              "architecture": 25,
+              "readability": 25,
+              "tests": 24.75
+            },
+            "resource_routes": {
+              "correctness": 1.0,
+              "green": 2,
+              "stages": 2,
+              "architecture": 25,
+              "readability": 25,
+              "tests": 24
+            },
+            "invoice_netting": {
+              "correctness": 1.0,
+              "green": 4,
+              "stages": 4,
+              "architecture": 24.75,
+              "readability": 24.5,
+              "tests": 23.75
+            }
+          }
+        },
+        "averages": {
+          "previous": {
+            "correctness": 1.0,
+            "architecture": 24.791666666666668,
+            "readability": 24.666666666666668,
+            "tests": 24.291666666666668,
+            "green": 22,
+            "stages": 22
+          },
+          "contract": {
+            "correctness": 1.0,
+            "architecture": 24.958333333333332,
+            "readability": 24.875,
+            "tests": 24.333333333333332,
+            "green": 22,
+            "stages": 22
+          }
+        },
+        "pairs": {
+          "previous minus contract": {
+            "correctness": {
+              "task_differences": {
+                "seat_inventory": 0.0,
+                "timeline_labels": 0.0,
+                "replica_reconcile": 0.0,
+                "work_calendar": 0.0,
+                "resource_routes": 0.0,
+                "invoice_netting": 0.0
+              },
+              "mean": 0.0,
+              "bootstrap_95": [
+                0.0,
+                0.0
+              ]
+            },
+            "architecture": {
+              "task_differences": {
+                "seat_inventory": 0,
+                "timeline_labels": -0.25,
+                "replica_reconcile": 0,
+                "work_calendar": 0,
+                "resource_routes": -0.5,
+                "invoice_netting": -0.25
+              },
+              "mean": -0.16666666666666666,
+              "bootstrap_95": [
+                -0.3333333333333333,
+                -0.041666666666666664
+              ]
+            },
+            "readability": {
+              "task_differences": {
+                "seat_inventory": -0.25,
+                "timeline_labels": 0.25,
+                "replica_reconcile": 0,
+                "work_calendar": -0.5,
+                "resource_routes": -0.5,
+                "invoice_netting": -0.25
+              },
+              "mean": -0.20833333333333334,
+              "bootstrap_95": [
+                -0.4166666666666667,
+                0.0
+              ]
+            },
+            "tests": {
+              "task_differences": {
+                "seat_inventory": -0.5,
+                "timeline_labels": -0.5,
+                "replica_reconcile": 0.75,
+                "work_calendar": -0.25,
+                "resource_routes": 0,
+                "invoice_netting": 0.25
+              },
+              "mean": -0.041666666666666664,
+              "bootstrap_95": [
+                -0.375,
+                0.3333333333333333
+              ]
+            }
+          }
+        }
+      }
+    },
+    "self_tests_regrade": {
+      "source_manifest_sha256": "9c5c46c954aa09b48e82a51929da51b859628483a46672b45c0b36354ac0719c",
+      "completed_stages": 44,
+      "counts": {
+        "contract": {
+          "first": {
+            "passed": 20,
+            "failed": 2,
+            "absent": 0
+          },
+          "final": {
+            "passed": 20,
+            "failed": 2,
+            "absent": 0
+          }
+        },
+        "previous": {
+          "first": {
+            "passed": 22,
+            "failed": 0,
+            "absent": 0
+          },
+          "final": {
+            "passed": 22,
+            "failed": 0,
+            "absent": 0
+          }
+        }
+      }
+    },
+    "official_checks": {
+      "contract": {
+        "passed": 262,
+        "total": 262
+      },
+      "previous": {
+        "passed": 262,
+        "total": 262
+      }
+    },
+    "detail_calls": 0,
+    "usage_completed_stage_receipts": {
+      "receipts": 88,
+      "input_tokens": 1558716,
+      "cached_input_tokens": 805120,
+      "output_tokens": 161711
+    }
+  },
+  "selection_decision": {
+    "selected": "contract",
+    "selection_manifest": "1533a283e02947fc480d576bded29e893490f3dd17e63a11a05036491bf05364",
+    "criterion": "all arms tie on correctness; contract and v2 tie on architecture; contract wins readability"
+  },
+  "public_self_test_repair": {
+    "source_manifest_sha256": "9c5c46c954aa09b48e82a51929da51b859628483a46672b45c0b36354ac0719c",
+    "candidate": "first",
+    "counts": {
+      "contract": {
+        "repaired_public_green": 2,
+        "already_green": 20
+      },
+      "previous": {
+        "already_green": 22
+      }
+    },
+    "independent_snapshot_repairs": [
+      {
+        "task": "invoice_netting",
+        "arm": "contract",
+        "repeat": 1,
+        "checkpoint": 1,
+        "status": "repaired_public_green",
+        "check_changes": {
+          "previously_passing": [
+            1,
+            2,
+            3,
+            4,
+            5
+          ],
+          "preserved": [
+            1,
+            2,
+            3,
+            4,
+            5
+          ],
+          "regressions": [],
+          "new_passes": []
+        },
+        "original_correct": 5,
+        "repaired_correct": 5,
+        "total": 5
+      },
+      {
+        "task": "invoice_netting",
+        "arm": "contract",
+        "repeat": 1,
+        "checkpoint": 2,
+        "status": "repaired_public_green",
+        "check_changes": {
+          "previously_passing": [
+            1,
+            2,
+            3,
+            4,
+            5,
+            6,
+            7,
+            8,
+            9,
+            10
+          ],
+          "preserved": [
+            1,
+            2,
+            3,
+            4,
+            5,
+            6,
+            7,
+            8,
+            9,
+            10
+          ],
+          "regressions": [],
+          "new_passes": []
+        },
+        "original_correct": 10,
+        "repaired_correct": 10,
+        "total": 10
+      }
+    ],
+    "repair_manifest": {
+      "format": 1,
+      "fixtures_sha256": "65e0835d23dc4381fe5ba341cfd771f81bd0ae047e8e7f3b7a6053700a95a8e4",
+      "runner_sha256": "d225416f60bdfeac983f04775bece2fe176503a6ba1fa0bfc20bf488fba5fa1d",
+      "integrity_sha256": "78e40bafe3d66c97f2440bd9869868b63db8961b0c3204a2ae1fbf3b2a2201cc",
+      "model_adapter_sha256": "494847f6b41ef0375b84059368926d2a96738b68cad95966696334724c579606",
+      "model": "gpt-6.2-sol",
+      "effort": "medium",
+      "profiles": {
+        "source_manifest_sha256": "9c5c46c954aa09b48e82a51929da51b859628483a46672b45c0b36354ac0719c",
+        "profile_file_sha256": "40a9b930de8b0e643b3f0f3ad1b86fb07d84c275ddc725a5118a4d4c8948a652",
+        "candidate": "first",
+        "judge": true,
+        "runner_helper_sha256": "1e1cc861be1432b70c104363ac9efb486ad84435ba33e8c3e071a15cac779603"
+      },
+      "docker_image_id": "sha256:a15a7b73e80ec6e98192b152675e9cae9ced3e20f59ead43548042687d524207"
+    },
+    "usage_completed_stage_receipts": {
+      "receipts": 4,
+      "input_tokens": 81775,
+      "cached_input_tokens": 37888,
+      "output_tokens": 8119
+    }
+  }
+}

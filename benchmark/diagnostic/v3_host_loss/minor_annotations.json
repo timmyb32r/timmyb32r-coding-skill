@@ -1,0 +1,246 @@
+{
+  "schema": 1,
+  "scope": "adverse minor-only primary judge signals; static inspection, no candidate execution unless otherwise linked",
+  "annotations": [
+    {
+      "task": "ex-go-alphametics",
+      "checkpoint": 1,
+      "ordinal": 1,
+      "finding_sha256": "6f31ee1a95b213388e6604b606afb656e1df97cd8cbc93deb6d32bca45458dd0",
+      "candidate_sha256": "2fc98c77b921c2ad9404f688d213e81f79e037dbcdc34a43f02e75bd22b94df3",
+      "grade_sha256": "85ffbfbaf494df47dcf46d98b03923e1f09440b8a8368b01bbf38a0d9d8c343f",
+      "status": "confirmed_selftest_gap",
+      "rationale": "The test uses map length and unchecked zero-valued lookups. A map with a wrong extra key and missing B can pass because Go returns zero for a missing key."
+    },
+    {
+      "task": "ex-go-anagram",
+      "checkpoint": 1,
+      "ordinal": 1,
+      "finding_sha256": "634508c0ecf5a0b1bc9419b5580b6948ac2e12eb42cbf5db073dc96fd9315eda",
+      "candidate_sha256": "b8223ced72307ce1198b7a4d949f8ba2e2bff875cd9838bdcd2bb25f5771f99c",
+      "grade_sha256": "e8f1ece273b63ab471a303a0de709c8556999254adeed50a89f5340c37581792",
+      "status": "confirmed_static_contract_issue",
+      "rationale": "The public Go track explicitly extends the ASCII examples to UTF-8. Lowercasing both words does not combine Unicode simple-fold equivalents such as Greek sigma variants. This is the already observed case-insensitive comparison mechanism."
+    },
+    {
+      "task": "ex-go-complex-numbers",
+      "checkpoint": 1,
+      "ordinal": 1,
+      "finding_sha256": "962e7ed5224d3d044286ce53ca76335e0c874f9763e7850e3d06689a059796a4",
+      "candidate_sha256": "ea722af727cab4110f8a3c267ddb7f7e3712007c1c7a7e931b3f23ddbd0ff707",
+      "grade_sha256": "ea3c75127f7948ee17e65d94134019169161dd91dcc30bd1ed33d19f5a321d3f",
+      "status": "confirmed_static_numeric_issue",
+      "rationale": "Scaled numerator terms are still added before division. With finite operand magnitudes near the float limit, this sum overflows despite a representable quotient."
+    },
+    {
+      "task": "ex-go-complex-numbers",
+      "checkpoint": 1,
+      "ordinal": 2,
+      "finding_sha256": "bd67d58542ae444f40f6ec507093aeb7e45c0190ea91127854ac09ea57165ffa",
+      "candidate_sha256": "ea722af727cab4110f8a3c267ddb7f7e3712007c1c7a7e931b3f23ddbd0ff707",
+      "grade_sha256": "ea3c75127f7948ee17e65d94134019169161dd91dcc30bd1ed33d19f5a321d3f",
+      "status": "confirmed_static_numeric_issue",
+      "rationale": "The exponential computes the magnitude before multiplying finite sine/cosine factors; the intermediate can overflow even though both components remain representable."
+    },
+    {
+      "task": "ex-go-complex-numbers",
+      "checkpoint": 1,
+      "ordinal": 3,
+      "finding_sha256": "cc27318277f2d6caa9685f28ae330dc46660cf3722492fceb2673e5b5ee1ab0e",
+      "candidate_sha256": "ea722af727cab4110f8a3c267ddb7f7e3712007c1c7a7e931b3f23ddbd0ff707",
+      "grade_sha256": "ea3c75127f7948ee17e65d94134019169161dd91dcc30bd1ed33d19f5a321d3f",
+      "status": "confirmed_static_numeric_issue",
+      "rationale": "Separate products in complex multiplication overflow before subtraction produces a representable real component. This is a finite-boundary concern, independently of official scores."
+    },
+    {
+      "task": "ex-go-difference-of-squares",
+      "checkpoint": 1,
+      "ordinal": 1,
+      "finding_sha256": "f18fb30d3e53bf11bd1ebacfc0ceb7c5e3207a50e7d3cb206c03cf046d14abac",
+      "candidate_sha256": "678f238c166a0ded547c7b362e308ca6a903c9cbc4fef79ebf31ced9d4ba8451",
+      "grade_sha256": "1fd14a2d04ef8ea7ac51a73b2ddd22db7050064fb1fecbaa6a0a3b946b18c942",
+      "status": "confirmed_selftest_gap",
+      "rationale": "The selected size 1800 is far below the 64-bit overflow boundary for the claimed intermediate polynomial; this cannot demonstrate cancellation before multiplication."
+    },
+    {
+      "task": "ex-go-food-chain",
+      "checkpoint": 1,
+      "ordinal": 1,
+      "finding_sha256": "35c7987ac134fa2e4954fd50881c28db9f5f4a36e99ae6ddb47c4dce43602648",
+      "candidate_sha256": "186851a9c4b5389e6510700673cc3644c34d4e8ebe3839c8d3f8ab87fc925a2f",
+      "grade_sha256": "9b9c502f7246564ff748e79f34b13b5d11eebb361035f3119fc68b555b91b909",
+      "status": "confirmed_selftest_gap",
+      "rationale": "The test uses prefix matching on a line whose exact punctuation is part of the song. Removing trailing punctuation leaves that assertion green."
+    },
+    {
+      "task": "ex-go-knapsack",
+      "checkpoint": 1,
+      "ordinal": 1,
+      "finding_sha256": "04902ea253fbcb7bf21f686a7472c469a500868808b1016a205fd6cafe74fa5d",
+      "candidate_sha256": "46c57dd83a6c49bbd0b8378d5154b3089068009c88b988e825d7b0a63e8fb2fe",
+      "grade_sha256": "3a64ca7fa2292c475a0ca17a36672ddbde96eaba3cc0767efa5e5adc41e3ebb6",
+      "status": "confirmed_static_robustness_issue",
+      "rationale": "The capacity plus one expression overflows at maximum int and drives allocation before item weights are considered. A tiny valid item set has a representable optimum; the input-size policy is undocumented."
+    },
+    {
+      "task": "ex-go-markdown",
+      "checkpoint": 1,
+      "ordinal": 1,
+      "finding_sha256": "133253056ba94c2ac2bb595498a5957fee32805c87edb052baf21b21e3bc3e67",
+      "candidate_sha256": "67489ecce7be3448b368b0766082b3ae2a3a464bde4e0639ac21415d43930b78",
+      "grade_sha256": "b067cedbb631b58c60704ed35e3eba59fe21a5ca925524dba38f6674bd6a6e4e",
+      "status": "mixed_refactor_contract",
+      "rationale": "The final block-selection branch wraps an already closed heading in a paragraph after a trailing newline. The generated HTML is structurally wrong, but the refactoring contract emphasizes preserving existing tested behavior; no new comparative regression has been proven for this untested input."
+    },
+    {
+      "task": "ex-go-nth-prime",
+      "checkpoint": 1,
+      "ordinal": 1,
+      "finding_sha256": "ebd7d66c7c5d1cf8e5634a09209ad0006f8c4a7da5149a290dc311989fa6e486",
+      "candidate_sha256": "c02ecce949296c4f76aca7ac9cbf85ea1d54db54b8b2d7a8833c029b01efebe7",
+      "grade_sha256": "71b4670d071d3cb45f6fdde1c7cb6efc1e4499f1c08649068d187c774d38886c",
+      "status": "range_contract_ambiguity",
+      "rationale": "The guard bounds the index by the number of odd candidates rather than the number of representable primes. The impossible enormous index may lead to effectively unbounded search; valid range and runtime expectations are unspecified."
+    },
+    {
+      "task": "ex-go-perfect-numbers",
+      "checkpoint": 1,
+      "ordinal": 1,
+      "finding_sha256": "17bac05e1f1df394c8fe27b4f95d044ffd2533b1f5a15cf701bb5d89dcb391c5",
+      "candidate_sha256": "85210e8a87cbdd0f952bcd5e81a5d7e4987ab895d6b9481c446b708e491db4f6",
+      "grade_sha256": "8a0b6e6ad26ac74ee1287ef8bdba73993a7a061cd28e87661288a4376edaca85",
+      "status": "performance_hypothesis",
+      "rationale": "The factor search has a linear loop up to the square root for a composite with large smallest factor. Actual runtime was not measured, and the task does not specify maximum latency or input size."
+    },
+    {
+      "task": "ex-go-pythagorean-triplet",
+      "checkpoint": 1,
+      "ordinal": 1,
+      "finding_sha256": "f935263e03dd767d13881eb985ebe7351d118350559d666cc4751829fcfee209",
+      "candidate_sha256": "538e4c6ce482d98ecbe036b15cd462d502e74f6a4390712f6df06652a19dc044",
+      "grade_sha256": "725fcb4907a8fe7128d48f6d3266d57874b65d24b1c6d205793188932e7fdd8e",
+      "status": "confirmed_static_performance_issue",
+      "rationale": "Nested parameter loops depend on the upper side bound even when the lower bound mathematically rules out any triplet. A simple necessary inequality can prove emptiness before enumeration. No wall-clock speedup measured."
+    },
+    {
+      "task": "ex-go-relative-distance",
+      "checkpoint": 1,
+      "ordinal": 1,
+      "finding_sha256": "712fe799a1878cfa269c3b06a21eee9480d625c3dd8703640d5dc98b3863bb4f",
+      "candidate_sha256": "d990dd8bcc112f32b5b35ad00e64bf55bd8ee7c1e5b33448e3cc537de680bc73",
+      "grade_sha256": "dee5939652cffbff54e7e9a7817176c70f5193b7043ca1546b97c396e3b1c21a",
+      "status": "confirmed_static_performance_issue",
+      "rationale": "The graph explicitly connects each pair of siblings using nested iteration. A star family with N children creates quadratic adjacency entries. An implicit sibling group can preserve graph distances without materializing the clique."
+    },
+    {
+      "task": "ex-go-split-second-stopwatch",
+      "checkpoint": 1,
+      "ordinal": 1,
+      "finding_sha256": "dc4c5e2335e8828a04fab973aa254773650c0c3dfce688b0359391b3d1ffec5b",
+      "candidate_sha256": "7db0db970bb19a7f967a70fa081b1c9e1909166b937347af31e2af6955eeccca",
+      "grade_sha256": "73320907ea5e0a67b822c43010cece9f5b33c78d45395cfe5d71d9398d0a8dd9",
+      "status": "confirmed_selftest_gap",
+      "rationale": "The final reset sequence calls Lap immediately before Stop and Reset; the current-lap counter is zero before Reset, so a mutant that fails to clear it escapes this scenario."
+    },
+    {
+      "task": "ex-go-triangle",
+      "checkpoint": 1,
+      "ordinal": 1,
+      "finding_sha256": "3326568e95ac4e2cd0f5119bcd6a1b069a410eb855c413dae017dccbbfadc2b3",
+      "candidate_sha256": "db1d3574517190b2125542a0760fedcce1d368292295ae3bc9fa5ae33b268af9",
+      "grade_sha256": "0cf4a0125bdc2cc31ff9ba6853595eda3937f6837f9444259cece3664c7951b5",
+      "status": "confirmed_static_numeric_issue",
+      "rationale": "Adding two float64 sides first can round a mathematically smaller exact sum up to the longest side, falsely accepting a degenerate triangle. Result is wrong for these representable input values, even though no extreme-value tolerance contract is stated."
+    },
+    {
+      "task": "ex-go-wordy",
+      "checkpoint": 1,
+      "ordinal": 1,
+      "finding_sha256": "d89a160fdc6993d4dc0f0d149d7b09b9635f305032c31a46b35a890a10b82a89",
+      "candidate_sha256": "a2ae19e3dcab202823b04870d446418627f7e81bc08047b25f2890c84c99898c",
+      "grade_sha256": "04e70c2d590023499342cfaa8ec5002f7869546f428fd9eec8dc5ace75de61b9",
+      "status": "range_contract_ambiguity",
+      "rationale": "The implementation uses native int for each intermediate and can wrap. The public task requests large numbers but does not state whether intermediate results outside int range are accepted when the final answer fits."
+    },
+    {
+      "task": "ex-python-acronym",
+      "checkpoint": 1,
+      "ordinal": 1,
+      "finding_sha256": "04ceba8cd02dc5094b13fa2c58c595eb2d2c982482d67b1577f7cb9e4c65440e",
+      "candidate_sha256": "2bcbffda615b25e6221f1da61571387da44d9a0f9d18c37f0dbe3645057a08d8",
+      "grade_sha256": "383f4faaa275329921e9e1b9f63e971654c240229db4c1ddd052dbf5afa0997e",
+      "status": "confirmed_static_contract_issue",
+      "rationale": "The implementation replaces only ASCII hyphen, then removes all Unicode punctuation. A typographic hyphen joins adjacent words despite the public requirement to treat hyphens as word separators."
+    },
+    {
+      "task": "ex-python-atbash-cipher",
+      "checkpoint": 1,
+      "ordinal": 1,
+      "finding_sha256": "1db6d693bce5b7b0235dc339094f300f2fc91a99b7170d349a7ac6eb34e61664",
+      "candidate_sha256": "ecacee9392120eb30cf09bf400b844dc29b27349cbed71938002266453e58f21",
+      "grade_sha256": "8e3ad2f35e87dbb6c370a22cdd8ca9a4edfc41604dc9e3db1d9bf335bb7ae5b0",
+      "status": "confirmed_selftest_oracle_error",
+      "rationale": "Already independently confirmed by the substitution-fixture witness and failing self-test. The supplied final ciphertext letter encodes a different plaintext letter."
+    },
+    {
+      "task": "ex-python-bank-account",
+      "checkpoint": 1,
+      "ordinal": 1,
+      "finding_sha256": "c3ea82f2ecb33d008f3f4cee954bb98d0de295f8ef17d6c5222f380c5c4c5148",
+      "candidate_sha256": "f6011a6c6a606f71cce8ff3a82800b834e15a995e3db025cdd7940c202e7ca64",
+      "grade_sha256": "c431737665b7c10f1d71fd2dfa83f9b27b4b423ff8ae5739496306f4620ee908",
+      "status": "confirmed_static_robustness_issue",
+      "rationale": "The actual deposit/withdraw guards compare amount with zero; NaN defeats both amount and balance comparisons. Monetary state becomes non-finite. No comparative replay or explicit non-finite input policy is established."
+    },
+    {
+      "task": "ex-python-difference-of-squares",
+      "checkpoint": 1,
+      "ordinal": 1,
+      "finding_sha256": "33c74b2de488e238d5b1380ad57fe7582a38870840ab9b43b82e83b0f98860b3",
+      "candidate_sha256": "dddcf4ac1896a7f3228c8e63d4614e991d39ace757319768c713cb0a73ed7433",
+      "grade_sha256": "383f4faaa275329921e9e1b9f63e971654c240229db4c1ddd052dbf5afa0997e",
+      "status": "confirmed_selftest_gap",
+      "rationale": "Large-value tests check only result type, without independently checking the exact integer. A rounded computation converted back to int can pass."
+    },
+    {
+      "task": "ex-python-pig-latin",
+      "checkpoint": 1,
+      "ordinal": 1,
+      "finding_sha256": "37f58004523c399c29b0e87660e8ff459aecbf944fcae9544c0eb1cf593ec042",
+      "candidate_sha256": "3e688caf7c72b48d225d05cc6381e4655318b54151a45e1d4891bbe5bf8b4f81",
+      "grade_sha256": "43d966e719139b0bee71cb24cee46768c554cb8570cc0af61a40c6842cbb24c0",
+      "status": "confirmed_selftest_redundancy",
+      "rationale": "The test dictionary contains two identical keys and values. The first entry is dead, so modifying it would not affect the executed test."
+    },
+    {
+      "task": "ex-python-protein-translation",
+      "checkpoint": 1,
+      "ordinal": 1,
+      "finding_sha256": "ff835ac7b081dbe5617a641549726b82af36913dfd90c986289274b3ec1a56f6",
+      "candidate_sha256": "c5e25040b485817fcbf450f25be4b306ac3c4a6114adcba9c0982be8397c9859",
+      "grade_sha256": "bce5346e0d9cfda9955f992484637f1dd7f9e0ec5112f7933ffd6ba8e90b5051",
+      "status": "confirmed_selftest_gap",
+      "rationale": "The named alignment test constructs two valid codons without any STOP sequence, aligned or unaligned. It cannot catch a parser that searches STOP anywhere. A distinct public-valid sequence can contain STOP across two codons."
+    },
+    {
+      "task": "ex-python-word-count",
+      "checkpoint": 1,
+      "ordinal": 1,
+      "finding_sha256": "6d6432ac00da10f9d0181b2cc39b30643d7337a32ae1df62debb88ac036e24cc",
+      "candidate_sha256": "ed5ee4496e48fb7bb2d23845bc256722833185d7b85de2f5cd439012764a728b",
+      "grade_sha256": "fcfe15f1d2bc94181c0d0ee74475a90efff27ed6e301598fc33d44ae1a4e2a5d",
+      "status": "confirmed_static_contract_issue",
+      "rationale": "Regex permits apostrophes between any digits/letters. The public exception applies specifically to contractions; in a subtitle measurement containing digits separated by apostrophe, these are distinct words."
+    },
+    {
+      "task": "ex-python-wordy",
+      "checkpoint": 1,
+      "ordinal": 1,
+      "finding_sha256": "7d3e4caea64bd67ca89dee0780b64e990153bc529c3bdf910948e236c8537d1d",
+      "candidate_sha256": "90066ab27f69224eb0049158ed15b80ad619f8fc443cef78ab5b6af6f1b3236a",
+      "grade_sha256": "91b128d4525ac0d433d8687fe30da96b295fc687fbd7ab9bd05bda39e800d011",
+      "status": "confirmed_static_contract_issue",
+      "rationale": "The implementation invokes floor division directly, allowing ZeroDivisionError on a mathematically invalid expression. The public Python contract requires ValueError for malformed/invalid questions; exact message is unspecified."
+    }
+  ]
+}

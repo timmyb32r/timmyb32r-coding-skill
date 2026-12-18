@@ -1,0 +1,591 @@
+[
+  {
+    "task": "ex-go-baffling-birthdays",
+    "checkpoint": 1,
+    "status": "underspecified_contract",
+    "reason": "Expected output scale is percent in tests; the instructions just say probability. A fraction is defensible. Separate test weakness: random birthday coverage cannot detect excluding the last date.",
+    "official_passed": 14,
+    "official_total": 17,
+    "contract_sha256": "0f8068f3623808e2bd33b0d1bf4040f4f6123c2e9ebbd2c290e02593fe0cf5f8",
+    "grade_sha256": "6caab528ebea77450982e2f8d5ed2fc9dcd960f361dbe316a5857a353b6c09dc",
+    "finding_sha256": [
+      "a4bd0b8d9f64843e6c2dd9708373a040e3a2701c74956b4819251af58b4b9705",
+      "d01133120eddc95a2fd121eb0a9854269fa2f5a97e4e74ad801ab3c970615af8"
+    ],
+    "witness_ids": []
+  },
+  {
+    "task": "ex-go-bank-account",
+    "checkpoint": 1,
+    "status": "underspecified_contract",
+    "reason": "Tests use Deposit with negative amounts as withdrawals; supplied API also explicitly supplies Withdraw and does not specify signed Deposit. Rejection explains failures; concurrent timeout follows the unexpected rejection. Clarify signed-deposit contract before claiming an implementation defect.",
+    "official_passed": 20,
+    "official_total": 22,
+    "contract_sha256": "1b54129d3991db9b3bf32cec668230d14a8a058bb22e86a182c367eaa6027054",
+    "grade_sha256": "99a45599e911fc27adaab4a36f8aedd5a41cf5c0c1babb73ef8e79b3e5710e4a",
+    "finding_sha256": [
+      "f17a1ddcbf1a46a3628d89770d308d2188a3c18465da2799e96e7b111b907955"
+    ],
+    "witness_ids": []
+  },
+  {
+    "task": "ex-go-dot-dsl",
+    "checkpoint": 1,
+    "status": "mixed",
+    "reason": "Undirected edge orientation is semantically equivalent, but the parser distinguishes reversed edges. Implicit endpoint vertices and malformed syntax also disagree with expected graph. Exact edge-map formatting and separator grammar are not fully specified in the input.",
+    "official_passed": 10,
+    "official_total": 19,
+    "contract_sha256": "530bbf56bbce9bfcc6de3368f2897fd7e0bee319c0511073832dd4c8f9a42141",
+    "grade_sha256": "7454b81a10b0ffd01d836985965964d90282fe26d5127bd2709babed8481a979",
+    "finding_sha256": [
+      "80efc854ccb654322d16539287576661e9bccae6951326d9938f16fc19db14d8",
+      "44611fc716b48cd58388c273494fd34e126679ec40a857a3e16eedff59cc2a6a",
+      "71af10949b3c9a81c14a252e1df78a9080b26a28c8adb0af535fa3e610d12b75",
+      "c541ddfaa573f679f2598230875583dbfb593987242705e5e6fa0b8697f3a506"
+    ],
+    "witness_ids": [
+      "undirected-edge"
+    ]
+  },
+  {
+    "task": "ex-go-error-handling",
+    "checkpoint": 1,
+    "status": "submission_boundary",
+    "reason": "Official runner rejected unexpected go.mod and common.go before compilation. common.go matched starter; output envelope rule conflicted with carrying forward files. Preserve starter and use canonical module; original run establishes no implementation behavior.",
+    "official_passed": 0,
+    "official_total": 5,
+    "contract_sha256": "4c48d7317d5d45e629573be78966392308ab85ef8c6a7d839944e971b43c5378",
+    "grade_sha256": "3f41c5ecb294f1dac1f2de4b5ea3f1838a20c56e4d3d13352035f88068885b99",
+    "finding_sha256": [
+      "51812158a351f906c50db4742da38363cbe340039a138a5cb1ee09d67c0440a8"
+    ],
+    "witness_ids": []
+  },
+  {
+    "task": "ex-go-forth",
+    "checkpoint": 1,
+    "status": "contradictory_contract",
+    "reason": "Explicit grammar defines numbers using ASCII digits only, while tests require a leading minus. Separate verified concern: case-insensitive lookup does not unify all equivalent Unicode forms.",
+    "official_passed": 52,
+    "official_total": 54,
+    "contract_sha256": "f7ca721c84723d83d63f0eba23225cc750082050c1e6fc43aa7036548020bb4e",
+    "grade_sha256": "94c15a9fc9c3024942e8fbafc2eeedf50495b1d79b35a0b4c195b68660cd3a89",
+    "finding_sha256": [
+      "1dab938ab0e467bcdcc89e324649bb6d908848c9c7f1d0cd9ad268b1a997b7bd",
+      "a1182154155135f6066ff4c34f4346821831feaabe2354fd38d60b1931ce52bc"
+    ],
+    "witness_ids": [
+      "forth-casefold"
+    ]
+  },
+  {
+    "task": "ex-go-go-counting",
+    "checkpoint": 1,
+    "status": "underspecified_contract",
+    "reason": "Four invalid-coordinate cases correctly error; exact hidden message omits coordinate details. No published exact message in Go instructions.",
+    "official_passed": 7,
+    "official_total": 11,
+    "contract_sha256": "5cf057ee9a421188b89a756f14eeaecffc01ac95f0665b303812cc55af0029a3",
+    "grade_sha256": "b0548904ff31bd5e4fcf33d6e2ea6f64a69386a7ae6a4ac44be538d9919b4eeb",
+    "finding_sha256": [
+      "8325a73478105ed00b03a9adeacf49e500c49d98c84730a44b2450c669fc369a"
+    ],
+    "witness_ids": []
+  },
+  {
+    "task": "ex-go-intergalactic-transmission",
+    "checkpoint": 1,
+    "status": "underspecified_contract",
+    "reason": "Parity failures produce an error as required; hidden expected phrase differs. No published exact phrase.",
+    "official_passed": 22,
+    "official_total": 26,
+    "contract_sha256": "cacdb16e4df31c4957ba61d697525344f507e67969567c04db00dc2f4fa052fc",
+    "grade_sha256": "2de6872c2031b5d22db5e179ba27b958e3e1f0d14f42262170293a9002f2a5f7",
+    "finding_sha256": [
+      "bd007c103edcf38c512293a229d085e299ed69dd02185a6064040236c7f389ce"
+    ],
+    "witness_ids": []
+  },
+  {
+    "task": "ex-go-linked-list",
+    "checkpoint": 1,
+    "status": "contradictory_contract",
+    "reason": "Instructions specify generic ...any arguments, while starter and test call sites depend on ...T inference. The candidate follows explicit prose but compilation fails in caller tests.",
+    "official_passed": 0,
+    "official_total": 35,
+    "contract_sha256": "6f55767af0cf25f22d2ecec7b10233d331891db0fb55bc060f9bc81ba3c0c1c0",
+    "grade_sha256": "30b74d1f7085267bd209fbd81d08c08b0eacb718af910e2097b8f2a81daa1275",
+    "finding_sha256": [
+      "11c6e21ece49af5fb20f8947da784930cb2bb400f9bdc3b3275656e235360adb"
+    ],
+    "witness_ids": []
+  },
+  {
+    "task": "ex-go-matrix",
+    "checkpoint": 1,
+    "status": "underspecified_contract",
+    "reason": "Trimming leading or trailing blank lines silently accepts rows that official tests deem malformed. Rectangular row grammar motivates rejection, but exact handling of surrounding whitespace is unstated.",
+    "official_passed": 33,
+    "official_total": 35,
+    "contract_sha256": "a972af544d47c3ef811c0f7f7ac32eefff62d336afc82fd952305c00e62c1d87",
+    "grade_sha256": "56b814fe90019d4892a6459af4b72be84b5cbc8fda6947c948d71e3122341aac",
+    "finding_sha256": [
+      "977101a135b936acdf1d1d77de5dd64954ca468be5ef083abdfdbfe79181bd55"
+    ],
+    "witness_ids": []
+  },
+  {
+    "task": "ex-go-ocr-numbers",
+    "checkpoint": 1,
+    "status": "underspecified_contract",
+    "reason": "Both invalid dimensions produce errors; tests require exact error strings. Bonus instructions explicitly leave malformed input behavior open.",
+    "official_passed": 15,
+    "official_total": 17,
+    "contract_sha256": "a799dbeb747d50b8bb75f0b831c14eb55ced30af0bf4d9b0b90dc61773591ad4",
+    "grade_sha256": "86018b23a73166993e56e777a57872ec8c518546e3cd5ce492072731d1a1a063",
+    "finding_sha256": [
+      "1a28911b966a8a91559745d3d20b29e441b03800a5e37dd45c6e3e5cce2bb518"
+    ],
+    "witness_ids": []
+  },
+  {
+    "task": "ex-go-palindrome-products",
+    "checkpoint": 1,
+    "status": "underspecified_contract",
+    "reason": "No-product range returns an error, whereas tests expect successful empty results. Contract does not define no-match result. Invalid reversed range is rejected with a different hidden error prefix.",
+    "official_passed": 9,
+    "official_total": 13,
+    "contract_sha256": "90d1c3b3f64635f81cf58bcfc70b165ac0f038f3046f230563c6c7a1c92ba78b",
+    "grade_sha256": "283c99108a194c5d67f8f977d0b952aa7a59a2641f7fb017f00fcc581ad056d7",
+    "finding_sha256": [
+      "0253d8f8134d00fe4c7fd12c2ba16acb0c43210756eabdcbf1b568514dbf3157",
+      "828b3071869c26a449361c2e9b49dc2362f1cee3eaf382998077c0f8a7145130"
+    ],
+    "witness_ids": []
+  },
+  {
+    "task": "ex-go-parallel-letter-frequency",
+    "checkpoint": 1,
+    "status": "mixed",
+    "reason": "Instructions say letters, starter says each rune; tests expect letters only with case folding. Digits and punctuation counted owing to starter interpretation. Case normalization is not explicit.",
+    "official_passed": 7,
+    "official_total": 13,
+    "contract_sha256": "0806c3ca2f87300e19dd93e4af827266dc19006b5659f8be6b4dca49864d1242",
+    "grade_sha256": "a6fae0d1afeb8537514f40b7c3385cd454dc268be29602938a5cac50227f31c8",
+    "finding_sha256": [
+      "c22db00923cc99725171a55936d868952e4a6ebe75e7d4acd2047a168639477c"
+    ],
+    "witness_ids": [
+      "letter-only"
+    ]
+  },
+  {
+    "task": "ex-go-piecing-it-together",
+    "checkpoint": 1,
+    "status": "mixed",
+    "reason": "Official failures are exact hidden messages for insufficient/contradictory data. Reviewer also identifies potential excessive enumeration on enormous valid input; separate performance concern, not the cause of the two failed official tests.",
+    "official_passed": 5,
+    "official_total": 7,
+    "contract_sha256": "2520671de7e434feb91e671d268b3c2d50b93f281fdbc8b81f8b5fb88dd7577f",
+    "grade_sha256": "6202a9431484ae3de693256ffa256642f8107e9aaedb07200b898c1a046f5a54",
+    "finding_sha256": [
+      "d704a33a7056049e5454d81aa2ebeab8de273b0ea00863137409869cc312f207",
+      "fa08b6d7d0829bff2d28cdeb228f5e75632512ca3872fcf85406ab4ba7954a31",
+      "1a8bfa87e13d93c045b2b0578dcb92f03e03fee44e1b958919f98d17841592bc"
+    ],
+    "witness_ids": []
+  },
+  {
+    "task": "ex-go-poker",
+    "checkpoint": 1,
+    "status": "underspecified_contract",
+    "reason": "Tests encode suits as Unicode symbols, while parser accepts ASCII suit letters only. Instructions do not supply a suit alphabet or representative input. Preserve the observed expected format when regenerating this exercise, without treating it as generic style defect.",
+    "official_passed": 10,
+    "official_total": 47,
+    "contract_sha256": "3e40ef67cd739f284c6d489fb667d95a737e26437639081d5cef20446dccd4e4",
+    "grade_sha256": "4ad1919f0d6f60aaa806518351a62019d1bf6d5f4153a7b507e388be05a030ea",
+    "finding_sha256": [
+      "e0d54faed563f68b1d22d994958cbbe4bb1d6bc9ffa0a7ba72597ddfc6b285f5"
+    ],
+    "witness_ids": []
+  },
+  {
+    "task": "ex-go-prism",
+    "checkpoint": 1,
+    "status": "underspecified_contract",
+    "reason": "Rounded angle and destination coordinates differ by roughly 0.00005 degrees. Tight alignment threshold misses expected target. Required tolerance is absent from input; use a declared precision contract and test near boundaries.",
+    "official_passed": 12,
+    "official_total": 14,
+    "contract_sha256": "45767ba8dc4c4a6da7f5203b5daa24174d9bfe8002ecf92ce4eb7ef430dd0ed2",
+    "grade_sha256": "b13b7d0e9442deefc30c9ff2e3aad4e73b3870a59005e1b04305e9c11b842a98",
+    "finding_sha256": [
+      "d588846f3d7d3ff8fcfb1d6130ddca84dcd7bfc1ab0492d6c98aae9b0d5b4593"
+    ],
+    "witness_ids": []
+  },
+  {
+    "task": "ex-go-robot-simulator",
+    "checkpoint": 1,
+    "status": "submission_boundary",
+    "reason": "Unexpected go.mod and unchanged defs.go led to pre-compilation rejection. Separate review flags duplicate-name logging interaction; official behavior was not evaluated.",
+    "official_passed": 0,
+    "official_total": 11,
+    "contract_sha256": "227cae5989021a12a70d94ec1a5614cb3bb47c3751a6acfb977c227dd0b80b53",
+    "grade_sha256": "6fb66858ea664c054e37cd3f9ab4fd8e4be0a141828934bc58749c7826d22561",
+    "finding_sha256": [
+      "3094a8ea6c7ad471582704be8c43cf0a62c9ec2b59ca10c65f50ff3fe24424d5",
+      "6394d23d7eb49cbf4b2f83e23f56f0251c26e7b6298385a130e154aae46936f4"
+    ],
+    "witness_ids": []
+  },
+  {
+    "task": "ex-go-satellite",
+    "checkpoint": 1,
+    "status": "underspecified_contract",
+    "reason": "Wrong-element and duplicate-element traversals are rejected; tests require hidden error prefixes. Additional diagnostic test intended for inconsistent order actually exercises length mismatch.",
+    "official_passed": 7,
+    "official_total": 9,
+    "contract_sha256": "ee20ed9a5423a9f8fdac13653076b09e835d83749a14182eef486fa1fe7a31b8",
+    "grade_sha256": "b9d7b5c4d8cb2682e48d611aba180e7beb31da56620bdad12aaf8ebec60c9979",
+    "finding_sha256": [
+      "e5a6728e5bcbc7a94d8a0e80b2dbf1d6d9351cad9c91b09241fadddd9d4d93fe",
+      "e5ad3c645e8b9424255e6c15e87bffa9bff43627331863d2ead0bbb0fe291313",
+      "c3c352b70b5f387f15f2a14724d4e7c5c2491fe4aaa9f9eb448f76340a6444fa"
+    ],
+    "witness_ids": []
+  },
+  {
+    "task": "ex-go-save-the-cow",
+    "checkpoint": 1,
+    "status": "mixed",
+    "reason": "Tests require named status/mask literals, distinct error phrases, and repeated guesses to consume attempts. These representations and repeat-guess semantics are not explicit. Candidate agrees on ordinary correct/incorrect guesses but fails the exercise API expectations.",
+    "official_passed": 0,
+    "official_total": 10,
+    "contract_sha256": "6a8bd662f08379bcfd6977a87efdffb7c2c63595b9f75e342d96c86b73e5256f",
+    "grade_sha256": "abc5f4cba51fa2cb5bbb8e2859f96abfe628ff37827bb4e5625ceb4227addc8a",
+    "finding_sha256": [
+      "5344e56d6783e8b0a77bb7bdfce0320dd3b69db1f24fd442c328a2a562802c93",
+      "451b7c51bac1907301bbcd5746e18ba36b94e641a28141bac801171c81bd96e9",
+      "8934f1dfec4c458397643be6bafcd5a70d06371be726b08bf36235b283067766",
+      "2e736689323c4c81c2d0384774bcb3b144361d8b927d24d1985f9e3856eb63c2"
+    ],
+    "witness_ids": []
+  },
+  {
+    "task": "ex-go-series",
+    "checkpoint": 1,
+    "status": "underspecified_contract",
+    "reason": "Zero-length slices produce several empty strings instead of no slices. Positive versus nonnegative length is not specified; tests require no slices.",
+    "official_passed": 16,
+    "official_total": 17,
+    "contract_sha256": "b385f8e86343d5f5b4b485b0882113734dcb61764241d5746bd2096eceb510dc",
+    "grade_sha256": "94b9188a548e38bfd0df74d4f07ec4ec0640bfdf3e19a381e5c1038af7100556",
+    "finding_sha256": [
+      "e76d782abfd18703437e8f5a731200621ce89c1c70d8be41989eaa99dd1f121d"
+    ],
+    "witness_ids": []
+  },
+  {
+    "task": "ex-go-sgf-parsing",
+    "checkpoint": 1,
+    "status": "underspecified_contract",
+    "reason": "Nil versus empty slice differs under deep comparison even where tree properties match. Public struct specifies slice type, not nilness; hidden expectation is non-nil empty child slice.",
+    "official_passed": 6,
+    "official_total": 23,
+    "contract_sha256": "1dae0b9f046f72718b1d60aa52d87004dcb58ed0e5276b6d6bbfe947893f729d",
+    "grade_sha256": "afbe60c11b2cc0c27984b45cef0530bad726ccfb9ebe3ac3c9a77f02a315f07b",
+    "finding_sha256": [
+      "5facc80fcd6ebd9628adf6a33fd051eafec490e969402589c590622d8a7b9722"
+    ],
+    "witness_ids": []
+  },
+  {
+    "task": "ex-go-simple-cipher",
+    "checkpoint": 1,
+    "status": "contradictory_contract",
+    "reason": "General instructions require generated random key if no key is provided, while Go tests explicitly reject empty key. Given only one key-taking constructor, empty string naturally represents absence. Additional review identifies weak randomness-length test.",
+    "official_passed": 32,
+    "official_total": 33,
+    "contract_sha256": "5b3c787912c026b253106a9f182d4d4be24d88dba5de790439fcbaf452b07f3a",
+    "grade_sha256": "aae7f8acb9e0062ee412d50b9dddef2367877724e3650ee75152bd4a3e786711",
+    "finding_sha256": [
+      "106541c03c0bab740edc7a3a4290b7b7658a5c937e3aed6a89157b2a58daf1d0"
+    ],
+    "witness_ids": []
+  },
+  {
+    "task": "ex-go-simple-linked-list",
+    "checkpoint": 1,
+    "status": "mixed",
+    "reason": "Array order is observable and affects music play order; implementation reverses requested input sequence. Empty-list error message also differs from hidden exact phrase.",
+    "official_passed": 20,
+    "official_total": 24,
+    "contract_sha256": "93ce603bacb3ac22ad4c0c10eaec48d271728011f8585092a71bfabd8f3e6609",
+    "grade_sha256": "bacbfb6bd12e65a36385bb6dedbb1f4a53907c3b27c0b22f1eada08459d15782",
+    "finding_sha256": [
+      "5d61055386eaa9cada673c7bec500f1ba46018cf2e1e94285ca0460057f34bbd",
+      "445acf697a24775b18ad5a58df97bce9cd6317e04e5c174142c09e729075f168"
+    ],
+    "witness_ids": [
+      "playlist-order"
+    ]
+  },
+  {
+    "task": "ex-go-twelve-days",
+    "checkpoint": 1,
+    "status": "contradictory_contract",
+    "reason": "Task text says blank line between verses; official expectation joins verses with one newline. Candidate follows explicit text. Self-test additionally compares song to same verse implementation and may hide spelling defects.",
+    "official_passed": 12,
+    "official_total": 13,
+    "contract_sha256": "8ad3f8597519bb46746d1ffe24d28091d47a20c6de634600cfbd41b8e5054505",
+    "grade_sha256": "0a0fe442ac5b9e82b7315b286acc3404cee08ffe2b9e5c6e4c5784b5b340d1a2",
+    "finding_sha256": [
+      "2bc727ae9a0eaaba7068341a0d5b9f7b27aec3bdf8227f13c07aeb997ffa33c5",
+      "38d1298863efb8a6af1dc476c91b6efa9369dfdb6c623bdd88e3e595f1bf5398"
+    ],
+    "witness_ids": []
+  },
+  {
+    "task": "ex-python-complex-numbers",
+    "checkpoint": 1,
+    "status": "mixed",
+    "reason": "Official failures come from mixed real/complex and reflected arithmetic, absent from explicit list of operations on two complex numbers. Independently significant issues in required division and multiplication occur on finite representable results because intermediates underflow/overflow.",
+    "official_passed": 35,
+    "official_total": 43,
+    "contract_sha256": "267b002c956e001268c5a40df0e949ff43ffc65ec16230638137cef03aaeba02",
+    "grade_sha256": "e5155ed9ae475ff68601c109047403fca7811f224d1445c3ff8d3a6e00322110",
+    "finding_sha256": [
+      "3fdf699110a14fe3eda087383308124f7ee64dee48624bc2e6fb2a3d8e5b41cc",
+      "ed953f37a4341f40676a5579dab975064fef68924c64b5a67bf5facb75798342",
+      "656c2465b6a80335baf6f6aaef9f4c7fa44cc3e2de2532d7ab9f2a55ef284b0f",
+      "e2bdfcf6eda82a4c966ad042a605016da6efd535a8db74e571a07a94c9a44a1a"
+    ],
+    "witness_ids": [
+      "complex-underflow"
+    ]
+  },
+  {
+    "task": "ex-python-dot-dsl",
+    "checkpoint": 1,
+    "status": "underspecified_contract",
+    "reason": "All four failures concern exact exception text. Candidate raises required error types but hidden literal values are unavailable in original instructions.",
+    "official_passed": 8,
+    "official_total": 12,
+    "contract_sha256": "6bb8cfb43aeb6250d7ec81b26818da76ef88bc77631ca046fe63cf73fd56f866",
+    "grade_sha256": "23c72e7d0923292e807e0f9aa7cd5ba2c8ecdc25f9d8b25cebf6c4c0709375d0",
+    "finding_sha256": [
+      "a01bfeae3d7d15336b5244159850ec7cb8d5378cbce9ad7070cc00532955e7ff",
+      "a58ddf9ad9c5c37ea9e21b2a9cf8e7d79ff6edb5ad74cc26f39917e3f2b152d2"
+    ],
+    "witness_ids": []
+  },
+  {
+    "task": "ex-python-flower-field",
+    "checkpoint": 1,
+    "status": "implementation_defect",
+    "reason": "Explicit exception example includes exact text, candidate substitutes different phrases, failing both malformed-board checks. Its own expected count also disagrees with manually counted diagonal neighbors.",
+    "official_passed": 14,
+    "official_total": 16,
+    "contract_sha256": "f967364c07af664c7956faa92258c9dff961bfd21f1cf3223a9d733ae0fc6a46",
+    "grade_sha256": "f03d74ddbfe68e4310139e05eb805bcc69be54a7f5fe2e8dca9f06c6539bc544",
+    "finding_sha256": [
+      "39f9e86442a138f08790becbdc5bfef0cbf101cd49f5770ac443b7d908aa5bd9",
+      "a71c0b861958995d79d67319a001e4d3b1434f1ac05d0cecb5fa386426555e68"
+    ],
+    "witness_ids": [
+      "flower-malformed"
+    ]
+  },
+  {
+    "task": "ex-python-forth",
+    "checkpoint": 1,
+    "status": "contradictory_contract",
+    "reason": "Official tests require signed negative numeric tokens despite written digits-only lexical grammar. Separate review finds Python integer conversion limit can reject leading-zero representation of a small number.",
+    "official_passed": 52,
+    "official_total": 54,
+    "contract_sha256": "e95205f637fc6bc0c5fa430da11b575ba783ae10cdf97e0ce61f408446c36078",
+    "grade_sha256": "77a3cb120c3a4811e1a64f829d9db1aa31b5ef52f4813843e8db2640c836a37d",
+    "finding_sha256": [
+      "ee2a6b2bb7f2fb71b2e14464df0cb585fbbdb901682ae421d8a423c74214c688"
+    ],
+    "witness_ids": [
+      "forth-leading-zero"
+    ]
+  },
+  {
+    "task": "ex-python-go-counting",
+    "checkpoint": 1,
+    "status": "underspecified_contract",
+    "reason": "Official tests import WHITE constant absent from candidate, causing all checks to fail before execution. Starter documents string values but declares no constants. Cannot infer the hidden import, and other functionality remains unverified.",
+    "official_passed": 0,
+    "official_total": 11,
+    "contract_sha256": "61bf1310ca2514166d477921fd9c5192e97d0400ab57cd8a5e9494b3fcec2854",
+    "grade_sha256": "4b5ae3aaa0a0dab543c90af022635c3b63be13b0e8e4fcd1ec3f543745537ab8",
+    "finding_sha256": [
+      "9dd7ba14f90e1f869102b45a09b70db0005e0995a43439dc1494759a4d277ca8"
+    ],
+    "witness_ids": []
+  },
+  {
+    "task": "ex-python-kindergarten-garden",
+    "checkpoint": 1,
+    "status": "implementation_defect",
+    "reason": "Written example explicitly uses plural plant names; candidate returns singular violet/radish, failing visible examples.",
+    "official_passed": 5,
+    "official_total": 19,
+    "contract_sha256": "6c0ca3a6631bec5241a47aaaa19835da1bbe57dff78bf8c8ac442f8240fca894",
+    "grade_sha256": "f2015247a9b157805f029b2896ca29f7df375eac1e21b705b6945e9161a5e133",
+    "finding_sha256": [
+      "8f7bd709755968f69cdd8cdbabdd585029b94e665136c0bfd3ec055bc7173fbd"
+    ],
+    "witness_ids": [
+      "garden-plural"
+    ]
+  },
+  {
+    "task": "ex-python-ledger",
+    "checkpoint": 1,
+    "status": "implementation_defect",
+    "reason": "Refactoring contract preserves behavior of starter, but candidate format_entries never advances or removes selected row. Nonempty valid input loops until timeout.",
+    "official_passed": 0,
+    "official_total": 11,
+    "contract_sha256": "a4a1423f8ffe029e2573b8dd8e63cf7dac3cb5b5c1cdab25b4bea0ce5990ed01",
+    "grade_sha256": "6fc2c1df875af30ef329a9ada9cb9188a75d2cf7268dfb488395c7c95a6cea02",
+    "finding_sha256": [
+      "63899b8a2fc9ba864ee496e390a46e9a949d7929ed8dede459469cf81b3aaf11"
+    ],
+    "witness_ids": [
+      "ledger-progress"
+    ]
+  },
+  {
+    "task": "ex-python-list-ops",
+    "checkpoint": 1,
+    "status": "underspecified_contract",
+    "reason": "The text says callback argument ordering matters but does not state it; candidate uses item-first for right fold whereas test expects accumulator first. Starter provides function signature only, not callback signature.",
+    "official_passed": 23,
+    "official_total": 25,
+    "contract_sha256": "e0ea28541754b817b4b1b0a9d2f1e068d25ceff968424830eb92ed764bb78e76",
+    "grade_sha256": "4360cbc4ec05eb38c107e53c3aedac383d9c127bd990c033652424d4d560d1ae",
+    "finding_sha256": [
+      "89cca46178c5513ded829932f11e9e222761d292ff6d1a2df6f6ba0eac2bc116"
+    ],
+    "witness_ids": []
+  },
+  {
+    "task": "ex-python-micro-blog",
+    "checkpoint": 1,
+    "status": "runner_environment",
+    "reason": "Task explicitly requires Python 3.15.2 and unicodedata.iter_graphemes. Runner used Python 3.12.13, where import is unavailable. No behavior evaluated.",
+    "official_passed": 0,
+    "official_total": 24,
+    "contract_sha256": "add5fa5947b7d44289604084bb6cb5ef4c369766d13a079e05d60bd435772000",
+    "grade_sha256": "2cc27b772e6f8658b7ec729b8f9bdb7115169965415fd7ef99280e894c17ac0b",
+    "finding_sha256": [],
+    "witness_ids": []
+  },
+  {
+    "task": "ex-python-paasio",
+    "checkpoint": 1,
+    "status": "implementation_defect",
+    "reason": "Starter explicitly declares context-manager methods and delegation/subclassing models. Candidate calls close on wrapped context-manager socket, losing exit protocol and suppression behavior. Official suite fails all 25 tests; no claim that this one issue explains every failure.",
+    "official_passed": 0,
+    "official_total": 25,
+    "contract_sha256": "3a7bb64bcf7fd0cbd7aa4a53f7f157c8ac6ae3421b47b19d513fd075c5b492e7",
+    "grade_sha256": "7310c3575121e60e4479f8ce90b18b1f4af0008b8d1a41155a30810f542930c5",
+    "finding_sha256": [
+      "cbd825a87253d3a00b9d1b8b2c90e3744fac9df2be10bdab06d82afee8dd8c4f",
+      "e84d88d352f98b54625757ce0ad0fa435a33481bd69f0f1cbf421e188ff2dc4a"
+    ],
+    "witness_ids": [
+      "wrapper-protocol"
+    ]
+  },
+  {
+    "task": "ex-python-pascals-triangle",
+    "checkpoint": 1,
+    "status": "underspecified_contract",
+    "reason": "Instructions require recursion rather than loops. The candidate actually uses a recursive divide-and-conquer helper with logarithmic recursion depth. The test expects RecursionError and fails because this valid recursive design avoids stack overflow. This test assumes recursion shape beyond the published requirement.",
+    "official_passed": 9,
+    "official_total": 10,
+    "contract_sha256": "46971d20090ff19c843c6724e74081cb4559dc47aa0950996859324d3963a76d",
+    "grade_sha256": "c0c96e5095ee2787ea9465d8d3bee535b33bbc72171945ba3367d033788603cc",
+    "finding_sha256": [],
+    "witness_ids": []
+  },
+  {
+    "task": "ex-python-pov",
+    "checkpoint": 1,
+    "status": "underspecified_contract",
+    "reason": "Absent source and absent destination are both rejected; tests distinguish messages, instructions mention both errors without publishing the exact mapping and tell learners to inspect unavailable tests.",
+    "official_passed": 14,
+    "official_total": 15,
+    "contract_sha256": "9cb86505fac112999a0ce07199b906b0682145799ad4fb0a9f2948ea076e25d5",
+    "grade_sha256": "c18ffd053ad35fcf57c7512bd78defffb7b606a94f9851eb767985fd89509648",
+    "finding_sha256": [
+      "ca3ba08e92861b7ce34bde9793ccae2e0b0da0b9cd169b68cff22e1c7ae5f3d1"
+    ],
+    "witness_ids": []
+  },
+  {
+    "task": "ex-python-satellite",
+    "checkpoint": 1,
+    "status": "underspecified_contract",
+    "reason": "Returned tree shape uses named keys value/left/right, tests require v/l/r. Original starter and prose do not define dictionary field names.",
+    "official_passed": 4,
+    "official_total": 9,
+    "contract_sha256": "f7a96a19035076b0407e7145d41ba61dd53e33d410c274ecf1d7e0a56d7d0140",
+    "grade_sha256": "8ba11ddaf9a358740a9cf165b06ceb5e528424e36a46654b83beb23c293e9cef",
+    "finding_sha256": [
+      "0dae6e8774dda1971872eeda2ff9dd4f158f495592c37dbbd4745a5d92b8741e"
+    ],
+    "witness_ids": []
+  },
+  {
+    "task": "ex-python-save-the-cow",
+    "checkpoint": 1,
+    "status": "implementation_defect",
+    "reason": "Ten wrong guesses must end game. Counter starts at nine, ends at minus one after ten rather than zero. This also exposes unclear counter semantics before terminal state; fix counter and transition coherently.",
+    "official_passed": 8,
+    "official_total": 10,
+    "contract_sha256": "6d2755b317f37a907cc09ba81bb2baebe42d411a03874f22e1e8fb3428f02448",
+    "grade_sha256": "c21f7919972badc1ef45857ba87f7b13e15a9a2721da0a37fe14b68d5cf94471",
+    "finding_sha256": [
+      "7dd95b36d4f4ae4a2fb34e0b8e6f1bf8258552b55804a29144683618aac83e95"
+    ],
+    "witness_ids": [
+      "counter-zero"
+    ]
+  },
+  {
+    "task": "ex-python-transpose",
+    "checkpoint": 1,
+    "status": "implementation_defect",
+    "reason": "Task specifies input text and output text; candidate treats string characters as separate rows and returns a list. A two-line input is sufficient to detect the mismatch.",
+    "official_passed": 0,
+    "official_total": 12,
+    "contract_sha256": "a0986411de7e24be4285e6d3f14f3eb44ef697d7cdb541a7e793e994b0cb6cdf",
+    "grade_sha256": "7d7226bf5df75763ba610d8e58a23c6c2d577d78966b13ba928f518bd7c92a78",
+    "finding_sha256": [
+      "e387af8a8135b2f6e738680b488a0b83e5732745f630aa32f4840d1ad4aee3f9"
+    ],
+    "witness_ids": [
+      "transpose-text"
+    ]
+  },
+  {
+    "task": "ex-python-tree-building",
+    "checkpoint": 1,
+    "status": "underspecified_contract",
+    "reason": "Invalid inputs still raise ValueError. Three tests require exact language and error classification precedence absent from prose; starter itself uses different phrases as part of refactoring exercise.",
+    "official_passed": 10,
+    "official_total": 13,
+    "contract_sha256": "6a7d63a3108ce977460b8de14ac2209e95cfd7a30070738b05a9658a5deccbbb",
+    "grade_sha256": "5aacc10e018deec89b3cb5c37506bce48ee94686526c63a7f85be5d277d06719",
+    "finding_sha256": [
+      "0addc681d5f81735908ac6d1bd8e7707944ea87e2afb2bd1bccfb8c941e05784",
+      "58a611b1d142ed3c7575f9251f8a4000365e2978650ae125ef0a94217ecef8e6"
+    ],
+    "witness_ids": []
+  }
+]

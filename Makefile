@@ -14,7 +14,7 @@ all:
 install:
 	@sh install.sh
 
-check: all check-generated check-try01 check-try03 check-try04 check-try05 check-quality
+check: all check-generated check-try01 check-try03 check-try04 check-try05 check-quality check-diagnostic
 	$(PY) tests/repair/experiment.py check
 	$(PY) -m unittest discover -s tests
 	$(PY) integrations/codex/test_hooks.py
@@ -42,6 +42,31 @@ check-quality: check-python
 	$(PY) -m unittest discover -s tests/quality/behavior
 	$(PY) -m unittest discover -s benchmark/quality_resume
 	$(PY) -m unittest discover -s benchmark/quality_scoring
+
+.PHONY: check-diagnostic
+check-diagnostic: check-python
+	cd benchmark/diagnostic && $(PYTHON) -B -m unittest -q \
+		test_diagnostic test_compare test_compare_full test_diagnostic_results test_corpus test_regressions \
+		test_review_eval test_review_adjudication test_design_compare test_sensitivity \
+		test_diagnostic_judge_witnesses test_diagnostic_judge_host \
+		test_diagnostic_judge_slop test_diagnostic_failed_slop test_diagnostic_failed_slop_group1 test_audit_index \
+		test_repair_replay test_retry_delta test_environment test_preflight test_compare_preflight test_deep_slop_audit_a test_deep_slop_audit_b \
+		test_merge_shards test_current_scb_loss_witnesses test_witness_repair \
+		test_slop.SlopReportTest test_slop.NativePilotTest \
+		test_slop.SlopInputTest.test_pinned_fixture_tree_rejects_unarchived_files \
+		test_slop.SlopInputTest.test_replay_submission_paths_do_not_escape_or_overwrite \
+		test_slop.SlopInputTest.test_only_the_separate_uid_grader_can_signal_candidate_children \
+		test_slop.SlopInputTest.test_dag_fixture_temp_root_is_shared_without_disabling_uid_isolation
+	$(PYTHON) -B -m unittest discover -s benchmark/diagnostic/host_audit -p 'test_*.py'
+	cd benchmark/diagnostic && $(PYTHON) -B -m unittest discover -s v3_host_loss -p 'test_*.py'
+	$(PYTHON) -B -m unittest discover -s benchmark/diagnostic/v3_slop_loss -p 'test_*.py'
+	$(PYTHON) -B benchmark/diagnostic_holdout/test_fixtures.py
+	$(PYTHON) -B -m unittest discover -s benchmark/diagnostic_hard_holdout -p 'test_*.py'
+	$(PYTHON) -B -m unittest discover -s benchmark/diagnostic_preflight -p 'test_*.py'
+	$(PYTHON) -B -m unittest discover -s benchmark/diagnostic_independent -p 'test_*.py'
+	$(PYTHON) -B benchmark/diagnostic_independent/selection/verify.py
+	$(PYTHON) -B benchmark/diagnostic_independent/confirmation/reference.py
+	cd benchmark && $(PYTHON) -B -m unittest -q test_holdout_integrity
 
 # Quick feedback during rule edits. The complete gate remains make check.
 check-fast: check-generated

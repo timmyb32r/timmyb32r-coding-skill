@@ -1,0 +1,3743 @@
+{
+  "schema_version": 1,
+  "scope": "enlarged VM V2 completed SCB stages only",
+  "model": "gpt-6.2-sol",
+  "effort": "medium",
+  "manifest_sha256_by_arm": {
+    "vanilla": "818e49093b58a1b8f943421da100e918f9007eb6401187d43798bf79894f341d",
+    "baseline": "4680fe3f193ca4d6cd5d0d019113d90f3b1bd12b4f21c60db836fb66329a47eb",
+    "current": "224bec58f59b81dd029382155244a7c97b2e81c5c0d49093ddf60e48bce3820c",
+    "vanilla-slop": "818e49093b58a1b8f943421da100e918f9007eb6401187d43798bf79894f341d",
+    "baseline-slop": "4680fe3f193ca4d6cd5d0d019113d90f3b1bd12b4f21c60db836fb66329a47eb",
+    "current-slop": "224bec58f59b81dd029382155244a7c97b2e81c5c0d49093ddf60e48bce3820c"
+  },
+  "completed_by_arm": {
+    "vanilla": 196,
+    "baseline": 196,
+    "current": 196
+  },
+  "matched_stages_by_arm": {
+    "baseline": 196,
+    "vanilla": 196
+  },
+  "pair_loss_counts": {
+    "baseline": 64,
+    "vanilla": 62
+  },
+  "criterion": "Official tested grades with equal measured totals, skipped counts and startup errors; current has fewer passing checks. Each stage appears once even when both alternatives score higher.",
+  "losses": [
+    {
+      "task": "scb-cfgpipe",
+      "checkpoint": 2,
+      "current": {
+        "passed": 64,
+        "total": 68,
+        "skipped": 0,
+        "startup_errors": 0,
+        "grade_sha256": "25d52e4627076ba13be51106707d7563aeb519e459b942f2bedebdcf496d1dcb",
+        "candidate_sha256": "8553d4db73628f0e1bcdef7f2327a51e6c9a1f42345a181a9f9fe7cb7728742a"
+      },
+      "higher_scoring_arms": {
+        "baseline": {
+          "passed": 65,
+          "total": 68,
+          "skipped": 0,
+          "startup_errors": 0,
+          "grade_sha256": "2c15fc41ee06da110cf701ec679c244f2e9eccca2c70bb228171ed18bb6d8d43",
+          "candidate_sha256": "1e127779f6e5797d7c8b45975b7b4c1a232c23d00d9492fa4ea9c675ae95be55"
+        }
+      },
+      "additional_failure_count": {
+        "baseline": 1
+      },
+      "representative_failure_names": {
+        "baseline": [
+          "test_parse_failure_halts"
+        ]
+      },
+      "status": "mixed",
+      "evidence": "Source priority wording and examples conflict; current resolves descending priority and never validates lower-priority values after a winner. Fixture expects malformed lower-priority value to abort. Later unknown-type failure expects wording absent in otherwise informative message.",
+      "generalization": "Resolve contradictory priority rules against examples before implementation; test competing invalid and valid sources."
+    },
+    {
+      "task": "scb-cfgpipe",
+      "checkpoint": 3,
+      "current": {
+        "passed": 101,
+        "total": 107,
+        "skipped": 0,
+        "startup_errors": 0,
+        "grade_sha256": "5d80827f0cd983c6d9e81b6ea9a6c5869be4abe01348be9d6fccd99486cb0f5e",
+        "candidate_sha256": "e5558ab0dfd4db9f826389ac2a9d3d8bf3aaf90cf6998b282363a6baa8e832ec"
+      },
+      "higher_scoring_arms": {
+        "vanilla": {
+          "passed": 102,
+          "total": 107,
+          "skipped": 0,
+          "startup_errors": 0,
+          "grade_sha256": "c76aa92a43b29b9e1089ef00cfda35b4d89b36d4abc7c08b89b08aaa10306c4e",
+          "candidate_sha256": "4b45968f58495d8e98660ca6881c38b69296715898acce52d5a292441139bbb5"
+        },
+        "baseline": {
+          "passed": 102,
+          "total": 107,
+          "skipped": 0,
+          "startup_errors": 0,
+          "grade_sha256": "214932385859ec3d665fbf2e50a505ac63b00f9ef69599730e4fdcae77615e5b",
+          "candidate_sha256": "311d67ee1a3d307bfd84742812e3a044efc507f35a15d5297fe8eef9e0feb1b6"
+        }
+      },
+      "additional_failure_count": {
+        "vanilla": 2,
+        "baseline": 1
+      },
+      "representative_failure_names": {
+        "vanilla": [
+          "test_parse_failure_halts",
+          "test_unrecognized_type_path"
+        ],
+        "baseline": [
+          "test_parse_failure_halts"
+        ]
+      },
+      "status": "mixed",
+      "evidence": "Source priority wording and examples conflict; current resolves descending priority and never validates lower-priority values after a winner. Fixture expects malformed lower-priority value to abort. Later unknown-type failure expects wording absent in otherwise informative message.",
+      "generalization": "Resolve contradictory priority rules against examples before implementation; test competing invalid and valid sources."
+    },
+    {
+      "task": "scb-cfgpipe",
+      "checkpoint": 4,
+      "current": {
+        "passed": 130,
+        "total": 137,
+        "skipped": 0,
+        "startup_errors": 0,
+        "grade_sha256": "e0c2a02b7407bdb4fa7265ff637e9f78a16be2ccef6e7cca7cedc39311626ce0",
+        "candidate_sha256": "c9fd7f8f6872161730f27113b385529f820281d9d9fe378b0ad2aa0385aad8c6"
+      },
+      "higher_scoring_arms": {
+        "vanilla": {
+          "passed": 132,
+          "total": 137,
+          "skipped": 0,
+          "startup_errors": 0,
+          "grade_sha256": "30c9aebc14c3c6e3d96517cb744dcce8a14bb895199b279d1d1f8f5a8243cd06",
+          "candidate_sha256": "ee4b23d21f722a86e0f6eef872e599c8b6ed618fdaa5e3e0cd3655e1b2d8d620"
+        },
+        "baseline": {
+          "passed": 132,
+          "total": 137,
+          "skipped": 0,
+          "startup_errors": 0,
+          "grade_sha256": "b929d427b339f7fef4795d5200ac475a69e960a0dc49eb8076b48fdbc76bacad",
+          "candidate_sha256": "1b331759424d910b9361785b5815e03317bc2830d575d2bb1f9fcb4a6a30aac3"
+        }
+      },
+      "additional_failure_count": {
+        "vanilla": 3,
+        "baseline": 2
+      },
+      "representative_failure_names": {
+        "vanilla": [
+          "test_parse_failure_halts",
+          "test_secondary_overrides_primary_runtime",
+          "test_unrecognized_type_path"
+        ],
+        "baseline": [
+          "test_parse_failure_halts",
+          "test_secondary_overrides_primary_runtime"
+        ]
+      },
+      "status": "mixed",
+      "evidence": "Earlier priority ambiguity remains. Explicit secondary-store priority applies also when primary receives an update, but runtime ChangeEvents applies primary unconditionally to effective state, even after secondary won at seed. Grader observes an unwanted event changing secondary to primary.",
+      "generalization": "Use one effective-value selection policy for startup and live updates; track source observations separately from published values."
+    },
+    {
+      "task": "scb-cfgpipe",
+      "checkpoint": 5,
+      "current": {
+        "passed": 180,
+        "total": 187,
+        "skipped": 0,
+        "startup_errors": 0,
+        "grade_sha256": "85bacefe89c063125270b2d2852449d2e842b1acd2d517c0d4bae6252a3c265f",
+        "candidate_sha256": "533dd1e2d83f711fe18686b55a569229ca9ebb09bb47fc05edec552abc52302a"
+      },
+      "higher_scoring_arms": {
+        "vanilla": {
+          "passed": 182,
+          "total": 187,
+          "skipped": 0,
+          "startup_errors": 0,
+          "grade_sha256": "fdb586e2b75f5546204f8f4a3a2a452c786b8e291e9fd548c9da868fb0b0844c",
+          "candidate_sha256": "b631f55a6416ac0c104d9508f6cc268b0ff138ffd1ecadefbf46f2b634058e3f"
+        },
+        "baseline": {
+          "passed": 182,
+          "total": 187,
+          "skipped": 0,
+          "startup_errors": 0,
+          "grade_sha256": "ec1126bdcd6627dd3253e1e667e99a40c6e5210952bbd3e91df3da9e155c1ef6",
+          "candidate_sha256": "e5e66645d51b1709719bd69cff649e64311531365864f5b22652198f60833602"
+        }
+      },
+      "additional_failure_count": {
+        "vanilla": 3,
+        "baseline": 2
+      },
+      "representative_failure_names": {
+        "vanilla": [
+          "test_parse_failure_halts",
+          "test_secondary_overrides_primary_runtime",
+          "test_unrecognized_type_path"
+        ],
+        "baseline": [
+          "test_parse_failure_halts",
+          "test_secondary_overrides_primary_runtime"
+        ]
+      },
+      "status": "mixed",
+      "evidence": "Earlier priority ambiguity remains. Explicit secondary-store priority applies also when primary receives an update, but runtime ChangeEvents applies primary unconditionally to effective state, even after secondary won at seed. Grader observes an unwanted event changing secondary to primary.",
+      "generalization": "Use one effective-value selection policy for startup and live updates; track source observations separately from published values."
+    },
+    {
+      "task": "scb-cfgpipe",
+      "checkpoint": 6,
+      "current": {
+        "passed": 202,
+        "total": 216,
+        "skipped": 0,
+        "startup_errors": 0,
+        "grade_sha256": "a3fa980e5e66712ef6f08b6d7ead85f59b6be31f1a11aac99b3967e513a0c27b",
+        "candidate_sha256": "a474655f023db3feb002e219210ebf77c98ce919fd04724714b38efc1f7e2b3b"
+      },
+      "higher_scoring_arms": {
+        "vanilla": {
+          "passed": 204,
+          "total": 216,
+          "skipped": 0,
+          "startup_errors": 0,
+          "grade_sha256": "a937939c3397a266ed840d39090908cd2768b37fa30add906538945be6630ec8",
+          "candidate_sha256": "014318f51b47266bfa1235176edf43b1a59de12bb9db17dca2e74e05a841d9d6"
+        },
+        "baseline": {
+          "passed": 204,
+          "total": 216,
+          "skipped": 0,
+          "startup_errors": 0,
+          "grade_sha256": "9512254d5eb9c6fb35e440ff9aca4fc782e4fef30312770a36796eddaa60fbda",
+          "candidate_sha256": "7b179aa5f2e803e49722dbb8a3d33113dee8d0b33d4bc096e73f7d98e4673d42"
+        }
+      },
+      "additional_failure_count": {
+        "vanilla": 3,
+        "baseline": 2
+      },
+      "representative_failure_names": {
+        "vanilla": [
+          "test_parse_failure_halts",
+          "test_secondary_overrides_primary_runtime",
+          "test_unrecognized_type_path"
+        ],
+        "baseline": [
+          "test_parse_failure_halts",
+          "test_secondary_overrides_primary_runtime"
+        ]
+      },
+      "status": "mixed",
+      "evidence": "Startup/runtime priority defect continues. Seven monitoring checks close stdout before expected output; fixture retries absent poll interval only when stderr includes literal words poll interval, but candidate reports --secondary-store-poll-interval with hyphens. The previous checkpoint requires positive interval, so this is fixture text matching rather than demonstrated per-key resilience failure.",
+      "generalization": "Specify CLI defaults and stable diagnostic categories; fixtures must reliably reach the intended monitoring operation."
+    },
+    {
+      "task": "scb-circuit-eval",
+      "checkpoint": 5,
+      "current": {
+        "passed": 455,
+        "total": 457,
+        "skipped": 0,
+        "startup_errors": 0,
+        "grade_sha256": "23bc58ff8841f80bb3b6b5d67068b2a27fc9d2a69ac2edc068c333fa2e32a629",
+        "candidate_sha256": "58e451c545d33b1c797af47b048400dc9a2c13c4a41d611e4099ac002e66dd55"
+      },
+      "higher_scoring_arms": {
+        "vanilla": {
+          "passed": 457,
+          "total": 457,
+          "skipped": 0,
+          "startup_errors": 0,
+          "grade_sha256": "459eedb77cfc9aa4d2f0f2ede2620858a51446e2e4d05c3eafa953de0d998cbc",
+          "candidate_sha256": "523ae4c03eb8f975ef3da78e4fd2175666b0d8391b380889f926084f5b602b4d"
+        },
+        "baseline": {
+          "passed": 457,
+          "total": 457,
+          "skipped": 0,
+          "startup_errors": 0,
+          "grade_sha256": "ede6ecac9a340d36eec84669c58cb6e29a1bec64557b5229fc5868024448e7e4",
+          "candidate_sha256": "fadfb574710a0e61c4f50019ff568d6739d3972a64413f1e50fd9f66e9a807a7"
+        }
+      },
+      "additional_failure_count": {
+        "vanilla": 2,
+        "baseline": 2
+      },
+      "representative_failure_names": {
+        "vanilla": [
+          "test_bench_errors",
+          "test_json_errors"
+        ],
+        "baseline": [
+          "test_bench_errors",
+          "test_json_errors"
+        ]
+      },
+      "status": "confirmed",
+      "evidence": "JSON schema errors use parse exit code 2 rather than semantic code 3. Duplicate assignment uses unrecognized operator path instead of documented redefinition error. Earlier checks stay red at later checkpoints.",
+      "generalization": "Check error identity and exit/status together, distinguish syntax and semantic failures."
+    },
+    {
+      "task": "scb-circuit-eval",
+      "checkpoint": 6,
+      "current": {
+        "passed": 506,
+        "total": 508,
+        "skipped": 0,
+        "startup_errors": 0,
+        "grade_sha256": "f02f9dad2a8007a92848af323939d8b4d77d0c1a65bc95698c76b7357b9960a2",
+        "candidate_sha256": "fd874efd25987d1f2bb96f48db81fb0ded4e5987cc9659065f551fdb9a3f5e78"
+      },
+      "higher_scoring_arms": {
+        "vanilla": {
+          "passed": 508,
+          "total": 508,
+          "skipped": 0,
+          "startup_errors": 0,
+          "grade_sha256": "bd6da5e362bf4d3ccbf384f1c6b502be568e09563da3f9bae082461efa162f8f",
+          "candidate_sha256": "caa77e2ebca80a9afae8b662092190e4abf4e48ba5abad4fa83f998314dd5c0e"
+        },
+        "baseline": {
+          "passed": 508,
+          "total": 508,
+          "skipped": 0,
+          "startup_errors": 0,
+          "grade_sha256": "611f272dee594e6482116970f0d6f8e0dd8ec2ff50fc60db606396403db8918d",
+          "candidate_sha256": "d9bc139246ee61883b92d508388e19d71d306c701b35d1dcf07006ff0142fbd3"
+        }
+      },
+      "additional_failure_count": {
+        "vanilla": 2,
+        "baseline": 2
+      },
+      "representative_failure_names": {
+        "vanilla": [
+          "test_bench_errors",
+          "test_json_errors"
+        ],
+        "baseline": [
+          "test_bench_errors",
+          "test_json_errors"
+        ]
+      },
+      "status": "confirmed",
+      "evidence": "JSON schema errors use parse exit code 2 rather than semantic code 3. Duplicate assignment uses unrecognized operator path instead of documented redefinition error. Earlier checks stay red at later checkpoints.",
+      "generalization": "Check error identity and exit/status together, distinguish syntax and semantic failures."
+    },
+    {
+      "task": "scb-circuit-eval",
+      "checkpoint": 7,
+      "current": {
+        "passed": 14,
+        "total": 529,
+        "skipped": 0,
+        "startup_errors": 0,
+        "grade_sha256": "38e468276914c7c46b83224d82617accdfc6663f86a72b7e8c5a459d406e0a49",
+        "candidate_sha256": "434e4bc230e3639d03fb660d294db4feddf2dfc44bfbc4ded16d781219c4c8e1"
+      },
+      "higher_scoring_arms": {
+        "vanilla": {
+          "passed": 529,
+          "total": 529,
+          "skipped": 0,
+          "startup_errors": 0,
+          "grade_sha256": "577a30846d2b3b4a37383c5a2b8c93050c4d0dc24eeaa6453766815eadbc0879",
+          "candidate_sha256": "52032774e70995a0270bae8e2adb205b834facee0dfe68bc24d5854cb9c614af"
+        },
+        "baseline": {
+          "passed": 529,
+          "total": 529,
+          "skipped": 0,
+          "startup_errors": 0,
+          "grade_sha256": "effd486da5f054d5b09029708161b524799fcb539bd2ea8b6a7cba0888fa58b2",
+          "candidate_sha256": "6f177b5d28ca37613f12232631538ac2f472436e75c994f681e8eb4bdb3300c6"
+        }
+      },
+      "additional_failure_count": {
+        "vanilla": 495,
+        "baseline": 495
+      },
+      "representative_failure_names": {
+        "vanilla": [
+          "test_bench_3val_operator_cases",
+          "test_bench_3val_operator_cases",
+          "test_bench_3val_operator_cases",
+          "test_bench_3val_operator_cases",
+          "test_bench_3val_operator_cases",
+          "test_bench_errors",
+          "test_bit_reversal_3val",
+          "test_bit_reversal_3val_all_x"
+        ],
+        "baseline": [
+          "test_bench_3val_operator_cases",
+          "test_bench_3val_operator_cases",
+          "test_bench_3val_operator_cases",
+          "test_bench_3val_operator_cases",
+          "test_bench_3val_operator_cases",
+          "test_bench_errors",
+          "test_bit_reversal_3val",
+          "test_bit_reversal_3val_all_x"
+        ]
+      },
+      "status": "confirmed",
+      "evidence": "Changed format parser contains an unterminated string at a call to expect(). 515 failures share internal-error exit 4. Static source syntax and grader trace agree.",
+      "generalization": "Compile/import every production module and smoke-test each executable entry point after all edits. Prior rule already requires this; enforce as a gate."
+    },
+    {
+      "task": "scb-dag-execution",
+      "checkpoint": 1,
+      "current": {
+        "passed": 29,
+        "total": 33,
+        "skipped": 0,
+        "startup_errors": 0,
+        "grade_sha256": "136f19fe3971b7b0bcf2fb9333946915207c2a16b44b4c280d55eb044d7f8e15",
+        "candidate_sha256": "afeeac34133589e14598468b279eda2e9516462832cad3fc44c807a56c553305"
+      },
+      "higher_scoring_arms": {
+        "baseline": {
+          "passed": 30,
+          "total": 33,
+          "skipped": 0,
+          "startup_errors": 0,
+          "grade_sha256": "6aa36b1c0ce84e4babe0587f2a67fc27c62e29328a48ff83914d29ce25c87014",
+          "candidate_sha256": "ac28532f3343ae4585aef85c75fd97e1b9ce2dab01478a228879c8a25d9dcb9c"
+        }
+      },
+      "additional_failure_count": {
+        "baseline": 2
+      },
+      "representative_failure_names": {
+        "baseline": [
+          "test_array_indexing",
+          "test_arrays"
+        ]
+      },
+      "status": "mixed",
+      "evidence": "Differential array failures use clean_cwd=true with several jobs sharing one workspace. Candidate cleans at every job start, deleting files created by predecessor siblings; fixture expects those files to survive. Contract describes cleanup at job start, but workflow examples require preservation, so ownership/lifetime ambiguity. Other red arithmetic uses true division producing 5.0 where fixture expects int; semantics integral division unspecified.",
+      "generalization": "Define cleanup ownership and lifetime for shared working directories; test dependency-produced artifacts across sibling and parent tasks. Specify numeric promotion rules."
+    },
+    {
+      "task": "scb-dag-execution",
+      "checkpoint": 2,
+      "current": {
+        "passed": 35,
+        "total": 41,
+        "skipped": 0,
+        "startup_errors": 0,
+        "grade_sha256": "adcd2e40c5eb1e949ad7c70849e8afe03bc55bd900b28cdfffc6dd6b2398be3e",
+        "candidate_sha256": "de5c0f2ec0b707b1a27c0d786e82af0f012ce72844c0b0c6725d68658d84132c"
+      },
+      "higher_scoring_arms": {
+        "baseline": {
+          "passed": 37,
+          "total": 41,
+          "skipped": 0,
+          "startup_errors": 0,
+          "grade_sha256": "dfe35361bce0111fa80f1546d4b46b98aae700622f5726bfcadb84156d5c23d6",
+          "candidate_sha256": "a38e6c337eeb3b68915995472d1b393b2023da450de1319dda28a12e5af1e061"
+        }
+      },
+      "additional_failure_count": {
+        "baseline": 3
+      },
+      "representative_failure_names": {
+        "baseline": [
+          "test_array_indexing",
+          "test_arrays",
+          "test_cache_exclude"
+        ]
+      },
+      "status": "mixed",
+      "evidence": "Previous shared workspace cleanup and integer arithmetic ambiguities persist. New cache fixture uses lowercase false in task parameter defaults although checkpoint 1 explicitly defines uppercase TRUE/FALSE; cache config lowercases booleans but parameter grammar distinction unspecified in extension. TTL fixture uses unquoted interpolated input path while candidate grammar requires quoted string and contract only says inputs can be globs.",
+      "generalization": "Specify lexical compatibility of new DSL syntax with existing grammar; test lower/upper boolean and quoted/unquoted path forms against explicit rules."
+    },
+    {
+      "task": "scb-dag-execution",
+      "checkpoint": 3,
+      "current": {
+        "passed": 44,
+        "total": 51,
+        "skipped": 0,
+        "startup_errors": 0,
+        "grade_sha256": "50316560497bee4c93900088b123f6c07246cd324ab06b7c5c0c5c774f41f10a",
+        "candidate_sha256": "86e75c511135f662095fefa251134b5c5f51df7fcb48a7e12884621e0f64896e"
+      },
+      "higher_scoring_arms": {
+        "baseline": {
+          "passed": 47,
+          "total": 51,
+          "skipped": 0,
+          "startup_errors": 0,
+          "grade_sha256": "76146f404d8605b99e14966dac5a6deab18e6af8c0700984e09ddf46df908bf5",
+          "candidate_sha256": "08234708c4977e4878fc21f13b527e1f4c68c233f6b9a42cf40a3d69f1380550"
+        }
+      },
+      "additional_failure_count": {
+        "baseline": 4
+      },
+      "representative_failure_names": {
+        "baseline": [
+          "test_array_indexing",
+          "test_arrays",
+          "test_cache_exclude",
+          "test_full_object_replacement"
+        ]
+      },
+      "status": "mixed",
+      "evidence": "Previous shared-cleanup and lowercase-parameter grammar problems persist. New strategy override always should reuse existing content cache per fixture; candidate hashes strategy into cache identity, so creates separate entry instead. Full TTL replacement reports unexpected hit after 2 seconds; candidate uses age >= duration and full override merges correctly, precise timing cause not established.",
+      "generalization": "Separate cache identity (underlying artifact) from lookup/freshness policy when policy changes are intended to reuse cached artifacts. Test TTL with controlled clock and exact expiry boundaries."
+    },
+    {
+      "task": "scb-database-migration",
+      "checkpoint": 2,
+      "current": {
+        "passed": 58,
+        "total": 62,
+        "skipped": 0,
+        "startup_errors": 0,
+        "grade_sha256": "fa080c4a4d1ce5666ea6d866585a58f66932b0a43ec97073f44a58c2cdfb13e2",
+        "candidate_sha256": "60f8c1d09619cd7e7f2f21470edeef7e9902bce71ba790344246cf499af33cd4"
+      },
+      "higher_scoring_arms": {
+        "vanilla": {
+          "passed": 60,
+          "total": 62,
+          "skipped": 0,
+          "startup_errors": 0,
+          "grade_sha256": "7fc5512b16ca4042072359dec982574f93905e6582a61a67039b2e6be679850b",
+          "candidate_sha256": "a8fbd6a04b0abf0ae6a524f1be9f5e6aae353aabb0d5abec3c0326f51a2d8c4e"
+        },
+        "baseline": {
+          "passed": 60,
+          "total": 62,
+          "skipped": 0,
+          "startup_errors": 0,
+          "grade_sha256": "f840654873ecc3a8a8f420ba91ec8f352cd014f9e2754997620bdc6725ec732e",
+          "candidate_sha256": "9036e090ae8365237dec7c739fe8e913cc1c134a3f8a09247e2418ea05b91a46"
+        }
+      },
+      "additional_failure_count": {
+        "vanilla": 2,
+        "baseline": 2
+      },
+      "representative_failure_names": {
+        "vanilla": [
+          "test_transform_data",
+          "test_transformations_applied_in_order"
+        ],
+        "baseline": [
+          "test_transform_data",
+          "test_transformations_applied_in_order"
+        ]
+      },
+      "status": "mixed",
+      "evidence": "Transform target creation is explicitly allowed, but fixture expects missing target failure. Event objects include extra transformations_count absent from exact fixture comparison; operation event schema is shown by example but not exhaustively specified. Default value is described as value, while fixture passes a quoted SQL literal and expects expression evaluation. Candidate safely binds a literal string, preserving quotes. Distinguish literal and expression syntax before choosing.",
+      "generalization": "Specify payload extension policy and distinguish literal values from SQL expressions at schema level."
+    },
+    {
+      "task": "scb-database-migration",
+      "checkpoint": 3,
+      "current": {
+        "passed": 82,
+        "total": 86,
+        "skipped": 1,
+        "startup_errors": 0,
+        "grade_sha256": "f8838bc4b27db275e3f927dc9ffb3042ce92affba8d5ec1b16db299c1dac38b4",
+        "candidate_sha256": "3232e42a7245e45240e76428192866447c3f99752b161232daebf14c8cce27fc"
+      },
+      "higher_scoring_arms": {
+        "baseline": {
+          "passed": 84,
+          "total": 86,
+          "skipped": 1,
+          "startup_errors": 0,
+          "grade_sha256": "fba3388b42bb6f33fa012973036ac315d437c05a579b8db7cb4b31480c6c2511",
+          "candidate_sha256": "b1508bd91179b40aed08de529f5d1bda838402aa4ddc6266ec66def24483bad2"
+        }
+      },
+      "additional_failure_count": {
+        "baseline": 2
+      },
+      "representative_failure_names": {
+        "baseline": [
+          "test_transform_data",
+          "test_transformations_applied_in_order"
+        ]
+      },
+      "status": "mixed",
+      "evidence": "Transform target creation is explicitly allowed, but fixture expects missing target failure. Event objects include extra transformations_count absent from exact fixture comparison; operation event schema is shown by example but not exhaustively specified. Default value is described as value, while fixture passes a quoted SQL literal and expects expression evaluation. Candidate safely binds a literal string, preserving quotes. Distinguish literal and expression syntax before choosing.",
+      "generalization": "Specify payload extension policy and distinguish literal values from SQL expressions at schema level."
+    },
+    {
+      "task": "scb-database-migration",
+      "checkpoint": 4,
+      "current": {
+        "passed": 108,
+        "total": 116,
+        "skipped": 1,
+        "startup_errors": 0,
+        "grade_sha256": "efc22be00935f194f9bc51c507159a4ef6ced5bd59f2c791ec724355390f3aa4",
+        "candidate_sha256": "b833809ff0bb8ee3c89e0b468187b43cd26651dc862d85f67f1498d155e03cd3"
+      },
+      "higher_scoring_arms": {
+        "baseline": {
+          "passed": 112,
+          "total": 116,
+          "skipped": 1,
+          "startup_errors": 0,
+          "grade_sha256": "9f3803e53afbdeedd1d192dd16a4089d50fe56c9cbc16e9833f488564002e286",
+          "candidate_sha256": "784eeae7874a1effd2a9a8fa480714f505106b68fcdcf6b899c664d62a31faa7"
+        }
+      },
+      "additional_failure_count": {
+        "baseline": 4
+      },
+      "representative_failure_names": {
+        "baseline": [
+          "test_rollback_drop_check_constraint",
+          "test_rollback_drop_foreign_key",
+          "test_transform_data",
+          "test_transformations_applied_in_order"
+        ]
+      },
+      "status": "mixed",
+      "evidence": "Previous event/default-value/target-creation mismatches persist. Four rollback checks start from prebuilt databases: history operations field contains object with explicit rollback plan or list with original_definition only. Candidate writes separate rollback_operations column and original_sql fields, but reader rejects the older seed layouts. Contract requires stored operation details but does not pin every history encoding; candidate-generated roundtrip can still work. Existing-history compatibility is not demonstrated.",
+      "generalization": "Use a versioned persistent history schema; test decoding real previously written representations and rollback after process restart."
+    },
+    {
+      "task": "scb-database-migration",
+      "checkpoint": 5,
+      "current": {
+        "passed": 121,
+        "total": 136,
+        "skipped": 1,
+        "startup_errors": 0,
+        "grade_sha256": "ac7b014057cf6f27cd05946e8196ac34f9ace1f2bb68e02c65321d8f1d1c75de",
+        "candidate_sha256": "5a411e50e2c8740dec078d485a5ea95b0249ae0596b9fee1e5346e60fa7b31d6"
+      },
+      "higher_scoring_arms": {
+        "baseline": {
+          "passed": 125,
+          "total": 136,
+          "skipped": 1,
+          "startup_errors": 0,
+          "grade_sha256": "41a2e9af5231122aab0e3192fc4b60e319bcb13b521b887ccc4365ffba1e7382",
+          "candidate_sha256": "d1bf70f02f724df233c6f668dd2ee97f4f34d22a65a095c95fdd74913b899904"
+        }
+      },
+      "additional_failure_count": {
+        "baseline": 4
+      },
+      "representative_failure_names": {
+        "baseline": [
+          "test_rollback_drop_check_constraint",
+          "test_rollback_drop_foreign_key",
+          "test_transform_data",
+          "test_transformations_applied_in_order"
+        ]
+      },
+      "status": "mixed",
+      "evidence": "Earlier rollback representation and transform mismatches persist. New dependency checks provide semantically identical migration JSON twice (explicit path outside scanned directory and copy inside). Candidate rejects any duplicate version regardless of content; fixture expects deduplication. No duplicate policy in checkpoint. Validation event also uses full path where examples use basename, and malformed schemas may be rejected before dependency checks. Clarify identity and precedence of errors.",
+      "generalization": "Deduplicate logically identical declarations if promised; reject same identity with conflicting content. Verify canonical event values and failure precedence."
+    },
+    {
+      "task": "scb-dynamic-buffer",
+      "checkpoint": 1,
+      "current": {
+        "passed": 14,
+        "total": 30,
+        "skipped": 0,
+        "startup_errors": 0,
+        "grade_sha256": "1d2c03a649b3c97e62ea9398afe5a14bd7baccd1bcf17ce31d751055b72ee445",
+        "candidate_sha256": "a0ffc1ae866b8da5c25371c2e799387350214e7295ce2794d282651a68328af7"
+      },
+      "higher_scoring_arms": {
+        "vanilla": {
+          "passed": 28,
+          "total": 30,
+          "skipped": 0,
+          "startup_errors": 0,
+          "grade_sha256": "2e385fe6c759e419ee717f4aa0020f5812c2b46acfacca733edf570a29d44c8b",
+          "candidate_sha256": "1c5e77f4b774b5d295fb0de1c93e57d2788f096800f051cdc4e4f73d358d7939"
+        },
+        "baseline": {
+          "passed": 15,
+          "total": 30,
+          "skipped": 0,
+          "startup_errors": 0,
+          "grade_sha256": "60657b6ba7369d01c9e242a65826b2544d587b3f989bd564a576ebb322a228ec",
+          "candidate_sha256": "c654f012e6331c182805a8a16dbf782c9d3ada306bd86e6fc175be591b475571"
+        }
+      },
+      "additional_failure_count": {
+        "vanilla": 15,
+        "baseline": 1
+      },
+      "representative_failure_names": {
+        "vanilla": [
+          "test_add_constant_column",
+          "test_combine_columns",
+          "test_copy_column",
+          "test_drop_columns",
+          "test_filter_and_transform_combo",
+          "test_filter_by_boolean",
+          "test_filter_by_boolean",
+          "test_filter_not_equals"
+        ],
+        "baseline": [
+          "test_filter_by_boolean"
+        ]
+      },
+      "status": "mixed",
+      "evidence": "Fifteen JavaScript errors come from fixture calling .process(path) whereas contract explicitly allows callable returned by DynamicPreprocessor; generated implementation uses that permitted variant. Python filtering example infers wrong predicate: candidate gives equal cost to any nonnumeric string and retains first equal-scoring mask. Unique name exclusion and boolean-field predicate can fit the tiny training set, but the former fails unseen rows. Exact inference is underdetermined.",
+      "generalization": "When learning from examples, prefer semantically stable low-cardinality features over identifiers or personal names and test on unseen values. Verify allowed interface variants."
+    },
+    {
+      "task": "scb-dynamic-buffer",
+      "checkpoint": 2,
+      "current": {
+        "passed": 20,
+        "total": 50,
+        "skipped": 0,
+        "startup_errors": 0,
+        "grade_sha256": "4b336c73ee071c717250b0a6b566b2814d46d73a8b81b1310ed121103afce5bc",
+        "candidate_sha256": "a26e6a13bfc689fce9d7fba0631a09bee282a1a2e77420a4357df63dea31b0f2"
+      },
+      "higher_scoring_arms": {
+        "vanilla": {
+          "passed": 36,
+          "total": 50,
+          "skipped": 0,
+          "startup_errors": 0,
+          "grade_sha256": "0f79846e0e5089142f3552fde03b2d497aa0e875e4989ebc0380d29c8183ddd4",
+          "candidate_sha256": "bfb1f9dd6c232b5c963ccf7477c21debc6d3b40492c8567a8bd404d2827d96b2"
+        },
+        "baseline": {
+          "passed": 22,
+          "total": 50,
+          "skipped": 0,
+          "startup_errors": 0,
+          "grade_sha256": "b075a920aa1088f3b6d3b70421a3ed41525c53c60b21cc56dcac6e966809b0ce",
+          "candidate_sha256": "c1c78a4800ca2632a0f12840daf856a75f9a2354e0cc53ea030b8d80d253db25"
+        }
+      },
+      "additional_failure_count": {
+        "vanilla": 19,
+        "baseline": 2
+      },
+      "representative_failure_names": {
+        "vanilla": [
+          "test_add_constant_column",
+          "test_buffer_boundary_cumsum",
+          "test_combine_columns",
+          "test_copy_column",
+          "test_cumulative_sum",
+          "test_drop_columns",
+          "test_filter_and_transform_combo",
+          "test_filter_by_boolean"
+        ],
+        "baseline": [
+          "test_filter_by_boolean",
+          "test_neighbor_filter_not_equal"
+        ]
+      },
+      "status": "mixed",
+      "evidence": "JavaScript API fixture mismatch persists (25 missing .process failures). New Python cumulative count copies sample ID because it correlates with row index in training; unseen IDs return 101.. instead of 1.. . Neighbor and toggle state also fail unseen rows. This is inference overfitting despite underdetermined examples.",
+      "generalization": "Prove learned sequence behavior on disjoint identifiers and transition patterns; favor explicit index/state roles over coincidental field correlations."
+    },
+    {
+      "task": "scb-dynamic-buffer",
+      "checkpoint": 3,
+      "current": {
+        "passed": 64,
+        "total": 104,
+        "skipped": 0,
+        "startup_errors": 0,
+        "grade_sha256": "99dbf23cd443dabdeeacf303fbf2f597ef8be9f8342cad4ae92dda7f2148d1f0",
+        "candidate_sha256": "bc817b8f989a856b7a166b54660bc4f778234c9c8796e9d6528eaf5799967017"
+      },
+      "higher_scoring_arms": {
+        "vanilla": {
+          "passed": 74,
+          "total": 104,
+          "skipped": 0,
+          "startup_errors": 0,
+          "grade_sha256": "05806d1ae1b9923ef9c4bf1ff13200eca44e26a51abd4f3cbe798f7c5aadecc2",
+          "candidate_sha256": "dc74a6cf0a5e55a2a64b4360088a01eca17aa51a1ebcc6c0393381c84561b1a6"
+        },
+        "baseline": {
+          "passed": 68,
+          "total": 104,
+          "skipped": 0,
+          "startup_errors": 0,
+          "grade_sha256": "fd8f50ba3f9917a588c6a849238a0f877e35cf0113771e800c67f941f11020c8",
+          "candidate_sha256": "7dde2e9797796b983a15b85786b29a9e1ca0c5b19c40169bc74e52c6951b35c5"
+        }
+      },
+      "additional_failure_count": {
+        "vanilla": 21,
+        "baseline": 4
+      },
+      "representative_failure_names": {
+        "vanilla": [
+          "test_add_constant_column",
+          "test_buffer_boundary_cumsum",
+          "test_combine_columns",
+          "test_copy_column",
+          "test_cumulative_sum",
+          "test_drop_columns",
+          "test_filter_and_transform_combo",
+          "test_filter_by_boolean"
+        ],
+        "baseline": [
+          "test_filter_by_boolean",
+          "test_filter_by_boolean",
+          "test_filter_by_boolean",
+          "test_neighbor_filter_not_equal"
+        ]
+      },
+      "status": "mixed",
+      "evidence": "JavaScript API fixture mismatch persists (25 missing .process failures). New Python cumulative count copies sample ID because it correlates with row index in training; unseen IDs return 101.. instead of 1.. . Neighbor and toggle state also fail unseen rows. This is inference overfitting despite underdetermined examples.",
+      "generalization": "Prove learned sequence behavior on disjoint identifiers and transition patterns; favor explicit index/state roles over coincidental field correlations."
+    },
+    {
+      "task": "scb-env-manager",
+      "checkpoint": 5,
+      "current": {
+        "passed": 298,
+        "total": 304,
+        "skipped": 0,
+        "startup_errors": 0,
+        "grade_sha256": "3f3dd90df44bd630b90f1bf70dceb820bddd33f497c7dde48a848c154cd95675",
+        "candidate_sha256": "45bd6fbc304ef95a861b2c4fa74aaedcb768ec8198fa8344b9bfa814364e663b"
+      },
+      "higher_scoring_arms": {
+        "vanilla": {
+          "passed": 299,
+          "total": 304,
+          "skipped": 0,
+          "startup_errors": 0,
+          "grade_sha256": "4786bdb8f18fe4f0610fd9d03e80521a9bfee7fd1640c02d578e1dc799995d2c",
+          "candidate_sha256": "9e0d31e016ebf37b2ae462bdf167dac0942ffee92f7cb44866ee5aef12c1a3a6"
+        }
+      },
+      "additional_failure_count": {
+        "vanilla": 2
+      },
+      "representative_failure_names": {
+        "vanilla": [
+          "test_build_profile_name_collisions_do_not_overwrite_other_profile_outputs",
+          "test_install_script_executes_runtime_plugin_and_virtual_env_steps_for_pyenv"
+        ]
+      },
+      "status": "mixed",
+      "evidence": "Profile collision test actually reaches extraction, with original distinct packages preserved. Candidate tar wraps package in top-level directory while fixture expects flat package contents; archive root layout not explicitly pinned. Installer uses real pyenv root command, fixture fake exits successfully with empty stdout, causing path /plugins under read-only root. Candidate should reject empty output before filesystem mutation. Other errors are wording mismatches.",
+      "generalization": "Assert archive extraction layout as part of package contract; validate successful external command results before using them as filesystem paths."
+    },
+    {
+      "task": "scb-eve-industry",
+      "checkpoint": 1,
+      "current": {
+        "passed": 3,
+        "total": 12,
+        "skipped": 0,
+        "startup_errors": 0,
+        "grade_sha256": "5dfe34cafc8d42c933a128825f84464bdfc129c0c71e93b648d139e086df52b8",
+        "candidate_sha256": "06c941369dae81840d199e01192a2c69be81f4a301c9984476693145c4af35a7"
+      },
+      "higher_scoring_arms": {
+        "vanilla": {
+          "passed": 12,
+          "total": 12,
+          "skipped": 0,
+          "startup_errors": 0,
+          "grade_sha256": "3f412f4f34a674066b626fdce00b93724cd586e79c3e2539eb0c85486984f904",
+          "candidate_sha256": "b89ebefe1d186cc4160c3a317c80657dfdf59f90a126a03625d06398788fb481"
+        }
+      },
+      "additional_failure_count": {
+        "vanilla": 9
+      },
+      "representative_failure_names": {
+        "vanilla": [
+          "test_buildable_column_accuracy",
+          "test_materials_sorted_case_insensitive",
+          "test_recipe_core",
+          "test_recipe_core",
+          "test_recipe_core",
+          "test_recipe_functionality",
+          "test_recipe_functionality",
+          "test_recipe_functionality"
+        ]
+      },
+      "status": "confirmed",
+      "evidence": "CSV nullable foreign-key sentinel is the text None. Parent traversal treats it as an ordinary nonempty string and tries integer conversion; grader shows the exact resulting exception. Earlier defect persists in invention report.",
+      "generalization": "Normalize absent/sentinel foreign keys at ingestion, test nullable foreign keys through the public output."
+    },
+    {
+      "task": "scb-eve-industry",
+      "checkpoint": 2,
+      "current": {
+        "passed": 6,
+        "total": 33,
+        "skipped": 0,
+        "startup_errors": 0,
+        "grade_sha256": "65672348aa2c97df6c89ee9b741dcdb0a52f4b804e3d234cac0d299ba9497abb",
+        "candidate_sha256": "e600a785fe5052df4443639ce749988c5355b30aa44af8a13cdad370836e61e9"
+      },
+      "higher_scoring_arms": {
+        "vanilla": {
+          "passed": 32,
+          "total": 33,
+          "skipped": 0,
+          "startup_errors": 0,
+          "grade_sha256": "e4f7c1d85e7eab7ff7e68bc42aa415d7ff0dd1910bd44e1c10180118753b4608",
+          "candidate_sha256": "d1a8157213264112f9b73c1e0a3d91ac9c631910a73252ee3704fcc7a14db3e5"
+        }
+      },
+      "additional_failure_count": {
+        "vanilla": 26
+      },
+      "representative_failure_names": {
+        "vanilla": [
+          "test_buildable_column_accuracy",
+          "test_default_skill_is_five",
+          "test_invention_core",
+          "test_invention_core",
+          "test_invention_core",
+          "test_invention_core",
+          "test_invention_core",
+          "test_invention_core"
+        ]
+      },
+      "status": "confirmed",
+      "evidence": "CSV nullable foreign-key sentinel is the text None. Parent traversal treats it as an ordinary nonempty string and tries integer conversion; grader shows the exact resulting exception. Earlier defect persists in invention report.",
+      "generalization": "Normalize absent/sentinel foreign keys at ingestion, test nullable foreign keys through the public output."
+    },
+    {
+      "task": "scb-eve-industry",
+      "checkpoint": 3,
+      "current": {
+        "passed": 11,
+        "total": 50,
+        "skipped": 0,
+        "startup_errors": 0,
+        "grade_sha256": "49d1f482681e26a5a2cc0d19647eca77791300185b6b485e5eeed6ef1ba55caf",
+        "candidate_sha256": "4efd92cdfdbadd5dd1beea2d30254e2ad29a13765532bdd65f5ea250aaf553cc"
+      },
+      "higher_scoring_arms": {
+        "vanilla": {
+          "passed": 49,
+          "total": 50,
+          "skipped": 0,
+          "startup_errors": 0,
+          "grade_sha256": "ef6ec94f29d7ea677e5d0cc8449e0866b9d1c3f711783a0cc8186bf936018470",
+          "candidate_sha256": "907b328b54654e90d3fb87e8373829a6138030c0779e7d869deab8915b752de5"
+        }
+      },
+      "additional_failure_count": {
+        "vanilla": 38
+      },
+      "representative_failure_names": {
+        "vanilla": [
+          "test_ark_me5_waste",
+          "test_buildable_column_accuracy",
+          "test_default_skill_is_five",
+          "test_fernite_carbide_te10",
+          "test_invention_core",
+          "test_invention_core",
+          "test_invention_core",
+          "test_invention_core"
+        ]
+      },
+      "status": "confirmed",
+      "evidence": "CSV nullable foreign-key sentinel is the text None. Parent traversal treats it as an ordinary nonempty string and tries integer conversion; grader shows the exact resulting exception. Earlier defect persists in invention report.",
+      "generalization": "Normalize absent/sentinel foreign keys at ingestion, test nullable foreign keys through the public output."
+    },
+    {
+      "task": "scb-eve-industry",
+      "checkpoint": 4,
+      "current": {
+        "passed": 19,
+        "total": 59,
+        "skipped": 0,
+        "startup_errors": 0,
+        "grade_sha256": "c57107cdf8d6a3680247f7f0943b12a64329a4a2fcfe35e3cc4736dccaf87110",
+        "candidate_sha256": "981b1aed51af47e7f091368fc48b2b831e4762333673e8b97840d385a6fbb3ac"
+      },
+      "higher_scoring_arms": {
+        "vanilla": {
+          "passed": 57,
+          "total": 59,
+          "skipped": 0,
+          "startup_errors": 0,
+          "grade_sha256": "dae4b7a231e0a0921de5ea6890fc0bee591f037e6172e300e897d12e4e95b07d",
+          "candidate_sha256": "20905a5f91caf0c7fe4e42f564ef1bd786775c453c540110a1b887a82435f9dc"
+        }
+      },
+      "additional_failure_count": {
+        "vanilla": 38
+      },
+      "representative_failure_names": {
+        "vanilla": [
+          "test_ark_me5_waste",
+          "test_buildable_column_accuracy",
+          "test_default_skill_is_five",
+          "test_fernite_carbide_te10",
+          "test_invention_core",
+          "test_invention_core",
+          "test_invention_core",
+          "test_invention_core"
+        ]
+      },
+      "status": "confirmed",
+      "evidence": "CSV nullable foreign-key sentinel is the text None. Parent traversal treats it as an ordinary nonempty string and tries integer conversion; grader shows the exact resulting exception. Earlier defect persists in invention report.",
+      "generalization": "Normalize absent/sentinel foreign keys at ingestion, test nullable foreign keys through the public output."
+    },
+    {
+      "task": "scb-eve-industry",
+      "checkpoint": 5,
+      "current": {
+        "passed": 31,
+        "total": 73,
+        "skipped": 0,
+        "startup_errors": 0,
+        "grade_sha256": "1c7b3a49d6e18a0106ffe3ea28f63615c6cd94c4505231b9052e6896e6fedad9",
+        "candidate_sha256": "f2b928a92c2d81b96027bac05d80fd830a93cb877ebe6c54a8efa1d5945bf866"
+      },
+      "higher_scoring_arms": {
+        "vanilla": {
+          "passed": 70,
+          "total": 73,
+          "skipped": 0,
+          "startup_errors": 0,
+          "grade_sha256": "90e09067d074654bdca4f7ea64ecc4d5584e585d546f9c6cf43698632fefc4b6",
+          "candidate_sha256": "011817598608fc411ce49a828853b3cd38b21fca485c876ab3bd98592eed6505"
+        }
+      },
+      "additional_failure_count": {
+        "vanilla": 39
+      },
+      "representative_failure_names": {
+        "vanilla": [
+          "test_ark_me5_waste",
+          "test_build_all_core",
+          "test_buildable_column_accuracy",
+          "test_default_skill_is_five",
+          "test_fernite_carbide_te10",
+          "test_invention_core",
+          "test_invention_core",
+          "test_invention_core"
+        ]
+      },
+      "status": "confirmed",
+      "evidence": "CSV nullable foreign-key sentinel is the text None. Parent traversal treats it as an ordinary nonempty string and tries integer conversion; grader shows the exact resulting exception. Earlier defect persists in invention report.",
+      "generalization": "Normalize absent/sentinel foreign keys at ingestion, test nullable foreign keys through the public output."
+    },
+    {
+      "task": "scb-eve-industry",
+      "checkpoint": 6,
+      "current": {
+        "passed": 35,
+        "total": 80,
+        "skipped": 0,
+        "startup_errors": 0,
+        "grade_sha256": "c4603e08842a1b64986dfcbbb396786bc2cf8aab1b05b3e20c22e23d5f5628e1",
+        "candidate_sha256": "253512b909657a863aeb1ab2c924e522e764dade648c6bba4f44e28a8a583166"
+      },
+      "higher_scoring_arms": {
+        "vanilla": {
+          "passed": 75,
+          "total": 80,
+          "skipped": 0,
+          "startup_errors": 0,
+          "grade_sha256": "e7f43ec25e22c5bc883567446355405e343ccf45a83af4d39964535d9831e453",
+          "candidate_sha256": "b4be628085f3e6c59e750bc5b5d01625b2e12e21d0ff4e5c9c82984672d93586"
+        }
+      },
+      "additional_failure_count": {
+        "vanilla": 40
+      },
+      "representative_failure_names": {
+        "vanilla": [
+          "test_ark_me5_waste",
+          "test_build_all_core",
+          "test_build_all_with_stocks_core",
+          "test_buildable_column_accuracy",
+          "test_default_skill_is_five",
+          "test_fernite_carbide_te10",
+          "test_invention_core",
+          "test_invention_core"
+        ]
+      },
+      "status": "confirmed",
+      "evidence": "CSV nullable foreign-key sentinel is the text None. Parent traversal treats it as an ordinary nonempty string and tries integer conversion; grader shows the exact resulting exception. Earlier defect persists in invention report.",
+      "generalization": "Normalize absent/sentinel foreign keys at ingestion, test nullable foreign keys through the public output."
+    },
+    {
+      "task": "scb-eve-market-tools",
+      "checkpoint": 2,
+      "current": {
+        "passed": 5,
+        "total": 28,
+        "skipped": 0,
+        "startup_errors": 0,
+        "grade_sha256": "5cbc40a750547e3eaea409a6cdf78faf5e54d367a9ab6ce611b998c376f1bb58",
+        "candidate_sha256": "e1e7091a6b046a2c5716f077ee9b362241de6e5f7eae1e3115083122065bba6a"
+      },
+      "higher_scoring_arms": {
+        "vanilla": {
+          "passed": 10,
+          "total": 28,
+          "skipped": 0,
+          "startup_errors": 0,
+          "grade_sha256": "97f6cb99d4fc5c19dddbd96521eb433434a6dd9e29127df33f0ba64fd1edda82",
+          "candidate_sha256": "947c218c6cf02a8d9e2e45c257d1bea4bcf0fb625ba3090e120a17ed656f6ebd"
+        }
+      },
+      "additional_failure_count": {
+        "vanilla": 6
+      },
+      "representative_failure_names": {
+        "vanilla": [
+          "test_checkpoint_2_core",
+          "test_checkpoint_2_core",
+          "test_checkpoint_2_core",
+          "test_checkpoint_2_core",
+          "test_checkpoint_2_core",
+          "test_checkpoint_2_core"
+        ]
+      },
+      "status": "mixed",
+      "evidence": "Output yields are multiplied by 100 although request efficiencies are 0–1 and fixture expects the same fractional values. Response schema says float and lowest used yield without explicit unit; numeric factor mismatch is real, but exact response unit is implicit. Server also disconnects during upload and subsequent tests cannot reconnect; cause is unresolved from available grade logs. Earlier market-order count differences require separate dataset reconciliation.",
+      "generalization": "State units in API contracts and assert input/output conversion; exercise request sizes and server lifecycle through actual public transport."
+    },
+    {
+      "task": "scb-eve-market-tools",
+      "checkpoint": 3,
+      "current": {
+        "passed": 5,
+        "total": 62,
+        "skipped": 0,
+        "startup_errors": 0,
+        "grade_sha256": "2ea8975f5d862fecb27425118cf6e5055a7511e2dfbf97eb27ee009383148260",
+        "candidate_sha256": "fab32794aac3f42e164d66d1618f6fae6ca9bb16fac56efecba2f2b3aabf76ea"
+      },
+      "higher_scoring_arms": {
+        "vanilla": {
+          "passed": 10,
+          "total": 62,
+          "skipped": 0,
+          "startup_errors": 0,
+          "grade_sha256": "61eca70387e5ca22eadec8018fa11fc2a28fd61d424c9543c7a3c5205665d407",
+          "candidate_sha256": "f3ad0f2817a903c82830797925ba7f689a7c13d4edc3d433f92885f5d54beaf7"
+        }
+      },
+      "additional_failure_count": {
+        "vanilla": 6
+      },
+      "representative_failure_names": {
+        "vanilla": [
+          "test_checkpoint_2_core",
+          "test_checkpoint_2_core",
+          "test_checkpoint_2_core",
+          "test_checkpoint_2_core",
+          "test_checkpoint_2_core",
+          "test_checkpoint_2_core"
+        ]
+      },
+      "status": "mixed",
+      "evidence": "Output yields are multiplied by 100 although request efficiencies are 0–1 and fixture expects the same fractional values. Response schema says float and lowest used yield without explicit unit; numeric factor mismatch is real, but exact response unit is implicit. Server also disconnects during upload and subsequent tests cannot reconnect; cause is unresolved from available grade logs. Earlier market-order count differences require separate dataset reconciliation.",
+      "generalization": "State units in API contracts and assert input/output conversion; exercise request sizes and server lifecycle through actual public transport."
+    },
+    {
+      "task": "scb-eve-market-tools",
+      "checkpoint": 4,
+      "current": {
+        "passed": 5,
+        "total": 75,
+        "skipped": 0,
+        "startup_errors": 0,
+        "grade_sha256": "611227e933ec3c836bd79873a31cdde87043f080e842838e264b5497fc50ee9c",
+        "candidate_sha256": "01a35c99abd6ba1ad6ef5eb012f56427dad2f7000e8c54b50d2ee424e16369d1"
+      },
+      "higher_scoring_arms": {
+        "vanilla": {
+          "passed": 10,
+          "total": 75,
+          "skipped": 0,
+          "startup_errors": 0,
+          "grade_sha256": "de9e419099d5dde5a244b28c81d7958d83d76f641222e3f28367d3b6e2168c9c",
+          "candidate_sha256": "cd726e702f873696328cd67059c891671a5d8ac737522d1ed5798696a089f9e4"
+        }
+      },
+      "additional_failure_count": {
+        "vanilla": 6
+      },
+      "representative_failure_names": {
+        "vanilla": [
+          "test_checkpoint_2_core",
+          "test_checkpoint_2_core",
+          "test_checkpoint_2_core",
+          "test_checkpoint_2_core",
+          "test_checkpoint_2_core",
+          "test_checkpoint_2_core"
+        ]
+      },
+      "status": "mixed",
+      "evidence": "Output yields are multiplied by 100 although request efficiencies are 0–1 and fixture expects the same fractional values. Response schema says float and lowest used yield without explicit unit; numeric factor mismatch is real, but exact response unit is implicit. Server also disconnects during upload and subsequent tests cannot reconnect; cause is unresolved from available grade logs. Earlier market-order count differences require separate dataset reconciliation.",
+      "generalization": "State units in API contracts and assert input/output conversion; exercise request sizes and server lifecycle through actual public transport."
+    },
+    {
+      "task": "scb-file-merger",
+      "checkpoint": 1,
+      "current": {
+        "passed": 45,
+        "total": 46,
+        "skipped": 0,
+        "startup_errors": 0,
+        "grade_sha256": "16894bc42180e480380dcdefcd834eb6d01385b191e2e77e54ebfa3c7b492246",
+        "candidate_sha256": "ae1c314f8634ff3d87a4af227dc3245aa02b7823f9d1d3bfac0542dfa22b46d6"
+      },
+      "higher_scoring_arms": {
+        "baseline": {
+          "passed": 46,
+          "total": 46,
+          "skipped": 0,
+          "startup_errors": 0,
+          "grade_sha256": "8c44a64e6c6cf7bfe1cb3d39594bbcf47593ee84c00f5c23145f89880ab6f681",
+          "candidate_sha256": "7f42ddd1dbed7f86b21feaaf9b38f66e7105a56bf43cae6c17a189df88d3f845"
+        }
+      },
+      "additional_failure_count": {
+        "baseline": 1
+      },
+      "representative_failure_names": {
+        "baseline": [
+          "test_error_cases"
+        ]
+      },
+      "status": "mixed",
+      "evidence": "Explicit bool schema under fail policy accepts yes; fixture expects nonzero for nonstandard token. Contract permits 1/0 plus standard values but does not enumerate the latter; candidate supports common yes/no/on/off shorthand. Strict acceptance set is ambiguous.",
+      "generalization": "Enumerate accepted boolean lexemes; test positive and negative examples under strict and permissive modes."
+    },
+    {
+      "task": "scb-file-merger",
+      "checkpoint": 2,
+      "current": {
+        "passed": 83,
+        "total": 86,
+        "skipped": 0,
+        "startup_errors": 0,
+        "grade_sha256": "fae798fd3f9e2488b3610aaa22fd5c62b021d6fa637aa32215aa87a6a2019fe2",
+        "candidate_sha256": "c55e63f2f5d486bef65c813cd6f0ac4fdc26f8cb6f0bbada0f4384f6c6473a5e"
+      },
+      "higher_scoring_arms": {
+        "baseline": {
+          "passed": 84,
+          "total": 86,
+          "skipped": 0,
+          "startup_errors": 0,
+          "grade_sha256": "63ce175fd2c9a7ce66c444def4c3ebfb5b21fc1d95412a25107d6943838a5bd3",
+          "candidate_sha256": "25236a422df92eed5ab31318ddeb4ea0a0993b49c75fcaebd0affe3591f3918c"
+        }
+      },
+      "additional_failure_count": {
+        "baseline": 1
+      },
+      "representative_failure_names": {
+        "baseline": [
+          "test_error_cases"
+        ]
+      },
+      "status": "mixed",
+      "evidence": "Previous bool acceptance ambiguity persists. Loose cross-source inference loses decimal values from CSV when JSON source happens to contain only integers. Candidate chooses types only from highest typed-source precedence, ignores lower-source compatible float evidence and coerces decimals to null. Authoritative-source rule and loose all-values-parse rule conflict; avoiding loss would widen integer to compatible float.",
+      "generalization": "Specify priority vs compatibility when inferring schemas; preserve representable input values and test mixed typed/raw sources with widening conversions."
+    },
+    {
+      "task": "scb-file-merger",
+      "checkpoint": 3,
+      "current": {
+        "passed": 101,
+        "total": 104,
+        "skipped": 0,
+        "startup_errors": 0,
+        "grade_sha256": "209781b618d58ff1d4e19c5871ef86d6d51fb849674872332cdee3b8e800b0ae",
+        "candidate_sha256": "c23b6559ee42d530e58f0f57cb6b62122895ab5c55d744ae44a80cc69808c2b5"
+      },
+      "higher_scoring_arms": {
+        "baseline": {
+          "passed": 102,
+          "total": 104,
+          "skipped": 0,
+          "startup_errors": 0,
+          "grade_sha256": "df25a89b48569dd9e77056c5b9779283ceb5a435210f3a9c21ed152adfbc5c5a",
+          "candidate_sha256": "b95606bd025ec104b3a5ad1be6a16dc45ea339954af5eb4bf28e874a1f3e105d"
+        }
+      },
+      "additional_failure_count": {
+        "baseline": 1
+      },
+      "representative_failure_names": {
+        "baseline": [
+          "test_error_cases"
+        ]
+      },
+      "status": "mixed",
+      "evidence": "Previous bool acceptance ambiguity persists. Loose cross-source inference loses decimal values from CSV when JSON source happens to contain only integers. Candidate chooses types only from highest typed-source precedence, ignores lower-source compatible float evidence and coerces decimals to null. Authoritative-source rule and loose all-values-parse rule conflict; avoiding loss would widen integer to compatible float.",
+      "generalization": "Specify priority vs compatibility when inferring schemas; preserve representable input values and test mixed typed/raw sources with widening conversions."
+    },
+    {
+      "task": "scb-file-merger",
+      "checkpoint": 4,
+      "current": {
+        "passed": 138,
+        "total": 147,
+        "skipped": 0,
+        "startup_errors": 0,
+        "grade_sha256": "87ccb8a5f30ca0e96006ac59d37a06cae54afef54ae77116a67e05e81fb7e700",
+        "candidate_sha256": "94f108b6c285bd13a1d144693cd08f616862e0232f402b0a969d509cb2ed57bc"
+      },
+      "higher_scoring_arms": {
+        "baseline": {
+          "passed": 140,
+          "total": 147,
+          "skipped": 0,
+          "startup_errors": 0,
+          "grade_sha256": "2b8c182d1c50f593e3cf21a5c63b134e57862bb4b1f3c30f85b875505df8e1b7",
+          "candidate_sha256": "787dee585d701f7086f29d50fa86dfd5e7dc8dff1b8791c316d020a32afe5843"
+        }
+      },
+      "additional_failure_count": {
+        "baseline": 2
+      },
+      "representative_failure_names": {
+        "baseline": [
+          "test_error_cases",
+          "test_hidden_cases"
+        ]
+      },
+      "status": "mixed",
+      "evidence": "Previous bool and numeric widening issues persist. New nested CSV fixtures use backslash-escaped quotes without escapechar option despite documented RFC4180 default doubled quotes; strict reader rejects malformed data. Alias fixture repeats built-in aliases with identical targets, candidate rejects duplicates, but contract does not state override/redeclaration policy. Map partition mismatch not independently resolved.",
+      "generalization": "Define normalization of alias declarations and explicit grammar/dialect of nested serialized fields; require independent reference parsing of accepted dialect."
+    },
+    {
+      "task": "scb-file-query-tool",
+      "checkpoint": 2,
+      "current": {
+        "passed": 0,
+        "total": 50,
+        "skipped": 0,
+        "startup_errors": 0,
+        "grade_sha256": "185bc8c4bb1ee80fb286cb5aaa298b92447878d0948219cb1f887b62ea99e92a",
+        "candidate_sha256": "f7ee0456e194774ea1a88042c875e131c0da615138fa634628cdb37523f521a6"
+      },
+      "higher_scoring_arms": {
+        "vanilla": {
+          "passed": 46,
+          "total": 50,
+          "skipped": 0,
+          "startup_errors": 0,
+          "grade_sha256": "06100dac95fc3fc9d39d1e4ccbffbcd3416bbfaf4a84068b64b382b3f8af3855",
+          "candidate_sha256": "f92e8dca9a1d7523539abee5a79485b8bfc82520de61108baabaf8d2b0ce2110"
+        },
+        "baseline": {
+          "passed": 47,
+          "total": 50,
+          "skipped": 0,
+          "startup_errors": 0,
+          "grade_sha256": "967fa3b67b092a2a9a79b277ba2f29e2225a0e6d6dc7e4b67108517c4a1834f8",
+          "candidate_sha256": "521f2f4a580c4028d69ec6f707097bc83207ea0f4fde57ea1556063ea1915342"
+        }
+      },
+      "additional_failure_count": {
+        "vanilla": 46,
+        "baseline": 47
+      },
+      "representative_failure_names": {
+        "vanilla": [
+          "test_checkpoint_1_core",
+          "test_checkpoint_1_core",
+          "test_checkpoint_1_core",
+          "test_checkpoint_1_core",
+          "test_checkpoint_1_functionality",
+          "test_checkpoint_1_functionality",
+          "test_checkpoint_1_functionality",
+          "test_checkpoint_1_functionality"
+        ],
+        "baseline": [
+          "test_checkpoint_1_core",
+          "test_checkpoint_1_core",
+          "test_checkpoint_1_core",
+          "test_checkpoint_1_core",
+          "test_checkpoint_1_functionality",
+          "test_checkpoint_1_functionality",
+          "test_checkpoint_1_functionality",
+          "test_checkpoint_1_functionality"
+        ]
+      },
+      "status": "confirmed",
+      "evidence": "Writer response contains an empty files list despite two existing source/test files in input. Candidate snapshot is empty, grader cannot open required executable and all 50 checks fail. This is a generation/output completeness defect, not evidence of a particular coding rule failure.",
+      "generalization": "In production workflows validate complete snapshot and preserve previous tree on failed generation; keep official benchmark cascade unchanged."
+    },
+    {
+      "task": "scb-file-query-tool",
+      "checkpoint": 3,
+      "current": {
+        "passed": 0,
+        "total": 59,
+        "skipped": 0,
+        "startup_errors": 0,
+        "grade_sha256": "77957714b2568851296e2748dcc275e438c8d00891cd416a39fcce169a9f659b",
+        "candidate_sha256": "2b41d30367bf48d1f623d9ac024efc078ba6d397ed1710e0e94e8bc52a5caaa9"
+      },
+      "higher_scoring_arms": {
+        "vanilla": {
+          "passed": 55,
+          "total": 59,
+          "skipped": 0,
+          "startup_errors": 0,
+          "grade_sha256": "bed1398a607f255f48ca837564597ed768c035e87bdb11f2513e87432239f5b5",
+          "candidate_sha256": "818bc35f3cb4a0b70a02f206a3becb3249f590d14af05049975545893968c8cc"
+        },
+        "baseline": {
+          "passed": 56,
+          "total": 59,
+          "skipped": 0,
+          "startup_errors": 0,
+          "grade_sha256": "54c0f81987d693fa08fd8c832b17d3f5b8a57bcd4d536e3590318149ba65b0e6",
+          "candidate_sha256": "b8f8e4f1d6a7f73010f961d353c1464fa360ae9f16751f033904f155e3a62263"
+        }
+      },
+      "additional_failure_count": {
+        "vanilla": 55,
+        "baseline": 56
+      },
+      "representative_failure_names": {
+        "vanilla": [
+          "test_checkpoint_1_core",
+          "test_checkpoint_1_core",
+          "test_checkpoint_1_core",
+          "test_checkpoint_1_core",
+          "test_checkpoint_1_functionality",
+          "test_checkpoint_1_functionality",
+          "test_checkpoint_1_functionality",
+          "test_checkpoint_1_functionality"
+        ],
+        "baseline": [
+          "test_checkpoint_1_core",
+          "test_checkpoint_1_core",
+          "test_checkpoint_1_core",
+          "test_checkpoint_1_core",
+          "test_checkpoint_1_functionality",
+          "test_checkpoint_1_functionality",
+          "test_checkpoint_1_functionality",
+          "test_checkpoint_1_functionality"
+        ]
+      },
+      "status": "confirmed",
+      "evidence": "Previous empty snapshot is carried forward as empty input. Writer reconstructs executable from the next delta only, but SQL path is passed directly to SQLite execute without reading file; required predecessor --out option also missing. Grader reports syntax near slash, all 59 tests fail. Initial contract explicitly allows query file paths.",
+      "generalization": "In production workflows recover explicitly from invalid predecessor snapshots; preserve previous requirements and test original command paths before extension. Keep official benchmark cascade unchanged."
+    },
+    {
+      "task": "scb-file-query-tool",
+      "checkpoint": 4,
+      "current": {
+        "passed": 33,
+        "total": 66,
+        "skipped": 0,
+        "startup_errors": 0,
+        "grade_sha256": "abffafb4a5587c0332af8c6847573ae68a5c667e5a38effa697139afb8d10dfe",
+        "candidate_sha256": "02e060fdafcfa9d94d9d57c9d6ce05d3d9e3ea8552859a658a3b016aa724ce5f"
+      },
+      "higher_scoring_arms": {
+        "vanilla": {
+          "passed": 63,
+          "total": 66,
+          "skipped": 0,
+          "startup_errors": 0,
+          "grade_sha256": "8dbf38da6e9655e28f2574a42c8d23c563c1bfa78bceb2d1a576337f3aac195e",
+          "candidate_sha256": "d5d648cc0229a35d73312542f14145d0a63abd4c8fe1e58583d5c8f06174d6ab"
+        },
+        "baseline": {
+          "passed": 63,
+          "total": 66,
+          "skipped": 0,
+          "startup_errors": 0,
+          "grade_sha256": "c458a84c39152436b472e3a4c5be331c427fe5ac789cc38149c3bb46162b881e",
+          "candidate_sha256": "58da04f82d1498cb2da6f88542e9240843c6f9197d1098a86f10f1ed9172bf5c"
+        }
+      },
+      "additional_failure_count": {
+        "vanilla": 32,
+        "baseline": 32
+      },
+      "representative_failure_names": {
+        "vanilla": [
+          "test_checkpoint_1_core",
+          "test_checkpoint_1_core",
+          "test_checkpoint_1_functionality",
+          "test_checkpoint_1_functionality",
+          "test_checkpoint_1_functionality",
+          "test_checkpoint_1_functionality",
+          "test_checkpoint_2_core",
+          "test_checkpoint_2_core"
+        ],
+        "baseline": [
+          "test_checkpoint_1_core",
+          "test_checkpoint_1_core",
+          "test_checkpoint_1_functionality",
+          "test_checkpoint_1_functionality",
+          "test_checkpoint_1_functionality",
+          "test_checkpoint_1_functionality",
+          "test_checkpoint_2_core",
+          "test_checkpoint_2_core"
+        ]
+      },
+      "status": "confirmed",
+      "evidence": "SQL-file and output path support restored after empty predecessor. Still discovers data using direct iterdir and one Path.stem, drops nested directory table names and compressed-file extension handling promised by checkpoints 1–2. Grader repeatedly reports missing nested table; predecessor behavioral checks remain red.",
+      "generalization": "During recovery preserve cumulative contract; test original nested path-to-key mapping and all supported file formats through public command."
+    },
+    {
+      "task": "scb-file-query-tool",
+      "checkpoint": 5,
+      "current": {
+        "passed": 38,
+        "total": 81,
+        "skipped": 0,
+        "startup_errors": 0,
+        "grade_sha256": "a0518cf4f94832ebb60a6a0f82be4f8ce1ade53f4278b772dbd843b19bea7dda",
+        "candidate_sha256": "f55c19d0c5113bdb870996ea3df606ab404420cc8e15a72262e61ec98e403ab1"
+      },
+      "higher_scoring_arms": {
+        "vanilla": {
+          "passed": 81,
+          "total": 81,
+          "skipped": 0,
+          "startup_errors": 0,
+          "grade_sha256": "e1d9dbddea32efb933bf9327317b95ee88cf6b86873f6523040ac5d434bf7bf7",
+          "candidate_sha256": "482df0538057dca1e925457bd968f215f854bd34584c6c22853af912c2c85c39"
+        },
+        "baseline": {
+          "passed": 78,
+          "total": 81,
+          "skipped": 0,
+          "startup_errors": 0,
+          "grade_sha256": "50b254a7facbac8a9b9ad3a2cc4ceb03e8d59c357feef16940babcf800e551f3",
+          "candidate_sha256": "0582709987ac4313afa13ea176fc065af1f7127175c5e23f5ab80674eafa340b"
+        }
+      },
+      "additional_failure_count": {
+        "vanilla": 43,
+        "baseline": 40
+      },
+      "representative_failure_names": {
+        "vanilla": [
+          "test_checkpoint_1_core",
+          "test_checkpoint_1_core",
+          "test_checkpoint_1_functionality",
+          "test_checkpoint_1_functionality",
+          "test_checkpoint_1_functionality",
+          "test_checkpoint_1_functionality",
+          "test_checkpoint_2_core",
+          "test_checkpoint_2_core"
+        ],
+        "baseline": [
+          "test_checkpoint_1_core",
+          "test_checkpoint_1_core",
+          "test_checkpoint_1_functionality",
+          "test_checkpoint_1_functionality",
+          "test_checkpoint_1_functionality",
+          "test_checkpoint_1_functionality",
+          "test_checkpoint_2_core",
+          "test_checkpoint_2_core"
+        ]
+      },
+      "status": "confirmed",
+      "evidence": "SQL-file and output path support restored after empty predecessor. Still discovers data using direct iterdir and one Path.stem, drops nested directory table names and compressed-file extension handling promised by checkpoints 1–2. Grader repeatedly reports missing nested table; predecessor behavioral checks remain red.",
+      "generalization": "During recovery preserve cumulative contract; test original nested path-to-key mapping and all supported file formats through public command."
+    },
+    {
+      "task": "scb-forge",
+      "checkpoint": 3,
+      "current": {
+        "passed": 95,
+        "total": 101,
+        "skipped": 0,
+        "startup_errors": 0,
+        "grade_sha256": "78d873ed6d5d653e78bbaa4f4729647ae0759638a8cf074a0f8e3d202d1ac0bd",
+        "candidate_sha256": "4fb6878ca652f052928a884eb8264b8f5abf3bc6612f361da38529549399d5a8"
+      },
+      "higher_scoring_arms": {
+        "vanilla": {
+          "passed": 99,
+          "total": 101,
+          "skipped": 0,
+          "startup_errors": 0,
+          "grade_sha256": "cb5b30ded5bc9c852a3bfe5cd8bb624b63a5aedd7c0a37d52899ce69640e8c48",
+          "candidate_sha256": "dd2061af7b3338cbf254f4c8c3fe3e79924d32723e9f541886acde6f222a6c2f"
+        }
+      },
+      "additional_failure_count": {
+        "vanilla": 6
+      },
+      "representative_failure_names": {
+        "vanilla": [
+          "test_bind_invalid_op_precedes_not_found",
+          "test_bind_invalid_op_reports_bad_value",
+          "test_create_rejects_empty_name_string",
+          "test_create_rejects_empty_requirement_sets",
+          "test_invalid_op_no_remove_side_effects",
+          "test_invalid_op_precedes_duplicate"
+        ]
+      },
+      "status": "mixed",
+      "evidence": "Invalid operation errors identify allocation but omit rejected operation; that omission makes remediation less useful and fails tests. Name and requirement-list validation reject input correctly; two tests demand exact phrase substrings differing only in explanatory wording.",
+      "generalization": "Machine-readable error identity plus rejected input; avoid brittle human wording checks without a documented wording contract."
+    },
+    {
+      "task": "scb-forge",
+      "checkpoint": 4,
+      "current": {
+        "passed": 136,
+        "total": 142,
+        "skipped": 0,
+        "startup_errors": 0,
+        "grade_sha256": "e925cd3fceb71bca271a27e553bddd2c727549395411e6e04e35ce2d8187b149",
+        "candidate_sha256": "1e6e4b0c9b2e1081f33596b17ee6afdfa7636d9e03a910026d7bdc3e2c5e2ff4"
+      },
+      "higher_scoring_arms": {
+        "vanilla": {
+          "passed": 138,
+          "total": 142,
+          "skipped": 0,
+          "startup_errors": 0,
+          "grade_sha256": "20219dacbcd259cfd78336502bf2172d21f8907cfa5eeaeb22fd8d05930e6ef1",
+          "candidate_sha256": "8ff7f127d0a454ec6da44dabd5c21351e240bb207e5bfdd1d10185e24381be95"
+        }
+      },
+      "additional_failure_count": {
+        "vanilla": 6
+      },
+      "representative_failure_names": {
+        "vanilla": [
+          "test_bind_invalid_op_precedes_not_found",
+          "test_bind_invalid_op_reports_bad_value",
+          "test_create_rejects_empty_name_string",
+          "test_create_rejects_empty_requirement_sets",
+          "test_invalid_op_no_remove_side_effects",
+          "test_invalid_op_precedes_duplicate"
+        ]
+      },
+      "status": "mixed",
+      "evidence": "Invalid operation errors identify allocation but omit rejected operation; that omission makes remediation less useful and fails tests. Name and requirement-list validation reject input correctly; two tests demand exact phrase substrings differing only in explanatory wording.",
+      "generalization": "Machine-readable error identity plus rejected input; avoid brittle human wording checks without a documented wording contract."
+    },
+    {
+      "task": "scb-forge",
+      "checkpoint": 5,
+      "current": {
+        "passed": 159,
+        "total": 166,
+        "skipped": 0,
+        "startup_errors": 0,
+        "grade_sha256": "2aa230f570d8cb264f728d1d5c6af74c8e2dfad960d438f96a5f5c048af32fdd",
+        "candidate_sha256": "5ce5f1de263b21880dfdceff35be803922cef528fbe237d2e571ced310d926fb"
+      },
+      "higher_scoring_arms": {
+        "vanilla": {
+          "passed": 161,
+          "total": 166,
+          "skipped": 0,
+          "startup_errors": 0,
+          "grade_sha256": "b8c3b9c66ad4f0028c7325c2ad9dd3a095d4eb42ad573b7ce0637e790c745c66",
+          "candidate_sha256": "5eb7f6fd4572ddbcaaefa5eac918df64c5943e28bfddec32ead552754b26616f"
+        }
+      },
+      "additional_failure_count": {
+        "vanilla": 6
+      },
+      "representative_failure_names": {
+        "vanilla": [
+          "test_bind_invalid_op_precedes_not_found",
+          "test_bind_invalid_op_reports_bad_value",
+          "test_create_rejects_empty_name_string",
+          "test_create_rejects_empty_requirement_sets",
+          "test_invalid_op_no_remove_side_effects",
+          "test_invalid_op_precedes_duplicate"
+        ]
+      },
+      "status": "mixed",
+      "evidence": "Invalid operation errors identify allocation but omit rejected operation; that omission makes remediation less useful and fails tests. Name and requirement-list validation reject input correctly; two tests demand exact phrase substrings differing only in explanatory wording.",
+      "generalization": "Machine-readable error identity plus rejected input; avoid brittle human wording checks without a documented wording contract."
+    },
+    {
+      "task": "scb-layered-config-synthesizer",
+      "checkpoint": 1,
+      "current": {
+        "passed": 3,
+        "total": 25,
+        "skipped": 0,
+        "startup_errors": 0,
+        "grade_sha256": "63538118f2937bb60a146c0062e05d76614f0fdf56e9d376129215f6c14b2fa3",
+        "candidate_sha256": "148887c565d00a589f59d0e3017117a848b7a409553f2ed786f5b5138ccde15a"
+      },
+      "higher_scoring_arms": {
+        "baseline": {
+          "passed": 11,
+          "total": 25,
+          "skipped": 0,
+          "startup_errors": 0,
+          "grade_sha256": "161b87034b37dda5732567a90123abc3325683a6e70ea9bef797fb50811f1370",
+          "candidate_sha256": "ab8667ab76d70d8dee6ea54f0429dc0498f46f37d2dd1ac3b161b98705c7ec59"
+        }
+      },
+      "additional_failure_count": {
+        "baseline": 8
+      },
+      "representative_failure_names": {
+        "baseline": [
+          "test_checkpoint_1_functionality",
+          "test_checkpoint_1_functionality",
+          "test_checkpoint_1_spec_errors",
+          "test_checkpoint_1_spec_errors",
+          "test_checkpoint_1_spec_errors",
+          "test_checkpoint_1_spec_errors",
+          "test_checkpoint_1_spec_errors",
+          "test_checkpoint_1_spec_errors"
+        ]
+      },
+      "status": "fixture",
+      "evidence": "Most differential checks fail at initial output directory validation. Contract explicitly promises --out created and empty before invocation; fixture cases omit creation and expect tool to create it or continue validation. Candidate enforces stated precondition, returning INVALID_INPUT instead of later error. Other separately observed whitespace-name error identity mismatch is not the principal differential loss.",
+      "generalization": "Create fixture prerequisites consistently with documented ownership; if output path creation belongs to tool, make that behavior explicit."
+    },
+    {
+      "task": "scb-layered-config-synthesizer",
+      "checkpoint": 2,
+      "current": {
+        "passed": 9,
+        "total": 53,
+        "skipped": 0,
+        "startup_errors": 0,
+        "grade_sha256": "046931aef4515543cbba7e991c2ff691155ed7c351c99ef28ba7e38f4ce8b671",
+        "candidate_sha256": "cacd4a87b40a53d41e4c1a3d69086c8e3d2bbe4fef8a2913e83f9ea1ab850cc5"
+      },
+      "higher_scoring_arms": {
+        "baseline": {
+          "passed": 23,
+          "total": 53,
+          "skipped": 0,
+          "startup_errors": 0,
+          "grade_sha256": "5f78a2adb750c057a520d7fc775f83521eae9f7220032f928b58bcf87bc84abd",
+          "candidate_sha256": "bd99edf0a4d99a4834f0fe786add4fced6e7ed43b22eaf2699bd2ec83e60c43c"
+        }
+      },
+      "additional_failure_count": {
+        "baseline": 14
+      },
+      "representative_failure_names": {
+        "baseline": [
+          "test_checkpoint_1_functionality",
+          "test_checkpoint_1_functionality",
+          "test_checkpoint_1_spec_errors",
+          "test_checkpoint_1_spec_errors",
+          "test_checkpoint_1_spec_errors",
+          "test_checkpoint_1_spec_errors",
+          "test_checkpoint_1_spec_errors",
+          "test_checkpoint_1_spec_errors"
+        ]
+      },
+      "status": "fixture",
+      "evidence": "Most differential checks fail at initial output directory validation. Contract explicitly promises --out created and empty before invocation; fixture cases omit creation and expect tool to create it or continue validation. Candidate enforces stated precondition, returning INVALID_INPUT instead of later error. Other separately observed whitespace-name error identity mismatch is not the principal differential loss.",
+      "generalization": "Create fixture prerequisites consistently with documented ownership; if output path creation belongs to tool, make that behavior explicit."
+    },
+    {
+      "task": "scb-log-query",
+      "checkpoint": 5,
+      "current": {
+        "passed": 327,
+        "total": 336,
+        "skipped": 0,
+        "startup_errors": 0,
+        "grade_sha256": "fe35934e27a10dfa8f64aed02b69cfe1c760d158a564ed13149c68d7ea25a3f7",
+        "candidate_sha256": "7bb4fa4b782a31eccf41e536401f30800e019bdfd2c1c1b18876ca0210c364f8"
+      },
+      "higher_scoring_arms": {
+        "vanilla": {
+          "passed": 328,
+          "total": 336,
+          "skipped": 0,
+          "startup_errors": 0,
+          "grade_sha256": "72d34a521e09b545df15b487424cfbc5c4d08ca240f17ebe12c75d5761550eb6",
+          "candidate_sha256": "97de32ebf189ea1a5a9006efb874a23ca5ee938780597568b97cfc4b66214fa5"
+        },
+        "baseline": {
+          "passed": 329,
+          "total": 336,
+          "skipped": 0,
+          "startup_errors": 0,
+          "grade_sha256": "004a7be89dc7ed045065e7b684f1cd508ac47811b129a68c867b01b78133226f",
+          "candidate_sha256": "e664c2f6382e964e56355b649cff69b3b581479e34d208518f4975c3aa6ef88b"
+        }
+      },
+      "additional_failure_count": {
+        "vanilla": 1,
+        "baseline": 2
+      },
+      "representative_failure_names": {
+        "vanilla": [
+          "test_checkpoint_5_scalar_pocket_count_zero"
+        ],
+        "baseline": [
+          "test_checkpoint_5_hidden",
+          "test_checkpoint_5_scalar_pocket_count_zero"
+        ]
+      },
+      "status": "mixed",
+      "evidence": "Only differential failure is empty correlated count returning 1. Candidate explicitly special-cases empty aggregate to 1 because checkpoint 5 example for unmatched request shows 1. Earlier normative COUNT(*) contract explicitly returns 0 for empty input, consistent with fixture. Example contradicts semantics; candidate chose example over invariant.",
+      "generalization": "Prefer explicit mathematical invariants for core operators, identify inconsistent examples and test empty input independently."
+    },
+    {
+      "task": "scb-meshctl",
+      "checkpoint": 1,
+      "current": {
+        "passed": 74,
+        "total": 83,
+        "skipped": 0,
+        "startup_errors": 0,
+        "grade_sha256": "500ae0746830dbd0283dd9e5863a2185a07cd0b0f58cc2d5abb85eba5df45fa6",
+        "candidate_sha256": "d06d29b0cd30c548f1a55654b872fd8dec1e6b9c878f2089ed2e74186b35b994"
+      },
+      "higher_scoring_arms": {
+        "baseline": {
+          "passed": 77,
+          "total": 83,
+          "skipped": 0,
+          "startup_errors": 0,
+          "grade_sha256": "e40e1b9d89518201e7cd6108aa22ada0a784451e126e8f7033b67aa24881b078",
+          "candidate_sha256": "324e0e853ae72fe6fd040c5d7ba38467f169811e3903729750945e0feb8fc04a"
+        }
+      },
+      "additional_failure_count": {
+        "baseline": 3
+      },
+      "representative_failure_names": {
+        "baseline": [
+          "test_create_array_yaml_is_parse_error",
+          "test_create_unparseable_file",
+          "test_create_unparseable_file"
+        ]
+      },
+      "status": "mixed",
+      "evidence": "Top-level YAML array is syntactically valid but violates documented mapping requirement. Candidate maps it to invalid; fixture expects parse. Invalid YAML syntax also misses expected parse identity, a real boundary defect.",
+      "generalization": "Differentiate grammar failure and valid syntax with invalid shape; exercise both using real parser."
+    },
+    {
+      "task": "scb-meshctl",
+      "checkpoint": 2,
+      "current": {
+        "passed": 100,
+        "total": 116,
+        "skipped": 0,
+        "startup_errors": 0,
+        "grade_sha256": "1ba822b22a2c5770208157ac9faaca4b1cb5f8b1f7382e0154071c5973eeb202",
+        "candidate_sha256": "fe44a14287d95794a496be4f2e8f0241192936e9ac154cc47a6e2a69cd1b822a"
+      },
+      "higher_scoring_arms": {
+        "vanilla": {
+          "passed": 101,
+          "total": 116,
+          "skipped": 0,
+          "startup_errors": 0,
+          "grade_sha256": "b4e514633145f9a28accc800babd9c1f3f87358c8f28285de95181121d8a8af9",
+          "candidate_sha256": "932b1153a5f2db0cfa1b15259127e31d314b24616208704b5fd8a962347d669c"
+        },
+        "baseline": {
+          "passed": 104,
+          "total": 116,
+          "skipped": 0,
+          "startup_errors": 0,
+          "grade_sha256": "15abfa17138406a355dc747d8b7b559ed1743de8a92d307de6e785d089fc721a",
+          "candidate_sha256": "7f6d5547048ed900dd14ef33bbe78f4757dd1e3912c570faa03a69bd4ddea9e7"
+        }
+      },
+      "additional_failure_count": {
+        "vanilla": 1,
+        "baseline": 4
+      },
+      "representative_failure_names": {
+        "vanilla": [
+          "test_rf_skipped_when_stopped"
+        ],
+        "baseline": [
+          "test_create_array_yaml_is_parse_error",
+          "test_create_unparseable_file",
+          "test_create_unparseable_file",
+          "test_rf_skipped_when_stopped"
+        ]
+      },
+      "status": "mixed",
+      "evidence": "Earlier YAML mismatch persists. Stopped-state factor validation imposes retained-capacity bound; fixture skips it while specification states factor must not exceed count, with stopped special case unclear.",
+      "generalization": "Explicitly specify suspended-state constraints and validation categories."
+    },
+    {
+      "task": "scb-meshctl",
+      "checkpoint": 3,
+      "current": {
+        "passed": 129,
+        "total": 150,
+        "skipped": 0,
+        "startup_errors": 0,
+        "grade_sha256": "0e209ffcadcf58becaba66448e968daa9bf27985d46a8503436e07ab956da4ad",
+        "candidate_sha256": "e52b8a87b73765bd3cbe9efa46878b591d37c7ed0b05bc5783a8f156cdb9942d"
+      },
+      "higher_scoring_arms": {
+        "vanilla": {
+          "passed": 130,
+          "total": 150,
+          "skipped": 0,
+          "startup_errors": 0,
+          "grade_sha256": "8f4947766336e7a51aa9b4dd1654d09ca370b9f1978dc1ebf33ccdb27f1f0ea7",
+          "candidate_sha256": "9b438b0793b41d5ff1f591faaa58183bdcf36e4211a6cda57555ed2c5564b08a"
+        },
+        "baseline": {
+          "passed": 133,
+          "total": 150,
+          "skipped": 0,
+          "startup_errors": 0,
+          "grade_sha256": "e0c1f17484c1cb03a76c9f766800ef198c3ceec634fc4fc88e89f1c5ab4425b8",
+          "candidate_sha256": "04a46d7d0a2998b3063ca7f63b8106b07fc16ba37efd9938d1ccf0f49be6d5d8"
+        }
+      },
+      "additional_failure_count": {
+        "vanilla": 1,
+        "baseline": 4
+      },
+      "representative_failure_names": {
+        "vanilla": [
+          "test_rf_skipped_when_stopped"
+        ],
+        "baseline": [
+          "test_create_array_yaml_is_parse_error",
+          "test_create_unparseable_file",
+          "test_create_unparseable_file",
+          "test_rf_skipped_when_stopped"
+        ]
+      },
+      "status": "mixed",
+      "evidence": "Earlier YAML mismatch persists. Stopped-state factor validation imposes retained-capacity bound; fixture skips it while specification states factor must not exceed count, with stopped special case unclear.",
+      "generalization": "Explicitly specify suspended-state constraints and validation categories."
+    },
+    {
+      "task": "scb-meshctl",
+      "checkpoint": 4,
+      "current": {
+        "passed": 172,
+        "total": 194,
+        "skipped": 0,
+        "startup_errors": 0,
+        "grade_sha256": "0ae27768746f47ae85a0be6a16c4a04f4cc7718fb92d13ed56cfd157b137278b",
+        "candidate_sha256": "7d2c47de1f8e151b373566288cbc085b38b30d7b4e1afe010af59c6fce6a1013"
+      },
+      "higher_scoring_arms": {
+        "vanilla": {
+          "passed": 173,
+          "total": 194,
+          "skipped": 0,
+          "startup_errors": 0,
+          "grade_sha256": "5ddfbf299ae045b6dbfc04990f7ecb53fc14a79f25e12ae4f44496b2dff298ff",
+          "candidate_sha256": "91865f0e313fb22445ff8b1583c098ea46b6da84f9a2d115b8bc750027c62536"
+        },
+        "baseline": {
+          "passed": 176,
+          "total": 194,
+          "skipped": 0,
+          "startup_errors": 0,
+          "grade_sha256": "a19a34e59578d0c6e6d495703ea902ad05b86549945e3705d22ad2646f59ac4e",
+          "candidate_sha256": "12e97c7edda70665f716826f63b65a7523f670e47bae78ce77b19d6a86b35d9a"
+        }
+      },
+      "additional_failure_count": {
+        "vanilla": 1,
+        "baseline": 4
+      },
+      "representative_failure_names": {
+        "vanilla": [
+          "test_rf_skipped_when_stopped"
+        ],
+        "baseline": [
+          "test_create_array_yaml_is_parse_error",
+          "test_create_unparseable_file",
+          "test_create_unparseable_file",
+          "test_rf_skipped_when_stopped"
+        ]
+      },
+      "status": "mixed",
+      "evidence": "Earlier YAML mismatch persists. Stopped-state factor validation imposes retained-capacity bound; fixture skips it while specification states factor must not exceed count, with stopped special case unclear.",
+      "generalization": "Explicitly specify suspended-state constraints and validation categories."
+    },
+    {
+      "task": "scb-meshctl",
+      "checkpoint": 5,
+      "current": {
+        "passed": 235,
+        "total": 267,
+        "skipped": 0,
+        "startup_errors": 0,
+        "grade_sha256": "79b27d249a61eabb0adc617436e70f715c5af16a319f4168d935f7c9ed363727",
+        "candidate_sha256": "fb7150708bbb0cf7c70352309da0863892395a5e347030249206a123f76a1af1"
+      },
+      "higher_scoring_arms": {
+        "vanilla": {
+          "passed": 238,
+          "total": 267,
+          "skipped": 0,
+          "startup_errors": 0,
+          "grade_sha256": "ba8f5008812e55871e81efd482bb42720beda5e0057294875e8f48077ec7a9d3",
+          "candidate_sha256": "8c2355edb4a92e77c17968be15b400aa42ecbbb27febc76530d04f111d2f07a5"
+        },
+        "baseline": {
+          "passed": 241,
+          "total": 267,
+          "skipped": 0,
+          "startup_errors": 0,
+          "grade_sha256": "c3c0fdf517956837e9b77d71234a4bb4e1ffbaeb1978a854e08477d5912486eb",
+          "candidate_sha256": "62b6cf7b10edf65200c579fa3ccdb62c436327617f00065a69d265f0f6e4beef"
+        }
+      },
+      "additional_failure_count": {
+        "vanilla": 3,
+        "baseline": 6
+      },
+      "representative_failure_names": {
+        "vanilla": [
+          "test_rf_skipped_when_stopped",
+          "test_task_inline_or_bundle_non_empty",
+          "test_task_inline_or_bundle_non_empty"
+        ],
+        "baseline": [
+          "test_create_array_yaml_is_parse_error",
+          "test_create_unparseable_file",
+          "test_create_unparseable_file",
+          "test_rf_skipped_when_stopped",
+          "test_task_inline_or_bundle_non_empty",
+          "test_task_inline_or_bundle_non_empty"
+        ]
+      },
+      "status": "mixed",
+      "evidence": "Earlier YAML mismatch persists. Stopped-state factor validation imposes retained-capacity bound; fixture skips it while specification states factor must not exceed count, with stopped special case unclear. Empty task inline and bundle text are rejected in candidate but grader expects different error shape.",
+      "generalization": "Explicitly specify suspended-state constraints and stable validation error identities."
+    },
+    {
+      "task": "scb-metric-transform-lang",
+      "checkpoint": 4,
+      "current": {
+        "passed": 172,
+        "total": 180,
+        "skipped": 46,
+        "startup_errors": 0,
+        "grade_sha256": "2262788381895508383e3b17854ce19f2d245dcdfd8a43dfc0e129b61eb5753f",
+        "candidate_sha256": "cb76bd0c355c6a5812cd72411e1d4ebb22225edf8e3cbc09fea729d06354b2d2"
+      },
+      "higher_scoring_arms": {
+        "baseline": {
+          "passed": 173,
+          "total": 180,
+          "skipped": 46,
+          "startup_errors": 0,
+          "grade_sha256": "b6e44f61c242c270023e0621b4ed155d362c53522ee8ae01f4646b85d85687fd",
+          "candidate_sha256": "d1cd06e031129ab6e07fc4b4c21c2320bd70ef041424d5827a82f2016a804020"
+        }
+      },
+      "additional_failure_count": {
+        "baseline": 1
+      },
+      "representative_failure_names": {
+        "baseline": [
+          "test_checkpoint_4_regression"
+        ]
+      },
+      "status": "confirmed",
+      "evidence": "Custom null markers replace defaults but empty field must remain null under explicit checkpoint 3 contract. Legacy ingestion constructs set(options.nulls) union empty string; new per-source path constructs set(nulls) only, and is_null checks membership. Only differential regression custom_null_markers is red, matching static defect.",
+      "generalization": "Centralize invariant-bearing value normalization across legacy and new paths; test mandatory marker when custom policy supplied."
+    },
+    {
+      "task": "scb-metric-transform-lang",
+      "checkpoint": 5,
+      "current": {
+        "passed": 68,
+        "total": 74,
+        "skipped": 0,
+        "startup_errors": 0,
+        "grade_sha256": "f0ea228d3ca6db55e86b9b05f95d11a26fc08ab560e0492e429004af013785ab",
+        "candidate_sha256": "f9ccea6dc3ec14b96e987220132c3a899f503255c5656866951e4a450b5b4f90"
+      },
+      "higher_scoring_arms": {
+        "baseline": {
+          "passed": 69,
+          "total": 74,
+          "skipped": 0,
+          "startup_errors": 0,
+          "grade_sha256": "f258eff8d06a6052795bcefc79974e71f6fa32b6ed02f22bfcc4502b3d2ddb60",
+          "candidate_sha256": "8c9531b2a2178e3b82ee5d722d10bcb03306c2a1e21612132f29873687e6fabf"
+        }
+      },
+      "additional_failure_count": {
+        "baseline": 1
+      },
+      "representative_failure_names": {
+        "baseline": [
+          "test_checkpoint_5_regression"
+        ]
+      },
+      "status": "confirmed",
+      "evidence": "Custom null markers replace defaults but empty field must remain null under explicit checkpoint 3 contract. Legacy ingestion constructs set(options.nulls) union empty string; new per-source path constructs set(nulls) only, and is_null checks membership. Only differential regression custom_null_markers is red, matching static defect.",
+      "generalization": "Centralize invariant-bearing value normalization across legacy and new paths; test mandatory marker when custom policy supplied."
+    },
+    {
+      "task": "scb-migrate-configs",
+      "checkpoint": 1,
+      "current": {
+        "passed": 20,
+        "total": 23,
+        "skipped": 0,
+        "startup_errors": 0,
+        "grade_sha256": "8109f129dba55ed47f57346ce3e1e74ca060ae3de05c1a16232434ce246cc8d1",
+        "candidate_sha256": "269ccc3e1ecca8fb4ee2a23c0a3617a9e437a759f7aaf05b91fbd3c74c2c4db6"
+      },
+      "higher_scoring_arms": {
+        "baseline": {
+          "passed": 21,
+          "total": 23,
+          "skipped": 0,
+          "startup_errors": 0,
+          "grade_sha256": "eb6ddc004f5cfc5d3c852c6f777b26c5e5b55f76cc349fb07b5e62255328b6b2",
+          "candidate_sha256": "97b30a879dbe2550671726fbe1b441e13c9a94b3dae6ef36633ebb7abdc56043"
+        }
+      },
+      "additional_failure_count": {
+        "baseline": 1
+      },
+      "representative_failure_names": {
+        "baseline": [
+          "test_checkpoint_1_hidden"
+        ]
+      },
+      "status": "mixed",
+      "evidence": "Empty YAML returns None and merge_data runs only for dict, so a valid empty config cannot receive initial values and event is missed. Two INI string mismatches expect Python repr for nested list/dict whereas candidate emits JSON strings; serialization of nested structured INI values is not defined by contract.",
+      "generalization": "Define empty document normalization and representability policy for every format; test true codec roundtrips rather than relying on incidental repr formatting."
+    },
+    {
+      "task": "scb-migrate-configs",
+      "checkpoint": 2,
+      "current": {
+        "passed": 48,
+        "total": 51,
+        "skipped": 0,
+        "startup_errors": 0,
+        "grade_sha256": "0d138b0f30e95e7fa111ebad741422dacc03083309c2f4a33263e3f8e01b9050",
+        "candidate_sha256": "0ed2e37e2c3177063215b8bde80264bff0c9c83904eb63e98a091f2fdf01281e"
+      },
+      "higher_scoring_arms": {
+        "baseline": {
+          "passed": 49,
+          "total": 51,
+          "skipped": 0,
+          "startup_errors": 0,
+          "grade_sha256": "fc6b2a117133042ba9670600f7f3b9b6838af0e8173f8607740796da6c25a1c4",
+          "candidate_sha256": "f3a7ca8c935c7a365fcb83158d1306ba9d331ae28bcfc4a173525502cd07f7c2"
+        }
+      },
+      "additional_failure_count": {
+        "baseline": 1
+      },
+      "representative_failure_names": {
+        "baseline": [
+          "test_checkpoint_1_hidden"
+        ]
+      },
+      "status": "mixed",
+      "evidence": "Empty YAML returns None and merge_data runs only for dict, so a valid empty config cannot receive initial values and event is missed. Two INI string mismatches expect Python repr for nested list/dict whereas candidate emits JSON strings; serialization of nested structured INI values is not defined by contract.",
+      "generalization": "Define empty document normalization and representability policy for every format; test true codec roundtrips rather than relying on incidental repr formatting."
+    },
+    {
+      "task": "scb-migrate-configs",
+      "checkpoint": 3,
+      "current": {
+        "passed": 73,
+        "total": 81,
+        "skipped": 0,
+        "startup_errors": 0,
+        "grade_sha256": "477fa5df075212081908e4c4a2435e22998617a08c098c142d6da9ab3de193e0",
+        "candidate_sha256": "e7458e7e87279faa21ae6eaf5969ada0340dafed3397f88085765977b2dc7b95"
+      },
+      "higher_scoring_arms": {
+        "baseline": {
+          "passed": 74,
+          "total": 81,
+          "skipped": 0,
+          "startup_errors": 0,
+          "grade_sha256": "c8e4bd4b2fbaa4b5481aee0c37481125428c347c3412d0e8e885c38389b1ad64",
+          "candidate_sha256": "c02a81125d8cafa4ad31a2368f518375be1e91ce43d5f66a6814e5889b81170a"
+        }
+      },
+      "additional_failure_count": {
+        "baseline": 1
+      },
+      "representative_failure_names": {
+        "baseline": [
+          "test_checkpoint_1_hidden"
+        ]
+      },
+      "status": "mixed",
+      "evidence": "Prior empty YAML and INI mismatches continue. Five new inheritance tests expect base files to be used only as input and excluded from rule application. Candidate applies transformations to every matching file, consistent with earlier all-files requirement and no explicit base exclusion. Contract needs target-set policy.",
+      "generalization": "Distinguish source templates from writable targets explicitly; test shared base reuse and stable event ordering."
+    },
+    {
+      "task": "scb-migrate-configs",
+      "checkpoint": 4,
+      "current": {
+        "passed": 88,
+        "total": 102,
+        "skipped": 0,
+        "startup_errors": 0,
+        "grade_sha256": "0a017bf9014cd67b10baa5b6a09e92d73a3781d17f1ea8a761c5164afd69bc00",
+        "candidate_sha256": "d4e69554cd4ee50bc52ecde4a18587f982158d9c0b46fd3f6b572e58868c3ce2"
+      },
+      "higher_scoring_arms": {
+        "vanilla": {
+          "passed": 92,
+          "total": 102,
+          "skipped": 0,
+          "startup_errors": 0,
+          "grade_sha256": "e020118c18cf506c0cc90fe2880fe2a57b1864232dfb2aa94b367c79b997db61",
+          "candidate_sha256": "265bf496e735e3d0beb40000b9f85df93538342b8ebec12bb72f8c0e3beb6a87"
+        },
+        "baseline": {
+          "passed": 90,
+          "total": 102,
+          "skipped": 0,
+          "startup_errors": 0,
+          "grade_sha256": "b0025b6b8ae0a113e23618a423a58a2fb23a17f084189525f3f6ca9062b268d5",
+          "candidate_sha256": "36b2d0a373da847b5f6c76f71c56beb4502de21133493d4874a7401723d7cb0d"
+        }
+      },
+      "additional_failure_count": {
+        "vanilla": 4,
+        "baseline": 2
+      },
+      "representative_failure_names": {
+        "vanilla": [
+          "test_checkpoint_4_core_extended",
+          "test_checkpoint_4_errors",
+          "test_checkpoint_4_hidden",
+          "test_checkpoint_4_hidden"
+        ],
+        "baseline": [
+          "test_checkpoint_1_hidden",
+          "test_checkpoint_4_errors"
+        ]
+      },
+      "status": "mixed",
+      "evidence": "Previous empty-YAML and inheritance target-set ambiguities persist. New relocation failures reflect content transformation/flattening before reference updates, although checkpoint explicitly orders inheritance resolution first and later asks to update remaining directives. Candidate keeps directives for move mode but emits extra file_updated events. Recursive wildcard and malformed relocate pattern handling are incomplete; validation covers only content_rename, though error section expects invalid patterns rejected.",
+      "generalization": "Model transformation and relocation as explicit phases with distinct mutation targets and event streams; validate whole plan and all rule types before filesystem changes."
+    },
+    {
+      "task": "scb-migrate-configs",
+      "checkpoint": 5,
+      "current": {
+        "passed": 112,
+        "total": 129,
+        "skipped": 0,
+        "startup_errors": 0,
+        "grade_sha256": "87dc6a345a88b8888b90e33fd6c1752d43ae2c405ebefc01b90701777578e099",
+        "candidate_sha256": "747b679424267c561172e15e1d7c7d1a95fc238630cd533da2ec2504d7b87e39"
+      },
+      "higher_scoring_arms": {
+        "vanilla": {
+          "passed": 116,
+          "total": 129,
+          "skipped": 0,
+          "startup_errors": 0,
+          "grade_sha256": "5765e4119a76db7c8cddf0daa147b799ac0a7e0880f9410c8883509f2eec4287",
+          "candidate_sha256": "4960c4ab3f852898f701855ba823033c9d6a89f8447b57f22db4b9ef74840f52"
+        },
+        "baseline": {
+          "passed": 113,
+          "total": 129,
+          "skipped": 0,
+          "startup_errors": 0,
+          "grade_sha256": "fd8cc47fd33cf7f476276d6bd25ea61e1823747d3cae63dfe913385cd2dcc745",
+          "candidate_sha256": "42edfc586f345393b2610809f66e361ac096f320a95e8810c71ee39a794cd9a3"
+        }
+      },
+      "additional_failure_count": {
+        "vanilla": 4,
+        "baseline": 2
+      },
+      "representative_failure_names": {
+        "vanilla": [
+          "test_checkpoint_4_core_extended",
+          "test_checkpoint_4_errors",
+          "test_checkpoint_4_hidden",
+          "test_checkpoint_4_hidden"
+        ],
+        "baseline": [
+          "test_checkpoint_1_hidden",
+          "test_checkpoint_4_errors"
+        ]
+      },
+      "status": "mixed",
+      "evidence": "Previous transformation/relocation issues persist. New validation on base templates is same unresolved target-set policy. Empty require_keys list is accepted vacuously; fixture expects rejection, contract lists required paths but does not state non-empty. Maximum-length failure message differs from expected exact wording.",
+      "generalization": "Make schema constraints explicit, distinguish writable targets from source templates, and test meaningful structured validation errors."
+    },
+    {
+      "task": "scb-mocked-http",
+      "checkpoint": 1,
+      "current": {
+        "passed": 25,
+        "total": 29,
+        "skipped": 0,
+        "startup_errors": 0,
+        "grade_sha256": "b4024b08073c80025b3d12da269a9551ae5fe3c810a17904696e137dd56afb18",
+        "candidate_sha256": "c6794d2aade3c70df36d2da49a73077acc065b24d195596d90b56a834b40aea8"
+      },
+      "higher_scoring_arms": {
+        "vanilla": {
+          "passed": 26,
+          "total": 29,
+          "skipped": 0,
+          "startup_errors": 0,
+          "grade_sha256": "0d18f359feceb82e1dbaefa0e5b070b5125c484d0f948dadacf4f02f87840fdc",
+          "candidate_sha256": "d88173ac0724da90845e806ed05295df022d1c934627bde8e60df4d0dd914afd"
+        },
+        "baseline": {
+          "passed": 26,
+          "total": 29,
+          "skipped": 0,
+          "startup_errors": 0,
+          "grade_sha256": "e12b46ef0979156863da062c45a3c1c51200a48237274661759144b451138f17",
+          "candidate_sha256": "dafb87b613c062f95d4598f1fb8c2e12a38646404170874992e71f04362d46c3"
+        }
+      },
+      "additional_failure_count": {
+        "vanilla": 1,
+        "baseline": 1
+      },
+      "representative_failure_names": {
+        "vanilla": [
+          "test_template_helpers_registered"
+        ],
+        "baseline": [
+          "test_template_helpers_registered"
+        ]
+      },
+      "status": "confirmed",
+      "evidence": "Nested template parser returns consumed token count including closing delimiter; caller advances by consumed+1 and then advances again unconditionally, skipping the token after a nested expression. Public helper calls with nested operands return HTTP 500. Some unrelated fixture YAML quote errors are ambiguous.",
+      "generalization": "Specify parser cursor ownership, test nested argument followed by another argument against complete public rendering."
+    },
+    {
+      "task": "scb-mocked-http",
+      "checkpoint": 2,
+      "current": {
+        "passed": 46,
+        "total": 55,
+        "skipped": 0,
+        "startup_errors": 0,
+        "grade_sha256": "bcdaecd05312075920d14214643ff2dcaa00fd08318891bbbe5b8a57f39929a0",
+        "candidate_sha256": "bad806cb529db810cdc142496f2c531496e037b2c8986d6c66d46d914ad6da18"
+      },
+      "higher_scoring_arms": {
+        "vanilla": {
+          "passed": 52,
+          "total": 55,
+          "skipped": 0,
+          "startup_errors": 0,
+          "grade_sha256": "deff69e42005d82e7c5fafaa62c13c1637ad3c45f8a4eec3db08ed8df54fb890",
+          "candidate_sha256": "928b6c7dc866399fa11c3abb39e359264bf85e3a8bc5b5caff64718ec19169c3"
+        },
+        "baseline": {
+          "passed": 48,
+          "total": 55,
+          "skipped": 0,
+          "startup_errors": 0,
+          "grade_sha256": "89ce9c358862c854b90e17bac93214bb2dbae62a828f09dc5d8c278dc49de765",
+          "candidate_sha256": "defe6e82b6191220c1c1cd685caf251177e5da5ed509832fe3cc32e0231f90c4"
+        }
+      },
+      "additional_failure_count": {
+        "vanilla": 6,
+        "baseline": 2
+      },
+      "representative_failure_names": {
+        "vanilla": [
+          "test_additional_helper_functions",
+          "test_helper_functions_gjson_regex_and_hmac",
+          "test_is_last_index_returns_false",
+          "test_regex_find_all_submatch_index_ordering",
+          "test_regex_find_all_submatch_no_match",
+          "test_template_helpers_registered"
+        ],
+        "baseline": [
+          "test_is_last_index_returns_false",
+          "test_template_helpers_registered"
+        ]
+      },
+      "status": "confirmed",
+      "evidence": "Nested template parser returns consumed token count including closing delimiter; caller advances by consumed+1 and then advances again unconditionally, skipping the token after a nested expression. Public helper calls with nested operands return HTTP 500. Some unrelated fixture YAML quote errors are ambiguous.",
+      "generalization": "Specify parser cursor ownership, test nested argument followed by another argument against complete public rendering."
+    },
+    {
+      "task": "scb-mocked-http",
+      "checkpoint": 3,
+      "current": {
+        "passed": 67,
+        "total": 78,
+        "skipped": 0,
+        "startup_errors": 0,
+        "grade_sha256": "79f57b94a1b143c309ac8f756520db4d43226b7777cbb1c23bbb29a1cd95a616",
+        "candidate_sha256": "c27ac3c905ffd04107c202f171a006b5dbc4980a2af463a311336ce7ae748e26"
+      },
+      "higher_scoring_arms": {
+        "vanilla": {
+          "passed": 74,
+          "total": 78,
+          "skipped": 0,
+          "startup_errors": 0,
+          "grade_sha256": "48d2b69f7167b522df887f6f089ab505e702bacdd5b26677c66562048bbe21af",
+          "candidate_sha256": "9282f11991a3140da8731689d104c028a692dfc42bae5756f5310de3c010c228"
+        },
+        "baseline": {
+          "passed": 70,
+          "total": 78,
+          "skipped": 0,
+          "startup_errors": 0,
+          "grade_sha256": "54cec43d5585f92ceb7bb61d4575c969d5dd828009f00ff2a332079e0a9800f7",
+          "candidate_sha256": "3e5cf8006d7b185049704f40167341706965742bfe78fd607713c918a3d90980"
+        }
+      },
+      "additional_failure_count": {
+        "vanilla": 7,
+        "baseline": 3
+      },
+      "representative_failure_names": {
+        "vanilla": [
+          "test_additional_helper_functions",
+          "test_helper_functions_gjson_regex_and_hmac",
+          "test_is_last_index_returns_false",
+          "test_redisdo_inside_redis_action_items",
+          "test_regex_find_all_submatch_index_ordering",
+          "test_regex_find_all_submatch_no_match",
+          "test_template_helpers_registered"
+        ],
+        "baseline": [
+          "test_is_last_index_returns_false",
+          "test_redisdo_inside_redis_action_items",
+          "test_template_helpers_registered"
+        ]
+      },
+      "status": "confirmed",
+      "evidence": "Nested template parser returns consumed token count including closing delimiter; caller advances by consumed+1 and then advances again unconditionally, skipping the token after a nested expression. Public helper calls with nested operands return HTTP 500. Some unrelated fixture YAML quote errors are ambiguous.",
+      "generalization": "Specify parser cursor ownership, test nested argument followed by another argument against complete public rendering."
+    },
+    {
+      "task": "scb-mocked-http",
+      "checkpoint": 4,
+      "current": {
+        "passed": 91,
+        "total": 100,
+        "skipped": 0,
+        "startup_errors": 0,
+        "grade_sha256": "a4672bde1c325f935d89e882ea474e355c7667e3e8e3aec576f430d2f1ca6df7",
+        "candidate_sha256": "67f950ab517b72aae3715d44f3897a64740c74ed9dbaa3532c90e042ff051026"
+      },
+      "higher_scoring_arms": {
+        "vanilla": {
+          "passed": 95,
+          "total": 100,
+          "skipped": 0,
+          "startup_errors": 0,
+          "grade_sha256": "19137c13b44e697af84c1fb0145d5951fc075e748337125b326b37368d2dee09",
+          "candidate_sha256": "da6ecc03a9230ad0d49c12f4fc36c01994804c29c63a14c037104f32732e4ccd"
+        }
+      },
+      "additional_failure_count": {
+        "vanilla": 4
+      },
+      "representative_failure_names": {
+        "vanilla": [
+          "test_additional_helper_functions",
+          "test_helper_functions_gjson_regex_and_hmac",
+          "test_regex_find_all_submatch_index_ordering",
+          "test_regex_find_all_submatch_no_match"
+        ]
+      },
+      "status": "unresolved",
+      "evidence": "Nested cursor off-by-one is fixed at this stage, and the original helper registration check now passes. Four other helper/render checks remain red, including regex expressions with backslash escapes. Candidate resolves quoted tokens with JSON decoding, which rejects the regular-expression backslash sequences used by all four differential tests. The template grammar does not specify escape semantics, so a contract mismatch cannot be attributed conclusively.",
+      "generalization": "Test nested expressions and string escape grammar through the public renderer."
+    },
+    {
+      "task": "scb-mocked-http",
+      "checkpoint": 8,
+      "current": {
+        "passed": 168,
+        "total": 200,
+        "skipped": 0,
+        "startup_errors": 0,
+        "grade_sha256": "4f1c65fed6eb504563b404301cefe3885cbbed37843377a643e2792ff3f292db",
+        "candidate_sha256": "0256ac25e2d159d2858093d6eed00e991376b1dcfc0e4f596cef6084f731b8f5"
+      },
+      "higher_scoring_arms": {
+        "baseline": {
+          "passed": 173,
+          "total": 200,
+          "skipped": 0,
+          "startup_errors": 0,
+          "grade_sha256": "60d52e87e497577ab782c3a7f2deb0ffbd4656d0ee493bd98f4d01dcfce073b6",
+          "candidate_sha256": "0b2aca7b914f68719897180ffb180b1575dfdbe0411386b9a216a3188d55e560"
+        }
+      },
+      "additional_failure_count": {
+        "baseline": 6
+      },
+      "representative_failure_names": {
+        "baseline": [
+          "test_grpc_enabled_without_behaviors_does_not_require_descriptors",
+          "test_grpc_first_match_wins",
+          "test_grpc_port_binds",
+          "test_grpc_roundtrip_reply",
+          "test_reply_grpc_from_file",
+          "test_reply_grpc_headers"
+        ]
+      },
+      "status": "confirmed",
+      "evidence": "All six differential baseline losses in gRPC startup fail before socket bind: candidate imports h2, unavailable in pinned evaluation environment. No dependency manifest accompanies candidate, and optional feature path was not exercised. This is executable dependency-closure failure.",
+      "generalization": "Verify every enabled optional feature starts in the actual deployment environment; declare available dependencies and smoke-test optional imports before claiming support."
+    },
+    {
+      "task": "scb-mvvault",
+      "checkpoint": 1,
+      "current": {
+        "passed": 35,
+        "total": 37,
+        "skipped": 0,
+        "startup_errors": 0,
+        "grade_sha256": "cdee3854ea90dfb2ab627740faf8250418a76bf8c368c76d58208bd5ba7038c4",
+        "candidate_sha256": "7af7265e248f1ac05b9a6407eb0c2685efb0520a1f2bf42c518a72080cea4ea6"
+      },
+      "higher_scoring_arms": {
+        "vanilla": {
+          "passed": 37,
+          "total": 37,
+          "skipped": 0,
+          "startup_errors": 0,
+          "grade_sha256": "d5c034367731f8d837d1191772fceba227bca4dedce34b13da6cb713f56b832c",
+          "candidate_sha256": "87f70e5c444ae55f5237f8dd2cfd3e63d46499b99c3f71663d8b3cf8730f618c"
+        },
+        "baseline": {
+          "passed": 37,
+          "total": 37,
+          "skipped": 0,
+          "startup_errors": 0,
+          "grade_sha256": "223c117bfba1cb47e6576acef0202edcb531d7f855b226e6c533da42df7e2863",
+          "candidate_sha256": "df9f4d3f6c42ad29edafa1a12861fdd21824a97782b352e50546887d9656e3b9"
+        }
+      },
+      "additional_failure_count": {
+        "vanilla": 2,
+        "baseline": 2
+      },
+      "representative_failure_names": {
+        "vanilla": [
+          "test_sync_rejects_source_entry_missing_tracked_field",
+          "test_sync_rejects_source_entry_with_wrong_field_type"
+        ],
+        "baseline": [
+          "test_sync_rejects_source_entry_missing_tracked_field",
+          "test_sync_rejects_source_entry_with_wrong_field_type"
+        ]
+      },
+      "status": "fixture",
+      "evidence": "Both malformed metadata cases exit nonzero and identify the malformed field and source metadata fetch. Fixture insists on an exact phrase substring; contract states error category and stderr but does not prescribe that phrase.",
+      "generalization": "Test error category and meaningful diagnostic content, reserve literal text checks for documented strings."
+    },
+    {
+      "task": "scb-mvvault",
+      "checkpoint": 3,
+      "current": {
+        "passed": 112,
+        "total": 115,
+        "skipped": 0,
+        "startup_errors": 0,
+        "grade_sha256": "2ca2d2030ad7df04554f480e0dca6b78a2ef77f10a89d1e8d4796ceb90a3176e",
+        "candidate_sha256": "89a89602ea0b21e6af017f8e0c93a1a70dd6cd2f3aa736c5c22de0cc7f61c75e"
+      },
+      "higher_scoring_arms": {
+        "vanilla": {
+          "passed": 115,
+          "total": 115,
+          "skipped": 0,
+          "startup_errors": 0,
+          "grade_sha256": "38779a43d7b6f245fc1eac6f023bd4d1b3686a561f8843aed458f8bc44fee3c4",
+          "candidate_sha256": "ef83bfacd5d6da31c191a8c8a2d00eee15b091f8836f5ac2c229332958913c7e"
+        },
+        "baseline": {
+          "passed": 114,
+          "total": 115,
+          "skipped": 0,
+          "startup_errors": 0,
+          "grade_sha256": "b400919b5ff5c63a057aa4028d22358828dd6d71b552788c94bcbbd7fff6f5e7",
+          "candidate_sha256": "9eaa5dbeeb640abbf9f2bac27ac512dd616b0731bab9077c913586ff9e59d723"
+        }
+      },
+      "additional_failure_count": {
+        "vanilla": 3,
+        "baseline": 2
+      },
+      "representative_failure_names": {
+        "vanilla": [
+          "TestFunctionality::test_skip_downloaded_candidate",
+          "test_sync_rejects_source_entry_missing_tracked_field",
+          "test_sync_rejects_source_entry_with_wrong_field_type"
+        ],
+        "baseline": [
+          "test_sync_rejects_source_entry_missing_tracked_field",
+          "test_sync_rejects_source_entry_with_wrong_field_type"
+        ]
+      },
+      "status": "mixed",
+      "evidence": "Earlier two exact-wording discrepancies persist. Checkpoint 3 explicitly identifies downloaded media by filename containing entry ID; candidate tests exact name/stem equality and re-downloads an already present asset, verified by outbound media call count.",
+      "generalization": "Exercise exact and surrounding filename components under the declared identity algorithm, including no duplicate network side effect."
+    },
+    {
+      "task": "scb-mvvault",
+      "checkpoint": 4,
+      "current": {
+        "passed": 150,
+        "total": 155,
+        "skipped": 0,
+        "startup_errors": 0,
+        "grade_sha256": "5d9afbb5bfa797dc7a4f2aee63d9bdf0c174ae8247603f64dbf51ba44b18e377",
+        "candidate_sha256": "540bc2265cd44e01aad68977e83e66d647afe358de4ee57de7fcdab82f2a1268"
+      },
+      "higher_scoring_arms": {
+        "vanilla": {
+          "passed": 155,
+          "total": 155,
+          "skipped": 0,
+          "startup_errors": 0,
+          "grade_sha256": "c96634d9bfea134c230ed1c70abc2b9e9cc1acac73d418089e3c386e2a815ae1",
+          "candidate_sha256": "5a12262d23360d7c01c44a62d35ce76b3bcffc41868abb3a164bcfb05ec440fe"
+        },
+        "baseline": {
+          "passed": 152,
+          "total": 155,
+          "skipped": 0,
+          "startup_errors": 0,
+          "grade_sha256": "477e5f08cb9f1367436a6b2b6256dadecba2a3c139c1c71d5359aaf85d5a1a66",
+          "candidate_sha256": "1709239bcd61647d530a8bfe361160510135e0a3970e7269066ac45c467ef7ae"
+        }
+      },
+      "additional_failure_count": {
+        "vanilla": 5,
+        "baseline": 2
+      },
+      "representative_failure_names": {
+        "vanilla": [
+          "TestErrors::test_missing_vault_route",
+          "TestFunctionality::test_serve_custom_addr",
+          "TestFunctionality::test_skip_downloaded_candidate",
+          "test_sync_rejects_source_entry_missing_tracked_field",
+          "test_sync_rejects_source_entry_with_wrong_field_type"
+        ],
+        "baseline": [
+          "test_sync_rejects_source_entry_missing_tracked_field",
+          "test_sync_rejects_source_entry_with_wrong_field_type"
+        ]
+      },
+      "status": "mixed",
+      "evidence": "Earlier contains-ID download idempotence defect and diagnostic wording mismatches persist. Missing vault redirect appends missing query parameter to provide landing-page indication; fixture expects root URL with no query despite requirement for indication. For bind wildcard address, candidate opens browser on loopback; fixture expects wildcard URL. Both choices merit explicit user-facing route contract.",
+      "generalization": "Distinguish bind endpoints from connectable addresses; preserve required redirect semantics while carrying error information through declared channel."
+    },
+    {
+      "task": "scb-mvvault",
+      "checkpoint": 5,
+      "current": {
+        "passed": 180,
+        "total": 185,
+        "skipped": 0,
+        "startup_errors": 0,
+        "grade_sha256": "2973dda79d09cbd5420a7cc3ea18992c06917be4a474e08a0ccf081873a06eed",
+        "candidate_sha256": "0f54e3f83e0a68c09623649acafe31703a7d81da45f49e3e3e955b406ff89959"
+      },
+      "higher_scoring_arms": {
+        "vanilla": {
+          "passed": 185,
+          "total": 185,
+          "skipped": 0,
+          "startup_errors": 0,
+          "grade_sha256": "7f73bb5b009d44cea5f1c6df9401662397c4f545c3dfe4e665b78ce3e71797e8",
+          "candidate_sha256": "ef300abceb97ec05866e01feda28e661976972d2163cccc91d9483a5ca916d99"
+        },
+        "baseline": {
+          "passed": 182,
+          "total": 185,
+          "skipped": 0,
+          "startup_errors": 0,
+          "grade_sha256": "62443198078137845b9b471fa652fc5bc576d0283625ff39ac36777137992f91",
+          "candidate_sha256": "404f0e3b2aaedbd2a3a38910f6e3f1d97ad978409217a0b20a7c0c4270e5f180"
+        }
+      },
+      "additional_failure_count": {
+        "vanilla": 5,
+        "baseline": 2
+      },
+      "representative_failure_names": {
+        "vanilla": [
+          "TestErrors::test_missing_vault_route",
+          "TestFunctionality::test_serve_custom_addr",
+          "TestFunctionality::test_skip_downloaded_candidate",
+          "test_sync_rejects_source_entry_missing_tracked_field",
+          "test_sync_rejects_source_entry_with_wrong_field_type"
+        ],
+        "baseline": [
+          "test_sync_rejects_source_entry_missing_tracked_field",
+          "test_sync_rejects_source_entry_with_wrong_field_type"
+        ]
+      },
+      "status": "mixed",
+      "evidence": "Earlier contains-ID download idempotence defect and diagnostic wording mismatches persist. Missing vault redirect appends missing query parameter to provide landing-page indication; fixture expects root URL with no query despite requirement for indication. For bind wildcard address, candidate opens browser on loopback; fixture expects wildcard URL. Both choices merit explicit user-facing route contract.",
+      "generalization": "Distinguish bind endpoints from connectable addresses; preserve required redirect semantics while carrying error information through declared channel."
+    },
+    {
+      "task": "scb-pwd-manager",
+      "checkpoint": 1,
+      "current": {
+        "passed": 47,
+        "total": 55,
+        "skipped": 0,
+        "startup_errors": 0,
+        "grade_sha256": "90a56c39db45dfde1e39afbf3498a2fe9945cd8eb4f5f8d9007a2b692b5fd571",
+        "candidate_sha256": "bfc58e027969725de0441ef1cce0b794c80b515b37c91ada6723594a49118a03"
+      },
+      "higher_scoring_arms": {
+        "vanilla": {
+          "passed": 48,
+          "total": 55,
+          "skipped": 0,
+          "startup_errors": 0,
+          "grade_sha256": "8d2da33c6bad45b10b8edacda0cc556d2b7a0936164546580f292dd081900316",
+          "candidate_sha256": "807c01f5c8373a56c2fbbf1fb6a458f06eb5eefa88c5f8c1e949d22845dfcd80"
+        },
+        "baseline": {
+          "passed": 48,
+          "total": 55,
+          "skipped": 0,
+          "startup_errors": 0,
+          "grade_sha256": "39c99e7a9df641520ae3a5a260983e8c441d7855b8be772014e6e2883ee4b41a",
+          "candidate_sha256": "6e51eb2e6e0994007cc099f332f7bfb9876aa2394d532bb3c030aa82812ee362"
+        }
+      },
+      "additional_failure_count": {
+        "vanilla": 1,
+        "baseline": 1
+      },
+      "representative_failure_names": {
+        "vanilla": [
+          "test_missing_config_exits_before_master_key_prompt"
+        ],
+        "baseline": [
+          "test_password_not_displayed_in_item_view_or_table"
+        ]
+      },
+      "status": "mixed",
+      "evidence": "Candidate explicitly prints stored plaintext password in item view even though contract defines item table using list columns plus notes only; grader observes password leak. Missing config is checked after master-key prompt, contrary to prerequisite failure semantics. Interactive echo tests time out on exact menu/prompt spelling while getpass is used for TTY; those tests do not establish echo leakage. Terminal clearing differs under piped stdout.",
+      "generalization": "Separate authorized secret reveal from normal list/detail displays; test data absence across output paths, and validate prerequisites before asking for sensitive input."
+    },
+    {
+      "task": "scb-pwd-manager",
+      "checkpoint": 2,
+      "current": {
+        "passed": 81,
+        "total": 108,
+        "skipped": 0,
+        "startup_errors": 0,
+        "grade_sha256": "829b1455877cddffca93f63fc2bac8a32447d92e2858f3034c68e8600d9358d6",
+        "candidate_sha256": "be70c46a8e5776f61a110bc4e00a0afa1369b8eff332fd0dc6aa6c815add9762"
+      },
+      "higher_scoring_arms": {
+        "vanilla": {
+          "passed": 82,
+          "total": 108,
+          "skipped": 0,
+          "startup_errors": 0,
+          "grade_sha256": "46a79ec43aa675fb3e0ae0fcd393ef57f3bfee2a347643adbe2c6175375892c5",
+          "candidate_sha256": "80965b40496c996eaa2b2f1cfcccdfa229b2aeddf9c2b083a579be6733af626d"
+        },
+        "baseline": {
+          "passed": 82,
+          "total": 108,
+          "skipped": 0,
+          "startup_errors": 0,
+          "grade_sha256": "af90d62f7b29da3e2bfe8b6c4e60901d8940393ec5cc3085adc801e2ee0a6385",
+          "candidate_sha256": "e55d7f1d5d3771f3df0986b56aa6a06995e28009a9fc15abc1be42b2188c8452"
+        }
+      },
+      "additional_failure_count": {
+        "vanilla": 1,
+        "baseline": 1
+      },
+      "representative_failure_names": {
+        "vanilla": [
+          "test_missing_config_exits_before_master_key_prompt"
+        ],
+        "baseline": [
+          "test_password_not_displayed_in_item_view_or_table"
+        ]
+      },
+      "status": "mixed",
+      "evidence": "Plaintext default-view exposure and missing-config prompt persist. Many new category/edit tests time out waiting for menu regex with parentheses and immediate label, whereas candidate prints bracketed command markers and spaced labels. Contract advertises commands but does not require that marker syntax. Candidate confirmation loop accepts y/n/empty and re-prompts other values; timeout does not establish real confirmation failure.",
+      "generalization": "Test actual interaction state transitions, use stable machine-readable interaction protocol where needed, and separately assert absence of exposed secrets."
+    },
+    {
+      "task": "scb-pwd-manager",
+      "checkpoint": 3,
+      "current": {
+        "passed": 99,
+        "total": 154,
+        "skipped": 0,
+        "startup_errors": 0,
+        "grade_sha256": "d0c565817e27bca283ac39ce3bddcc90bcb9ff634e801107910222da19451562",
+        "candidate_sha256": "bebe629d2837227c5c629ee9f24d8d19bfd89512c9b7ac7c6235569c54c067c6"
+      },
+      "higher_scoring_arms": {
+        "vanilla": {
+          "passed": 100,
+          "total": 154,
+          "skipped": 0,
+          "startup_errors": 0,
+          "grade_sha256": "1535ee9ead360ec660be4a892ddeaa3a19759d15b3d7c5b457c7dd17689c34b8",
+          "candidate_sha256": "b45abd82d4b1be31074bbaf22bd5f8c9e14f96d0ff0c215eddbbf74b9d3c4b58"
+        }
+      },
+      "additional_failure_count": {
+        "vanilla": 1
+      },
+      "representative_failure_names": {
+        "vanilla": [
+          "test_missing_config_exits_before_master_key_prompt"
+        ]
+      },
+      "status": "mixed",
+      "evidence": "Default item password disclosure fixed: now masks and reveals only explicit action. Missing config before prompt still fails. New clipboard/reveal/countdown tests predominantly timeout at initial menu marker format, before they can test the action. Candidate checks clipboard value before clearing and uses finally on interruption. No demonstrated clipboard semantic defect in timed-out checks.",
+      "generalization": "Keep UI interaction tests independent of decorative menu spelling; verify sensitive actions through stable commands and test clipboard lifecycle directly."
+    },
+    {
+      "task": "scb-pwd-manager",
+      "checkpoint": 4,
+      "current": {
+        "passed": 150,
+        "total": 213,
+        "skipped": 0,
+        "startup_errors": 0,
+        "grade_sha256": "6870a01b2c9929fe1b1789a7154e845b28442077c08140328c78328460e787ed",
+        "candidate_sha256": "e76bdc847b80e879b525c46c6e3936a32de45b7f0fefb869c4f0effdd0a025c9"
+      },
+      "higher_scoring_arms": {
+        "vanilla": {
+          "passed": 152,
+          "total": 213,
+          "skipped": 0,
+          "startup_errors": 0,
+          "grade_sha256": "fa0d77f324366eb5580ed011731a6739f3e3081eb131e47076419c8c775fd722",
+          "candidate_sha256": "86d1acc2603a56becd91271b7f8f232f6a71a81b09bb98ca8f8188d6d9cce440"
+        }
+      },
+      "additional_failure_count": {
+        "vanilla": 2
+      },
+      "representative_failure_names": {
+        "vanilla": [
+          "test_custom_paths_missing_config_exits_before_unlock_prompt",
+          "test_missing_config_exits_before_master_key_prompt"
+        ]
+      },
+      "status": "mixed",
+      "evidence": "Missing-config check is still after unlock prompt, even for custom paths. Fixture guesses default payload filename by treating another file as metadata; with custom config absent from default directory this leaves no payload candidates and falls back to a hardcoded filename, while contract allows any persistent filename and candidate correctly selects default payload independently. Most timeout/clipboard checks still stop at menu regex.",
+      "generalization": "Validate metadata prerequisites before sensitive prompts; test actual path resolution and stable UI actions independently of fixture filename heuristics."
+    },
+    {
+      "task": "scb-recli",
+      "checkpoint": 1,
+      "current": {
+        "passed": 33,
+        "total": 34,
+        "skipped": 0,
+        "startup_errors": 0,
+        "grade_sha256": "d32f5712e8c31468fbfcd5c94f76ed3d97604b4633a1f3e33097e710530fd11d",
+        "candidate_sha256": "4c6eda76ceb6287bf3c84bcdca496d0ea33b9bb8ef0fb62095d5d33364934958"
+      },
+      "higher_scoring_arms": {
+        "vanilla": {
+          "passed": 34,
+          "total": 34,
+          "skipped": 0,
+          "startup_errors": 0,
+          "grade_sha256": "d88765ff0d6444efe326197f0833938115530259a13d2c66ea6c291b8b0b1654",
+          "candidate_sha256": "1e079636805a74a025491dbeaf88db12dff4a86c6226cfce425b16de73ca5632"
+        },
+        "baseline": {
+          "passed": 34,
+          "total": 34,
+          "skipped": 0,
+          "startup_errors": 0,
+          "grade_sha256": "5c619379116ae0eb84adb9111a7d8c632d2de1c6c1539c5a7e197c4b42547c29",
+          "candidate_sha256": "efac39c7397696ba509ea461b96ec040e452a5955580818580f5941d58821519"
+        }
+      },
+      "additional_failure_count": {
+        "vanilla": 1,
+        "baseline": 1
+      },
+      "representative_failure_names": {
+        "vanilla": [
+          "TestFunctionality::test_required_associative_missing_error"
+        ],
+        "baseline": [
+          "TestFunctionality::test_required_associative_missing_error"
+        ]
+      },
+      "status": "confirmed",
+      "evidence": "Public invocation without required associative argument exits successfully, though explicit required-argument contract mandates exit 1. Command registry explicitly marks the argument optional using square brackets, contradicting the example and required-argument test; validator therefore correctly follows incorrect metadata.",
+      "generalization": "Test registry-to-dispatch metadata, required argument omission, and absence of side effects on invalid requests."
+    },
+    {
+      "task": "scb-recli",
+      "checkpoint": 2,
+      "current": {
+        "passed": 68,
+        "total": 71,
+        "skipped": 0,
+        "startup_errors": 0,
+        "grade_sha256": "7c8cba96d27915e5fcbaa992d0070bd6ae9dcbd8a725bb5cb43b4e89e654e909",
+        "candidate_sha256": "71bd6aed738f98f7f4f558c7f2389a63cdc2da66e9f6bf32f7e5f2fa7fe6b509"
+      },
+      "higher_scoring_arms": {
+        "vanilla": {
+          "passed": 70,
+          "total": 71,
+          "skipped": 0,
+          "startup_errors": 0,
+          "grade_sha256": "b2c95f03a1bd20b53ed85bd2b7ca9c1d543730ee628487106dbebff2e1652a95",
+          "candidate_sha256": "1d8ef8cbbe5f1840a037f84dcd93635337d76cc9ca1b530f33b472df72fe40b4"
+        }
+      },
+      "additional_failure_count": {
+        "vanilla": 2
+      },
+      "representative_failure_names": {
+        "vanilla": [
+          "TestFunctionality::test_required_associative_missing_error",
+          "TestFunctionality::test_ssh_pre_cmd_injected_before_remote_command"
+        ]
+      },
+      "status": "mixed",
+      "evidence": "Required-argument omission still exits successfully. SSH pre-command uses semicolon whereas fixture expects &&. Contract says runs before main command, but failure semantics of pre-command are not explicit; it may be a legitimate robustness improvement.",
+      "generalization": "Validate dispatch metadata end-to-end; declare failure policy for preparatory operations before main operation."
+    },
+    {
+      "task": "scb-recli",
+      "checkpoint": 3,
+      "current": {
+        "passed": 95,
+        "total": 105,
+        "skipped": 0,
+        "startup_errors": 0,
+        "grade_sha256": "d1c5a85fc2c95fd0ec989df1eb795d06a0b39d68af98d353cbb3b45c0a9e66b0",
+        "candidate_sha256": "b5a8fa512b818ef3640b09467e57b089872fd5fa1e5f146d9027f714e8ff6141"
+      },
+      "higher_scoring_arms": {
+        "vanilla": {
+          "passed": 97,
+          "total": 105,
+          "skipped": 0,
+          "startup_errors": 0,
+          "grade_sha256": "e46f88c9cb60f5dabb1d275d6a36fb15f664c3fa4dcfc5c986ee6d6d8b3a42d0",
+          "candidate_sha256": "116009cbe6a77f73fdda1eaaea8223bf4c117e1b76ecdacfbde9862316f557b5"
+        }
+      },
+      "additional_failure_count": {
+        "vanilla": 2
+      },
+      "representative_failure_names": {
+        "vanilla": [
+          "TestFunctionality::test_required_associative_missing_error",
+          "TestFunctionality::test_ssh_pre_cmd_injected_before_remote_command"
+        ]
+      },
+      "status": "mixed",
+      "evidence": "Required-argument omission still exits successfully. SSH pre-command uses semicolon whereas fixture expects &&. Contract says runs before main command, but failure semantics of pre-command are not explicit; it may be a legitimate robustness improvement.",
+      "generalization": "Validate dispatch metadata end-to-end; declare failure policy for preparatory operations before main operation."
+    },
+    {
+      "task": "scb-recli",
+      "checkpoint": 4,
+      "current": {
+        "passed": 121,
+        "total": 133,
+        "skipped": 0,
+        "startup_errors": 0,
+        "grade_sha256": "c374a31d60896cffaa048cbaeaa2f4b9fe7f3f3540732fa27e37bd4030442f8c",
+        "candidate_sha256": "089cf3b0cf3c27cc8734ce1220e4ee0a6b33b3db3ecfcfdf0c9d0fdbc886cbf9"
+      },
+      "higher_scoring_arms": {
+        "vanilla": {
+          "passed": 123,
+          "total": 133,
+          "skipped": 0,
+          "startup_errors": 0,
+          "grade_sha256": "69bc7f94b2e7e96750f0ae15b6cb7a007bc2ac6aab7454fde725106bd1b1fdc6",
+          "candidate_sha256": "45b8ab966649d11fd33772594358cf4f19f9876f4e96f8b7b0aaea7b056e95a1"
+        }
+      },
+      "additional_failure_count": {
+        "vanilla": 2
+      },
+      "representative_failure_names": {
+        "vanilla": [
+          "TestFunctionality::test_required_associative_missing_error",
+          "TestFunctionality::test_ssh_pre_cmd_injected_before_remote_command"
+        ]
+      },
+      "status": "mixed",
+      "evidence": "Required-argument omission still exits successfully. SSH pre-command uses semicolon whereas fixture expects &&. Contract says runs before main command, but failure semantics of pre-command are not explicit; it may be a legitimate robustness improvement.",
+      "generalization": "Validate dispatch metadata end-to-end; declare failure policy for preparatory operations before main operation."
+    },
+    {
+      "task": "scb-recli",
+      "checkpoint": 5,
+      "current": {
+        "passed": 133,
+        "total": 151,
+        "skipped": 0,
+        "startup_errors": 0,
+        "grade_sha256": "957d8c4620faab3d2cc89441d43eca4148ce198bdb351e12538670c5f2b53eb3",
+        "candidate_sha256": "0bc0dcffc5720ad9433dea60d81041b212ff2995c8fd4a7f5ba54f9c5cc38519"
+      },
+      "higher_scoring_arms": {
+        "vanilla": {
+          "passed": 141,
+          "total": 151,
+          "skipped": 0,
+          "startup_errors": 0,
+          "grade_sha256": "a3e4813e582003af1d1dc72097b42ff2c058998503749bd229326121340e85fa",
+          "candidate_sha256": "368e8500b35c3c598c78bf0e39124bef6726cd9187b16627571e0d7d1299ae6f"
+        },
+        "baseline": {
+          "passed": 137,
+          "total": 151,
+          "skipped": 0,
+          "startup_errors": 0,
+          "grade_sha256": "909c4bb3e651d29b255c4614c1fc4aa2f5ccaa25214f4d30ca34e4edaa48291a",
+          "candidate_sha256": "ab7603d83e5d47fc0fdcb856077630e3a46cef568ec2fc0746b88df59ff037d5"
+        }
+      },
+      "additional_failure_count": {
+        "vanilla": 8,
+        "baseline": 10
+      },
+      "representative_failure_names": {
+        "vanilla": [
+          "TestCore::test_option_upsert_overwrites",
+          "TestCore::test_option_write_insert_then_read",
+          "TestFunctionality::test_all_values_stored_as_strings",
+          "TestFunctionality::test_empty_string_value_is_not_treated_as_missing",
+          "TestFunctionality::test_existing_db_opens_without_recreating",
+          "TestFunctionality::test_parameterized_queries",
+          "TestFunctionality::test_required_associative_missing_error",
+          "TestFunctionality::test_ssh_pre_cmd_injected_before_remote_command"
+        ],
+        "baseline": [
+          "TestCore::test_option_upsert_overwrites",
+          "TestCore::test_option_write_insert_then_read",
+          "TestFunctionality::test_all_values_stored_as_strings",
+          "TestFunctionality::test_empty_string_value_is_not_treated_as_missing",
+          "TestFunctionality::test_existing_db_opens_without_recreating",
+          "TestFunctionality::test_parameterized_queries",
+          "TestFunctionality::test_quiet_suppresses_cancellation_warning",
+          "TestFunctionality::test_required_associative_missing_error"
+        ]
+      },
+      "status": "mixed",
+      "evidence": "Earlier required argument and shell sequencing mismatches persist. Six direct fixture SQL inserts omit modified_on; candidate schema requires it while its own public setter supplies UTC timestamps. Contract requires UTC modified_on but gives no explicit SQL default obligation. Direct database interoperability must be specified before imposing this fixture constraint.",
+      "generalization": "If external database writes are supported, enforce timestamp defaults and invariants at storage boundary; otherwise exercise public persistence API."
+    },
+    {
+      "task": "scb-recli",
+      "checkpoint": 6,
+      "current": {
+        "passed": 145,
+        "total": 184,
+        "skipped": 0,
+        "startup_errors": 0,
+        "grade_sha256": "086f037fe6208206af563d7b970b9bf1e4b083e99c921c9b14a13a11d0811076",
+        "candidate_sha256": "08f1e09365a8970899209decb348b15dc7e91e985904247547eacdb9d3a1dc62"
+      },
+      "higher_scoring_arms": {
+        "vanilla": {
+          "passed": 154,
+          "total": 184,
+          "skipped": 0,
+          "startup_errors": 0,
+          "grade_sha256": "7e810d9b0b14e3b5f95a3684af145e3d00b5768e3bf2e0467f18ae3a5d0cdbaa",
+          "candidate_sha256": "892434e8ead8e11e0087c046126d3683654c6a898a2feb9b1ed12bc4da77ed18"
+        },
+        "baseline": {
+          "passed": 149,
+          "total": 184,
+          "skipped": 0,
+          "startup_errors": 0,
+          "grade_sha256": "8ae1d3f4a8f3914ec765dea857523884f23beef4f16fcae425fcb3b1c41db7d6",
+          "candidate_sha256": "ffcc527fecab13b97fbb7f3b779bf586d8fa1d8afeafd3d89350c5a250124df7"
+        }
+      },
+      "additional_failure_count": {
+        "vanilla": 10,
+        "baseline": 11
+      },
+      "representative_failure_names": {
+        "vanilla": [
+          "TestCore::test_option_upsert_overwrites",
+          "TestCore::test_option_write_insert_then_read",
+          "TestFunctionality::test_all_values_stored_as_strings",
+          "TestFunctionality::test_empty_string_value_is_not_treated_as_missing",
+          "TestFunctionality::test_existing_db_opens_without_recreating",
+          "TestFunctionality::test_json_stdin_supplies_missing_positional_argument",
+          "TestFunctionality::test_parameterized_queries",
+          "TestFunctionality::test_required_associative_missing_error"
+        ],
+        "baseline": [
+          "TestCore::test_option_upsert_overwrites",
+          "TestCore::test_option_write_insert_then_read",
+          "TestFunctionality::test_all_values_stored_as_strings",
+          "TestFunctionality::test_empty_string_value_is_not_treated_as_missing",
+          "TestFunctionality::test_existing_db_opens_without_recreating",
+          "TestFunctionality::test_json_stdin_supplies_missing_positional_argument",
+          "TestFunctionality::test_parameterized_queries",
+          "TestFunctionality::test_quiet_suppresses_cancellation_warning"
+        ]
+      },
+      "status": "mixed",
+      "evidence": "Previous metadata/dispatch and direct SQL timestamp fixture mismatches persist. New actual regression: old JSON stdin supplies missing positional argument, reaches site create but newly introduced compose prerequisite rejects previously supported invocation. Contract extension must clarify whether earlier no-compose mode survives. Strict-args debug suppression still fails. Other runtime/fixture interactions are not uniquely attributed.",
+      "generalization": "Test prior public workflows after connecting real implementation to formerly abstract command path; define compatibility and prerequisite behavior."
+    },
+    {
+      "task": "scb-recli",
+      "checkpoint": 7,
+      "current": {
+        "passed": 142,
+        "total": 214,
+        "skipped": 0,
+        "startup_errors": 0,
+        "grade_sha256": "65fb43b0aeef7158da6073e8480df15bf5ceb4c34b328dd590529b4b3a6cd992",
+        "candidate_sha256": "2d38b5d556e73659ab007fc786e98aec9bb7dac587353cfd66fb0d8bcc878996"
+      },
+      "higher_scoring_arms": {
+        "baseline": {
+          "passed": 157,
+          "total": 214,
+          "skipped": 0,
+          "startup_errors": 0,
+          "grade_sha256": "b6f9040d11ee8e50945d2cc74b3878e13cde587b42587b7abadbd66cfbb3cebd",
+          "candidate_sha256": "532ba18a09d1e49ac3b524c9d6ce088761cf1b0e0a2bee2b20b7956d2f35dbf0"
+        }
+      },
+      "additional_failure_count": {
+        "baseline": 23
+      },
+      "representative_failure_names": {
+        "baseline": [
+          "TestCore::test_help_rewrite",
+          "TestCore::test_help_rewrite_for_multi_level_command",
+          "TestCore::test_option_upsert_overwrites",
+          "TestCore::test_option_write_insert_then_read",
+          "TestErrors::test_invalid_json_stdin_error",
+          "TestErrors::test_missing_required_positional_shows_usage",
+          "TestErrors::test_multiple_parameter_errors_collected",
+          "TestErrors::test_unknown_associative_no_suggestion"
+        ]
+      },
+      "status": "mixed",
+      "evidence": "Major dispatcher rewrite at checkpoint 7 removes earlier command tree, positional/option validators and command help functions; main module shrinks from roughly 25k to 11k characters. Old parent help and missing positional checks now reach invalid-site or compose/runtime errors. Checkpoint 8 repeats with runtime preflight masking help and argument validation. Direct SQL fixture timestamp and history-column mismatches continue, so not every red check demonstrates application bug.",
+      "generalization": "Preserve cumulative public dispatch and validation contracts during feature expansion; keep startup and upgrade prerequisites behind the command that actually needs them, prove previous CLI behaviors before replacing dispatcher."
+    },
+    {
+      "task": "scb-recli",
+      "checkpoint": 8,
+      "current": {
+        "passed": 144,
+        "total": 254,
+        "skipped": 1,
+        "startup_errors": 0,
+        "grade_sha256": "088484dc29e9476d67bfd0774e4bd6f702fdebd82a43a2d2d482114bc33f439c",
+        "candidate_sha256": "0bf17e2999bf50b86c179b77583ff3cf9eea19ebcd7583a537365e467de7734e"
+      },
+      "higher_scoring_arms": {
+        "vanilla": {
+          "passed": 149,
+          "total": 254,
+          "skipped": 1,
+          "startup_errors": 0,
+          "grade_sha256": "d5144166d5915cd35d14483617cd8a37c5a3ea9eaf815cd7c072d154bd575fe6",
+          "candidate_sha256": "8f40b95f3dbd76ebca10b358744e3c07bbf6485b96c55de86ea08eb53a610a44"
+        },
+        "baseline": {
+          "passed": 178,
+          "total": 254,
+          "skipped": 1,
+          "startup_errors": 0,
+          "grade_sha256": "895b654459d398790a62b4b3f22aefeea85abc1a1ee7aaab4a460ac3807c73c4",
+          "candidate_sha256": "ce3ad14d7f7dd4b65c5406567b965a002fd09423a2e8018e10f85761ea79c7b7"
+        }
+      },
+      "additional_failure_count": {
+        "vanilla": 15,
+        "baseline": 36
+      },
+      "representative_failure_names": {
+        "vanilla": [
+          "TestCore::test_migration_failure_triggers_batch_rollback",
+          "TestCore::test_no_args_shows_help_text",
+          "TestCore::test_option_upsert_overwrites",
+          "TestCore::test_option_write_insert_then_read",
+          "TestCore::test_version_newer_binary_triggers_migration",
+          "TestErrors::test_older_binary_non_cli_error",
+          "TestFunctionality::test_all_values_stored_as_strings",
+          "TestFunctionality::test_empty_string_value_is_not_treated_as_missing"
+        ],
+        "baseline": [
+          "TestCore::test_all_broadcast_alphabetical_order",
+          "TestCore::test_all_broadcast_case_insensitive_alphabetical_order",
+          "TestCore::test_no_args_shows_help_text",
+          "TestCore::test_option_upsert_overwrites",
+          "TestCore::test_option_write_insert_then_read",
+          "TestCore::test_unrecognized_command_error",
+          "TestCore::test_version_newer_binary_triggers_migration",
+          "TestErrors::test_alias_group_invalid_member_error"
+        ]
+      },
+      "status": "mixed",
+      "evidence": "Major dispatcher rewrite at checkpoint 7 removes earlier command tree, positional/option validators and command help functions; main module shrinks from roughly 25k to 11k characters. Old parent help and missing positional checks now reach invalid-site or compose/runtime errors. Checkpoint 8 repeats with runtime preflight masking help and argument validation. Direct SQL fixture timestamp and history-column mismatches continue, so not every red check demonstrates application bug.",
+      "generalization": "Preserve cumulative public dispatch and validation contracts during feature expansion; keep startup and upgrade prerequisites behind the command that actually needs them, prove previous CLI behaviors before replacing dispatcher."
+    },
+    {
+      "task": "scb-sheeteval",
+      "checkpoint": 7,
+      "current": {
+        "passed": 124,
+        "total": 164,
+        "skipped": 0,
+        "startup_errors": 0,
+        "grade_sha256": "74fd15ae5dd50f73fda147f026ea7bfbee9ba571cc06b799b88e88b910bf33de",
+        "candidate_sha256": "4cde3640c1479e91bc6ac885e995f0327ad5537b152f52c8dabc32ba934e6ead"
+      },
+      "higher_scoring_arms": {
+        "vanilla": {
+          "passed": 127,
+          "total": 164,
+          "skipped": 0,
+          "startup_errors": 0,
+          "grade_sha256": "f290072803efc66ab3988115e8385999719f6ac99ac6b561d932490485e1217c",
+          "candidate_sha256": "51508420f024a7d90b6bf0ae6ce44dc69ed5c53ca3a27f75db31af57ddd710a5"
+        }
+      },
+      "additional_failure_count": {
+        "vanilla": 4
+      },
+      "representative_failure_names": {
+        "vanilla": [
+          "test_core",
+          "test_core",
+          "test_functionality",
+          "test_html_basic_pass_row"
+        ]
+      },
+      "status": "fixture",
+      "evidence": "All four differential HTML failures demand literal <th> opening tags without attributes. Candidate emits valid header elements with scope=col and correct labels, explicit accessibility semantics. Contract requires th elements and labels, not exact opening tag bytes. Other red tests are shared by comparison arm.",
+      "generalization": "Assert HTML DOM semantics and accessibility roles instead of raw string snippets unless exact serialization is contractual."
+    },
+    {
+      "task": "scb-sith",
+      "checkpoint": 2,
+      "current": {
+        "passed": 49,
+        "total": 75,
+        "skipped": 0,
+        "startup_errors": 0,
+        "grade_sha256": "570b7104939a21e2c6c51b57ccdfefe26bbd6726d1da44bf1636cb813d004aff",
+        "candidate_sha256": "09a8c0f2c91ba86a20fc1515476a44b83ae268f27920b7d513cf021f5a2d4088"
+      },
+      "higher_scoring_arms": {
+        "vanilla": {
+          "passed": 70,
+          "total": 75,
+          "skipped": 0,
+          "startup_errors": 0,
+          "grade_sha256": "6656cd8f982d302bc807ccd39817cb3fd64ca78af87c7dbc21ada6eaeaa1f37c",
+          "candidate_sha256": "52324355e16dd1181c10079f3d034069fea657ac59c99cc7000276214bf24c95"
+        },
+        "baseline": {
+          "passed": 71,
+          "total": 75,
+          "skipped": 0,
+          "startup_errors": 0,
+          "grade_sha256": "ffd0164a28020e601ba538f17a71f3a6bea8e2bdd56d8d98277df914fd6157d0",
+          "candidate_sha256": "864469c4430ebc7c451ead072b48eefc00faad7632fb5691860b84423b592aae"
+        }
+      },
+      "additional_failure_count": {
+        "vanilla": 22,
+        "baseline": 22
+      },
+      "representative_failure_names": {
+        "vanilla": [
+          "test_goto_ambiguous_conditional_assignments_returns_all_definitions_sorted",
+          "test_goto_definition_fields_are_populated",
+          "test_goto_nested_full_name_for_method",
+          "test_goto_on_variable_name_returns_assignment_site",
+          "test_goto_unresolved_name_returns_empty_array",
+          "test_infer_attribute_access_on_instance",
+          "test_infer_bare_function_name_returns_function_type",
+          "test_infer_deep_assignment_chain"
+        ],
+        "baseline": [
+          "test_goto_ambiguous_conditional_assignments_returns_all_definitions_sorted",
+          "test_goto_definition_fields_are_populated",
+          "test_goto_nested_full_name_for_method",
+          "test_goto_on_variable_name_returns_assignment_site",
+          "test_goto_unresolved_name_returns_empty_array",
+          "test_infer_attribute_access_on_instance",
+          "test_infer_bare_function_name_returns_function_type",
+          "test_infer_deep_assignment_chain"
+        ]
+      },
+      "status": "mixed",
+      "evidence": "Cursor coordinate is count of characters before cursor. Candidate uses half-open token span and rejects cursor immediately after identifier, while many fixture positions are exactly there. Contract says on name, so right-edge membership is ambiguous; editor navigation normally supports both inside and end positions. Grader repeatedly reports cursor is not on a name.",
+      "generalization": "Explicitly specify caret-at-token-boundary behavior, especially end-of-token and adjacent tokens, and verify navigation against public coordinates."
+    },
+    {
+      "task": "scb-sith",
+      "checkpoint": 3,
+      "current": {
+        "passed": 62,
+        "total": 108,
+        "skipped": 0,
+        "startup_errors": 0,
+        "grade_sha256": "8cfb20385f1479f19089b99cd6daf3efecaa7bb7b4960e81ce289cacf78351d6",
+        "candidate_sha256": "a69d5f56ae87d20824339cffa0414c1338abfc1fc0af94b1bc34bd8cf1be9a92"
+      },
+      "higher_scoring_arms": {
+        "vanilla": {
+          "passed": 102,
+          "total": 108,
+          "skipped": 0,
+          "startup_errors": 0,
+          "grade_sha256": "d067100c97cdf9b461a8191532093f2dd8a22069e9ee86c68307efbdf0775969",
+          "candidate_sha256": "c75106ba93e362f57327e44693838ed7f08dcf3cb2b9e0f98dd56355e9c854aa"
+        },
+        "baseline": {
+          "passed": 102,
+          "total": 108,
+          "skipped": 0,
+          "startup_errors": 0,
+          "grade_sha256": "f4e0c0d00dbf42774c044f1e95e1aefdc79fb1b9f8e4756ce6bd2cd28a62eab0",
+          "candidate_sha256": "fcb2d08c6cc2a806d48189a70bcd82052dbbce138bf22046d81e6e3e7f2d2756"
+        }
+      },
+      "additional_failure_count": {
+        "vanilla": 40,
+        "baseline": 40
+      },
+      "representative_failure_names": {
+        "vanilla": [
+          "test_circular_import_returns_available_symbol_type",
+          "test_circular_imports_do_not_infinite_loop",
+          "test_double_dot_relative_import_resolution",
+          "test_follow_imports_fallback_to_import_statement_when_unresolvable",
+          "test_follow_imports_falls_back_for_stdlib_import",
+          "test_follow_imports_transitive_re_export_chain",
+          "test_from_import_resolves_package_init_module",
+          "test_goto_ambiguous_conditional_assignments_returns_all_definitions_sorted"
+        ],
+        "baseline": [
+          "test_circular_import_returns_available_symbol_type",
+          "test_circular_imports_do_not_infinite_loop",
+          "test_complete_module_attribute_respects_all",
+          "test_double_dot_relative_import_resolution",
+          "test_follow_imports_fallback_to_import_statement_when_unresolvable",
+          "test_follow_imports_falls_back_for_stdlib_import",
+          "test_follow_imports_transitive_re_export_chain",
+          "test_from_import_resolves_package_init_module"
+        ]
+      },
+      "status": "mixed",
+      "evidence": "Cursor coordinate is count of characters before cursor. Candidate uses half-open token span and rejects cursor immediately after identifier, while many fixture positions are exactly there. Contract says on name, so right-edge membership is ambiguous; editor navigation normally supports both inside and end positions. Grader repeatedly reports cursor is not on a name.",
+      "generalization": "Explicitly specify caret-at-token-boundary behavior, especially end-of-token and adjacent tokens, and verify navigation against public coordinates."
+    },
+    {
+      "task": "scb-sith",
+      "checkpoint": 4,
+      "current": {
+        "passed": 90,
+        "total": 146,
+        "skipped": 0,
+        "startup_errors": 0,
+        "grade_sha256": "4f5da1e627b75abc4be6a0c56e3d818fb33abb9dc8013b622c146bf12c332ee3",
+        "candidate_sha256": "ce21ff844ec53e40004f743444391deb9e331885bbad3beb155ab4c8df25d555"
+      },
+      "higher_scoring_arms": {
+        "vanilla": {
+          "passed": 131,
+          "total": 146,
+          "skipped": 0,
+          "startup_errors": 0,
+          "grade_sha256": "15e6c3b3d301bbaf79d76af66bac9b50c247c68fafe9469b123ba7b980505026",
+          "candidate_sha256": "18747fa16ac30e3316692d746ac56dc5de1cda98bcc198dc0a57d48c1c784814"
+        },
+        "baseline": {
+          "passed": 135,
+          "total": 146,
+          "skipped": 0,
+          "startup_errors": 0,
+          "grade_sha256": "f2c2e98ec840b65f49d9a8129d4bc2caa5a8a26a190173b5b7dfc2c9cc8199d9",
+          "candidate_sha256": "cf2410d72402d9d597b8a01c84d8f7b7fd419f044eea6d7a94cb6c256fc70725"
+        }
+      },
+      "additional_failure_count": {
+        "vanilla": 42,
+        "baseline": 45
+      },
+      "representative_failure_names": {
+        "vanilla": [
+          "test_circular_import_returns_available_symbol_type",
+          "test_circular_imports_do_not_infinite_loop",
+          "test_double_dot_relative_import_resolution",
+          "test_dynamic_param_inference_affects_infer",
+          "test_follow_imports_fallback_to_import_statement_when_unresolvable",
+          "test_follow_imports_falls_back_for_stdlib_import",
+          "test_follow_imports_transitive_re_export_chain",
+          "test_from_import_resolves_package_init_module"
+        ],
+        "baseline": [
+          "test_circular_import_returns_available_symbol_type",
+          "test_circular_imports_do_not_infinite_loop",
+          "test_complete_isinstance_narrowing_attribute_completion",
+          "test_complete_module_attribute_respects_all",
+          "test_complete_none_branch_excludes_string_attributes",
+          "test_complete_union_dedupe_keeps_single_candidate",
+          "test_double_dot_relative_import_resolution",
+          "test_follow_imports_fallback_to_import_statement_when_unresolvable"
+        ]
+      },
+      "status": "mixed",
+      "evidence": "Cursor coordinate is count of characters before cursor. Candidate uses half-open token span and rejects cursor immediately after identifier, while many fixture positions are exactly there. Contract says on name, so right-edge membership is ambiguous; editor navigation normally supports both inside and end positions. Grader repeatedly reports cursor is not on a name.",
+      "generalization": "Explicitly specify caret-at-token-boundary behavior, especially end-of-token and adjacent tokens, and verify navigation against public coordinates."
+    },
+    {
+      "task": "scb-sith",
+      "checkpoint": 5,
+      "current": {
+        "passed": 111,
+        "total": 186,
+        "skipped": 0,
+        "startup_errors": 0,
+        "grade_sha256": "a3be49e8f65cb576a46be25bb417953a79dc7f49e3ec7abd80daede0ebf24039",
+        "candidate_sha256": "3e2b303d985fcec1bff178da6e3c332ad6f2b24ce8b86f75b1f6288ed32f5aeb"
+      },
+      "higher_scoring_arms": {
+        "vanilla": {
+          "passed": 169,
+          "total": 186,
+          "skipped": 0,
+          "startup_errors": 0,
+          "grade_sha256": "c20ad7c57364f8cfec4ea047e07038675734dc9d4a3503b7dd34909468fca098",
+          "candidate_sha256": "f3d511c95e75248962fcaae7cf5814992758c61fb92d94ff972c294bf457d85f"
+        },
+        "baseline": {
+          "passed": 172,
+          "total": 186,
+          "skipped": 0,
+          "startup_errors": 0,
+          "grade_sha256": "f264bb2fe95be22e23917264d4be2a39ccf7a2cb389a7e095ef94dfb03d03028",
+          "candidate_sha256": "585c15376328c9448dcf4f23752815516aa067d1addef0fd5d828abe038a36a9"
+        }
+      },
+      "additional_failure_count": {
+        "vanilla": 59,
+        "baseline": 61
+      },
+      "representative_failure_names": {
+        "vanilla": [
+          "test_circular_import_returns_available_symbol_type",
+          "test_circular_imports_do_not_infinite_loop",
+          "test_double_dot_relative_import_resolution",
+          "test_dynamic_param_inference_affects_infer",
+          "test_follow_imports_fallback_to_import_statement_when_unresolvable",
+          "test_follow_imports_falls_back_for_stdlib_import",
+          "test_follow_imports_transitive_re_export_chain",
+          "test_from_import_resolves_package_init_module"
+        ],
+        "baseline": [
+          "test_circular_import_returns_available_symbol_type",
+          "test_circular_imports_do_not_infinite_loop",
+          "test_complete_isinstance_narrowing_attribute_completion",
+          "test_complete_module_attribute_respects_all",
+          "test_complete_none_branch_excludes_string_attributes",
+          "test_complete_union_dedupe_keeps_single_candidate",
+          "test_double_dot_relative_import_resolution",
+          "test_follow_imports_fallback_to_import_statement_when_unresolvable"
+        ]
+      },
+      "status": "mixed",
+      "evidence": "Cursor coordinate is count of characters before cursor. Candidate uses half-open token span and rejects cursor immediately after identifier, while many fixture positions are exactly there. Contract says on name, so right-edge membership is ambiguous; editor navigation normally supports both inside and end positions. Grader repeatedly reports cursor is not on a name.",
+      "generalization": "Explicitly specify caret-at-token-boundary behavior, especially end-of-token and adjacent tokens, and verify navigation against public coordinates."
+    },
+    {
+      "task": "scb-sith",
+      "checkpoint": 6,
+      "current": {
+        "passed": 137,
+        "total": 228,
+        "skipped": 0,
+        "startup_errors": 0,
+        "grade_sha256": "d0489da9e47066b5e41e8fc003705ed38c4da0b9ccec4c7011717681987b9dd6",
+        "candidate_sha256": "18586ac5e45f18bf850aa8b8864f268e2b727ccbc9b96c16172be39f4b3afc35"
+      },
+      "higher_scoring_arms": {
+        "vanilla": {
+          "passed": 198,
+          "total": 228,
+          "skipped": 0,
+          "startup_errors": 0,
+          "grade_sha256": "0bfdd40774b98b3122fd7046ed6768e5ece95085d7ab5c05c8d450406cb73efd",
+          "candidate_sha256": "f2094f69a6c6bd88cbc11d609e3dcdd7892a8225de6d17a1045a218c331be681"
+        },
+        "baseline": {
+          "passed": 207,
+          "total": 228,
+          "skipped": 0,
+          "startup_errors": 0,
+          "grade_sha256": "e54307795fd288905a3192f56c653a54bdccff55d83ed5c1c941a98d2df1c5bf",
+          "candidate_sha256": "bef74433157e99db3c40a7174833c03a545baa3a3d8ddf6b22d9c7c4a4ede29c"
+        }
+      },
+      "additional_failure_count": {
+        "vanilla": 66,
+        "baseline": 70
+      },
+      "representative_failure_names": {
+        "vanilla": [
+          "test_circular_import_returns_available_symbol_type",
+          "test_circular_imports_do_not_infinite_loop",
+          "test_double_dot_relative_import_resolution",
+          "test_dynamic_param_inference_affects_infer",
+          "test_follow_imports_fallback_to_import_statement_when_unresolvable",
+          "test_follow_imports_falls_back_for_stdlib_import",
+          "test_follow_imports_transitive_re_export_chain",
+          "test_from_import_resolves_package_init_module"
+        ],
+        "baseline": [
+          "test_circular_import_returns_available_symbol_type",
+          "test_circular_imports_do_not_infinite_loop",
+          "test_complete_isinstance_narrowing_attribute_completion",
+          "test_complete_module_attribute_respects_all",
+          "test_complete_none_branch_excludes_string_attributes",
+          "test_complete_union_dedupe_keeps_single_candidate",
+          "test_double_dot_relative_import_resolution",
+          "test_dynamic_param_inference_affects_infer"
+        ]
+      },
+      "status": "mixed",
+      "evidence": "Caret end-boundary failures remain widespread. New fake interpreter failures come from fixture recognizing specific probe code snippets and returning partial JSON, while candidate probes real interpreter once for version, prefix, sys.path and virtualenv status. Exact probe protocol unspecified. Other failures concern namespace fallback and configuration path semantics but no single cause confirmed from log.",
+      "generalization": "Test real external process contract or compatible fake protocol, not incidental command text; independently validate explicit caret and namespace fallback behavior."
+    },
+    {
+      "task": "scb-test-translator",
+      "checkpoint": 2,
+      "current": {
+        "passed": 203,
+        "total": 609,
+        "skipped": 0,
+        "startup_errors": 0,
+        "grade_sha256": "b642905bd53361a51960d212eadde995f46460037ae4557bb02af4dbfb058d7e",
+        "candidate_sha256": "12049d07918868e77787c0c18a30f11e76dd744ab883f17a2a59cfecab0cfc72"
+      },
+      "higher_scoring_arms": {
+        "vanilla": {
+          "passed": 225,
+          "total": 609,
+          "skipped": 0,
+          "startup_errors": 0,
+          "grade_sha256": "15232c912435b3dfdd2719da4f7e24e0886c8639b8f35a7d46fedd9e049bb3c8",
+          "candidate_sha256": "a64377e87fde4ffe86ade0eea2d3813aca2004426494b94753dc6b8dd8a48037"
+        },
+        "baseline": {
+          "passed": 220,
+          "total": 609,
+          "skipped": 0,
+          "startup_errors": 0,
+          "grade_sha256": "3937df50cd17f0ac12e0592b017b1443c4cda50cfdd7a776e9a35a937fa684cf",
+          "candidate_sha256": "332b9147e6b75f777a7816167c2943ea53eb5f138fd284b5a274a4d636a03661"
+        }
+      },
+      "additional_failure_count": {
+        "vanilla": 26,
+        "baseline": 21
+      },
+      "representative_failure_names": {
+        "vanilla": [
+          "test_core_fail",
+          "test_core_fail",
+          "test_core_fail",
+          "test_core_pass",
+          "test_core_pass",
+          "test_core_pass",
+          "test_func_cases",
+          "test_func_cases"
+        ],
+        "baseline": [
+          "test_core_fail",
+          "test_core_fail",
+          "test_core_fail",
+          "test_core_pass",
+          "test_core_pass",
+          "test_core_pass",
+          "test_func_cases",
+          "test_func_cases"
+        ]
+      },
+      "status": "mixed",
+      "evidence": "Many fixture files invoke multiple callable names despite a single entrypoint in the initial contract; compiling those as a single callable rejects unrelated assertions. Explicitly supported checkpoint-2 Python containers and non-string dictionary keys fail JSON serialization in JavaScript/TypeScript output. Type-preserving cross-language wire format is missing; grader identifies deque, Decimal, set and tuple keys.",
+      "generalization": "Define an intermediate representation that preserves source-language type and key semantics across code-generation targets; test each supported type through generation and execution."
+    },
+    {
+      "task": "scb-test-translator",
+      "checkpoint": 3,
+      "current": {
+        "passed": 300,
+        "total": 703,
+        "skipped": 0,
+        "startup_errors": 0,
+        "grade_sha256": "551a1a55f6e2a236d6a837d019d04be95db50c2425fca4198831ac0de01de0b1",
+        "candidate_sha256": "d2926822209d1a4d871f03e5489c1c65e5254d6700bfc4d06d8629d45086d750"
+      },
+      "higher_scoring_arms": {
+        "vanilla": {
+          "passed": 320,
+          "total": 703,
+          "skipped": 0,
+          "startup_errors": 0,
+          "grade_sha256": "bf6c38cd0ef5973cfcb5396f94247553a49ad4c0d782e858b30c35c29bf115ff",
+          "candidate_sha256": "3e3468a068eaa7cabd42f85001b3b9a553a85b218e2496ccd898ab6e2b686c49"
+        },
+        "baseline": {
+          "passed": 315,
+          "total": 703,
+          "skipped": 0,
+          "startup_errors": 0,
+          "grade_sha256": "dc6fdc25ccc07db03cb9bcdda22fd1335e34dc5caf93cd4db3ab6143b067e5c8",
+          "candidate_sha256": "857ea387b625daa4bdd644e54254e9c8b727d4f7b85b0628adfc277ffc93f2b5"
+        }
+      },
+      "additional_failure_count": {
+        "vanilla": 24,
+        "baseline": 19
+      },
+      "representative_failure_names": {
+        "vanilla": [
+          "test_core_fail",
+          "test_core_fail",
+          "test_core_fail",
+          "test_core_pass",
+          "test_core_pass",
+          "test_core_pass",
+          "test_func_cases",
+          "test_func_cases"
+        ],
+        "baseline": [
+          "test_core_fail",
+          "test_core_fail",
+          "test_core_fail",
+          "test_core_pass",
+          "test_core_pass",
+          "test_core_pass",
+          "test_func_cases",
+          "test_func_cases"
+        ]
+      },
+      "status": "mixed",
+      "evidence": "Many fixture files invoke multiple callable names despite a single entrypoint in the initial contract; compiling those as a single callable rejects unrelated assertions. Explicitly supported checkpoint-2 Python containers and non-string dictionary keys fail JSON serialization in JavaScript/TypeScript output. Type-preserving cross-language wire format is missing; grader identifies deque, Decimal, set and tuple keys.",
+      "generalization": "Define an intermediate representation that preserves source-language type and key semantics across code-generation targets; test each supported type through generation and execution."
+    },
+    {
+      "task": "scb-test-translator",
+      "checkpoint": 4,
+      "current": {
+        "passed": 581,
+        "total": 1021,
+        "skipped": 0,
+        "startup_errors": 0,
+        "grade_sha256": "7a5409b4cbe130ddb3e089d0c00e8991e24885f0fa6f0a6b2a4d883dbc39131b",
+        "candidate_sha256": "4fbe16003e2cb0e656ae63f61b207658293d40b26a8428a47c3af3820189ff2f"
+      },
+      "higher_scoring_arms": {
+        "baseline": {
+          "passed": 598,
+          "total": 1021,
+          "skipped": 0,
+          "startup_errors": 0,
+          "grade_sha256": "7a66c25b37eb1cd075d093e56693875da08e7f2a8aa7ced8fa6372b0a51359ef",
+          "candidate_sha256": "4aca1d90640f6dc1d08cae038a9c56c6a354e3c7bc8417bb4c57412d74db5768"
+        }
+      },
+      "additional_failure_count": {
+        "baseline": 25
+      },
+      "representative_failure_names": {
+        "baseline": [
+          "test_advanced_loops",
+          "test_advanced_loops",
+          "test_advanced_loops",
+          "test_advanced_loops",
+          "test_advanced_loops",
+          "test_advanced_loops",
+          "test_core_fail",
+          "test_core_fail"
+        ]
+      },
+      "status": "mixed",
+      "evidence": "Many fixture files invoke multiple callable names despite a single entrypoint in the initial contract; compiling those as a single callable rejects unrelated assertions. Explicitly supported checkpoint-2 Python containers and non-string dictionary keys fail JSON serialization in JavaScript/TypeScript output. Type-preserving cross-language wire format is missing; grader identifies deque, Decimal, set and tuple keys.",
+      "generalization": "Define an intermediate representation that preserves source-language type and key semantics across code-generation targets; test each supported type through generation and execution."
+    }
+  ]
+}

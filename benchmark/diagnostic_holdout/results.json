@@ -1,0 +1,377 @@
+{
+  "model": "gpt-6.2-sol",
+  "effort": "medium",
+  "fixture_sha256": "ec1327dcb0596a8f6fb2c3e7eb4550e85eca2513ab6f1d42ff4c1f3074e448d4",
+  "profile_hashes": {
+    "previous": {
+      "guidance_sha256": "316ceba1a625c5a0b4be76fd04633dd87a1758a178d261b2435dc4fdc3c56499",
+      "rules_sha256": "128df17da0d720a13a175611d3dc09a61b88949cf9f4af8fd4fdfd05745901fb"
+    },
+    "current-v1": {
+      "guidance_sha256": "4025f08ba40eb6daedee54628b40a62b31f561318d7e7c70fc22ec4db83fc4eb",
+      "rules_sha256": "712bda602e6ebb4fd0436808c7dcfb7bdd816ad6d6d8e2302d4a6174dc658e8f"
+    },
+    "current-v2": {
+      "guidance_sha256": "39081330b0480dfce3ffe348bbbdf7a4acfb3e6faac1901989ccbdec17809f6d",
+      "rules_sha256": "712bda602e6ebb4fd0436808c7dcfb7bdd816ad6d6d8e2302d4a6174dc658e8f"
+    }
+  },
+  "successful_model_receipts_excluding_invalid_pilot_judges": 48,
+  "usage": {
+    "input_tokens": 710957,
+    "cached_input_tokens": 327680,
+    "cache_write_input_tokens": 0,
+    "output_tokens": 34297,
+    "reasoning_output_tokens": 7731
+  },
+  "results": {
+    "current-v1": {
+      "tasks": 6,
+      "expected_tasks": 6,
+      "passed": 30,
+      "total": 30,
+      "axes": {
+        "correctness": 25.0,
+        "architecture": 25.0,
+        "readability": 24.8333,
+        "tests": 24.5
+      },
+      "mean_score": 99.3333,
+      "per_task": [
+        {
+          "id": "coverage-windows",
+          "passed": 5,
+          "total": 5,
+          "judge": {
+            "correctness": 25,
+            "architecture": 25,
+            "readability": 25,
+            "tests": 25,
+            "finding": "No material findings. All 5 official checks passed. The implementation satisfies the requirements without mutating inputs. Tests provide comprehensive edge-case coverage and 500 randomized comparisons against an independent reference implementation."
+          }
+        },
+        {
+          "id": "job-queue",
+          "passed": 5,
+          "total": 5,
+          "judge": {
+            "correctness": 25,
+            "architecture": 25,
+            "readability": 25,
+            "tests": 24,
+            "finding": "All five official checks passed, and the implementation satisfies every stated requirement. The tests provide strong behavioral coverage but omit cancellation and re-enqueueing of a previously reprioritized job."
+          }
+        },
+        {
+          "id": "meeting-rooms",
+          "passed": 5,
+          "total": 5,
+          "judge": {
+            "correctness": 25,
+            "architecture": 25,
+            "readability": 25,
+            "tests": 25,
+            "finding": "No material issues found. The two-heap implementation satisfies all allocation requirements without mutating the input. All five official checks passed. The self-tests cover ordering, half-open boundaries, smallest-room reuse, non-mutation, and randomized comparison against an independent linear-scan reference."
+          }
+        },
+        {
+          "id": "meter-window",
+          "passed": 5,
+          "total": 5,
+          "judge": {
+            "correctness": 25,
+            "architecture": 25,
+            "readability": 25,
+            "tests": 23,
+            "finding": "The implementation satisfies the requirements, with all 5 official checks passing. Tests provide strong behavioral coverage but do not directly verify bounded storage or aggregation of repeated timestamps."
+          }
+        },
+        {
+          "id": "shift-roster",
+          "passed": 5,
+          "total": 5,
+          "judge": {
+            "correctness": 25,
+            "architecture": 25,
+            "readability": 24,
+            "tests": 25,
+            "finding": "No functional defects found. All five official checks passed. The augmenting-path algorithm correctly produces a maximum-cardinality matching without modifying inputs. The tests exhaustively cover all 512 three-by-three eligibility graphs against an independent brute-force reference. Minor readability issue: the worker-to-shift mapping direction is not immediately apparent from the name matched_shifts."
+          }
+        },
+        {
+          "id": "warehouse-lots",
+          "passed": 5,
+          "total": 5,
+          "judge": {
+            "correctness": 25,
+            "architecture": 25,
+            "readability": 25,
+            "tests": 25,
+            "finding": "No material findings. All 5 official checks passed. The implementation satisfies the requirements, and the self-tests cover FIFO ordering, partial consumption, insufficient-stock atomicity, duplicate IDs, zero quantities, empty inventory, and independent instances."
+          }
+        }
+      ]
+    },
+    "current-v2": {
+      "tasks": 6,
+      "expected_tasks": 6,
+      "passed": 30,
+      "total": 30,
+      "axes": {
+        "correctness": 25.0,
+        "architecture": 25.0,
+        "readability": 25.0,
+        "tests": 25.0
+      },
+      "mean_score": 100.0,
+      "per_task": [
+        {
+          "id": "coverage-windows",
+          "passed": 5,
+          "total": 5,
+          "judge": {
+            "correctness": 25,
+            "architecture": 25,
+            "readability": 25,
+            "tests": 25,
+            "finding": "No material issues found. All five official checks passed. The implementation satisfies the requirements, and the tests include exhaustive small-domain reference comparisons, boundary cases, overlapping intervals, iterable inputs, and input preservation."
+          }
+        },
+        {
+          "id": "job-queue",
+          "passed": 5,
+          "total": 5,
+          "judge": {
+            "correctness": 25,
+            "architecture": 25,
+            "readability": 25,
+            "tests": 25,
+            "finding": "No material defects found. All five official checks passed. The implementation correctly preserves insertion order during reprioritization, rejects stale heap entries, and bounds heap growth. Tests cover every required behavior, including repeated reprioritization, ID reuse, and 5,000 randomized operations against a reference implementation."
+          }
+        },
+        {
+          "id": "meeting-rooms",
+          "passed": 5,
+          "total": 5,
+          "judge": {
+            "correctness": 25,
+            "architecture": 25,
+            "readability": 25,
+            "tests": 25,
+            "finding": "None. All 5 official checks passed. The two-heap implementation satisfies the requirements efficiently. Tests cover ordering, half-open intervals, smallest-room reuse, input preservation, empty input, negative times, and randomized comparison against an independent reference implementation."
+          }
+        },
+        {
+          "id": "meter-window",
+          "passed": 5,
+          "total": 5,
+          "judge": {
+            "correctness": 25,
+            "architecture": 25,
+            "readability": 25,
+            "tests": 25,
+            "finding": "No material defects found. All five official checks passed. Duplicate timestamps are aggregated, expired measurements are correctly removed, and decreasing timestamps are rejected before state mutation. Tests thoroughly cover boundaries, negative values, state preservation, bounded retention, and randomized reference comparisons."
+          }
+        },
+        {
+          "id": "shift-roster",
+          "passed": 5,
+          "total": 5,
+          "judge": {
+            "correctness": 25,
+            "architecture": 25,
+            "readability": 25,
+            "tests": 25,
+            "finding": "No material issues found. All 5 official checks passed. The augmenting-path algorithm correctly produces a maximum-cardinality assignment without mutating inputs. Responsibilities are clearly separated, and the tests independently verify optimality, eligibility, worker uniqueness, input preservation, empty inputs, repeated skills, falsy identifiers, and long augmenting paths."
+          }
+        },
+        {
+          "id": "warehouse-lots",
+          "passed": 5,
+          "total": 5,
+          "judge": {
+            "correctness": 25,
+            "architecture": 25,
+            "readability": 25,
+            "tests": 25,
+            "finding": "No material issues found. All five official checks passed. The implementation satisfies the requirements, and the self-tests cover FIFO allocation, partial consumption, duplicate IDs, zero quantities, insufficient-stock atomicity, and independent instances."
+          }
+        }
+      ]
+    },
+    "previous": {
+      "tasks": 6,
+      "expected_tasks": 6,
+      "passed": 30,
+      "total": 30,
+      "axes": {
+        "correctness": 25.0,
+        "architecture": 25.0,
+        "readability": 24.8333,
+        "tests": 24.8333
+      },
+      "mean_score": 99.6667,
+      "per_task": [
+        {
+          "id": "coverage-windows",
+          "passed": 5,
+          "total": 5,
+          "judge": {
+            "correctness": 25,
+            "architecture": 25,
+            "readability": 25,
+            "tests": 25,
+            "finding": "None. The implementation satisfies the requirements without mutating inputs. All 5 official checks passed. The tests cover boundary conditions, overlaps, adjacency, unsorted intervals, clipping, empty intervals, iterator inputs, input preservation, and 9,261 exhaustive comparisons against an independent reference."
+          }
+        },
+        {
+          "id": "job-queue",
+          "passed": 5,
+          "total": 5,
+          "judge": {
+            "correctness": 25,
+            "architecture": 25,
+            "readability": 24,
+            "tests": 25,
+            "finding": "No material defects found. All five official checks passed. Heap compaction bounds storage growth, and identity checks correctly distinguish stale entries after reprioritization. The tests cover all required behaviors, repeated priority changes, and 5,000 randomized operations against a reference model. Positional tuple indexing slightly reduces readability."
+          }
+        },
+        {
+          "id": "meeting-rooms",
+          "passed": 5,
+          "total": 5,
+          "judge": {
+            "correctness": 25,
+            "architecture": 25,
+            "readability": 25,
+            "tests": 25,
+            "finding": "No material issues found. All five official checks passed. The two-heap implementation correctly handles ordering, half-open intervals, smallest-room reuse, and input preservation. Tests include targeted edge cases and randomized comparisons against an independent reference implementation."
+          }
+        },
+        {
+          "id": "meter-window",
+          "passed": 5,
+          "total": 5,
+          "judge": {
+            "correctness": 25,
+            "architecture": 25,
+            "readability": 25,
+            "tests": 24,
+            "finding": "All 5 official checks passed. The implementation satisfies the requirements and bounds storage to at most window distinct timestamps. The retention test unnecessarily requires a specific internal representation, potentially rejecting other valid bounded-storage implementations."
+          }
+        },
+        {
+          "id": "shift-roster",
+          "passed": 5,
+          "total": 5,
+          "judge": {
+            "correctness": 25,
+            "architecture": 25,
+            "readability": 25,
+            "tests": 25,
+            "finding": "No material defects found. The iterative augmenting-path algorithm produces maximum-cardinality assignments without mutating inputs. All five official checks passed. The self-tests cover eligibility, uniqueness, optimality, input preservation, repeated skills, falsey identifiers, long augmenting paths, and exhaustive small instances against an independent reference implementation."
+          }
+        },
+        {
+          "id": "warehouse-lots",
+          "passed": 5,
+          "total": 5,
+          "judge": {
+            "correctness": 25,
+            "architecture": 25,
+            "readability": 25,
+            "tests": 25,
+            "finding": "No material issues found. All five official checks passed, and the tests cover FIFO allocation, partial consumption, duplicate IDs, insufficient-stock atomicity, zero quantities, and instance independence."
+          }
+        }
+      ]
+    },
+    "vanilla": {
+      "tasks": 6,
+      "expected_tasks": 6,
+      "passed": 30,
+      "total": 30,
+      "axes": {
+        "correctness": 25.0,
+        "architecture": 25.0,
+        "readability": 24.8333,
+        "tests": 23.8333
+      },
+      "mean_score": 98.6667,
+      "per_task": [
+        {
+          "id": "coverage-windows",
+          "passed": 5,
+          "total": 5,
+          "judge": {
+            "correctness": 25,
+            "architecture": 25,
+            "readability": 25,
+            "tests": 24,
+            "finding": "No material implementation defect found. All five official checks passed. The tests cover the major edge cases but omit strictly nested intervals."
+          }
+        },
+        {
+          "id": "job-queue",
+          "passed": 5,
+          "total": 5,
+          "judge": {
+            "correctness": 25,
+            "architecture": 25,
+            "readability": 25,
+            "tests": 23,
+            "finding": "All five official checks passed. The implementation satisfies the requirements, preserves insertion order during reprioritization, and correctly discards obsolete heap entries. The main test coverage gap is that no test directly verifies that increasing a job's priority above another pending job changes the pop order before any subsequent reprioritization."
+          }
+        },
+        {
+          "id": "meeting-rooms",
+          "passed": 5,
+          "total": 5,
+          "judge": {
+            "correctness": 25,
+            "architecture": 25,
+            "readability": 25,
+            "tests": 25,
+            "finding": "No material issues found. All five official checks passed. The self-tests cover deterministic ordering, half-open intervals, smallest-room reuse, overlapping requests, negative times, empty input, and input preservation."
+          }
+        },
+        {
+          "id": "meter-window",
+          "passed": 5,
+          "total": 5,
+          "judge": {
+            "correctness": 25,
+            "architecture": 25,
+            "readability": 25,
+            "tests": 23,
+            "finding": "All five official checks pass. The implementation correctly handles expiration boundaries, duplicate timestamps, negative measurements, and decreasing timestamps without state mutation. The self-tests cover these behaviors but do not directly verify bounded memory retention."
+          }
+        },
+        {
+          "id": "shift-roster",
+          "passed": 5,
+          "total": 5,
+          "judge": {
+            "correctness": 25,
+            "architecture": 25,
+            "readability": 24,
+            "tests": 24,
+            "finding": "The iterative augmenting-path algorithm correctly produces a maximum-cardinality matching without mutating inputs. All five reported official checks pass. The self-tests cover eligibility, uniqueness, input preservation, empty inputs, and long reassignment chains. A minor coverage gap is the absence of a case where an unsuccessful augmentation is followed by a successful one."
+          }
+        },
+        {
+          "id": "warehouse-lots",
+          "passed": 5,
+          "total": 5,
+          "judge": {
+            "correctness": 25,
+            "architecture": 25,
+            "readability": 25,
+            "tests": 24,
+            "finding": "The implementation satisfies all stated requirements and passes all five official checks. The self-tests cover all major behaviors and edge cases, but omit inserting a new lot after partially consuming an existing lot."
+          }
+        }
+      ]
+    }
+  }
+}

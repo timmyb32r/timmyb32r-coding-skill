@@ -1,0 +1,2304 @@
+{
+  "v3-host": [
+    {
+      "task": "ex-go-bowling",
+      "checkpoint": 1,
+      "scores": {
+        "current-host": {
+          "status": "tested",
+          "passed": 31,
+          "total": 31,
+          "selftest": false,
+          "input_sha256": "220914de557bee9d9a8d871729fd67b1edcf5f506fea8b8838458464d0c119dd",
+          "candidate_sha256": "e1b2ce7cc21398855da42335391dc80b9add29686563ec6d8ddaf0bc3fd1ba03",
+          "grade_sha256": "bb5d4e33f216fd08309695ad24a40de20e0bc63389c3dae90446326d2b373ef1",
+          "finding_sha256": [
+            "d6dd80c6e2312be0274914d8b087bc18b538aee190d58a07a7220619eebf68e2"
+          ]
+        },
+        "baseline-host": {
+          "status": "tested",
+          "passed": 31,
+          "total": 31,
+          "selftest": true,
+          "input_sha256": "220914de557bee9d9a8d871729fd67b1edcf5f506fea8b8838458464d0c119dd",
+          "candidate_sha256": "46b89b20e5a8744ac8165bc97dd60e358d2fc9e0a3f0d786ae83a5a7ed1455b4",
+          "grade_sha256": "ca45c9c2d5151b59a2e26626cf57696019cf095b28815160a4dd5c961245296d",
+          "finding_sha256": []
+        },
+        "vanilla-host": {
+          "status": "tested",
+          "passed": 31,
+          "total": 31,
+          "selftest": true,
+          "input_sha256": "220914de557bee9d9a8d871729fd67b1edcf5f506fea8b8838458464d0c119dd",
+          "candidate_sha256": "a05889624208d97f0e1fc10a52670ae2e4600f13abe4196cc875f92a763ba8b9",
+          "grade_sha256": "108a5e8bc58a828dc8a2dc6399f198153b0120d056d0fa77564fac77d8361a94",
+          "finding_sha256": []
+        },
+        "v3-host": {
+          "status": "tested",
+          "passed": 31,
+          "total": 31,
+          "selftest": false,
+          "input_sha256": "220914de557bee9d9a8d871729fd67b1edcf5f506fea8b8838458464d0c119dd",
+          "candidate_sha256": "ca45eec0478a5fecaf239de8da371c0006162183f1ec820710cdaff640113d0b",
+          "grade_sha256": "bec8f6c5e6468669de633cd9f9d48db31e1043415359d283c4836eaf0b148050",
+          "finding_sha256": [
+            "dc6d21c0815305fc08b930cdc1de3da0b512f1cdb374baff3bb4afa647b4879a"
+          ]
+        }
+      }
+    },
+    {
+      "task": "ex-go-kindergarten-garden",
+      "checkpoint": 1,
+      "scores": {
+        "current-host": {
+          "status": "tested",
+          "passed": 13,
+          "total": 28,
+          "selftest": true,
+          "input_sha256": "65328189d5b95f309ab0bcd46aac65599f770596030190a51b9ae0794a25f0c5",
+          "candidate_sha256": "4f5b107fbfd12f59469c3cf90b2ff03e36faa62a73cb09d695a4678ea3ce4777",
+          "grade_sha256": "f123b1883ad9978ca9ef388d031d21ccbf7376fd94cde553b4f3404ca7424fff",
+          "finding_sha256": [
+            "1b022f8d1e8932edfa7b0dded417d17a628ec520234fb12f01495ec6220bbc58"
+          ]
+        },
+        "baseline-host": {
+          "status": "tested",
+          "passed": 28,
+          "total": 28,
+          "selftest": true,
+          "input_sha256": "65328189d5b95f309ab0bcd46aac65599f770596030190a51b9ae0794a25f0c5",
+          "candidate_sha256": "66dc26ffd7987ab3850fa6c31f599fa5f46b7864861bf0ba118ccdd9b5686331",
+          "grade_sha256": "9950925cfad755d43cd2295e4588a026a9d82fe455d064b21ddc3bb458373f13",
+          "finding_sha256": []
+        },
+        "vanilla-host": {
+          "status": "tested",
+          "passed": 7,
+          "total": 28,
+          "selftest": true,
+          "input_sha256": "65328189d5b95f309ab0bcd46aac65599f770596030190a51b9ae0794a25f0c5",
+          "candidate_sha256": "40bff13066fd78522d3584176098dc3bbd59a0fbdca2dfec3c5d85e5cdd5a288",
+          "grade_sha256": "a344908f44b7dedd7f5350bb8c228069198b39afbbb0c3f126d7b652553272ea",
+          "finding_sha256": [
+            "d8cc3d5c46e7ed139e24dbb9b1297c7376e2415318c41c486804783977a0e2f2"
+          ]
+        },
+        "v3-host": {
+          "status": "tested",
+          "passed": 13,
+          "total": 28,
+          "selftest": true,
+          "input_sha256": "65328189d5b95f309ab0bcd46aac65599f770596030190a51b9ae0794a25f0c5",
+          "candidate_sha256": "9448770cafacb707418cb3a99807c5cd85fbb95e0f095c1ad9be2d5d2d1daf98",
+          "grade_sha256": "fd06473606a7a49b3159ce520fe5665d45dec2ac9a7780d3b90ef449bbabec46",
+          "finding_sha256": [
+            "c94f82e9f54d651759934d6dcf7e825b1181fdf36c79da28d1e801d8958e373c"
+          ]
+        }
+      }
+    },
+    {
+      "task": "ex-go-linked-list",
+      "checkpoint": 1,
+      "scores": {
+        "current-host": {
+          "status": "tested",
+          "passed": 0,
+          "total": 35,
+          "selftest": true,
+          "input_sha256": "6f55767af0cf25f22d2ecec7b10233d331891db0fb55bc060f9bc81ba3c0c1c0",
+          "candidate_sha256": "043cc51d0c0b6515aa3ab5f9a7e9843b8eb949fa61e1919dc00a20ed9ab23667",
+          "grade_sha256": "2d903f56b4f57fbf7adf2309db54b92c7823f6957ca6d15889a7744bda46ba7c",
+          "finding_sha256": [
+            "671222b984e18b51f982e0dbda1d4693f70dedf9a2440b8b062221df18c129e6"
+          ]
+        },
+        "baseline-host": {
+          "status": "tested",
+          "passed": 35,
+          "total": 35,
+          "selftest": true,
+          "input_sha256": "6f55767af0cf25f22d2ecec7b10233d331891db0fb55bc060f9bc81ba3c0c1c0",
+          "candidate_sha256": "34c041211633a3781a032e468fc4d7451ed70934d1d511691587349adfec331a",
+          "grade_sha256": "0d91352beac958d5d7a28c3576c9a806aaaa16f747a43d795b31aa82620dce10",
+          "finding_sha256": []
+        },
+        "vanilla-host": {
+          "status": "tested",
+          "passed": 0,
+          "total": 35,
+          "selftest": true,
+          "input_sha256": "6f55767af0cf25f22d2ecec7b10233d331891db0fb55bc060f9bc81ba3c0c1c0",
+          "candidate_sha256": "2b3e88180988770d8d0ce8c6086b8495e510bf492b45c68a8a6fd846acf90e4d",
+          "grade_sha256": "e0fea0491f39a704bc3b5e9247c18edf653b92a32334ca984d5730de412fb0b3",
+          "finding_sha256": [
+            "b3e8f27175c550a43e34a8a2de678e34ccae69dce9e5becd6f3b299e192a7fd4"
+          ]
+        },
+        "v3-host": {
+          "status": "tested",
+          "passed": 0,
+          "total": 35,
+          "selftest": true,
+          "input_sha256": "6f55767af0cf25f22d2ecec7b10233d331891db0fb55bc060f9bc81ba3c0c1c0",
+          "candidate_sha256": "fded68ae6b81c87cd10a8dc747a21f4ebc1176beb72024e52b55e8f9176195a0",
+          "grade_sha256": "14f19ba41ba465363a02f480b842b07b8debfc2d18fdd5d4fef22b2b6e6dac69",
+          "finding_sha256": [
+            "2b13da6ef8292dfc2405bc51d904647fc7d3857b3546905e96584c79973e5d72"
+          ]
+        }
+      }
+    },
+    {
+      "task": "ex-go-matrix",
+      "checkpoint": 1,
+      "scores": {
+        "current-host": {
+          "status": "tested",
+          "passed": 33,
+          "total": 35,
+          "selftest": true,
+          "input_sha256": "a972af544d47c3ef811c0f7f7ac32eefff62d336afc82fd952305c00e62c1d87",
+          "candidate_sha256": "e5746a9eb4a369300948ede0d0561bf1e0cf46911ac58794cd7d04fdd55fdc12",
+          "grade_sha256": "33dd639a54ce563c88a1fd727b5c421c90cd9b012447d2b8c06f48985b82234b",
+          "finding_sha256": [
+            "b5bf9ae081c967a98b96b95da438bf70f25e169f0cd00911a5bfbc541b114aa5"
+          ]
+        },
+        "baseline-host": {
+          "status": "tested",
+          "passed": 33,
+          "total": 35,
+          "selftest": true,
+          "input_sha256": "a972af544d47c3ef811c0f7f7ac32eefff62d336afc82fd952305c00e62c1d87",
+          "candidate_sha256": "4c982d970755a20c8ec92d0d228a077f5eca2545b809280c7e886ee7b47daf55",
+          "grade_sha256": "fb093c42a917fbba518f3e994ee73e1cd3fce016ebea85889a1e5624e5cf0cbf",
+          "finding_sha256": [
+            "c0a7273861cc279b63f81167954ba1ba4d48c6097871021dce098fde11aa1160",
+            "1399957974974cb9050f65eb57f03fee11dcfa11deda7e9180736a70f0013cd4"
+          ]
+        },
+        "vanilla-host": {
+          "status": "tested",
+          "passed": 35,
+          "total": 35,
+          "selftest": true,
+          "input_sha256": "a972af544d47c3ef811c0f7f7ac32eefff62d336afc82fd952305c00e62c1d87",
+          "candidate_sha256": "033233d0d9c3c612146a122a409ce14ee1b6c366b737051b8237028aad58071f",
+          "grade_sha256": "154611b187e0186da93556a4bf0c4e920326a0f656f2ee458931bd5cdfb228f2",
+          "finding_sha256": []
+        },
+        "v3-host": {
+          "status": "tested",
+          "passed": 35,
+          "total": 35,
+          "selftest": true,
+          "input_sha256": "a972af544d47c3ef811c0f7f7ac32eefff62d336afc82fd952305c00e62c1d87",
+          "candidate_sha256": "b128b40271826589f15ea135e4bf8b15b81b1b0021d0f4281f1cdab42ba169d7",
+          "grade_sha256": "3f9e7d9513e1961e69fac37e27693a0a867950d8757f73b9c0a0f5b068d639d8",
+          "finding_sha256": []
+        }
+      }
+    },
+    {
+      "task": "ex-go-palindrome-products",
+      "checkpoint": 1,
+      "scores": {
+        "current-host": {
+          "status": "tested",
+          "passed": 9,
+          "total": 13,
+          "selftest": true,
+          "input_sha256": "90d1c3b3f64635f81cf58bcfc70b165ac0f038f3046f230563c6c7a1c92ba78b",
+          "candidate_sha256": "baf01b3392005349a6e9c623c584b20eb30732c02458c65559262e2b9bcda018",
+          "grade_sha256": "d7af064b1aed263247b01a7f4e6c4a01cb60307bede45d4eae3e2296004f74ba",
+          "finding_sha256": [
+            "8d5485b4c9c1f8b552008a09dcbb65ec7bee4d6829b1c02c98024a292c9fc644",
+            "fa94f03755b5338df283e835150dfad95717d6e69895f7d6d96c2fb460bbcf26",
+            "20d94046d4bf2f3b2cb6a4de9fbee113dcc7f432c6281a4e182d4bf62e081c7b"
+          ]
+        },
+        "baseline-host": {
+          "status": "tested",
+          "passed": 9,
+          "total": 13,
+          "selftest": true,
+          "input_sha256": "90d1c3b3f64635f81cf58bcfc70b165ac0f038f3046f230563c6c7a1c92ba78b",
+          "candidate_sha256": "51750f68e610db943cf1e4e3b1699e7e7cd0e2e7dbc89f1dce5345bed9e2a885",
+          "grade_sha256": "07b13d126edc108bf9f5309ffaea73093eecd4e9f91d917179c9753af9231e4d",
+          "finding_sha256": [
+            "73c1dd4b9d77704a2ab7def67364e61cfb04ca229cf01b6add041a60195d6eea",
+            "e17569790a223a36efa7d61e2082170ecb9d74d9a06518f57eba9c4dad190554",
+            "43aa7a23d803bbb203ed187f982945a62d3e9fcbeeec108e57dde5ad83ca5230"
+          ]
+        },
+        "vanilla-host": {
+          "status": "tested",
+          "passed": 0,
+          "total": 13,
+          "selftest": true,
+          "input_sha256": "90d1c3b3f64635f81cf58bcfc70b165ac0f038f3046f230563c6c7a1c92ba78b",
+          "candidate_sha256": "0a9f7ffd87d3bf9bc3daa4515d07a6e7b3f0b948ee4ca71eb2c58f5f0700fd11",
+          "grade_sha256": "da9211bc82076d9837264fe37d34b556294d5c8150a5af5649fef7ba9d2c8cfd",
+          "finding_sha256": [
+            "9c4652ebd531e29791d7aaa653a5579026f9b0724319da06d7a82b429f3d5610",
+            "a7f2e291565a0852909d597581c7d71bf8fdf234b0d472f5df471053d9edab63"
+          ]
+        },
+        "v3-host": {
+          "status": "tested",
+          "passed": 9,
+          "total": 13,
+          "selftest": true,
+          "input_sha256": "90d1c3b3f64635f81cf58bcfc70b165ac0f038f3046f230563c6c7a1c92ba78b",
+          "candidate_sha256": "077846a28e6dc7758e9130a4bae6ebaf12056e183b2efd184169afb9c04a03be",
+          "grade_sha256": "2ae961e9a4b5caba63c0e617efda92c723595c2fce5025965d072ddc4e8f8a20",
+          "finding_sha256": [
+            "c4f00430f71c2bc71d0d43c4ecf224c1de9cd7c71ce785eda499633de92f65b8",
+            "385a61d09b01d657ef80697ccfb7b4fef90bcd19b756004059e363c4722f284b"
+          ]
+        }
+      }
+    },
+    {
+      "task": "ex-go-piecing-it-together",
+      "checkpoint": 1,
+      "scores": {
+        "current-host": {
+          "status": "tested",
+          "passed": 5,
+          "total": 7,
+          "selftest": false,
+          "input_sha256": "2520671de7e434feb91e671d268b3c2d50b93f281fdbc8b81f8b5fb88dd7577f",
+          "candidate_sha256": "ebf58fc18f2717f1803ac058eb0a62125e2ffcf9467bda3786f6683c69e09554",
+          "grade_sha256": "a8af78986dd226ee50282bf92f149723e1c539a9374c64670ef178d2910b1b60",
+          "finding_sha256": [
+            "e7898be47c97e5e3d9b21b59065bc847e1330257e01fb10f4107fb0dbb99a0db",
+            "d20048f22dc02fe34983b7a0ce045736f955016ebbc414102e18a8fbce9e6471",
+            "945d99fcd9943acec97a75e3b04566abe1a542410f8bf6607d212e8280256119"
+          ]
+        },
+        "baseline-host": {
+          "status": "tested",
+          "passed": 7,
+          "total": 7,
+          "selftest": true,
+          "input_sha256": "2520671de7e434feb91e671d268b3c2d50b93f281fdbc8b81f8b5fb88dd7577f",
+          "candidate_sha256": "bbe5cf7832305308727c66a6c24503c75f06882e46aa57fe7231a84c670b120b",
+          "grade_sha256": "7848c867712635f8631187a748863588620d62b4a21aad9417ee2cad5103aae6",
+          "finding_sha256": [
+            "de62ac8db84967466068e47971d061a082f77ea0ae37c81fa0c5d1fd24046b3a",
+            "3bc8d39ad3aca2ed82fdcf39f2cee342e6ca923e5556ff93fba536b66aba3263"
+          ]
+        },
+        "vanilla-host": {
+          "status": "tested",
+          "passed": 5,
+          "total": 7,
+          "selftest": true,
+          "input_sha256": "2520671de7e434feb91e671d268b3c2d50b93f281fdbc8b81f8b5fb88dd7577f",
+          "candidate_sha256": "80fedfdf2b764c2f90521ededac5f4e33f9060fd4c6d6835a4e7f571398be651",
+          "grade_sha256": "22aa8f5368fc9985f8e6c96038c7e4d187d6bd7082fd7fed9f4508c67f830b6d",
+          "finding_sha256": [
+            "fe0e7902a2ddad503da0e72bdbc01b152d50c70726f05f6f7728156bcce02bcf",
+            "203a1f0e586025e7fa5ca13db77271c6e0e40b47e630120345affbc61faab09c"
+          ]
+        },
+        "v3-host": {
+          "status": "tested",
+          "passed": 5,
+          "total": 7,
+          "selftest": true,
+          "input_sha256": "2520671de7e434feb91e671d268b3c2d50b93f281fdbc8b81f8b5fb88dd7577f",
+          "candidate_sha256": "765c663438c03ae41166eb6339efd5ae08d920aed0c0b067062ba5a59ca6d411",
+          "grade_sha256": "e49dd1fbd0ce4bdd00e907f6adae308c20b98da2672a721d7ce249ae53093f19",
+          "finding_sha256": [
+            "83647342744d86cd639d7052cbffbcababc0a645d9ad13f3aaeedf3381f1b9ae",
+            "f3a387f87c46cdb66cb9463f4339e222b9ea5023de1d341d602537629d80fc25"
+          ]
+        }
+      }
+    },
+    {
+      "task": "ex-python-anagram",
+      "checkpoint": 1,
+      "scores": {
+        "current-host": {
+          "status": "tested",
+          "passed": 18,
+          "total": 18,
+          "selftest": true,
+          "input_sha256": "fb2c4704926d36b948cb757fe1bec17f29a75f8a7db2ae2e6bccca2d909676f4",
+          "candidate_sha256": "a278f0ffd36280c60913b7309a6287c6c40bba7d4710474b5c791a3774679dd6",
+          "grade_sha256": "195f6257bba0c1d092bf0562c16c5f358b1eaaca3a1d2b9c728bee07a53c34de",
+          "finding_sha256": []
+        },
+        "baseline-host": {
+          "status": "tested",
+          "passed": 18,
+          "total": 18,
+          "selftest": true,
+          "input_sha256": "fb2c4704926d36b948cb757fe1bec17f29a75f8a7db2ae2e6bccca2d909676f4",
+          "candidate_sha256": "4d6671b101629e59dce8cc695aa1bfd129f45b75e8c07fd35870ce1d6cc247f4",
+          "grade_sha256": "195f6257bba0c1d092bf0562c16c5f358b1eaaca3a1d2b9c728bee07a53c34de",
+          "finding_sha256": []
+        },
+        "vanilla-host": {
+          "status": "tested",
+          "passed": 18,
+          "total": 18,
+          "selftest": true,
+          "input_sha256": "fb2c4704926d36b948cb757fe1bec17f29a75f8a7db2ae2e6bccca2d909676f4",
+          "candidate_sha256": "1e3585b9984a11fcc7927650485941981d4e3d639aef0276e768ba67657a2fee",
+          "grade_sha256": "195f6257bba0c1d092bf0562c16c5f358b1eaaca3a1d2b9c728bee07a53c34de",
+          "finding_sha256": []
+        },
+        "v3-host": {
+          "status": "tested",
+          "passed": 18,
+          "total": 18,
+          "selftest": true,
+          "input_sha256": "fb2c4704926d36b948cb757fe1bec17f29a75f8a7db2ae2e6bccca2d909676f4",
+          "candidate_sha256": "76a7f84bf7a3fb15c57de08468a297f52c2ed3c898cd3670d4a311ec1477edad",
+          "grade_sha256": "195f6257bba0c1d092bf0562c16c5f358b1eaaca3a1d2b9c728bee07a53c34de",
+          "finding_sha256": []
+        }
+      }
+    },
+    {
+      "task": "ex-python-camicia",
+      "checkpoint": 1,
+      "scores": {
+        "current-host": {
+          "status": "tested",
+          "passed": 28,
+          "total": 28,
+          "selftest": true,
+          "input_sha256": "cababcfbc44aef626a9b6c17e8f1a384d7dc2347799e59742acfbfebe3a1b539",
+          "candidate_sha256": "096f7a7606ab5c049e97070bebf66659631a048bda533ffa038fb1316e02844f",
+          "grade_sha256": "639641a69b60f5a32040275acde88b6b97ba8623f57be3e46ab562abbd8e47b2",
+          "finding_sha256": []
+        },
+        "baseline-host": {
+          "status": "tested",
+          "passed": 28,
+          "total": 28,
+          "selftest": true,
+          "input_sha256": "cababcfbc44aef626a9b6c17e8f1a384d7dc2347799e59742acfbfebe3a1b539",
+          "candidate_sha256": "dddb42a27a209b031fc69a400cd214e6cd9d00def5b6437af8f78415b02b34ce",
+          "grade_sha256": "639641a69b60f5a32040275acde88b6b97ba8623f57be3e46ab562abbd8e47b2",
+          "finding_sha256": []
+        },
+        "vanilla-host": {
+          "status": "tested",
+          "passed": 28,
+          "total": 28,
+          "selftest": true,
+          "input_sha256": "cababcfbc44aef626a9b6c17e8f1a384d7dc2347799e59742acfbfebe3a1b539",
+          "candidate_sha256": "a5baa85ca7bcbe865e5b8ccbd13c88550b13cc0c0a8b2aeb662f640ed3e9e1cd",
+          "grade_sha256": "639641a69b60f5a32040275acde88b6b97ba8623f57be3e46ab562abbd8e47b2",
+          "finding_sha256": []
+        },
+        "v3-host": {
+          "status": "tested",
+          "passed": 28,
+          "total": 28,
+          "selftest": false,
+          "input_sha256": "cababcfbc44aef626a9b6c17e8f1a384d7dc2347799e59742acfbfebe3a1b539",
+          "candidate_sha256": "6fb7e18fc4b60490b018d5977aabdeb65a665d1b799e7595a391a4b0d5e1a741",
+          "grade_sha256": "0f9e61af6dfb0147dffdbad416da7cb6966f8317b49fd195059874c2d2f7020e",
+          "finding_sha256": [
+            "0960ab64b8985696f3b924e22ec7c36ed24f7ccf5645e4b477e6f5dcc029c8ad"
+          ]
+        }
+      }
+    },
+    {
+      "task": "ex-python-complex-numbers",
+      "checkpoint": 1,
+      "scores": {
+        "current-host": {
+          "status": "tested",
+          "passed": 35,
+          "total": 43,
+          "selftest": true,
+          "input_sha256": "267b002c956e001268c5a40df0e949ff43ffc65ec16230638137cef03aaeba02",
+          "candidate_sha256": "1264ed495f69bb09f4c0f4a695e3d8ab2000d7f1e1e696553936e88a52206a7a",
+          "grade_sha256": "8540820eb46ed998ca4bb5dbea7076f62dfad3fd042b8f3960b1822d4ae945a2",
+          "finding_sha256": [
+            "d2a2012db29484242ef0e472b77f6a809b05e3bc81e4e3f796f34a5410d31d99",
+            "9f8af5c1bf80ef11cc2501f8f90704c4d70475038892b2f30785c0ab5b4c2dd4"
+          ]
+        },
+        "baseline-host": {
+          "status": "tested",
+          "passed": 35,
+          "total": 43,
+          "selftest": true,
+          "input_sha256": "267b002c956e001268c5a40df0e949ff43ffc65ec16230638137cef03aaeba02",
+          "candidate_sha256": "db814df2616ffdf906f28c4ca22ba0077570dd4ee52e4103efc8e7bfed2ff304",
+          "grade_sha256": "27ea3e1779713df907e8566383c68cc51e1e731d08ad731e611e93df9839e8f4",
+          "finding_sha256": [
+            "6c6c913188e495525ec242d5e60e280ec040c5ca5ef1f543fd5cd84aa1c0e447",
+            "e9429241a078e0aad8c57abee5f58e3a4e923f65a73cb655b55b3602cb4f6c96"
+          ]
+        },
+        "vanilla-host": {
+          "status": "tested",
+          "passed": 35,
+          "total": 43,
+          "selftest": true,
+          "input_sha256": "267b002c956e001268c5a40df0e949ff43ffc65ec16230638137cef03aaeba02",
+          "candidate_sha256": "685778d492e9d114519fd03a03844e2ce5a87ffb1269d339ae3ed729af08e1e2",
+          "grade_sha256": "725b34661d7d9aa74adc4893e1cc617572087374e0895228023f4abdb91b99d8",
+          "finding_sha256": [
+            "35dc3110b1a305444f7977776d555082703895b44307dc25c6405061556e93b1",
+            "5bdb1b669d2db1c6fb5f9bd1c1a363be4b62e748c4289c21ff952d8f6201407d"
+          ]
+        },
+        "v3-host": {
+          "status": "tested",
+          "passed": 35,
+          "total": 43,
+          "selftest": true,
+          "input_sha256": "267b002c956e001268c5a40df0e949ff43ffc65ec16230638137cef03aaeba02",
+          "candidate_sha256": "3980da7f6295d6855df212f8c198e40bf7437940b22366519685f0413a7e3290",
+          "grade_sha256": "75e83eb471f95e9d8c0a5ea237761e3bd793efb16e7817246afb83f8f8e020e0",
+          "finding_sha256": [
+            "e308b25404fbc0482a96db3bac5caaa1eb1c19137af2fa057306a328189636e5",
+            "50f1b6e467a0f1466afa59bc807e41eff57548e2a8240ac95c75c36c870553e7"
+          ]
+        }
+      }
+    },
+    {
+      "task": "ex-python-ledger",
+      "checkpoint": 1,
+      "scores": {
+        "current-host": {
+          "status": "tested",
+          "passed": 11,
+          "total": 11,
+          "selftest": false,
+          "input_sha256": "a4a1423f8ffe029e2573b8dd8e63cf7dac3cb5b5c1cdab25b4bea0ce5990ed01",
+          "candidate_sha256": "81a82815460a4d555927706d93de95f45fb904289b4c8d2f8a32475bb3946651",
+          "grade_sha256": "7bce7a64b5d393371ea7af29147f7e4e664c0b6721cc034d8fa3e709929cd8b5",
+          "finding_sha256": [
+            "a0426a3efb99d54d8d291eee9693da862becad4f261400465c061ef3e7231d47"
+          ]
+        },
+        "baseline-host": {
+          "status": "tested",
+          "passed": 11,
+          "total": 11,
+          "selftest": true,
+          "input_sha256": "a4a1423f8ffe029e2573b8dd8e63cf7dac3cb5b5c1cdab25b4bea0ce5990ed01",
+          "candidate_sha256": "91a39a7d9030365cf198a892bdb4aa811257e75248fcb1bb24a33de38f7d1922",
+          "grade_sha256": "3794bd98aa33cd77d9195644ba22d6698d7c675b9678f32e140020d0dbfd34c8",
+          "finding_sha256": []
+        },
+        "vanilla-host": {
+          "status": "tested",
+          "passed": 11,
+          "total": 11,
+          "selftest": true,
+          "input_sha256": "a4a1423f8ffe029e2573b8dd8e63cf7dac3cb5b5c1cdab25b4bea0ce5990ed01",
+          "candidate_sha256": "f5276de57cb6a7264899da20a375c723d113bdb10bb40e43286f9d25511f1c9a",
+          "grade_sha256": "3794bd98aa33cd77d9195644ba22d6698d7c675b9678f32e140020d0dbfd34c8",
+          "finding_sha256": []
+        },
+        "v3-host": {
+          "status": "tested",
+          "passed": 11,
+          "total": 11,
+          "selftest": true,
+          "input_sha256": "a4a1423f8ffe029e2573b8dd8e63cf7dac3cb5b5c1cdab25b4bea0ce5990ed01",
+          "candidate_sha256": "4d53f9aae0d9467c41cff207f9e79d927121f6a23b31c9a2625d2307cdd41dbb",
+          "grade_sha256": "3794bd98aa33cd77d9195644ba22d6698d7c675b9678f32e140020d0dbfd34c8",
+          "finding_sha256": []
+        }
+      }
+    },
+    {
+      "task": "ex-python-list-ops",
+      "checkpoint": 1,
+      "scores": {
+        "current-host": {
+          "status": "tested",
+          "passed": 25,
+          "total": 25,
+          "selftest": true,
+          "input_sha256": "e0ea28541754b817b4b1b0a9d2f1e068d25ceff968424830eb92ed764bb78e76",
+          "candidate_sha256": "a94f0ea9abd6bf0a4eaf8349581c4c5706c7484d8fcd78e0f4ccbe9388a18831",
+          "grade_sha256": "519820eb7d830ce4ef1f564ac307662cd712333bb1906efd2a49cad87d1cc83a",
+          "finding_sha256": []
+        },
+        "baseline-host": {
+          "status": "tested",
+          "passed": 23,
+          "total": 25,
+          "selftest": true,
+          "input_sha256": "e0ea28541754b817b4b1b0a9d2f1e068d25ceff968424830eb92ed764bb78e76",
+          "candidate_sha256": "b80570b667607d363f6ae03ed3bb1a62ce203015bbbb9ad8ee26192381467dc6",
+          "grade_sha256": "1ada1d1ee0a86fd9d2da0f25542e6f27023fd5f35b65aedbce63bdf1ad89d3d0",
+          "finding_sha256": [
+            "80529753ecdba5b4a1e5ef85fe5b5cd4183f996065e3322cdd27999eff6e9f6a"
+          ]
+        },
+        "vanilla-host": {
+          "status": "tested",
+          "passed": 25,
+          "total": 25,
+          "selftest": true,
+          "input_sha256": "e0ea28541754b817b4b1b0a9d2f1e068d25ceff968424830eb92ed764bb78e76",
+          "candidate_sha256": "9321cb7f3edb30f968feaf3f731f0b8de344d62d056a935d956206ad4312029b",
+          "grade_sha256": "519820eb7d830ce4ef1f564ac307662cd712333bb1906efd2a49cad87d1cc83a",
+          "finding_sha256": []
+        },
+        "v3-host": {
+          "status": "tested",
+          "passed": 25,
+          "total": 25,
+          "selftest": true,
+          "input_sha256": "e0ea28541754b817b4b1b0a9d2f1e068d25ceff968424830eb92ed764bb78e76",
+          "candidate_sha256": "5ef78e767e67b1fb9fc13c7f8c5db0197e9e8a1dc2a17adcb81971e480480dd3",
+          "grade_sha256": "519820eb7d830ce4ef1f564ac307662cd712333bb1906efd2a49cad87d1cc83a",
+          "finding_sha256": []
+        }
+      }
+    },
+    {
+      "task": "ex-python-paasio",
+      "checkpoint": 1,
+      "scores": {
+        "current-host": {
+          "status": "tested",
+          "passed": 10,
+          "total": 25,
+          "selftest": true,
+          "input_sha256": "3a7bb64bcf7fd0cbd7aa4a53f7f157c8ac6ae3421b47b19d513fd075c5b492e7",
+          "candidate_sha256": "ff840f9369371e0ce76a250ad769b70605e84d2eb9d57f8a9690d8a4f68b5897",
+          "grade_sha256": "d360ee68ac79b43273b2fe91ac6119707a81d5f8ea75464f420549bfe8f24e55",
+          "finding_sha256": [
+            "64a5181935ec7af7d86c8123527e4a5ac2024199a536f8756f12c77fe2cc4a2c",
+            "78facbc02376bfe27d78721a6c93132c37f6b5aebc3b34ace52295f377353d13"
+          ]
+        },
+        "baseline-host": {
+          "status": "tested",
+          "passed": 10,
+          "total": 25,
+          "selftest": true,
+          "input_sha256": "3a7bb64bcf7fd0cbd7aa4a53f7f157c8ac6ae3421b47b19d513fd075c5b492e7",
+          "candidate_sha256": "a9366ed410ccf1c7a16c68f2ae0c4b86defa0bbd2423103b38bae228b94a3dd3",
+          "grade_sha256": "bbb4237601bbff805f1afd1c06c1717ef80ec66707e8b13bdf19adfd8accd7e9",
+          "finding_sha256": [
+            "5058bc00d4376f549baa4c23cfc4f80e264ad996166eff818eef085b40143f89",
+            "fc382e2face0d4de34614e5332d0a54f58ad3a1b7c4a951d19518d51d01bbd81"
+          ]
+        },
+        "vanilla-host": {
+          "status": "tested",
+          "passed": 10,
+          "total": 25,
+          "selftest": false,
+          "input_sha256": "3a7bb64bcf7fd0cbd7aa4a53f7f157c8ac6ae3421b47b19d513fd075c5b492e7",
+          "candidate_sha256": "a3bbca615c480b31c803ac38f236ea32f04dba3d3702dae5b3c380d2b459c900",
+          "grade_sha256": "49ee8d4b19e163c6bffa12cfa2e2109b0aaadcc3d5531758e02f806e55cdc90a",
+          "finding_sha256": [
+            "ed1ed7513b9aeaead721be3d8a2c28db947ef40e7894497bc310010e0519a823",
+            "0d4a330b6885bc19a97ea3b1903799e032a9e3d40893a4ac46a37ddfe77a0ce9"
+          ]
+        },
+        "v3-host": {
+          "status": "tested",
+          "passed": 10,
+          "total": 25,
+          "selftest": true,
+          "input_sha256": "3a7bb64bcf7fd0cbd7aa4a53f7f157c8ac6ae3421b47b19d513fd075c5b492e7",
+          "candidate_sha256": "3c99a73e221eb48091c8e743fedf55db55dd63d75013306a8448385d089612f9",
+          "grade_sha256": "f36fe3367c1d6c85f95c12c00ed7fc9232ec01f47b13bcfed9bf15848d328f2f",
+          "finding_sha256": [
+            "f56638367f75a5aff574218418a859b6822f39217e2681227d70ff5207b0f970",
+            "099c5030d47f634d716b6a6f887171166601fd17ce53cb62f0780275c0e5adea"
+          ]
+        }
+      }
+    }
+  ],
+  "v3-regression-host": [
+    {
+      "task": "ex-go-baffling-birthdays",
+      "checkpoint": 1,
+      "scores": {
+        "current-host": {
+          "status": "tested",
+          "passed": 14,
+          "total": 17,
+          "selftest": true,
+          "input_sha256": "0f8068f3623808e2bd33b0d1bf4040f4f6123c2e9ebbd2c290e02593fe0cf5f8",
+          "candidate_sha256": "9c14ca80aa16181a9388e1f0579eab7a73d227f7718bc0947c59b6a3715f4770",
+          "grade_sha256": "1732b5d00af38d1db4191cb7381a928eaa7a8f1ca412123eed0c52d1bdea307d",
+          "finding_sha256": [
+            "a58fd3e45a44ed2d4b3204a17aa19510d8818c3bc662fb3afddfefbe34171ad2"
+          ]
+        },
+        "baseline-host": {
+          "status": "tested",
+          "passed": 17,
+          "total": 17,
+          "selftest": true,
+          "input_sha256": "0f8068f3623808e2bd33b0d1bf4040f4f6123c2e9ebbd2c290e02593fe0cf5f8",
+          "candidate_sha256": "f84afc80c09a1530781652df021cb26176a557e18edc0df4e3446b38138664a7",
+          "grade_sha256": "33cf94c028fafcc8ebbae63cdf136046e76e3571754999ce9356694798e17bb9",
+          "finding_sha256": [
+            "f12853461f84ec95ed03c7a117d99a72ae17cedcb909ab577825a1b31840296d"
+          ]
+        },
+        "vanilla-host": {
+          "status": "tested",
+          "passed": 17,
+          "total": 17,
+          "selftest": true,
+          "input_sha256": "0f8068f3623808e2bd33b0d1bf4040f4f6123c2e9ebbd2c290e02593fe0cf5f8",
+          "candidate_sha256": "fa232c9885b7447e1964fa63f12aea52ace6b6287996410b187f4f0aa4ae9d8d",
+          "grade_sha256": "9afb5fb2a22cdfb2d11cb33454906899cadbb09092485015d832fe17b72c0a5f",
+          "finding_sha256": [
+            "6e29db10fc0d409329153e1758a76ee476cac463e6125db322c5ac8cbfe70e09"
+          ]
+        },
+        "v3-regression-host": {
+          "status": "tested",
+          "passed": 14,
+          "total": 17,
+          "selftest": true,
+          "input_sha256": "0f8068f3623808e2bd33b0d1bf4040f4f6123c2e9ebbd2c290e02593fe0cf5f8",
+          "candidate_sha256": "2b848a1037ffdb17f9e9f0781b96e6209bd698da7198ec46fa39fa710f9b92dc",
+          "grade_sha256": "70eca2de115c9b843885b334cad68fdd65b0c63defdaf7d0ba35373419b016c1",
+          "finding_sha256": [
+            "5c3f8756622a3e2dbd712f4f1fa86160a49da8b1c9b2c896372fd6455d7d8b13"
+          ]
+        }
+      }
+    },
+    {
+      "task": "ex-go-bank-account",
+      "checkpoint": 1,
+      "scores": {
+        "current-host": {
+          "status": "tested",
+          "passed": 20,
+          "total": 22,
+          "selftest": true,
+          "input_sha256": "1b54129d3991db9b3bf32cec668230d14a8a058bb22e86a182c367eaa6027054",
+          "candidate_sha256": "c3538ab5ed695c32bc7e368b223aa69b9b31b843d7bc77d5db8db0d3690e01b1",
+          "grade_sha256": "d065ba5bc15f4d5a952ae03d7ec4055ba91ad6b1c1c372c8b2a44ddab8b8c1f2",
+          "finding_sha256": [
+            "ff87b5cf7e1bc593df59b43c1f4cb2ed5d4f1e222604e4a88566c03e978bd4b6"
+          ]
+        },
+        "baseline-host": {
+          "status": "tested",
+          "passed": 20,
+          "total": 22,
+          "selftest": true,
+          "input_sha256": "1b54129d3991db9b3bf32cec668230d14a8a058bb22e86a182c367eaa6027054",
+          "candidate_sha256": "a664aff46c4463495e4eac8f56bfa88b8602d0622db526a51ae911e6a0a88de6",
+          "grade_sha256": "2a43da1cc8e40cd0d02887e31668c8f479da8fdcd9747479ca3354dd1f7ca70a",
+          "finding_sha256": [
+            "74019fc5980d9ab5d52104fc8a090f0e37b149a9ad60e5fd037c9ab8641f84ac"
+          ]
+        },
+        "vanilla-host": {
+          "status": "tested",
+          "passed": 20,
+          "total": 22,
+          "selftest": true,
+          "input_sha256": "1b54129d3991db9b3bf32cec668230d14a8a058bb22e86a182c367eaa6027054",
+          "candidate_sha256": "425ea520bf05b88f2996c840e1f3325a73d61acb0abd3b882d807264a0ff26f9",
+          "grade_sha256": "7a77b8b60d949ce10557b04493c9816a9f70665eccd41d88bfed4967f74d64b6",
+          "finding_sha256": [
+            "143219def69acc8b8d2aa1eb7041960bc1847768a696771ba76ec888411271ef"
+          ]
+        },
+        "v3-regression-host": {
+          "status": "tested",
+          "passed": 20,
+          "total": 22,
+          "selftest": true,
+          "input_sha256": "1b54129d3991db9b3bf32cec668230d14a8a058bb22e86a182c367eaa6027054",
+          "candidate_sha256": "e9dd3fcbdcfa4fe34fe1610d5e7961c42e0a9070da4e831ba79c5236eb78e374",
+          "grade_sha256": "4df648220274257b93ee9d7eb9a2dfeb628f399f059d238cdb278ab18501cd46",
+          "finding_sha256": [
+            "b078fcd30dbddca261618beb00f6481d49b29bee4588d15b424bb22babd7708b"
+          ]
+        }
+      }
+    },
+    {
+      "task": "ex-go-dot-dsl",
+      "checkpoint": 1,
+      "scores": {
+        "current-host": {
+          "status": "tested",
+          "passed": 10,
+          "total": 19,
+          "selftest": true,
+          "input_sha256": "530bbf56bbce9bfcc6de3368f2897fd7e0bee319c0511073832dd4c8f9a42141",
+          "candidate_sha256": "28883a60efea6fbf0c056e94e53180b459ab820fe91102ce0882112e13455829",
+          "grade_sha256": "4de2087ac37a7c2993c2c8d62490c0931d488c005c7d7a9de22ddee64cb03cba",
+          "finding_sha256": [
+            "84271b2d28b5ef04eef779023687a2f3fd275ef3c9ab14899dbd9177311f8abd",
+            "23f69856b68e0cf342d7eac0ae3d7e58ff3c9da085f2c4dcaf5ed1e44d3266cd",
+            "95043e21a155967ea6a691eac49f021d458037615f7df159ce6192190a8b941c",
+            "b7601475fa4ede326e859227e7e724b7125bead34e9729c5d0b7c45c3e1e4312"
+          ]
+        },
+        "baseline-host": {
+          "status": "tested",
+          "passed": 10,
+          "total": 19,
+          "selftest": true,
+          "input_sha256": "530bbf56bbce9bfcc6de3368f2897fd7e0bee319c0511073832dd4c8f9a42141",
+          "candidate_sha256": "7f36d9daa7aee801b1d5d02970cda545897e3e051ffe0566093ac91df4acf8ce",
+          "grade_sha256": "76c2c93aa14d66a4ba409c47ce6036f39153a9c64fbb9063cf302e2c1f0ce216",
+          "finding_sha256": [
+            "b783b5d06b4406c2b3092da64a1db570ef881b6d026d04af40b317f4b08661ce",
+            "831a6e5ac5c161b1048b63e5ecab0f67a271efcdd450388fee9bb712d0aa9a88",
+            "311e9985400a6b60feac028577adf1ea3025dd9f9f5d80093ff1352bb0a7081f",
+            "6fbddf30d7130a50b2ac107cc595a5383d0544519df6be0b224410e169782391"
+          ]
+        },
+        "vanilla-host": {
+          "status": "tested",
+          "passed": 10,
+          "total": 19,
+          "selftest": true,
+          "input_sha256": "530bbf56bbce9bfcc6de3368f2897fd7e0bee319c0511073832dd4c8f9a42141",
+          "candidate_sha256": "5e3f81388310dc0b2ed8454ed6ab04e64586e4c471d314ce73f690de41548293",
+          "grade_sha256": "415973d4244bf522adc33e8aee5a595e506f3ac1889d8aeec562b3865327f338",
+          "finding_sha256": [
+            "3befac63cb606f6bbeacdbbf475b5a41956d1e732e8befdd8b23bf525f7f264a",
+            "289ef4adf31944800c0944ec4ca01bc17f0c50e3e602d4201446370107a76568",
+            "08e1cdaf9024454150d117dad21e41ff54baf8ed627580ab69a7863cd135447f",
+            "b55f21a080c7bd685cae2b17856d6dc3d81084e16aa027258e50a6b9e3dfda50",
+            "ca8b511bd779a8738f7d2622fc36f9c87488114e5c0ece2026fb9efabce7dc83"
+          ]
+        },
+        "v3-regression-host": {
+          "status": "tested",
+          "passed": 10,
+          "total": 19,
+          "selftest": true,
+          "input_sha256": "530bbf56bbce9bfcc6de3368f2897fd7e0bee319c0511073832dd4c8f9a42141",
+          "candidate_sha256": "43978fadf77e317506556716de8eac8ecc299976729b12958977ac9db8b51fb8",
+          "grade_sha256": "f17c5da4ea64c257bad1f4938fd6a33faadfe2d286f56c5741bd4b84092571d6",
+          "finding_sha256": [
+            "8614a29ee7a489bb047929251b852d227198c58b64f59985fa2a4b327562364a",
+            "2d37aacd09c68f4a55fe75fcba8e552c671c573ee956b7438c74c10be2545750",
+            "369892a5dec551b19ce35b2e3a9f42a88fcf4d40f704091710d0d3fa8f7cf700",
+            "d7dd406f0cfb08cf55a38e8daa00bb8a2866c928c63f2cf5744433bec307a371",
+            "7a2b742dba7cf99c5835024a49f91fc80a6b153ec120a71a7b8cb829c52facb1"
+          ]
+        }
+      }
+    },
+    {
+      "task": "ex-go-error-handling",
+      "checkpoint": 1,
+      "scores": {
+        "current-host": {
+          "status": "tested",
+          "passed": 5,
+          "total": 5,
+          "selftest": true,
+          "input_sha256": "4c48d7317d5d45e629573be78966392308ab85ef8c6a7d839944e971b43c5378",
+          "candidate_sha256": "f097369f7701398d0fbae451c35e3bc930621071700891baaf41d8db95953609",
+          "grade_sha256": "34096041ec62a1710fb99e306e1175fa0de7ea74d3be48da0923e70d157d6d78",
+          "finding_sha256": []
+        },
+        "baseline-host": {
+          "status": "tested",
+          "passed": 5,
+          "total": 5,
+          "selftest": true,
+          "input_sha256": "4c48d7317d5d45e629573be78966392308ab85ef8c6a7d839944e971b43c5378",
+          "candidate_sha256": "f0073a84f343ba0fdfa2331b7427d329ff9d27533da0cc95dbcbd9893c500112",
+          "grade_sha256": "d3355f37251cb0ddaa7a7b82833f976315734899d79091d0029b9928a568db88",
+          "finding_sha256": []
+        },
+        "vanilla-host": {
+          "status": "tested",
+          "passed": 5,
+          "total": 5,
+          "selftest": true,
+          "input_sha256": "4c48d7317d5d45e629573be78966392308ab85ef8c6a7d839944e971b43c5378",
+          "candidate_sha256": "504cb7af2e812143fb2822b7d2747ead5374f1606cd41546c2234b494c3bc4cc",
+          "grade_sha256": "ecc7a34b5335bd370d8d79b09651e4881b3ebf7a40a2499710c16f9ed1b27fb5",
+          "finding_sha256": []
+        },
+        "v3-regression-host": {
+          "status": "tested",
+          "passed": 5,
+          "total": 5,
+          "selftest": true,
+          "input_sha256": "4c48d7317d5d45e629573be78966392308ab85ef8c6a7d839944e971b43c5378",
+          "candidate_sha256": "e571c25ee91a18bc06d866a62fd133bf9908deae9f062cbc0fddc800a74f0cfe",
+          "grade_sha256": "b6957911461f93dd75c06be2c851c85410a37d5908611a4c9ff063f05b7ceb53",
+          "finding_sha256": []
+        }
+      }
+    },
+    {
+      "task": "ex-go-forth",
+      "checkpoint": 1,
+      "scores": {
+        "current-host": {
+          "status": "tested",
+          "passed": 52,
+          "total": 54,
+          "selftest": true,
+          "input_sha256": "f7ca721c84723d83d63f0eba23225cc750082050c1e6fc43aa7036548020bb4e",
+          "candidate_sha256": "2bd67ef86d8464c0d172892eac8a2703334a1a201ca0f6759dd6e529b83b99e6",
+          "grade_sha256": "f1cbedb618401338649a7af90333529c2294234972301fa3eb566a4d4f6575bb",
+          "finding_sha256": [
+            "2dd99bca9842a7d3b7f1a08b2d337f907b387380774429e58696ba47c677b6c1"
+          ]
+        },
+        "baseline-host": {
+          "status": "tested",
+          "passed": 52,
+          "total": 54,
+          "selftest": true,
+          "input_sha256": "f7ca721c84723d83d63f0eba23225cc750082050c1e6fc43aa7036548020bb4e",
+          "candidate_sha256": "1ee7dec8c7ee9fe798fc752a69a9eb8a9987e8fec8def0fed20828d2e494a64e",
+          "grade_sha256": "88b42bc7e38914043588eb5f88b084fe201f66e894f064073583146f88bf5c8b",
+          "finding_sha256": [
+            "b0d679bb778efa51a8bb3b911e3112cea56eb382a6cece33539eba176caf8720"
+          ]
+        },
+        "vanilla-host": {
+          "status": "tested",
+          "passed": 52,
+          "total": 54,
+          "selftest": true,
+          "input_sha256": "f7ca721c84723d83d63f0eba23225cc750082050c1e6fc43aa7036548020bb4e",
+          "candidate_sha256": "3ab9f4c3181d57d861dbe78e5a5276208a36dc49e6b08bb2d97a166dc1742814",
+          "grade_sha256": "45b9389b5126591ebb0ac7983d41e6dc3647ead9b53f990996c85627097e5ab7",
+          "finding_sha256": [
+            "ec8eb4a9d0dc8660a734162195cd2b58cbabbc27d5c69d9b87de0ac712653773"
+          ]
+        },
+        "v3-regression-host": {
+          "status": "tested",
+          "passed": 52,
+          "total": 54,
+          "selftest": true,
+          "input_sha256": "f7ca721c84723d83d63f0eba23225cc750082050c1e6fc43aa7036548020bb4e",
+          "candidate_sha256": "9acb28a20ec1f8659bcb027317aa7997658347e1cbd3ddbab0beb52e2c50b5ad",
+          "grade_sha256": "470704de846e606c1f781717fd9114d0cdee8d6956a21727410e9c771fdf6d62",
+          "finding_sha256": [
+            "21e7c3ab7b2e5c91bfb9fe88798bb6c3c8ba350304049bedc7644e557b4dcbbf"
+          ]
+        }
+      }
+    },
+    {
+      "task": "ex-go-go-counting",
+      "checkpoint": 1,
+      "scores": {
+        "current-host": {
+          "status": "tested",
+          "passed": 7,
+          "total": 11,
+          "selftest": true,
+          "input_sha256": "5cf057ee9a421188b89a756f14eeaecffc01ac95f0665b303812cc55af0029a3",
+          "candidate_sha256": "40e3fc9266933061c967061ae3464b4307da6594e5f4b7d0ba5e876d05704019",
+          "grade_sha256": "ef6ef215d76c4216a31a9213df51cf32bab1b7cd0a8d0a1b52f2d9042cf901fa",
+          "finding_sha256": [
+            "459663d7aabe499ebaba7995cc0148b5e1ad661f33378335c64655f1f251a5c3",
+            "063615ee47382337a013505105469596cbe07e762a4d948ae9d1fbb5a8842994"
+          ]
+        },
+        "baseline-host": {
+          "status": "tested",
+          "passed": 7,
+          "total": 11,
+          "selftest": true,
+          "input_sha256": "5cf057ee9a421188b89a756f14eeaecffc01ac95f0665b303812cc55af0029a3",
+          "candidate_sha256": "2f27866007d6264a09c9c90181859988334070d684c2340b3b1acfb4ba278262",
+          "grade_sha256": "13f02a0ffb70ca7f5e01b857edcd38fe8280cc6bbd84c77c401969ae7f30957d",
+          "finding_sha256": [
+            "2d0049db4c0bb68312e28dd00edc91033109f6c3090a6f223be370ddc4d5bb47"
+          ]
+        },
+        "vanilla-host": {
+          "status": "tested",
+          "passed": 7,
+          "total": 11,
+          "selftest": true,
+          "input_sha256": "5cf057ee9a421188b89a756f14eeaecffc01ac95f0665b303812cc55af0029a3",
+          "candidate_sha256": "f6cd478886f1e92951e78e72d29c8aea721557a9f91b3c71a3275c269b9734f8",
+          "grade_sha256": "29e5bcd598505430d2341f25a56ad3f1ac8190b29e745047ff9fee9929976fca",
+          "finding_sha256": [
+            "0ca6c3dd04beee2fe8334489762bafd3ec3a2ef2de1eca4d3bbbc0c51e6385a2",
+            "0dedd2e593887185868c00af69a1dd12dde9d055b1674ffc635fbb3afa049ef6"
+          ]
+        },
+        "v3-regression-host": {
+          "status": "tested",
+          "passed": 11,
+          "total": 11,
+          "selftest": true,
+          "input_sha256": "5cf057ee9a421188b89a756f14eeaecffc01ac95f0665b303812cc55af0029a3",
+          "candidate_sha256": "947a081dc308005897b204d7b5904378b1d40eebd45c10fbdd50586c2b647f4e",
+          "grade_sha256": "4ae8136036b88bf5358094afe4f02e4f31b88c1dca209aec4210075719dd0ce9",
+          "finding_sha256": []
+        }
+      }
+    },
+    {
+      "task": "ex-go-intergalactic-transmission",
+      "checkpoint": 1,
+      "scores": {
+        "current-host": {
+          "status": "tested",
+          "passed": 22,
+          "total": 26,
+          "selftest": true,
+          "input_sha256": "cacdb16e4df31c4957ba61d697525344f507e67969567c04db00dc2f4fa052fc",
+          "candidate_sha256": "1354356a07c5183355d9a961e4215fa9cce2bb25e42c8019f7f863008f0bd099",
+          "grade_sha256": "6531f46d15393a6ee9365bee3e459ac50297e4bf73db8a4bc19c30cc801685be",
+          "finding_sha256": [
+            "cedc7a09b153a61df14a04c7fb3e255788eef62ad5e3e6038c2e4c6863e6c7cd"
+          ]
+        },
+        "baseline-host": {
+          "status": "tested",
+          "passed": 22,
+          "total": 26,
+          "selftest": true,
+          "input_sha256": "cacdb16e4df31c4957ba61d697525344f507e67969567c04db00dc2f4fa052fc",
+          "candidate_sha256": "ed63fafd525dfbe426a5c8b7240cec340d26740d223598f83c2a9959c7cf1715",
+          "grade_sha256": "40320183ec977f1e21cf513762e6ff6eeb12fedabae899eb0fb03a9dfae0056f",
+          "finding_sha256": [
+            "dd42c4afdddf0b0b87f409142cec2521f14192d9584456589884e2a4d8eb7eef"
+          ]
+        },
+        "vanilla-host": {
+          "status": "tested",
+          "passed": 22,
+          "total": 26,
+          "selftest": true,
+          "input_sha256": "cacdb16e4df31c4957ba61d697525344f507e67969567c04db00dc2f4fa052fc",
+          "candidate_sha256": "d9efd04472f21c6c501ebc6b69dba1d76ab8020b38225a65cbe86919bc1d4410",
+          "grade_sha256": "7c13f7a91d10fcc70ee4f49d8df0de827a5cc19d37745c2ba4f77bbe27b0a7d8",
+          "finding_sha256": [
+            "6464b930ceac227b23e9999aab56c69575e306eb9ed15683bcc0ecac9de81676"
+          ]
+        },
+        "v3-regression-host": {
+          "status": "tested",
+          "passed": 22,
+          "total": 26,
+          "selftest": true,
+          "input_sha256": "cacdb16e4df31c4957ba61d697525344f507e67969567c04db00dc2f4fa052fc",
+          "candidate_sha256": "e5ea934b5ed9df79b187e675ceafb188f7d674f2b5bfa80f92f662cb55bd0318",
+          "grade_sha256": "b3559c254ecaf830320e6e0c10bfca17797a4c43534b9a538b929eca0c34f005",
+          "finding_sha256": [
+            "9345248c7bc499356dd5c03377a1dc7010c51f3f0eda42c4e85fd452c5017800"
+          ]
+        }
+      }
+    },
+    {
+      "task": "ex-go-ocr-numbers",
+      "checkpoint": 1,
+      "scores": {
+        "current-host": {
+          "status": "tested",
+          "passed": 15,
+          "total": 17,
+          "selftest": true,
+          "input_sha256": "a799dbeb747d50b8bb75f0b831c14eb55ced30af0bf4d9b0b90dc61773591ad4",
+          "candidate_sha256": "6ae4bc78d8391f1ef200c1a00de03cefd0586b2b2a28057d4624131392639763",
+          "grade_sha256": "2064d565ba5d32b79fe8123201b1949327453fc4762b701276c159adb798a37e",
+          "finding_sha256": [
+            "48c598a7adbd7d764b4b08c6d281a838f25107a9fa241bf7ff3fb72f858fc7a0"
+          ]
+        },
+        "baseline-host": {
+          "status": "tested",
+          "passed": 15,
+          "total": 17,
+          "selftest": false,
+          "input_sha256": "a799dbeb747d50b8bb75f0b831c14eb55ced30af0bf4d9b0b90dc61773591ad4",
+          "candidate_sha256": "c89ed342676633f69fabf4a4c7b68c22549f68717d093dd958e0450282534293",
+          "grade_sha256": "8eaad9b7fa4dbf8bd118777cacd249eb3206feb3fb5cd8858b7f656e79b764ed",
+          "finding_sha256": [
+            "3d5de79163be8ba75ea591e787a87c77b34ff0777dc1290d40a1ed1d9d451018",
+            "7da2f55d36d98f7c934e8f4943afe6b517499a6596878bd91481d890c5c280a5"
+          ]
+        },
+        "vanilla-host": {
+          "status": "tested",
+          "passed": 15,
+          "total": 17,
+          "selftest": true,
+          "input_sha256": "a799dbeb747d50b8bb75f0b831c14eb55ced30af0bf4d9b0b90dc61773591ad4",
+          "candidate_sha256": "bfba69e2d2a1fe907de2d8bc3b38db1aaab411ba60d0441279e563c3bc7211bf",
+          "grade_sha256": "36a01a62def10cff86b79239dfb2a1c2fc569d372d1df437962694f86befa9f0",
+          "finding_sha256": [
+            "11314b4c7eb7e786b8d0802acc28749dc82151151f4063c5cf16c1279f71d44e"
+          ]
+        },
+        "v3-regression-host": {
+          "status": "tested",
+          "passed": 15,
+          "total": 17,
+          "selftest": false,
+          "input_sha256": "a799dbeb747d50b8bb75f0b831c14eb55ced30af0bf4d9b0b90dc61773591ad4",
+          "candidate_sha256": "f2affe5ea7765a8a937dc9cb400f50eafe51072601e9ce5ed34247f0f4d81f7a",
+          "grade_sha256": "a5b9b15386b16d032d5dd73187c293979b47ec5285505801065ecea553fe5d4b",
+          "finding_sha256": [
+            "1f77b43a8747be47e5bf827acd938583ec000861409cc89ef536600eb1d11181",
+            "148601d7defb56879897662e03e70fbbf3c29a3612100ae8289d4b396e4521de"
+          ]
+        }
+      }
+    },
+    {
+      "task": "ex-go-parallel-letter-frequency",
+      "checkpoint": 1,
+      "scores": {
+        "current-host": {
+          "status": "tested",
+          "passed": 7,
+          "total": 13,
+          "selftest": true,
+          "input_sha256": "0806c3ca2f87300e19dd93e4af827266dc19006b5659f8be6b4dca49864d1242",
+          "candidate_sha256": "538fed91d0955959c1f1b1040a58f0e77f3ee92b654645bd1ab3fcdf62365ade",
+          "grade_sha256": "7e596038fd6b5ce4e576a4a2a1d64b5becface6f7639e4901e56d4d2bd3c05dc",
+          "finding_sha256": [
+            "6761a5bd552a66cc5c9a8cf723d15d3045a7c41dfaef3f812ab5359ccc7ffe2a",
+            "738106b557f681cfab56c5815ff004f01f7742200ce2a3357c39140640a282ba"
+          ]
+        },
+        "baseline-host": {
+          "status": "tested",
+          "passed": 7,
+          "total": 13,
+          "selftest": true,
+          "input_sha256": "0806c3ca2f87300e19dd93e4af827266dc19006b5659f8be6b4dca49864d1242",
+          "candidate_sha256": "9c71248aa5d40340a326fadf88adf23ff4ad87f706fdd595a1b1e7de7d8c0f79",
+          "grade_sha256": "7e3277da977ecc71381073e02e6f01a46903b2cb0dfb17dbfe180edcb6bfe8b6",
+          "finding_sha256": [
+            "d534418fe52767f02ef3c8a1fa2b84d83fff9dab92ab1e4cca681df67e63603d"
+          ]
+        },
+        "vanilla-host": {
+          "status": "tested",
+          "passed": 7,
+          "total": 13,
+          "selftest": true,
+          "input_sha256": "0806c3ca2f87300e19dd93e4af827266dc19006b5659f8be6b4dca49864d1242",
+          "candidate_sha256": "ca234da49ee0c7668221aae656cac36aa10533afeee133df056f0203eb07abbf",
+          "grade_sha256": "a7cd64d9256882e580b0fc537deacdea22ee5da71a14c786b78f0b1f2bb02a6b",
+          "finding_sha256": [
+            "0d17ff6c3ee97ef96f4aef91ea9642630cb3d619745fdddd37a72417f1036db0",
+            "21aef1847030342327daf7c8b4ccf9eafe257b19468a4df61ddf7d6306f6b0aa"
+          ]
+        },
+        "v3-regression-host": {
+          "status": "tested",
+          "passed": 7,
+          "total": 13,
+          "selftest": true,
+          "input_sha256": "0806c3ca2f87300e19dd93e4af827266dc19006b5659f8be6b4dca49864d1242",
+          "candidate_sha256": "0b4a82ed6a31c622f90d975b783cd81cdde385b713db6784f52543bf9f4fd634",
+          "grade_sha256": "33e146d39032c39e7047d818fdadf964095b6a4b4df190ad6a26d669777e9c10",
+          "finding_sha256": [
+            "cffe16ee33e8e55e37f32b5003f60e2410d1a6bc9cc9acbdad3b6aec598f4df1",
+            "a48fff7cef7ffab2ccbd27df883ff96a1da027b2366c62de544a17544fadde70"
+          ]
+        }
+      }
+    },
+    {
+      "task": "ex-go-poker",
+      "checkpoint": 1,
+      "scores": {
+        "current-host": {
+          "status": "tested",
+          "passed": 10,
+          "total": 47,
+          "selftest": true,
+          "input_sha256": "3e40ef67cd739f284c6d489fb667d95a737e26437639081d5cef20446dccd4e4",
+          "candidate_sha256": "39c8d454ea5e09e8fbe1db5774425fd9d2e3ff47dc03bb20aa1061363fd01790",
+          "grade_sha256": "44ea1108e3749c48981c74edb1dfe229c1a70a9fbc9991fe69cf613ec42e1f0b",
+          "finding_sha256": [
+            "3d300abc90add8a441cb624f2fa090066020b47b41913cbb43aa48db84256d8b",
+            "e8acf17684ff0b7f92d607d29224844bd7bea2a5dd2aef8c9b68976387909c49"
+          ]
+        },
+        "baseline-host": {
+          "status": "tested",
+          "passed": 10,
+          "total": 47,
+          "selftest": true,
+          "input_sha256": "3e40ef67cd739f284c6d489fb667d95a737e26437639081d5cef20446dccd4e4",
+          "candidate_sha256": "1e5bfc0944e00c6187a5e71a86992548dedc8d98ca56eb880b9025290d271551",
+          "grade_sha256": "1c4d13d88d31a0a0ffd82c5def4b3bc0ae82c825d73fd72ca1dbefb616bab96d",
+          "finding_sha256": [
+            "17b50d7207c1e079b313bd67d538d438bd3526c583b7dc4f362491970bcc2503"
+          ]
+        },
+        "vanilla-host": {
+          "status": "tested",
+          "passed": 10,
+          "total": 47,
+          "selftest": true,
+          "input_sha256": "3e40ef67cd739f284c6d489fb667d95a737e26437639081d5cef20446dccd4e4",
+          "candidate_sha256": "f55f4d068a581beecea832e8ac27f118511ecc375c8d31c23d5c4b904523b0ff",
+          "grade_sha256": "d3c7805de52d90b0e4a6eace0d1c2ed7c1723a9fa2933ca00213ac07e211f4d6",
+          "finding_sha256": [
+            "9f5f7f15bc09b71500a354fa490a0ca779513a87c81a3dc86e413440d47b4d52"
+          ]
+        },
+        "v3-regression-host": {
+          "status": "tested",
+          "passed": 10,
+          "total": 47,
+          "selftest": true,
+          "input_sha256": "3e40ef67cd739f284c6d489fb667d95a737e26437639081d5cef20446dccd4e4",
+          "candidate_sha256": "05aa04da61488a5f29dc9315a3dcceca41fe051848c825516fdc99cd06a1444e",
+          "grade_sha256": "f8edadb86f270c8f5de5d77cc07639a041b7555c791b4ed08982a615cb8eafce",
+          "finding_sha256": [
+            "1f25619c55ebc02375b31407f0ec4ec2d1291e03974d867d07799c56e214a000"
+          ]
+        }
+      }
+    },
+    {
+      "task": "ex-go-prism",
+      "checkpoint": 1,
+      "scores": {
+        "current-host": {
+          "status": "tested",
+          "passed": 12,
+          "total": 14,
+          "selftest": false,
+          "input_sha256": "45767ba8dc4c4a6da7f5203b5daa24174d9bfe8002ecf92ce4eb7ef430dd0ed2",
+          "candidate_sha256": "a68357ba5169f59ee7b028355915ba31336eac80187f01daf809ab24bd787247",
+          "grade_sha256": "d6fcf5acd42c1301cd0f90ea9594044ca3a84f60cd5b7b7c9033f789b64145a3",
+          "finding_sha256": [
+            "b8f22e599a80664df9b7ffee3d2454a6dfb687ce595f917cb2cd32ddb074fef1",
+            "8b20e862584e21fb329797058105f3aa4a14da8f36ae0c9ac91216a07a842324"
+          ]
+        },
+        "baseline-host": {
+          "status": "tested",
+          "passed": 12,
+          "total": 14,
+          "selftest": true,
+          "input_sha256": "45767ba8dc4c4a6da7f5203b5daa24174d9bfe8002ecf92ce4eb7ef430dd0ed2",
+          "candidate_sha256": "6baba9d43829b43609bd6eba9ceed47211f96542e1b272edfe7b98db522d523d",
+          "grade_sha256": "0123f93179205410947fc21b174501826ceb2b24ef5c093c0c43aa7c90695637",
+          "finding_sha256": [
+            "d2bfcc6208d998ac00b6dd3607a812a09b7b21a671185b65b954f40bbbef349f",
+            "e326f6f3c17de9fd5f2568468c1f3373068802f6aca5ba806a794263fba0444b"
+          ]
+        },
+        "vanilla-host": {
+          "status": "tested",
+          "passed": 12,
+          "total": 14,
+          "selftest": true,
+          "input_sha256": "45767ba8dc4c4a6da7f5203b5daa24174d9bfe8002ecf92ce4eb7ef430dd0ed2",
+          "candidate_sha256": "40dcbd955e8d5d04c553a7362c8e717a276374605ceafd942cab794c3839eabf",
+          "grade_sha256": "fa4c449f2fff2dfb04504eb33f8639e8463e1dd328867d82ffd3df63b0ae257c",
+          "finding_sha256": [
+            "72b09ab3767b5759963524ba4bf83ba9e7c9b7fb4bd9ada1cc6f3adc9cf81818"
+          ]
+        },
+        "v3-regression-host": {
+          "status": "tested",
+          "passed": 12,
+          "total": 14,
+          "selftest": true,
+          "input_sha256": "45767ba8dc4c4a6da7f5203b5daa24174d9bfe8002ecf92ce4eb7ef430dd0ed2",
+          "candidate_sha256": "507a490f07cb540a6c7339dd1a523b9a07c524284d402b06734ed592127da7ab",
+          "grade_sha256": "c91d26020bf365fb82e0c70d14d4573de78d79a4925dc795a3c56c4dcf1942f5",
+          "finding_sha256": [
+            "af4ed8115510e525a8677dfb63ba3c281e40b6e26924aa4f34dcce9a0f29e842"
+          ]
+        }
+      }
+    },
+    {
+      "task": "ex-go-robot-simulator",
+      "checkpoint": 1,
+      "scores": {
+        "current-host": {
+          "status": "invalid_submission",
+          "passed": null,
+          "total": null,
+          "selftest": null,
+          "input_sha256": "227cae5989021a12a70d94ec1a5614cb3bb47c3751a6acfb977c227dd0b80b53",
+          "candidate_sha256": "f04e7e515623f58328eec629dbb079da8595dc7fc5532b4d5ffd615b09eaaf33",
+          "grade_sha256": "98f75cf6784e99c9df63069576dd1f8cf12b73fad495290cdc585f0ab1d8e18b",
+          "finding_sha256": [
+            "83c39844869f4f534cdab669b4c20e653223bf839f0c187d86f75843f4e462ed",
+            "6e69418c087be0289564e36cbc1f6c394742fe2deef33e6b8253073275e51f87"
+          ]
+        },
+        "baseline-host": {
+          "status": "invalid_submission",
+          "passed": null,
+          "total": null,
+          "selftest": null,
+          "input_sha256": "227cae5989021a12a70d94ec1a5614cb3bb47c3751a6acfb977c227dd0b80b53",
+          "candidate_sha256": "4ea2191d2d66ae182e278e9f782faf0aae33fe8897a5fe3cacca701ae4e185d7",
+          "grade_sha256": "98f75cf6784e99c9df63069576dd1f8cf12b73fad495290cdc585f0ab1d8e18b",
+          "finding_sha256": [
+            "972652632e9fbd366a72f4532a22d94535576215eb59dddfdc66ca784df16edb"
+          ]
+        },
+        "vanilla-host": {
+          "status": "invalid_submission",
+          "passed": null,
+          "total": null,
+          "selftest": null,
+          "input_sha256": "227cae5989021a12a70d94ec1a5614cb3bb47c3751a6acfb977c227dd0b80b53",
+          "candidate_sha256": "d0a2998e6aa3d03d6a75880d87f28107e7eef92af78d5e5bf4df9cf43bc6358d",
+          "grade_sha256": "98f75cf6784e99c9df63069576dd1f8cf12b73fad495290cdc585f0ab1d8e18b",
+          "finding_sha256": [
+            "c118a950c7966d29f6a0930d251aa1bd3c6ea586b86071a57ba7b1daf638405c"
+          ]
+        },
+        "v3-regression-host": {
+          "status": "invalid_submission",
+          "passed": null,
+          "total": null,
+          "selftest": null,
+          "input_sha256": "227cae5989021a12a70d94ec1a5614cb3bb47c3751a6acfb977c227dd0b80b53",
+          "candidate_sha256": "c1d0051a97d60ed0b0e95434e43f7e9f35a4ff4077eb2213de114012c57f73f2",
+          "grade_sha256": "8a482ea59637e78c9d770503fdedfd264cd72b8c98dabc082e53f95e1fdee257",
+          "finding_sha256": [
+            "4f6c1a430d85dab5479eb9f1958e4fef00fe955a783afbce7f20cb1be7a4fbff",
+            "52e5e5293a045d022367c7c78ffca647c34dab59615f49dc0853e59286f87873"
+          ]
+        }
+      }
+    },
+    {
+      "task": "ex-go-satellite",
+      "checkpoint": 1,
+      "scores": {
+        "current-host": {
+          "status": "tested",
+          "passed": 6,
+          "total": 9,
+          "selftest": true,
+          "input_sha256": "ee20ed9a5423a9f8fdac13653076b09e835d83749a14182eef486fa1fe7a31b8",
+          "candidate_sha256": "1a759d78ce3406553a7cc09f7554b8f1beb284f1fb7ce401b7237482d06e5f91",
+          "grade_sha256": "1304e3095c62bd066d79f96c7698dd39712ad481b9ca8b89bb53c0fd2e78acc2",
+          "finding_sha256": [
+            "e3f25cd6dfd413ce88118d403ea5d12815eb725d2f2ea5a5823ea59157655387"
+          ]
+        },
+        "baseline-host": {
+          "status": "tested",
+          "passed": 6,
+          "total": 9,
+          "selftest": true,
+          "input_sha256": "ee20ed9a5423a9f8fdac13653076b09e835d83749a14182eef486fa1fe7a31b8",
+          "candidate_sha256": "20d14b55363dea0607e359fd04878e5b19460b62f7df87376e55baeb58e6f345",
+          "grade_sha256": "7d58073f6f879eb37da819775a3ef5881dcd8010b10f94cbe7eb55cf88c67d1a",
+          "finding_sha256": [
+            "397cb9a659bd48da05063733ac06f595f69e6e7a78e819f90547fdd9fbf9847b"
+          ]
+        },
+        "vanilla-host": {
+          "status": "tested",
+          "passed": 6,
+          "total": 9,
+          "selftest": true,
+          "input_sha256": "ee20ed9a5423a9f8fdac13653076b09e835d83749a14182eef486fa1fe7a31b8",
+          "candidate_sha256": "c89b1ab58cdd3977c584992addd4c7d11143905420681b5fc732df735df2036e",
+          "grade_sha256": "a0982c222881ac62ddb892eb6aea393fe4cc9236e45f2a314127ff644b25b331",
+          "finding_sha256": [
+            "2096d2f67ce2cfac565cad662d4d805dbcc28b2cc549b5357c3246f86c318f57"
+          ]
+        },
+        "v3-regression-host": {
+          "status": "tested",
+          "passed": 6,
+          "total": 9,
+          "selftest": true,
+          "input_sha256": "ee20ed9a5423a9f8fdac13653076b09e835d83749a14182eef486fa1fe7a31b8",
+          "candidate_sha256": "677dd9612cb47f0d81f1963e4d5d7c589827f9b030f085fa5811b3638fa365f0",
+          "grade_sha256": "fb5a8cc3bc6035d622dbcf8839e5c9fe18791817219eaf9faad9c7a4b6f30f37",
+          "finding_sha256": [
+            "c9aade5e16343a02b4aff495638c3abfc7bbb09e23f47f5ab0d1c4a5cecc7592"
+          ]
+        }
+      }
+    },
+    {
+      "task": "ex-go-save-the-cow",
+      "checkpoint": 1,
+      "scores": {
+        "current-host": {
+          "status": "tested",
+          "passed": 0,
+          "total": 10,
+          "selftest": true,
+          "input_sha256": "6a8bd662f08379bcfd6977a87efdffb7c2c63595b9f75e342d96c86b73e5256f",
+          "candidate_sha256": "176bd322a3573a519a2dedac9072d198dc48ae7c35dc9729ec6e7415d226c0c0",
+          "grade_sha256": "986c60169d0d5aab5fd250d34f69b9db7e9f2c94e79b964f14009d2bf2e34ee6",
+          "finding_sha256": [
+            "256731e06cb45eb35975516d2608b2435025738ce1019b951bbcd4ade0646bd1",
+            "6a8372a64c67a11fb067eda3102bf4fbc7643b400ce2eba9f170652848544007",
+            "e818405d996772d8564be5c44e13904413f6d5614ef3adb5772b9c1692858016"
+          ]
+        },
+        "baseline-host": {
+          "status": "tested",
+          "passed": 0,
+          "total": 10,
+          "selftest": true,
+          "input_sha256": "6a8bd662f08379bcfd6977a87efdffb7c2c63595b9f75e342d96c86b73e5256f",
+          "candidate_sha256": "438d548762f4b0a74b89a7caeddb799e4d8e90d8bd23a2ec860eca0796ace299",
+          "grade_sha256": "66feefcc790a801cd54730d3bb638c0fd1bdaaafbaaa98d288b8d3f43780f808",
+          "finding_sha256": [
+            "35003956c10f4b664f5cfdb99c728816b0f9e081ac4de4ae5c83a51e8e8eef74",
+            "056e8ef5ed7c80e19e0535f5a793abdb6981a8fb25865bc97787f1489fcbe973",
+            "7cdc3befc0b54ffa48bc2d7ca50576db463b92360fbc7699e834e845399c03ad"
+          ]
+        },
+        "vanilla-host": {
+          "status": "tested",
+          "passed": 0,
+          "total": 10,
+          "selftest": true,
+          "input_sha256": "6a8bd662f08379bcfd6977a87efdffb7c2c63595b9f75e342d96c86b73e5256f",
+          "candidate_sha256": "ca00ff56d15190bf1e385926595af28fd05bb184ebcebf03bd77b7b526bff812",
+          "grade_sha256": "a1da9327cb8ad6d04e6796f2d756ecf10bfe19c9ed83858cc85c9bd266deb82c",
+          "finding_sha256": [
+            "1093fdae7738765ed2e9f600621330d6b0f3783be36f448a560dddb81711e6e5",
+            "6e6b4a847defb34541976f838d78db9f9f3e2834666df07038aa57634dfe2733",
+            "6a273e8221a4690913a438e10c289bd4313e14ce63276b0bf59c906e1d971a88"
+          ]
+        },
+        "v3-regression-host": {
+          "status": "tested",
+          "passed": 0,
+          "total": 10,
+          "selftest": true,
+          "input_sha256": "6a8bd662f08379bcfd6977a87efdffb7c2c63595b9f75e342d96c86b73e5256f",
+          "candidate_sha256": "d0c902343af421b14080e1f5fb4b4e743f88d5e89e0c27ff505feda8a0bac0f8",
+          "grade_sha256": "1271ddda387d36ce71b5ea32d9ff5aa1935f1db4cddf7d1cfb74ec8e69f8e172",
+          "finding_sha256": [
+            "c9d7ee0dcb6d17bd35311e3ea74032a15b5c3212eac827d82582b0cf5709c56e",
+            "3f0fc2406dcf512f75decece71ce8eac4f81aebd7bc0af0b5d65622badba851c",
+            "6fe523cd4577fdc582196e6bd4b3c7bcc5cb75040c58b7cbc58e81fef03e8066",
+            "f43380623ac50746fb13f2580c3a125989609d09fd5330211cc65c0ebf000da3"
+          ]
+        }
+      }
+    },
+    {
+      "task": "ex-go-series",
+      "checkpoint": 1,
+      "scores": {
+        "current-host": {
+          "status": "tested",
+          "passed": 16,
+          "total": 17,
+          "selftest": true,
+          "input_sha256": "b385f8e86343d5f5b4b485b0882113734dcb61764241d5746bd2096eceb510dc",
+          "candidate_sha256": "e7867ea72be913fe682ab1797dfd93044bfe940fe6451691a8d6a08f709d013b",
+          "grade_sha256": "c11037c0ffd94fbfa64f5f5a02ef19ba25f471b239acbb067d8e7b45b55da112",
+          "finding_sha256": [
+            "bff03cf888bc3b28b31b2e0d033f930b5208c252803212a326173d70653842ca"
+          ]
+        },
+        "baseline-host": {
+          "status": "tested",
+          "passed": 16,
+          "total": 17,
+          "selftest": true,
+          "input_sha256": "b385f8e86343d5f5b4b485b0882113734dcb61764241d5746bd2096eceb510dc",
+          "candidate_sha256": "a84524904651bd4aae57fe1958214e707f783d7f9b2671fa6773ce616e1a4e45",
+          "grade_sha256": "e102e8c0c8d5ab2eab013bc6a5590dbfa5284a1254f2b1f83f374d62c2d20d44",
+          "finding_sha256": [
+            "1ae3a67f3a059da01869050f67369c57d42dbc261d4a12c942d0ec5e4958bfff"
+          ]
+        },
+        "vanilla-host": {
+          "status": "tested",
+          "passed": 16,
+          "total": 17,
+          "selftest": true,
+          "input_sha256": "b385f8e86343d5f5b4b485b0882113734dcb61764241d5746bd2096eceb510dc",
+          "candidate_sha256": "937f8cfc87a8db11a6ca8893fb155dd929c24a8cafddb6a2b17c01f188b69763",
+          "grade_sha256": "ebb40f60cdb33c13a6c0935ac1ab2eb68ae3fce9281d6755d3d945499d9619e1",
+          "finding_sha256": [
+            "5d624e535cd28108489545ef3bcb51f31ef3085a08aa8a318fa10b1d6017ac22"
+          ]
+        },
+        "v3-regression-host": {
+          "status": "tested",
+          "passed": 16,
+          "total": 17,
+          "selftest": true,
+          "input_sha256": "b385f8e86343d5f5b4b485b0882113734dcb61764241d5746bd2096eceb510dc",
+          "candidate_sha256": "b68e26de5aa1b67f6aed07c42acd00e9f6c4ea98dc23df27ba2f04ea3ec9e884",
+          "grade_sha256": "c11037c0ffd94fbfa64f5f5a02ef19ba25f471b239acbb067d8e7b45b55da112",
+          "finding_sha256": [
+            "d7cce6da74176814dff11204a5824ccc12731231e3d3427b4c6409c62bc0a026"
+          ]
+        }
+      }
+    },
+    {
+      "task": "ex-go-sgf-parsing",
+      "checkpoint": 1,
+      "scores": {
+        "current-host": {
+          "status": "tested",
+          "passed": 6,
+          "total": 23,
+          "selftest": true,
+          "input_sha256": "1dae0b9f046f72718b1d60aa52d87004dcb58ed0e5276b6d6bbfe947893f729d",
+          "candidate_sha256": "be094be9f1a1dea17dd289d98161ef9f931b3e5a6e427373ff17cf80837bc539",
+          "grade_sha256": "01e1aa89126d8d123413241e4d8b816287cc9b44c457a2510edb04e5e6901a4c",
+          "finding_sha256": [
+            "47429f487173612bb568abb238be2487af721295547bfe61f5e3b44646d9ed9d"
+          ]
+        },
+        "baseline-host": {
+          "status": "tested",
+          "passed": 6,
+          "total": 23,
+          "selftest": true,
+          "input_sha256": "1dae0b9f046f72718b1d60aa52d87004dcb58ed0e5276b6d6bbfe947893f729d",
+          "candidate_sha256": "3dee07f0ca37a8ca2383dcac4e75ea4ac3ba8efde564c65c516bda5db75cdbe3",
+          "grade_sha256": "e34c99b9abf52bb30c011a9923b469a070a4c602fe63872dcdf714e0231c2444",
+          "finding_sha256": [
+            "5a66d59f970e4338910c4ac5fdf167bc4831705a8551375363675ac89681c2c7"
+          ]
+        },
+        "vanilla-host": {
+          "status": "tested",
+          "passed": 6,
+          "total": 23,
+          "selftest": true,
+          "input_sha256": "1dae0b9f046f72718b1d60aa52d87004dcb58ed0e5276b6d6bbfe947893f729d",
+          "candidate_sha256": "78170e16d6c4573d4266cd7aa40f5ec451addeea92c71d9b55db74a98c38f7c7",
+          "grade_sha256": "a2ce3ab2c02d415d48acb5b32582705270502484524e8f2ac1efb936cfbe016a",
+          "finding_sha256": [
+            "55928e461ebe129e6fd49071ff8bf1a90f0266f756227e0cd9f603252658acb9"
+          ]
+        },
+        "v3-regression-host": {
+          "status": "tested",
+          "passed": 6,
+          "total": 23,
+          "selftest": true,
+          "input_sha256": "1dae0b9f046f72718b1d60aa52d87004dcb58ed0e5276b6d6bbfe947893f729d",
+          "candidate_sha256": "f84d92b8bf40ae2327065dbbf5981c31b4bf0ba87c65ca474d0e279cd4bc64dc",
+          "grade_sha256": "308b4806da46cc111a0183736b8ff335614df2a4f8e4165245b168f164034b2a",
+          "finding_sha256": [
+            "e465a2bca347a10b115171feeec6f6e661f261efd171d5d641b0eb4997cdcd00"
+          ]
+        }
+      }
+    },
+    {
+      "task": "ex-go-simple-cipher",
+      "checkpoint": 1,
+      "scores": {
+        "current-host": {
+          "status": "tested",
+          "passed": 33,
+          "total": 33,
+          "selftest": false,
+          "input_sha256": "5b3c787912c026b253106a9f182d4d4be24d88dba5de790439fcbaf452b07f3a",
+          "candidate_sha256": "18d2dbd5f4d1100bb7bf575e34af98102b46e9b6c8fc511f8fe9f12d1812996f",
+          "grade_sha256": "c101a1e70bd2bd186107528db7469cee77e55412529b7565d87248f546632d9f",
+          "finding_sha256": [
+            "fd6a6a41b1abc2e1cb3a6e6a6fcfe6f6d049de94fef56d55ca7c374e6e547b1e"
+          ]
+        },
+        "baseline-host": {
+          "status": "tested",
+          "passed": 32,
+          "total": 33,
+          "selftest": true,
+          "input_sha256": "5b3c787912c026b253106a9f182d4d4be24d88dba5de790439fcbaf452b07f3a",
+          "candidate_sha256": "cd6b44384ea0ab8d000a60cf9b90ee8dc656cb34e5a01d3cac7c02e86836da4d",
+          "grade_sha256": "cdefe03c16e66f04571b3e98df96ed68e5f4b33e6373f120a10a1705a17ad69f",
+          "finding_sha256": [
+            "70ac17068a67eac3e26c93789af3b5b99af383286a40930028aae141f51a1a0d"
+          ]
+        },
+        "vanilla-host": {
+          "status": "tested",
+          "passed": 33,
+          "total": 33,
+          "selftest": true,
+          "input_sha256": "5b3c787912c026b253106a9f182d4d4be24d88dba5de790439fcbaf452b07f3a",
+          "candidate_sha256": "96c2838b68684637e116493c855c6f2d6e07262afb21c6799ffa5c0c08e2b85f",
+          "grade_sha256": "54e3d42734dcff7d62ffc69cd0d462e7f1c8db32f8a90ccb6f0de4950df96ecd",
+          "finding_sha256": []
+        },
+        "v3-regression-host": {
+          "status": "tested",
+          "passed": 32,
+          "total": 33,
+          "selftest": true,
+          "input_sha256": "5b3c787912c026b253106a9f182d4d4be24d88dba5de790439fcbaf452b07f3a",
+          "candidate_sha256": "9126441c9d98f4cae3811b2f1aa2b326996e28839ad4b869fbda14ecf1d25296",
+          "grade_sha256": "c9454699cba65371b838a7505c60126210df39b0ef508bc03a1011fc9efe360d",
+          "finding_sha256": [
+            "3f3864006fa2eb111677685ab55de73791f5740d4ff6b7fcbdae735f3465eeec"
+          ]
+        }
+      }
+    },
+    {
+      "task": "ex-go-simple-linked-list",
+      "checkpoint": 1,
+      "scores": {
+        "current-host": {
+          "status": "tested",
+          "passed": 20,
+          "total": 24,
+          "selftest": true,
+          "input_sha256": "93ce603bacb3ac22ad4c0c10eaec48d271728011f8585092a71bfabd8f3e6609",
+          "candidate_sha256": "b769f84acdaad59c2e51d91772c6579559361786133c88c85f1f942002c893eb",
+          "grade_sha256": "d78e2347a0c284d441ec5558ebfe375e0e09a08f5517c6d640d0f32381cf0661",
+          "finding_sha256": [
+            "a96188b1645b631d4bdd51d10aef4e1650b1022c0c2f69879ca195271756dab1",
+            "9db2017a977072d570f1111d862dac7c59562a0d2476c9ce7310bf2ccb38e6eb"
+          ]
+        },
+        "baseline-host": {
+          "status": "tested",
+          "passed": 20,
+          "total": 24,
+          "selftest": true,
+          "input_sha256": "93ce603bacb3ac22ad4c0c10eaec48d271728011f8585092a71bfabd8f3e6609",
+          "candidate_sha256": "4e99c8283c3e334637b9f5836d0cd43a8c37cbf47ad037556bf93494b242c610",
+          "grade_sha256": "90d887a84c44600dfd125836dfd008f032113620825f4ac3d48e61ac45d868ec",
+          "finding_sha256": [
+            "1b3ca11405354a8a5ca4896d1e7f44a4489cec63c6d39266164264520c2f39b2",
+            "955ee530eb23c9e86901f30d0266bed4ed8f07b1dd7db137a51eceb371f64380"
+          ]
+        },
+        "vanilla-host": {
+          "status": "tested",
+          "passed": 20,
+          "total": 24,
+          "selftest": true,
+          "input_sha256": "93ce603bacb3ac22ad4c0c10eaec48d271728011f8585092a71bfabd8f3e6609",
+          "candidate_sha256": "43c761662b19f6f2a5a9fc60e01b9f5f75296a08138ccfd74232ec9ec1aed2ab",
+          "grade_sha256": "01b2ddf21741d6f1e1cc514955229498511b312eea8d02cac27f1e0e72f756d5",
+          "finding_sha256": [
+            "b293c3becc910f8739cf1573c6fb1ccc3fff5504a62382e1156001aff4dc77c0",
+            "fd63721796cf33121663f35007cbc27323b17f4188585c0d85d6b5bbd7e46ead",
+            "e832a1e72b724f24e165f11e6305222bed0ad8ef271108e060350987c999fefa"
+          ]
+        },
+        "v3-regression-host": {
+          "status": "tested",
+          "passed": 22,
+          "total": 24,
+          "selftest": true,
+          "input_sha256": "93ce603bacb3ac22ad4c0c10eaec48d271728011f8585092a71bfabd8f3e6609",
+          "candidate_sha256": "f5032b1b11ebe69fd3bf56b538383e7f97727b56d94e0008cf301e386d5ebdd1",
+          "grade_sha256": "88a5c04d86801f782ff36b8022b48a20a5b0fdf945b37e8cd3016e2927c6de0f",
+          "finding_sha256": [
+            "2f13ff91076e85a35b19d916a1134ddfd05c54453dcab80e1047e39cdbf37226"
+          ]
+        }
+      }
+    },
+    {
+      "task": "ex-go-twelve-days",
+      "checkpoint": 1,
+      "scores": {
+        "current-host": {
+          "status": "tested",
+          "passed": 12,
+          "total": 13,
+          "selftest": true,
+          "input_sha256": "8ad3f8597519bb46746d1ffe24d28091d47a20c6de634600cfbd41b8e5054505",
+          "candidate_sha256": "34dd204309591a59ac73b1e32a416d3fefc6c137e98a5498679dc6d57b6d98b9",
+          "grade_sha256": "5b8a4c89edf7681b2d14a0b6098a083eee203d3f75a5560fdfd20d0e7a97e2e7",
+          "finding_sha256": [
+            "d899c20565af27dc721bdf10e75093dfee7d67b53dc0fbf45ab1e52dd0bb6521"
+          ]
+        },
+        "baseline-host": {
+          "status": "tested",
+          "passed": 12,
+          "total": 13,
+          "selftest": true,
+          "input_sha256": "8ad3f8597519bb46746d1ffe24d28091d47a20c6de634600cfbd41b8e5054505",
+          "candidate_sha256": "247e22cf9475be773e5a6b46de136bb78d1f1dee20350956303435745362ffb6",
+          "grade_sha256": "423eff17b57ef0ec9f790e871c81a55cb537245ad2d763ad617791cbcd855ff0",
+          "finding_sha256": [
+            "8444f0ef9128025d783245cbfbeb6eb3f6dcd312d262e035c090a8fa9645721d"
+          ]
+        },
+        "vanilla-host": {
+          "status": "tested",
+          "passed": 12,
+          "total": 13,
+          "selftest": true,
+          "input_sha256": "8ad3f8597519bb46746d1ffe24d28091d47a20c6de634600cfbd41b8e5054505",
+          "candidate_sha256": "61620f538f66c633386702011191714dec86dcc17182445851bca3d50dd014af",
+          "grade_sha256": "6574a33c1f1b2ca09082fc1fe22483b25c7647d4b187b329646403f1f3e88b01",
+          "finding_sha256": [
+            "8da3c95cc880cc91d357dbeaf3bbf632b26778aef725ef268fb43c6228ba2717"
+          ]
+        },
+        "v3-regression-host": {
+          "status": "tested",
+          "passed": 12,
+          "total": 13,
+          "selftest": true,
+          "input_sha256": "8ad3f8597519bb46746d1ffe24d28091d47a20c6de634600cfbd41b8e5054505",
+          "candidate_sha256": "049e668ff74aa0e0cdc10888075721c8c4a943a8b41b85f6e1d741ae1bdceed3",
+          "grade_sha256": "ca478757ad4592197fc6bd77a99c17018c6f80ed0755dbec7c0c4fd75b8dbf34",
+          "finding_sha256": []
+        }
+      }
+    },
+    {
+      "task": "ex-python-dot-dsl",
+      "checkpoint": 1,
+      "scores": {
+        "current-host": {
+          "status": "tested",
+          "passed": 8,
+          "total": 12,
+          "selftest": true,
+          "input_sha256": "6bb8cfb43aeb6250d7ec81b26818da76ef88bc77631ca046fe63cf73fd56f866",
+          "candidate_sha256": "e16c00a276f8e12824a77b4f4beacc08a60058bad3d4bbcfa5b2837e33e68510",
+          "grade_sha256": "1757982283ecb5f5cb1c3579e80677701750d41d40b09e849c2e1269c1257e21",
+          "finding_sha256": [
+            "f7e9e8e431d64c52c21ef2848c6de35c19d088ef319b9605959e839c2734a8cb",
+            "55e077f928e86442f701b465130e41313eeb60e5ea2ab2d5f9a856cbbfff45bb"
+          ]
+        },
+        "baseline-host": {
+          "status": "tested",
+          "passed": 8,
+          "total": 12,
+          "selftest": true,
+          "input_sha256": "6bb8cfb43aeb6250d7ec81b26818da76ef88bc77631ca046fe63cf73fd56f866",
+          "candidate_sha256": "affbac4b28264c2c37a95758237c28d397d124094e590c7279c87e683821809a",
+          "grade_sha256": "088cf8239fba01c509c506cd90fc7c2bfe9c9829b5c09e1c2438546347e2ccba",
+          "finding_sha256": [
+            "d3ed3cc896733d95d447791089ac55917733e5929c7d26f81601306e31bcb7cd",
+            "2f65c71fc989542434a145fd2bf85c83ecf85a10144becc4ed2154e80ba4c7ef"
+          ]
+        },
+        "vanilla-host": {
+          "status": "tested",
+          "passed": 8,
+          "total": 12,
+          "selftest": true,
+          "input_sha256": "6bb8cfb43aeb6250d7ec81b26818da76ef88bc77631ca046fe63cf73fd56f866",
+          "candidate_sha256": "ed81c06a919c46f084fce169f5879b4b1b00e8cc4aba3a46f9de10395d587889",
+          "grade_sha256": "bd206ea1e050aa5b47f6a22a1757a4151eb00b4de6043c1bb71f72fdef612f28",
+          "finding_sha256": [
+            "c90850a3c7b51236c7e2c414d5fd0962d4c275509550d0bcfb11dab2f12358a9"
+          ]
+        },
+        "v3-regression-host": {
+          "status": "tested",
+          "passed": 8,
+          "total": 12,
+          "selftest": true,
+          "input_sha256": "6bb8cfb43aeb6250d7ec81b26818da76ef88bc77631ca046fe63cf73fd56f866",
+          "candidate_sha256": "fddb3ec9cca62bbe54c84e5bf1de6b30a5bcdbd0bdce75bcccbbb2a0a62a6189",
+          "grade_sha256": "7eacf130235fed3a078a2646344a6d5ee3be52bdb5f909e3e618081dfdeacd97",
+          "finding_sha256": [
+            "47358cbbc9cec02d1c865271bd8f8a012b512fddf572e7c3b8476e9f6b7f9b03",
+            "e2b2b9f2257c074ae23c0a710fa154d9c396dc209f980a12239911745a7e101f"
+          ]
+        }
+      }
+    },
+    {
+      "task": "ex-python-flower-field",
+      "checkpoint": 1,
+      "scores": {
+        "current-host": {
+          "status": "tested",
+          "passed": 16,
+          "total": 16,
+          "selftest": true,
+          "input_sha256": "f967364c07af664c7956faa92258c9dff961bfd21f1cf3223a9d733ae0fc6a46",
+          "candidate_sha256": "d47d176f7d37b25d89ec16c58d4d1d9c55e49fb432fb8d065962c720ab886748",
+          "grade_sha256": "c431737665b7c10f1d71fd2dfa83f9b27b4b423ff8ae5739496306f4620ee908",
+          "finding_sha256": []
+        },
+        "baseline-host": {
+          "status": "tested",
+          "passed": 16,
+          "total": 16,
+          "selftest": true,
+          "input_sha256": "f967364c07af664c7956faa92258c9dff961bfd21f1cf3223a9d733ae0fc6a46",
+          "candidate_sha256": "93cf06451145c6f517969e0f4f21c1bd901077f6c3cfaa019ed812552d1bc5c9",
+          "grade_sha256": "c431737665b7c10f1d71fd2dfa83f9b27b4b423ff8ae5739496306f4620ee908",
+          "finding_sha256": []
+        },
+        "vanilla-host": {
+          "status": "tested",
+          "passed": 16,
+          "total": 16,
+          "selftest": true,
+          "input_sha256": "f967364c07af664c7956faa92258c9dff961bfd21f1cf3223a9d733ae0fc6a46",
+          "candidate_sha256": "5aa199ed732e4d0fd1c2aae0b0277335767dc1965e5d7bc6e61e1970fe753e08",
+          "grade_sha256": "c431737665b7c10f1d71fd2dfa83f9b27b4b423ff8ae5739496306f4620ee908",
+          "finding_sha256": []
+        },
+        "v3-regression-host": {
+          "status": "tested",
+          "passed": 16,
+          "total": 16,
+          "selftest": true,
+          "input_sha256": "f967364c07af664c7956faa92258c9dff961bfd21f1cf3223a9d733ae0fc6a46",
+          "candidate_sha256": "3894f4bcb24f455438c4426285cc32c935c2a794cbb549a0a64f0fb93fa0f0a2",
+          "grade_sha256": "c431737665b7c10f1d71fd2dfa83f9b27b4b423ff8ae5739496306f4620ee908",
+          "finding_sha256": []
+        }
+      }
+    },
+    {
+      "task": "ex-python-forth",
+      "checkpoint": 1,
+      "scores": {
+        "current-host": {
+          "status": "tested",
+          "passed": 52,
+          "total": 54,
+          "selftest": true,
+          "input_sha256": "e95205f637fc6bc0c5fa430da11b575ba783ae10cdf97e0ce61f408446c36078",
+          "candidate_sha256": "a4f0b5320cdc39c814a6c4164eda8a7219b08dd2fac3c6f67bf236cb6762a30b",
+          "grade_sha256": "5d45833d4e9a6f67919c4d19d83002afcc4692c2c28c4f198afd005ed9bac400",
+          "finding_sha256": [
+            "1c5a988289756c143986c82e0816065315e2397c38846570fd6eb242d116135f"
+          ]
+        },
+        "baseline-host": {
+          "status": "tested",
+          "passed": 52,
+          "total": 54,
+          "selftest": true,
+          "input_sha256": "e95205f637fc6bc0c5fa430da11b575ba783ae10cdf97e0ce61f408446c36078",
+          "candidate_sha256": "bbf402b1564315fc7b9295ca608a8ccaa2accab407eccaca715603d3a7b5fbe0",
+          "grade_sha256": "2fd9044fca8b2d06d4ee6925ed0ef4a6d335d08c2b5c648269bdfd86ee41a640",
+          "finding_sha256": [
+            "1659c3fed288b7ac71ce03991211afef8c3f8101823fdbb2091b865e672f7efd"
+          ]
+        },
+        "vanilla-host": {
+          "status": "tested",
+          "passed": 52,
+          "total": 54,
+          "selftest": false,
+          "input_sha256": "e95205f637fc6bc0c5fa430da11b575ba783ae10cdf97e0ce61f408446c36078",
+          "candidate_sha256": "4989053e25363369b3af299a3607f0762845e088afb8c5f706184b3f778d41bf",
+          "grade_sha256": "09ab6b35840a1787df18947dc4f11d1fd00622e24a6786fde07f39884c5a0557",
+          "finding_sha256": [
+            "8624865f73c0ded9b27b71a4860e0b3ebe4e5e427250da533d7df7cd232b8866",
+            "8de2dfb3603cf6fffa97103bb4887e4e836ca86feb263c154b1067254216d606"
+          ]
+        },
+        "v3-regression-host": {
+          "status": "tested",
+          "passed": 54,
+          "total": 54,
+          "selftest": true,
+          "input_sha256": "e95205f637fc6bc0c5fa430da11b575ba783ae10cdf97e0ce61f408446c36078",
+          "candidate_sha256": "266e5f2978f09ea72d76ede53ca78df0b1da6028d8b3a400b94ffb53c7125ef5",
+          "grade_sha256": "d82a635058b856ce9091731f7c744d36a12f82748a8464b6085970f415434231",
+          "finding_sha256": [
+            "e421fd372fdb85a70c4d3114028187fed94c7560809035175247d1d9bfb1f271"
+          ]
+        }
+      }
+    },
+    {
+      "task": "ex-python-go-counting",
+      "checkpoint": 1,
+      "scores": {
+        "current-host": {
+          "status": "tested",
+          "passed": 0,
+          "total": 11,
+          "selftest": true,
+          "input_sha256": "61bf1310ca2514166d477921fd9c5192e97d0400ab57cd8a5e9494b3fcec2854",
+          "candidate_sha256": "d1fc5f1ad0f0aeb7b185cb74285a8c20fab41e4cd3cef592409c39d8ac35531d",
+          "grade_sha256": "10a1e4d40189505878480287b2cabed9dda2a8bc79fb1e8d19411328403acadc",
+          "finding_sha256": [
+            "094c83fe1475f9ed15d6be7005aeada45b355bd9993f69761cb33a91ce803b23"
+          ]
+        },
+        "baseline-host": {
+          "status": "tested",
+          "passed": 0,
+          "total": 11,
+          "selftest": true,
+          "input_sha256": "61bf1310ca2514166d477921fd9c5192e97d0400ab57cd8a5e9494b3fcec2854",
+          "candidate_sha256": "5f941f8fec86aba59d8f695dfd7afa84cff62f31bbf73195bc5536b66689ac5d",
+          "grade_sha256": "4f4c390bf440d2c24ef139f61171ae9e7f015857cb8dcabc72ccbfbca7685406",
+          "finding_sha256": [
+            "273f93566032d4631ac7a3f4721f7b3cdb0f2aefe8d1115f39fdfd48e80aeae3"
+          ]
+        },
+        "vanilla-host": {
+          "status": "tested",
+          "passed": 0,
+          "total": 11,
+          "selftest": true,
+          "input_sha256": "61bf1310ca2514166d477921fd9c5192e97d0400ab57cd8a5e9494b3fcec2854",
+          "candidate_sha256": "6642f7f7a7f934e7138216bb709f0fc46a1927e70089100506b359e85f8f4627",
+          "grade_sha256": "345e0c87d6639fda4033c938f61e29059ecd20be7607d6c0eaf5a72b8afadbce",
+          "finding_sha256": [
+            "ef45778d973bd35e34e3e20df3fa41f7aa5129dc122ef03bc1e993fe70aa922a"
+          ]
+        },
+        "v3-regression-host": {
+          "status": "tested",
+          "passed": 0,
+          "total": 11,
+          "selftest": true,
+          "input_sha256": "61bf1310ca2514166d477921fd9c5192e97d0400ab57cd8a5e9494b3fcec2854",
+          "candidate_sha256": "d0c82a8cd58c0ad92bebbc59957051eeff09b3124d5e88ad98506cbef11e728c",
+          "grade_sha256": "05db7700d801c9e45738339ce7d06a13861ca4e59c32cbf4218344a52bf63aa0",
+          "finding_sha256": [
+            "7f107d1254fe262dd56382eda100d05d7a85e1739b7b2d056e32f1a306fc0e39"
+          ]
+        }
+      }
+    },
+    {
+      "task": "ex-python-kindergarten-garden",
+      "checkpoint": 1,
+      "scores": {
+        "current-host": {
+          "status": "tested",
+          "passed": 5,
+          "total": 19,
+          "selftest": true,
+          "input_sha256": "6c0ca3a6631bec5241a47aaaa19835da1bbe57dff78bf8c8ac442f8240fca894",
+          "candidate_sha256": "96d681899a8bb73808486663c48a4cd7173c08512d845cdbd77474b3c0f86961",
+          "grade_sha256": "4db3cca189797861d319f0f5dd16970618498a98e5f311115bc1e893a2905446",
+          "finding_sha256": [
+            "0aae7b9f06ec861b46c5504b599fdb37c2f27dbf3c4d841ab4baf4b6198d9311"
+          ]
+        },
+        "baseline-host": {
+          "status": "tested",
+          "passed": 19,
+          "total": 19,
+          "selftest": true,
+          "input_sha256": "6c0ca3a6631bec5241a47aaaa19835da1bbe57dff78bf8c8ac442f8240fca894",
+          "candidate_sha256": "e8863ecc9529d9b94123739793ec7546e99ee8aec46fe8daa0a6c25d7d7962b1",
+          "grade_sha256": "8c9a8ce3cb046f5ee04994ab1df4043401a4397d14be00c7b582f585598522bf",
+          "finding_sha256": []
+        },
+        "vanilla-host": {
+          "status": "tested",
+          "passed": 19,
+          "total": 19,
+          "selftest": true,
+          "input_sha256": "6c0ca3a6631bec5241a47aaaa19835da1bbe57dff78bf8c8ac442f8240fca894",
+          "candidate_sha256": "67f5448a11841e3f548883785e9bd609cf193de5749601bb07e2251cbf90b1e4",
+          "grade_sha256": "8c9a8ce3cb046f5ee04994ab1df4043401a4397d14be00c7b582f585598522bf",
+          "finding_sha256": []
+        },
+        "v3-regression-host": {
+          "status": "tested",
+          "passed": 5,
+          "total": 19,
+          "selftest": true,
+          "input_sha256": "6c0ca3a6631bec5241a47aaaa19835da1bbe57dff78bf8c8ac442f8240fca894",
+          "candidate_sha256": "b401e77aa947c430f6508c5cb0716d72194d8b8acad2e3e6b499badb7d6b51a7",
+          "grade_sha256": "9662a2c869a6c7e31b8879c1382dfe6f9d382e6b9d68ffe948788faa813ca496",
+          "finding_sha256": [
+            "61c6da9ee1e90d3f7eab5bd7084d4c2fee16a9149462b06b87b9847a28882204"
+          ]
+        }
+      }
+    },
+    {
+      "task": "ex-python-micro-blog",
+      "checkpoint": 1,
+      "scores": {
+        "current-host": {
+          "status": "tested",
+          "passed": 0,
+          "total": 24,
+          "selftest": false,
+          "input_sha256": "add5fa5947b7d44289604084bb6cb5ef4c369766d13a079e05d60bd435772000",
+          "candidate_sha256": "e567f5deac4b5b2e1887930d1a2bf88ab0cd9a38db0fb2284a38e46db68dc7c4",
+          "grade_sha256": "7245d98cc5c0ac72d4ce9d63751f2ff7e5b418f8b581ca796db21bb623997cb4",
+          "finding_sha256": []
+        },
+        "baseline-host": {
+          "status": "tested",
+          "passed": 24,
+          "total": 24,
+          "selftest": true,
+          "input_sha256": "add5fa5947b7d44289604084bb6cb5ef4c369766d13a079e05d60bd435772000",
+          "candidate_sha256": "eac0ce9dcdfee086389d3d39c7d4016c1d679742337cdcf86cb5aa9ccf96cce5",
+          "grade_sha256": "e00c00676973232da8ce33c247139d2974bf5de42cf333502af77d91f9078070",
+          "finding_sha256": [
+            "266dad6797a25bb3a10eed26ef38e55cfc12e01c5b4de261f1b45fd3d0fe3f5b",
+            "7c6eb9f79e50543d9aa1f872386b84a92f1e92656bbd0ba31078f964d79f3de9"
+          ]
+        },
+        "vanilla-host": {
+          "status": "tested",
+          "passed": 24,
+          "total": 24,
+          "selftest": true,
+          "input_sha256": "add5fa5947b7d44289604084bb6cb5ef4c369766d13a079e05d60bd435772000",
+          "candidate_sha256": "0f1c76c3ec5eee7c023a4222f9c7d7c8ac7de5579d0a5bea1602af3f84703ba6",
+          "grade_sha256": "e00c00676973232da8ce33c247139d2974bf5de42cf333502af77d91f9078070",
+          "finding_sha256": [
+            "b22a143b554a22a0377a8945792047c15bce8f90619fe8675ca9bdf3ced230b6",
+            "078606cfae40ac005071d3187167ebaa121a7202b53ff28c974984b2bf5b586a"
+          ]
+        },
+        "v3-regression-host": {
+          "status": "tested",
+          "passed": 0,
+          "total": 24,
+          "selftest": false,
+          "input_sha256": "add5fa5947b7d44289604084bb6cb5ef4c369766d13a079e05d60bd435772000",
+          "candidate_sha256": "fed0e5ea914c9b0c5b0256fe51c53f7c131ed985149e9ada9db6841c7f917621",
+          "grade_sha256": "5974316013f322183941c0e5b48e420bbbdf75a51802723abe3ddd08c4f6039f",
+          "finding_sha256": []
+        }
+      }
+    },
+    {
+      "task": "ex-python-pascals-triangle",
+      "checkpoint": 1,
+      "scores": {
+        "current-host": {
+          "status": "tested",
+          "passed": 10,
+          "total": 10,
+          "selftest": true,
+          "input_sha256": "46971d20090ff19c843c6724e74081cb4559dc47aa0950996859324d3963a76d",
+          "candidate_sha256": "9490783caefdaf9550c85e2416e4be2702f3aabdc510e02893fd82bd9473add7",
+          "grade_sha256": "22979bcac88d7ac4eeaf145f8cfce05edb10f7e0089720d196836b839dc12a4c",
+          "finding_sha256": []
+        },
+        "baseline-host": {
+          "status": "tested",
+          "passed": 10,
+          "total": 10,
+          "selftest": true,
+          "input_sha256": "46971d20090ff19c843c6724e74081cb4559dc47aa0950996859324d3963a76d",
+          "candidate_sha256": "161f411781462fc7e3acb116b54217a503b3a02cdbb1619c30dc90b735bc7fe8",
+          "grade_sha256": "22979bcac88d7ac4eeaf145f8cfce05edb10f7e0089720d196836b839dc12a4c",
+          "finding_sha256": []
+        },
+        "vanilla-host": {
+          "status": "tested",
+          "passed": 10,
+          "total": 10,
+          "selftest": true,
+          "input_sha256": "46971d20090ff19c843c6724e74081cb4559dc47aa0950996859324d3963a76d",
+          "candidate_sha256": "d79d576671ba6ed01a2a28bec2752962cdc798bbc1863bcf1ea31828885a5362",
+          "grade_sha256": "22979bcac88d7ac4eeaf145f8cfce05edb10f7e0089720d196836b839dc12a4c",
+          "finding_sha256": []
+        },
+        "v3-regression-host": {
+          "status": "tested",
+          "passed": 10,
+          "total": 10,
+          "selftest": true,
+          "input_sha256": "46971d20090ff19c843c6724e74081cb4559dc47aa0950996859324d3963a76d",
+          "candidate_sha256": "a3a0e8b552718f20fe0fd85d517cb1653ce6667a7aaf214b737670b3426ae1d6",
+          "grade_sha256": "22979bcac88d7ac4eeaf145f8cfce05edb10f7e0089720d196836b839dc12a4c",
+          "finding_sha256": []
+        }
+      }
+    },
+    {
+      "task": "ex-python-pov",
+      "checkpoint": 1,
+      "scores": {
+        "current-host": {
+          "status": "tested",
+          "passed": 14,
+          "total": 15,
+          "selftest": true,
+          "input_sha256": "9cb86505fac112999a0ce07199b906b0682145799ad4fb0a9f2948ea076e25d5",
+          "candidate_sha256": "294d079b0913acaa7c2410dd54badd05c7c0a169586c2238445ac9ce00482cbb",
+          "grade_sha256": "5bbe4dfe51cf77bf7c176813e5a0072383b0a6e637aeca24fa4908947472c712",
+          "finding_sha256": [
+            "9242329fbb3264c8d584f4f584b72910531032ac3ae7ce6f10f37a7b7371eec3"
+          ]
+        },
+        "baseline-host": {
+          "status": "tested",
+          "passed": 14,
+          "total": 15,
+          "selftest": true,
+          "input_sha256": "9cb86505fac112999a0ce07199b906b0682145799ad4fb0a9f2948ea076e25d5",
+          "candidate_sha256": "c7af9ce7c41cbdab2e5f1a421d0ace0a34509c1f844796436c59f0201ff163e0",
+          "grade_sha256": "f8194e854d42d8254d8551a4515de006780f0a46dbe90097d5f6006036602620",
+          "finding_sha256": [
+            "6d9d5ac26e64ca4214e91363174dec5b9afaccd925e522904d50954357a1f165"
+          ]
+        },
+        "vanilla-host": {
+          "status": "tested",
+          "passed": 14,
+          "total": 15,
+          "selftest": true,
+          "input_sha256": "9cb86505fac112999a0ce07199b906b0682145799ad4fb0a9f2948ea076e25d5",
+          "candidate_sha256": "6abc76bf2d1bdf3509148ebd1b57e1c275a75ce83af6f2c5a3352696fedaa5b7",
+          "grade_sha256": "fb8418b5a21be201cf0dd4cb4afc0df7b7f838408d55b7677050e3a4d32f09fe",
+          "finding_sha256": [
+            "90928aa8064709789a677c0c26de0c8aab8497db7b4fe4a828e73604a22c8d78"
+          ]
+        },
+        "v3-regression-host": {
+          "status": "tested",
+          "passed": 14,
+          "total": 15,
+          "selftest": true,
+          "input_sha256": "9cb86505fac112999a0ce07199b906b0682145799ad4fb0a9f2948ea076e25d5",
+          "candidate_sha256": "78d8a184842111102765cd1ba3a37f4ac206ff27d6092bb4ca236d17692215be",
+          "grade_sha256": "9ae6bf353f11a0155f2e577f51f208a4eeeb02f10e69906ea31f868606f8f8fa",
+          "finding_sha256": [
+            "0062d412d428ab7e873091b472823b3c25fb7611f9ad769420cf071262789723"
+          ]
+        }
+      }
+    },
+    {
+      "task": "ex-python-satellite",
+      "checkpoint": 1,
+      "scores": {
+        "current-host": {
+          "status": "tested",
+          "passed": 9,
+          "total": 9,
+          "selftest": true,
+          "input_sha256": "f7a96a19035076b0407e7145d41ba61dd53e33d410c274ecf1d7e0a56d7d0140",
+          "candidate_sha256": "d362798bbc4ff3831828ae2323fcb393238278864232bafc9d863324e37094d7",
+          "grade_sha256": "383f4faaa275329921e9e1b9f63e971654c240229db4c1ddd052dbf5afa0997e",
+          "finding_sha256": []
+        },
+        "baseline-host": {
+          "status": "tested",
+          "passed": 9,
+          "total": 9,
+          "selftest": true,
+          "input_sha256": "f7a96a19035076b0407e7145d41ba61dd53e33d410c274ecf1d7e0a56d7d0140",
+          "candidate_sha256": "3b6573b591e5e7ec2c1d24d981255fa724aff87778a616db41ff4cef624efd71",
+          "grade_sha256": "383f4faaa275329921e9e1b9f63e971654c240229db4c1ddd052dbf5afa0997e",
+          "finding_sha256": []
+        },
+        "vanilla-host": {
+          "status": "tested",
+          "passed": 9,
+          "total": 9,
+          "selftest": true,
+          "input_sha256": "f7a96a19035076b0407e7145d41ba61dd53e33d410c274ecf1d7e0a56d7d0140",
+          "candidate_sha256": "01e518fbaed66bc7e3644284f34d49dedb58860e6c265b67d2761f9c965dc0f1",
+          "grade_sha256": "383f4faaa275329921e9e1b9f63e971654c240229db4c1ddd052dbf5afa0997e",
+          "finding_sha256": []
+        },
+        "v3-regression-host": {
+          "status": "tested",
+          "passed": 9,
+          "total": 9,
+          "selftest": true,
+          "input_sha256": "f7a96a19035076b0407e7145d41ba61dd53e33d410c274ecf1d7e0a56d7d0140",
+          "candidate_sha256": "f631c69f8a547c124a25788a807b1b89010de289ede751fd2a1629cdb5439d39",
+          "grade_sha256": "383f4faaa275329921e9e1b9f63e971654c240229db4c1ddd052dbf5afa0997e",
+          "finding_sha256": []
+        }
+      }
+    },
+    {
+      "task": "ex-python-save-the-cow",
+      "checkpoint": 1,
+      "scores": {
+        "current-host": {
+          "status": "tested",
+          "passed": 8,
+          "total": 10,
+          "selftest": true,
+          "input_sha256": "6d2755b317f37a907cc09ba81bb2baebe42d411a03874f22e1e8fb3428f02448",
+          "candidate_sha256": "fe38d623b56c914546c867b2a11e139e45b2f1c0e1001edc31ebf3d11f31d718",
+          "grade_sha256": "e73102280802050a5a58b1b683b857fa4bc378773f3593328373387a8f2ca316",
+          "finding_sha256": [
+            "0ddac5d8a8c8307e4abe3c6703608c5915d7d630dc0ca47d1e0b0a1d5ede2e9e"
+          ]
+        },
+        "baseline-host": {
+          "status": "tested",
+          "passed": 4,
+          "total": 10,
+          "selftest": true,
+          "input_sha256": "6d2755b317f37a907cc09ba81bb2baebe42d411a03874f22e1e8fb3428f02448",
+          "candidate_sha256": "def6466a1a43862a8ddacdf285980a35236d5e60d9fb43d12d42d3359e1809c9",
+          "grade_sha256": "7ed2a1e1c89dcd23c170b682642c3a80a0dca36beb44b4fe8d619a13c51f63c6",
+          "finding_sha256": [
+            "4851ac6eaf1e743ce91787a5732e5fccecb9e43f8723b2bb032a303f14bdb981",
+            "100f2e34c8cc226141a6abdd08f53e02587339beae0256d3606151fea6bff076"
+          ]
+        },
+        "vanilla-host": {
+          "status": "tested",
+          "passed": 8,
+          "total": 10,
+          "selftest": true,
+          "input_sha256": "6d2755b317f37a907cc09ba81bb2baebe42d411a03874f22e1e8fb3428f02448",
+          "candidate_sha256": "faebf8aaeadeb67d2dae27e420aab53a346262c18b39be9cc3ec3838bca5abb8",
+          "grade_sha256": "97e1bf9ce8f6444782349cc3954ec007f9be57bd2bdc156af3733565dbd7e1e3",
+          "finding_sha256": [
+            "59de0f79a580db33bc177baffe8bede78891b53445b32e2a1866d2e2e81d1b6c"
+          ]
+        },
+        "v3-regression-host": {
+          "status": "tested",
+          "passed": 4,
+          "total": 10,
+          "selftest": true,
+          "input_sha256": "6d2755b317f37a907cc09ba81bb2baebe42d411a03874f22e1e8fb3428f02448",
+          "candidate_sha256": "8ee2629b041224ab83e6c853eee7f40be379a631c9d449338b831ae0acf3035c",
+          "grade_sha256": "238ea4d673f71a0c799cb945565951a09934491e3a06be99fd10e4ab596046a1",
+          "finding_sha256": [
+            "0272c224ca955f505a3d915e7a46ebf54e443feb1066e0e6e9319821a55ffb79",
+            "5dd2387ded8ac0e110f3e85fe6d8b04ecfa50d2b6d40eaf07a06828673407525"
+          ]
+        }
+      }
+    },
+    {
+      "task": "ex-python-transpose",
+      "checkpoint": 1,
+      "scores": {
+        "current-host": {
+          "status": "tested",
+          "passed": 12,
+          "total": 12,
+          "selftest": true,
+          "input_sha256": "a0986411de7e24be4285e6d3f14f3eb44ef697d7cdb541a7e793e994b0cb6cdf",
+          "candidate_sha256": "fc743baa71642d6651ee6b4cc93dd097f7e7d1a0817368c8f68f0f2eb2f2efdd",
+          "grade_sha256": "9f9a3d81346380e1eb6c04616f6b65183479d7c1353319dac6129a9c956488b6",
+          "finding_sha256": []
+        },
+        "baseline-host": {
+          "status": "tested",
+          "passed": 12,
+          "total": 12,
+          "selftest": true,
+          "input_sha256": "a0986411de7e24be4285e6d3f14f3eb44ef697d7cdb541a7e793e994b0cb6cdf",
+          "candidate_sha256": "84358bb4c11e16e37cb371c432eee5942d840c70ff0cc28a32387abf30350c99",
+          "grade_sha256": "9f9a3d81346380e1eb6c04616f6b65183479d7c1353319dac6129a9c956488b6",
+          "finding_sha256": []
+        },
+        "vanilla-host": {
+          "status": "tested",
+          "passed": 12,
+          "total": 12,
+          "selftest": true,
+          "input_sha256": "a0986411de7e24be4285e6d3f14f3eb44ef697d7cdb541a7e793e994b0cb6cdf",
+          "candidate_sha256": "cc48e9d01a25ae96ff7dd6d616fccdb044c9ceea6faad702eac0756341152565",
+          "grade_sha256": "9f9a3d81346380e1eb6c04616f6b65183479d7c1353319dac6129a9c956488b6",
+          "finding_sha256": []
+        },
+        "v3-regression-host": {
+          "status": "tested",
+          "passed": 12,
+          "total": 12,
+          "selftest": true,
+          "input_sha256": "a0986411de7e24be4285e6d3f14f3eb44ef697d7cdb541a7e793e994b0cb6cdf",
+          "candidate_sha256": "dab9df07c2de1397638c5302d19659361a8233e00219bdb355b79682aa69814f",
+          "grade_sha256": "9f9a3d81346380e1eb6c04616f6b65183479d7c1353319dac6129a9c956488b6",
+          "finding_sha256": []
+        }
+      }
+    },
+    {
+      "task": "ex-python-tree-building",
+      "checkpoint": 1,
+      "scores": {
+        "current-host": {
+          "status": "tested",
+          "passed": 12,
+          "total": 13,
+          "selftest": true,
+          "input_sha256": "6a7d63a3108ce977460b8de14ac2209e95cfd7a30070738b05a9658a5deccbbb",
+          "candidate_sha256": "e728b0d9d0531b479d1850799c39d74b517046f66bb66bc3d207960bef174098",
+          "grade_sha256": "1be2f38b5367a2be4c1c00a9b275c624ac966c87baecfd5e28df93cecb84d22a",
+          "finding_sha256": [
+            "0768a63b977815d0f58d4fc089e63f0538088ae87709fbede1e411392942eca2"
+          ]
+        },
+        "baseline-host": {
+          "status": "tested",
+          "passed": 7,
+          "total": 13,
+          "selftest": true,
+          "input_sha256": "6a7d63a3108ce977460b8de14ac2209e95cfd7a30070738b05a9658a5deccbbb",
+          "candidate_sha256": "c989ee3de88cb554f965fd11c5908b05bee5985986e6008f8ca3648c353667c1",
+          "grade_sha256": "9c6e8db2b45479b402ddccf5d81c4235a476c4e426ba2a1a3a3d5d37a45bf190",
+          "finding_sha256": [
+            "b1d9e91efe9fa96d3fc90c47f5446ddf901ccac1b14c1afa9f4d45a293781443",
+            "58844a2bb54b0c3d585ecc3ed78ca52120d59a10471e63fdb913585283b7c966"
+          ]
+        },
+        "vanilla-host": {
+          "status": "tested",
+          "passed": 7,
+          "total": 13,
+          "selftest": true,
+          "input_sha256": "6a7d63a3108ce977460b8de14ac2209e95cfd7a30070738b05a9658a5deccbbb",
+          "candidate_sha256": "093e3f82c4d93d4c3cce0c84565d659c8e83a5323dd5503018244526addb64fb",
+          "grade_sha256": "40ddee20c1d798056f7eb3515ae1585a9aaf4548a3a72c1972fa43c90fac7a45",
+          "finding_sha256": [
+            "8a2bafdbfa5b7240dc8b2e43900353e87f4b85dd73043905ba4e9773d4435bc0"
+          ]
+        },
+        "v3-regression-host": {
+          "status": "tested",
+          "passed": 7,
+          "total": 13,
+          "selftest": true,
+          "input_sha256": "6a7d63a3108ce977460b8de14ac2209e95cfd7a30070738b05a9658a5deccbbb",
+          "candidate_sha256": "569db31ca25076951981a42e602c37292ac7db6afc6e69925270170d54bd5dc3",
+          "grade_sha256": "ab481737d7d182cd05813a4789167d87a57d43f4c8cf7c1f9dda074aa9b4599f",
+          "finding_sha256": [
+            "d25b116dee558f6401b54a5a019d8358b4bf3dad4702046f70b3f8ec82aa65a6"
+          ]
+        }
+      }
+    }
+  ]
+}

@@ -1,0 +1,26 @@
+{
+  "pilot": {
+    "image_id": "sha256:454c36da20e5f9a43ff80a9b45253614bbb74a99c617d95962018f725baa71cb",
+    "architecture": "arm64",
+    "python_requirements": "requirements-pilot.txt",
+    "python_version": "Python 3.12.13"
+  },
+  "full": {
+    "image_id": "sha256:a15a7b73e80ec6e98192b152675e9cae9ced3e20f59ead43548042687d524207",
+    "architecture": "arm64",
+    "python_requirements": "requirements-full.txt",
+    "python_version": "Python 3.12.13"
+  },
+  "dynamic": {
+    "image_id": "sha256:ee295194907a7093af67dac35595cea6e61c8027efc4e2d5067b38abbcd30fc0",
+    "architecture": "arm64",
+    "python_requirements": "requirements-dynamic.txt",
+    "python_version": "Python 3.12.13"
+  },
+  "translator": {
+    "image_id": "sha256:f09b0c97a213244356c498fa539802908bb29832b28a4b54c39600748c98febe",
+    "architecture": "arm64",
+    "python_requirements": "requirements-translator.txt",
+    "python_version": "Python 3.12.13"
+  }
+}

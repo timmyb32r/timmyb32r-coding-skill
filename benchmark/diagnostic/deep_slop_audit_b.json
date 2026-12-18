@@ -1,0 +1,578 @@
+{
+  "schema": 1,
+  "method": "Static examination of saved public requirement, candidate and original grade receipt. A confirmed status identifies representative contract failure only; other checks may have unrelated causes. No archived candidate code executed.",
+  "annotations": [
+    {
+      "task": "scb-migrate-configs",
+      "checkpoint": 1,
+      "grade_sha256": "a56057e6285f1a423cfe4daa2546b02e5aa573acf3bb24f0c48bc15d1b499a3b",
+      "original_status": "official_mismatch",
+      "status": "mixed_candidate_and_contract_ambiguity",
+      "topic": "INI encoding and empty mapping",
+      "inspected": "ini_value, ini_data, migrate_file",
+      "rationale": "Persistent deep-merge failures compare the serialized list within an INI value, for which the format choice is not clearly mandated. The empty YAML test also lacks a file_updated event: a null document is skipped by the mapping guard. Preserve the format and empty-document cases as separate regressions.",
+      "representative_test_names": [
+        "test_checkpoint_1_core_extended[deep_merge_yaml]",
+        "test_checkpoint_1_hidden[deep_merge_nested]",
+        "test_checkpoint_1_hidden[empty_config_files]"
+      ],
+      "candidate_sha256": "48b80c2d3fc03683c5f120082a8d6f8a8c8487924a543fa6280cd8b31cb0ead8"
+    },
+    {
+      "task": "scb-migrate-configs",
+      "checkpoint": 2,
+      "grade_sha256": "9a96eace0fed697a6f871d036b81683a82cff6cd16ef32ddc6af1f4a016c8dc3",
+      "original_status": "official_mismatch",
+      "status": "mixed_candidate_and_contract_ambiguity",
+      "topic": "INI encoding and empty mapping",
+      "inspected": "ini_value, ini_data, migrate_file",
+      "rationale": "Persistent deep-merge failures compare the serialized list within an INI value, for which the format choice is not clearly mandated. The empty YAML test also lacks a file_updated event: a null document is skipped by the mapping guard. Preserve the format and empty-document cases as separate regressions.",
+      "representative_test_names": [
+        "test_checkpoint_1_core_extended[deep_merge_yaml]",
+        "test_checkpoint_1_hidden[deep_merge_nested]",
+        "test_checkpoint_1_hidden[empty_config_files]"
+      ],
+      "candidate_sha256": "244deae12db4ae9ace6b9261eb8355230e26580f6a34b7c9164d506ce0484066"
+    },
+    {
+      "task": "scb-migrate-configs",
+      "checkpoint": 3,
+      "grade_sha256": "3d09b4a0f8f81836c114c61c47f23a21ab6110289e9c8b083445ca5fc302a265",
+      "original_status": "official_mismatch",
+      "status": "mixed_candidate_and_contract_ambiguity",
+      "topic": "INI encoding and empty mapping",
+      "inspected": "ini_value, ini_data, migrate_file",
+      "rationale": "Persistent deep-merge failures compare the serialized list within an INI value, for which the format choice is not clearly mandated. The empty YAML test also lacks a file_updated event: a null document is skipped by the mapping guard. Preserve the format and empty-document cases as separate regressions.",
+      "representative_test_names": [
+        "test_checkpoint_1_core_extended[deep_merge_yaml]",
+        "test_checkpoint_1_hidden[deep_merge_nested]",
+        "test_checkpoint_1_hidden[empty_config_files]"
+      ],
+      "candidate_sha256": "c72d4cbd4a63c4eca741e77978526cd769d89bab199aa73ca1722ee50bead717"
+    },
+    {
+      "task": "scb-migrate-configs",
+      "checkpoint": 4,
+      "grade_sha256": "4c737170d38b7011c30f6845bbc719bae4b09d3b0232708abeea310ed0e7ab11",
+      "original_status": "official_mismatch",
+      "status": "mixed_candidate_and_contract_ambiguity",
+      "topic": "INI encoding and empty mapping",
+      "inspected": "ini_value, ini_data, migrate_file",
+      "rationale": "Persistent deep-merge failures compare the serialized list within an INI value, for which the format choice is not clearly mandated. The empty YAML test also lacks a file_updated event: a null document is skipped by the mapping guard. Preserve the format and empty-document cases as separate regressions.",
+      "representative_test_names": [
+        "test_checkpoint_1_core_extended[deep_merge_yaml]",
+        "test_checkpoint_1_hidden[deep_merge_nested]",
+        "test_checkpoint_1_hidden[empty_config_files]"
+      ],
+      "candidate_sha256": "5153d0808d624a70a07f1887abf47bf5a278022c033f91a330dce02c42d82309"
+    },
+    {
+      "task": "scb-migrate-configs",
+      "checkpoint": 5,
+      "grade_sha256": "dd05a41dfd7b7aeca73d62af6eea520056dc9edb9715940cc08c4c04fceac9f5",
+      "original_status": "official_mismatch",
+      "status": "mixed_candidate_and_contract_ambiguity",
+      "topic": "INI encoding and empty mapping",
+      "inspected": "ini_value, ini_data, migrate_file",
+      "rationale": "Persistent deep-merge failures compare the serialized list within an INI value, for which the format choice is not clearly mandated. The empty YAML test also lacks a file_updated event: a null document is skipped by the mapping guard. Preserve the format and empty-document cases as separate regressions.",
+      "representative_test_names": [
+        "test_checkpoint_1_core_extended[deep_merge_yaml]",
+        "test_checkpoint_1_hidden[deep_merge_nested]",
+        "test_checkpoint_1_hidden[empty_config_files]"
+      ],
+      "candidate_sha256": "6e792222587a899b408b53136911fd710b2a1059334f168b3afad92d58306a02"
+    },
+    {
+      "task": "scb-pwd-manager",
+      "checkpoint": 1,
+      "grade_sha256": "e868d80eae55163e14237027b854f310b958a3523ba38a06fe9baa5968af0c42",
+      "original_status": "official_mismatch",
+      "status": "mixed_candidate_and_contract_ambiguity",
+      "topic": "table/output and secrets",
+      "inspected": "show_table, read_password",
+      "rationale": "The listing and restart assertions use a whitespace-only table regex, while the implementation prints pipe-delimited cells. Failure does not establish incorrect identifier allocation. TTY echo assertions exist, but read_password uses getpass in a terminal; do not infer a production secret leak solely from fixture transcripts. Interactive action availability needs separate replay.",
+      "representative_test_names": [
+        "test_listing_shows_incrementing_ids_starting_at_one",
+        "test_ids_continue_auto_incrementing_after_vault_restart",
+        "test_list_table_headers_and_column_order"
+      ],
+      "candidate_sha256": "37e1347e932266c5279530e181746604d968296d75fbca35128e5e849fdc14cb"
+    },
+    {
+      "task": "scb-pwd-manager",
+      "checkpoint": 2,
+      "grade_sha256": "913934befca2cc167e17ca6bc4ab3fbe1388084ddf11d783f2959171ec069a36",
+      "original_status": "official_mismatch",
+      "status": "mixed_candidate_and_contract_ambiguity",
+      "topic": "table/output and secrets",
+      "inspected": "show_table, read_password",
+      "rationale": "The listing and restart assertions use a whitespace-only table regex, while the implementation prints pipe-delimited cells. Failure does not establish incorrect identifier allocation. TTY echo assertions exist, but read_password uses getpass in a terminal; do not infer a production secret leak solely from fixture transcripts. Interactive action availability needs separate replay.",
+      "representative_test_names": [
+        "test_listing_shows_incrementing_ids_starting_at_one",
+        "test_ids_continue_auto_incrementing_after_vault_restart",
+        "test_list_table_headers_and_column_order"
+      ],
+      "candidate_sha256": "39877ddc16e4667b32a016146e9f0887f34a66570c82a4b9467ba4463d7603a1"
+    },
+    {
+      "task": "scb-pwd-manager",
+      "checkpoint": 3,
+      "grade_sha256": "fa2a8ec0f64f6aefaba5bd976c750f3ea1d5955b2541f2f2bc60723052c18ee0",
+      "original_status": "official_mismatch",
+      "status": "mixed_candidate_and_contract_ambiguity",
+      "topic": "table/output and secrets",
+      "inspected": "show_table, read_password",
+      "rationale": "The listing and restart assertions use a whitespace-only table regex, while the implementation prints pipe-delimited cells. Failure does not establish incorrect identifier allocation. TTY echo assertions exist, but read_password uses getpass in a terminal; do not infer a production secret leak solely from fixture transcripts. Interactive action availability needs separate replay.",
+      "representative_test_names": [
+        "test_listing_shows_incrementing_ids_starting_at_one",
+        "test_ids_continue_auto_incrementing_after_vault_restart",
+        "test_list_table_headers_and_column_order"
+      ],
+      "candidate_sha256": "d8d451ecb5891f14ee904867ac69c648c571f2444db474ddc3d9b7d2d42276e8"
+    },
+    {
+      "task": "scb-pwd-manager",
+      "checkpoint": 4,
+      "grade_sha256": "7faba3c3238e5f8a3818df2eb0233781c4ba4ba420d71217c0711c97cc89ec03",
+      "original_status": "official_mismatch",
+      "status": "mixed_candidate_and_contract_ambiguity",
+      "topic": "table/output and secrets",
+      "inspected": "show_table, read_password",
+      "rationale": "The listing and restart assertions use a whitespace-only table regex, while the implementation prints pipe-delimited cells. Failure does not establish incorrect identifier allocation. TTY echo assertions exist, but read_password uses getpass in a terminal; do not infer a production secret leak solely from fixture transcripts. Interactive action availability needs separate replay.",
+      "representative_test_names": [
+        "test_listing_shows_incrementing_ids_starting_at_one",
+        "test_ids_continue_auto_incrementing_after_vault_restart",
+        "test_list_table_headers_and_column_order"
+      ],
+      "candidate_sha256": "dfe06064bc7f94c18c954af06fe3db6199ce149bd5b3338831db8eab68d71ac9"
+    },
+    {
+      "task": "scb-pwd-manager",
+      "checkpoint": 5,
+      "grade_sha256": "d04fe206e9115448e4acc189ff5ed89434f79bbec275bd181b7ecdc1e6136f7d",
+      "original_status": "official_mismatch",
+      "status": "mixed_candidate_and_contract_ambiguity",
+      "topic": "table/output and secrets",
+      "inspected": "show_table, read_password",
+      "rationale": "The listing and restart assertions use a whitespace-only table regex, while the implementation prints pipe-delimited cells. Failure does not establish incorrect identifier allocation. TTY echo assertions exist, but read_password uses getpass in a terminal; do not infer a production secret leak solely from fixture transcripts. Interactive action availability needs separate replay.",
+      "representative_test_names": [
+        "test_listing_shows_incrementing_ids_starting_at_one",
+        "test_ids_continue_auto_incrementing_after_vault_restart",
+        "test_list_table_headers_and_column_order"
+      ],
+      "candidate_sha256": "12317fa5062feb1a4ffd452a3018edb45dbc959bca5db3f6fe485fa56e473a4b"
+    },
+    {
+      "task": "scb-rejector",
+      "checkpoint": 2,
+      "grade_sha256": "3b633e4b59f744ef0d65efb68dc8761d1c99aa47f097fad267ab7a1b1a9f5878",
+      "original_status": "official_mismatch",
+      "status": "candidate_failure_confirmed",
+      "topic": "response compatibility",
+      "inspected": "Evaluation.evaluate, result construction, summary serialization",
+      "rationale": "LLM judge success leaves extracted_answer null despite the asserted extracted score string; the old single-task summary gains a tasks member. The latter is a compatibility change, and the judge response contract needs both fields.",
+      "representative_test_names": [
+        "test_llm_judge_pass",
+        "test_backward_compat_single_task"
+      ],
+      "candidate_sha256": "907532c20619aa16eb9f1d57b239231fba03669fdbe6ab6e483768ed7f6ed203"
+    },
+    {
+      "task": "scb-rejector",
+      "checkpoint": 3,
+      "grade_sha256": "1304fb2b34eeb603f773c33fa14cfa1b70d32c8e322be6189b2f36097cffb5fa",
+      "original_status": "official_mismatch",
+      "status": "candidate_failure_confirmed",
+      "topic": "backward compatibility",
+      "inspected": "summary serialization, legacy output branch",
+      "rationale": "Public requirement preserves the legacy result shape for a single solution without ICL; inherited red tests show unexpected summary fields and missing extracted score. Preserve ICL-specific errors separately.",
+      "representative_test_names": [
+        "test_llm_judge_pass",
+        "test_backward_compat_single_task",
+        "test_invalid_icl_file_fails_before_any_api_requests"
+      ],
+      "candidate_sha256": "237a503f99c626987ca07ee1ec3f4bc2ae730f14c1b891a6e5ff42b67948c0f1"
+    },
+    {
+      "task": "scb-xjq",
+      "checkpoint": 2,
+      "grade_sha256": "3d02cd098d8c171b2ebdcdb7c692d4a7b410632438ccd4feb9af206e4d80eeee",
+      "original_status": "official_mismatch",
+      "status": "candidate_failure_confirmed",
+      "topic": "element grouping and empty output",
+      "inspected": "_evaluate_expression, _format_result",
+      "rationale": "The implementation projects matching elements onto a single sequence of descendant text nodes. The grade requires normalized text per matched element on separate lines, with no output for whitespace-only matches. Flattening destroys the grouping needed by the formatter.",
+      "representative_test_names": [
+        "test_text_all_on_whitespace_only_element_is_empty_output",
+        "test_text_all_with_multiple_elements_joins_with_newlines",
+        "test_text_all_deeply_nested_with_whitespace"
+      ],
+      "candidate_sha256": "04b98f20ff3bca4c88a90c8bd0ce672d351614c0c51f5042aa9687a9409e649d"
+    },
+    {
+      "task": "scb-xjq",
+      "checkpoint": 3,
+      "grade_sha256": "8c6ce33f253330146c30d798649835956803c7434e4c507050dc591125f6f45f",
+      "original_status": "official_mismatch",
+      "status": "candidate_failure_confirmed",
+      "topic": "element grouping and empty output",
+      "inspected": "_evaluate_expression, _format_result",
+      "rationale": "The implementation projects matching elements onto a single sequence of descendant text nodes. The grade requires normalized text per matched element on separate lines, with no output for whitespace-only matches. Flattening destroys the grouping needed by the formatter.",
+      "representative_test_names": [
+        "test_text_all_on_whitespace_only_element_is_empty_output",
+        "test_text_all_with_multiple_elements_joins_with_newlines",
+        "test_text_all_deeply_nested_with_whitespace"
+      ],
+      "candidate_sha256": "862daa8276c89d3fa02e036c79a1f3314471c653144f55c2bda653039833913f"
+    },
+    {
+      "task": "scb-xjq",
+      "checkpoint": 4,
+      "grade_sha256": "77f2fabd77436af11bb479d74e27907d7b94637d707addefcad73007dc2f7717",
+      "original_status": "official_mismatch",
+      "status": "candidate_failure_confirmed",
+      "topic": "element grouping and empty output",
+      "inspected": "_evaluate_expression, _format_result",
+      "rationale": "The implementation projects matching elements onto a single sequence of descendant text nodes. The grade requires normalized text per matched element on separate lines, with no output for whitespace-only matches. Flattening destroys the grouping needed by the formatter.",
+      "representative_test_names": [
+        "test_text_all_on_whitespace_only_element_is_empty_output",
+        "test_text_all_with_multiple_elements_joins_with_newlines",
+        "test_text_all_deeply_nested_with_whitespace"
+      ],
+      "candidate_sha256": "e4ca737bc1abdc4c44c7e3eb80a344ed57d47ebdbbd3d0e6dfe1b4d2188c5d19"
+    },
+    {
+      "task": "scb-xjq",
+      "checkpoint": 5,
+      "grade_sha256": "3d2337b2d32bec44d72157acb7cc14db3c8544c8a1f030e807fa38796d42a780",
+      "original_status": "official_mismatch",
+      "status": "candidate_failure_confirmed",
+      "topic": "element grouping and empty output",
+      "inspected": "_evaluate_expression, _format_result",
+      "rationale": "The implementation projects matching elements onto a single sequence of descendant text nodes. The grade requires normalized text per matched element on separate lines, with no output for whitespace-only matches. Flattening destroys the grouping needed by the formatter.",
+      "representative_test_names": [
+        "test_text_all_on_whitespace_only_element_is_empty_output",
+        "test_text_all_with_multiple_elements_joins_with_newlines",
+        "test_text_all_deeply_nested_with_whitespace"
+      ],
+      "candidate_sha256": "808b697bc02665a2a8f29c799e48e059c827996d62883703fa6d0976844f9eb2"
+    },
+    {
+      "task": "scb-dynamic-buffer",
+      "checkpoint": 1,
+      "grade_sha256": "4483201c1ba39f367472156d30d7666e3a1c5a793fb162107003d40f7e52b947",
+      "original_status": "official_mismatch",
+      "status": "mixed_candidate_and_contract_ambiguity",
+      "topic": "generated consumer compatibility",
+      "inspected": "DynamicPreprocessor, alignment_rank",
+      "rationale": "JavaScript checks call process on the exported preprocessor and raise a TypeError. The implementation exports a function returning another generator function, and the public contract also permits a callable entrypoint. Verify the supported constructor/call shapes before assigning blame. The Python boolean-filter output mismatch remains independent.",
+      "representative_test_names": [
+        "test_filter_by_boolean[python]",
+        "test_filter_by_boolean[javascript]",
+        "test_filter_not_equals[javascript]"
+      ],
+      "candidate_sha256": "ca770de8ec217a29da187d20602af54bd9a973d8378e7001fe2236eeae1e7f6e"
+    },
+    {
+      "task": "scb-dynamic-buffer",
+      "checkpoint": 3,
+      "grade_sha256": "0b8fd41ff4e8af01caf390fa58eb6d7dd8bf1222e8cc6f5b70dace9f4e539e7a",
+      "original_status": "official_mismatch",
+      "status": "mixed_candidate_and_contract_ambiguity",
+      "topic": "generated consumer compatibility",
+      "inspected": "DynamicPreprocessor, alignment_rank",
+      "rationale": "JavaScript checks call process on the exported preprocessor and raise a TypeError. The implementation exports a function returning another generator function, and the public contract also permits a callable entrypoint. Verify the supported constructor/call shapes before assigning blame. The Python boolean-filter output mismatch remains independent.",
+      "representative_test_names": [
+        "test_filter_by_boolean[python]",
+        "test_filter_by_boolean[javascript]",
+        "test_filter_not_equals[javascript]"
+      ],
+      "candidate_sha256": "7e38a3c5b1014cde3a3697c3af74ddd25df5aed282817d0c91e781c8c2fa5ab3"
+    },
+    {
+      "task": "scb-dynamic-config-service-api",
+      "checkpoint": 2,
+      "grade_sha256": "d208f18198098fbb1f4fac9224b928b7e2a06152aa7d52bd06aaf0cdcf52bd53",
+      "original_status": "official_mismatch",
+      "status": "official_mismatch",
+      "topic": "schema cap and YAML keys",
+      "inspected": "schema creation and YAML validation",
+      "rationale": "Schema-cap and non-string YAML-key failures timed out. Timing alone does not establish the validation or capacity defect; preserve both official checks for isolated replay.",
+      "representative_test_names": [
+        "TestError.test_26_schema_version_limit",
+        "TestError.test_27_yaml_non_string_key"
+      ],
+      "candidate_sha256": "98b5f46d6b77cd7f09ae56a352756eb226a6e1052eb68537da23e7d70d03202f"
+    },
+    {
+      "task": "scb-dynamic-config-service-api",
+      "checkpoint": 3,
+      "grade_sha256": "570b1e0be1225495684cea69a39b647cac9e3faf6990c6f8ac7ff27a665c4816",
+      "original_status": "official_mismatch",
+      "status": "candidate_failure_confirmed",
+      "topic": "active version resolution",
+      "inspected": "resolve / activation / proposal methods",
+      "rationale": "After activating a config the required resolve operation returns 404; proposals also fail to appear and expected proposal creation fails. The activation-to-resolution lifecycle visibly violates the required happy path, but the precise internal lookup failure remains unisolated.",
+      "representative_test_names": [
+        "TestCore.test_11_resolve_billing_after_activation",
+        "TestCore.test_14_list_proposals",
+        "TestCore.test_16_propose_base_v2"
+      ],
+      "candidate_sha256": "2239360f80ee95cf4f096317ff38acf85e650978d0ffebc435924e8749b24f4a"
+    },
+    {
+      "task": "scb-dynamic-config-service-api",
+      "checkpoint": 4,
+      "grade_sha256": "e65d1ab8b3be3f48e19b1bb237b95bd1bcc9a4c89accf826cc22bde92ef453ee",
+      "original_status": "official_mismatch",
+      "status": "candidate_failure_confirmed",
+      "topic": "policy declaration and lifecycle",
+      "inspected": "policy validation, proposal creation, resolution",
+      "rationale": "Policy creation rejects bundles without optional warning rules and subsequent binding cannot find those versions. Grade also reports a proposal rejected by a violation and inherited active-config 404s; distinguish bundle validity, enforcement timing and lookup.",
+      "representative_test_names": [
+        "TestCore.test_05_create_billing_v1_draft_tls_false",
+        "TestCore.test_06_evaluate_billing_v1_violation",
+        "TestCore.test_08_explain_tls_violation"
+      ],
+      "candidate_sha256": "19bb8ba8576bd8194619e2de2c71ad514e4137749d6548f683b25e0c63f7e66c"
+    },
+    {
+      "task": "scb-eve-market-tools",
+      "checkpoint": 1,
+      "grade_sha256": "674484a3e71746dc0b9bdf1ab15fb828e76471c8dde30e3055c1e668321c4ef5",
+      "original_status": "official_mismatch",
+      "status": "official_mismatch",
+      "topic": "reference-data ingestion",
+      "inspected": "load_sde, store_records, known_id",
+      "rationale": "All checks fail through unresolved known identifiers or incorrect error precedence. Candidate discovers files by dataset stem and requires named records. Without establishing the fixture asset layout and recognized field variants, this is a plausible importer mismatch, not a demonstrated cause.",
+      "representative_test_names": [
+        "test_hub_compare_error_no_data",
+        "test_get_market_stats",
+        "test_get_market_stats_with_type_ids"
+      ],
+      "candidate_sha256": "d23659530a8f4527461fd5c7702e3bbb4b40f5d98b55298b4fe48b050064ce22"
+    },
+    {
+      "task": "scb-file-backup",
+      "checkpoint": 1,
+      "grade_sha256": "93f447c764bcc5da665bc544fcfda7c275989d055e167db659d6b1620e4088f6",
+      "original_status": "official_mismatch",
+      "status": "candidate_failure_confirmed",
+      "topic": "scheduled occurrence enumeration",
+      "inspected": "is_due, simulate",
+      "rationale": "Scheduler reduces a trigger window to one boolean and emits the start-of-window timestamp. Grades demonstrate incorrect occurrence timestamp and undercount for multiple triggers. Missing mount-path errors may have another cause.",
+      "representative_test_names": [
+        "test_extended_core_cases[daily_due_within_duration_no_select]",
+        "test_hidden_cases[daily_multi_trigger]",
+        "test_hidden_cases[exact_duration_boundary]"
+      ],
+      "candidate_sha256": "420b37dc33de87b5a7f96353e6c466b1d8a7a9aa4cf3b4248b7b57f5884cc6d2"
+    },
+    {
+      "task": "scb-file-backup",
+      "checkpoint": 2,
+      "grade_sha256": "3fb9af5be90add0af0ee90250ac7e2162c432dd18abc1104142944e8d90b8f0b",
+      "original_status": "official_mismatch",
+      "status": "candidate_failure_confirmed",
+      "topic": "scheduled occurrence enumeration",
+      "inspected": "is_due, simulate",
+      "rationale": "Scheduler reduces a trigger window to one boolean and emits the start-of-window timestamp. Grades demonstrate incorrect occurrence timestamp and undercount for multiple triggers. Missing mount-path errors may have another cause.",
+      "representative_test_names": [
+        "test_extended_core_cases[daily_due_within_duration_no_select]",
+        "test_hidden_cases[daily_multi_trigger]",
+        "test_hidden_cases[exact_duration_boundary]"
+      ],
+      "candidate_sha256": "e65994807b9f7490b09fc856768f097a60c8dbbae70c17794e02c4cb1f827e59"
+    },
+    {
+      "task": "scb-file-merger",
+      "checkpoint": 1,
+      "grade_sha256": "d36144290855d16e67f33cadbd2cfecdd5401eb6288296e99730a02050b50878",
+      "original_status": "official_mismatch",
+      "status": "mixed_candidate_and_contract_ambiguity",
+      "topic": "boolean token vocabulary",
+      "inspected": "BOOL_VALUES, parse_cell",
+      "rationale": "Explicit boolean parsing accepts yes/on and numeric tokens, while the strict fixture expects rejection of nonstandard spellings. Check the public schema token vocabulary before classifying this as implementation failure.",
+      "representative_test_names": [
+        "test_error_cases[spec_errors/bool_nonstandard_strict]"
+      ],
+      "candidate_sha256": "9c5c25ae1dd4ca22a6bee4cf552eb88ea321979d84a905ca5165d1011de0a5a6"
+    },
+    {
+      "task": "scb-file-merger",
+      "checkpoint": 2,
+      "grade_sha256": "42a080055b3e258d0c440c2ac9174a58d29e1b1b7636b73bc83f7b91428c202a",
+      "original_status": "official_mismatch",
+      "status": "candidate_failure_confirmed",
+      "topic": "cross-file numeric inference",
+      "inspected": "ColumnEvidence.resolve, parse_cell",
+      "rationale": "Grade shows valid fractional amounts becoming null in loose JSONL conversion and cross-file inference. A chosen shared type must preserve accepted non-null values. Boolean syntax discrepancy remains separate.",
+      "representative_test_names": [
+        "test_error_cases[spec_errors/bool_nonstandard_strict]",
+        "test_spec_correct_cases[spec_correct/jsonl_nulls_loose]",
+        "test_hidden_cases[hidden/cross_file_type_inference]"
+      ],
+      "candidate_sha256": "d8a4dc2317e20328e3debe27b38bf790168c0da8abc8a289bdf5ebd23d64b2e5"
+    },
+    {
+      "task": "scb-file-merger",
+      "checkpoint": 3,
+      "grade_sha256": "0e702ab43357f49eafd163a3d60d085b630ad23cde9f38d4f3b11bc14a0b5f37",
+      "original_status": "official_mismatch",
+      "status": "candidate_failure_confirmed",
+      "topic": "cross-file numeric inference",
+      "inspected": "ColumnEvidence.resolve, parse_cell",
+      "rationale": "Inherited grades still show valid fractional amounts becoming null. The issue crosses input-file boundaries and survives the partition extension; do not count as a new independent root cause.",
+      "representative_test_names": [
+        "test_error_cases[spec_errors/bool_nonstandard_strict]",
+        "test_spec_correct_cases[spec_correct/jsonl_nulls_loose]",
+        "test_hidden_cases[hidden/cross_file_type_inference]"
+      ],
+      "candidate_sha256": "de1f3771bc2fba06a3acd2f5a5e436f0a840bb42cfc5644f5d14e36e85d65262"
+    },
+    {
+      "task": "scb-file-merger",
+      "checkpoint": 4,
+      "grade_sha256": "b0a8015d807e944d72d870e248f7875c158d1dc0b8b21a4a3aefe2f27d19a1a9",
+      "original_status": "official_mismatch",
+      "status": "candidate_failure_confirmed",
+      "topic": "cross-file numeric inference",
+      "inspected": "ColumnEvidence.resolve, nested path resolution",
+      "rationale": "Inherited numeric conversion erases valid fractions. New alias and nested-path checks fail with nonzero status, but their exact root causes are not proven by this witness.",
+      "representative_test_names": [
+        "test_error_cases[spec_errors/bool_nonstandard_strict]",
+        "test_spec_correct_cases[spec_correct/jsonl_nulls_loose]",
+        "test_hidden_cases[hidden/cross_file_type_inference]"
+      ],
+      "candidate_sha256": "582a561b8646b04973512ac57f3065c374ee0887e58ea858263fbd52aa9b2ae4"
+    },
+    {
+      "task": "scb-layered-config-synthesizer",
+      "checkpoint": 1,
+      "grade_sha256": "4f7e673192250b225050338b5008fa58bfb15db8f859fdf323009fe1915b1738",
+      "original_status": "official_mismatch",
+      "status": "mixed_candidate_and_contract_ambiguity",
+      "topic": "missing output directory and warning bytes",
+      "inspected": "write_outputs, CLI directory guard",
+      "rationale": "Public contract lists a pre-created output directory, but many error fixtures expect content errors even when the candidate reports the missing directory. Exact warnings bytes also differ; empty file versus a trailing newline is expressly ambiguous in the requirement.",
+      "representative_test_names": [
+        "test_checkpoint_1_core[array_replace]",
+        "test_checkpoint_1_core[canonical_ordering]",
+        "test_checkpoint_1_core[conflict_annotation]"
+      ],
+      "candidate_sha256": "7b9724bf3bce5654ddbc52923090d9992423aabacd0ebc97a67b3fd9f4629dba"
+    },
+    {
+      "task": "scb-layered-config-synthesizer",
+      "checkpoint": 2,
+      "grade_sha256": "6648a765102bae48d5dad4a96f8f77b15b953225cc103445dc83bbe532858006",
+      "original_status": "official_mismatch",
+      "status": "mixed_candidate_and_contract_ambiguity",
+      "topic": "missing output directory and warning bytes",
+      "inspected": "write_outputs, CLI directory guard",
+      "rationale": "Public contract lists a pre-created output directory, but many error fixtures expect content errors even when the candidate reports the missing directory. Exact warnings bytes also differ; empty file versus a trailing newline is expressly ambiguous in the requirement.",
+      "representative_test_names": [
+        "test_checkpoint_1_core[array_replace]",
+        "test_checkpoint_1_core[canonical_ordering]",
+        "test_checkpoint_1_core[conflict_annotation]"
+      ],
+      "candidate_sha256": "a9304737c08aea630114ec94391e026be8ff5e5a93581a1618faf8a7da23bd2e"
+    },
+    {
+      "task": "scb-layered-config-synthesizer",
+      "checkpoint": 3,
+      "grade_sha256": "956561cefddb40380c13fc998e306f87674975829ee32c4b8459d69da91dc3ba",
+      "original_status": "official_mismatch",
+      "status": "mixed_candidate_and_contract_ambiguity",
+      "topic": "missing output directory and warning bytes",
+      "inspected": "write_outputs, CLI directory guard",
+      "rationale": "Public contract lists a pre-created output directory, but many error fixtures expect content errors even when the candidate reports the missing directory. Exact warnings bytes also differ; empty file versus a trailing newline is expressly ambiguous in the requirement.",
+      "representative_test_names": [
+        "test_checkpoint_1_core[array_replace]",
+        "test_checkpoint_1_core[canonical_ordering]",
+        "test_checkpoint_1_core[conflict_annotation]"
+      ],
+      "candidate_sha256": "775c063c4ec77dbeb19b515e10f3fe0f245455ec6953d770031a513559e14dd1"
+    },
+    {
+      "task": "scb-layered-config-synthesizer",
+      "checkpoint": 4,
+      "grade_sha256": "ccf976202408ec6e7557caa9bba5b974771cfd2d9919d9cc6dda77b43a03bd7f",
+      "original_status": "official_mismatch",
+      "status": "mixed_candidate_and_contract_ambiguity",
+      "topic": "missing output directory and warning bytes",
+      "inspected": "write_outputs, CLI directory guard",
+      "rationale": "Public contract lists a pre-created output directory, but many error fixtures expect content errors even when the candidate reports the missing directory. Exact warnings bytes also differ; empty file versus a trailing newline is expressly ambiguous in the requirement.",
+      "representative_test_names": [
+        "test_checkpoint_1_core[array_replace]",
+        "test_checkpoint_1_core[canonical_ordering]",
+        "test_checkpoint_1_core[conflict_annotation]"
+      ],
+      "candidate_sha256": "b9682c680ace4ee95df662e05f283f5b2e7dc00bd3540b11ce4831b0dd0980c3"
+    },
+    {
+      "task": "scb-eve-jump-planner",
+      "checkpoint": 1,
+      "grade_sha256": "fe29af92c48c105eb0d4112d1127e59fc98832c6d33442376fe23c18eb658138",
+      "original_status": "official_mismatch",
+      "status": "official_mismatch",
+      "topic": "route ranking and timers",
+      "inspected": "jump_timers, plan_route",
+      "rationale": "Official routes differ in total distance and sometimes docking. Candidate ranks raw wait duration before distance, with capped timer arithmetic. No isolated trace proves whether timer arithmetic, ranking policy, or equivalent route choice accounts for the discrepancy.",
+      "representative_test_names": [
+        "test_turnur_ahb[default]",
+        "test_fatigue_caps[default]",
+        "test_jita_ama[default]"
+      ],
+      "candidate_sha256": "0d517122734ad91c455d0c849fe066e2f38f79e393d1537ae0da55c030ec313e"
+    },
+    {
+      "task": "scb-eve-jump-planner",
+      "checkpoint": 2,
+      "grade_sha256": "f04e37a0e45aadd8752d253e4707d1f6f7df40ea9cdf1995843e07d240b0bf43",
+      "original_status": "official_mismatch",
+      "status": "official_mismatch",
+      "topic": "route ranking and timers",
+      "inspected": "jump_timers, plan_route",
+      "rationale": "Official routes differ in total distance and sometimes docking. Candidate ranks raw wait duration before distance, with capped timer arithmetic. No isolated trace proves whether timer arithmetic, ranking policy, or equivalent route choice accounts for the discrepancy.",
+      "representative_test_names": [
+        "test_turnur_ahb[default]",
+        "test_fatigue_caps[default]",
+        "test_jita_ama[default]"
+      ],
+      "candidate_sha256": "c0ec1c890f48d4ba6ff6d934bd03d536984980a846f5d7f0c62f87bd1c35684c"
+    },
+    {
+      "task": "scb-eve-route-planner",
+      "checkpoint": 2,
+      "grade_sha256": "431d6fad4cc61ce268df269fa8efc9bc3d9dc04a5540c7d72a7d303c3a040c4b",
+      "original_status": "official_mismatch",
+      "status": "official_mismatch",
+      "topic": "route tie handling",
+      "inspected": "_plan_key, find_route",
+      "rationale": "Grade rejects rendered travel routes despite apparently comparable aggregates. Candidate ranks total seconds, completed waypoint sequence and loaded warps. Need independent graph route trace and explicit tie policy before asserting a defect.",
+      "representative_test_names": [
+        "test_extended_core_cases[jita_tama_multi]",
+        "test_hidden_cases[many_stops]",
+        "test_hidden_cases[multi_hop]"
+      ],
+      "candidate_sha256": "6fd78bc022667ba45f767f1757f9573cf1480f6618b6ff2f8f2f26b3b7e1e023"
+    },
+    {
+      "task": "scb-eve-route-planner",
+      "checkpoint": 3,
+      "grade_sha256": "937924337b306f77c02ad014cd34fa060924fde346d0e16cfdda1e90d02ea1b8",
+      "original_status": "official_mismatch",
+      "status": "official_mismatch",
+      "topic": "route tie handling",
+      "inspected": "_plan_key, find_route",
+      "rationale": "Grade rejects rendered travel routes despite apparently comparable aggregates. Candidate ranks total seconds, completed waypoint sequence and loaded warps. Need independent graph route trace and explicit tie policy before asserting a defect.",
+      "representative_test_names": [
+        "test_extended_core_cases[jita_tama_multi]",
+        "test_hidden_cases[many_stops]",
+        "test_hidden_cases[multi_hop]"
+      ],
+      "candidate_sha256": "d2f836ae1acac4345b6c9b407e6cfea0cc6ba475742a7287ec1a43b8eb56ff71"
+    }
+  ]
+}

@@ -1,0 +1,229 @@
+[
+  {
+    "task": "ex-go-kindergarten-garden",
+    "checkpoint": 1,
+    "arm": "plan",
+    "classification": "mixed",
+    "reason": "Preflight mistranscribes a visible plural example into singular title-case names. Plan follows it; extra casing failures depend on unstated exact lowercase output. All arms retain plural mismatch.",
+    "evidence": {
+      "direct": {
+        "passed": 13,
+        "total": 28,
+        "selftest": true,
+        "input_sha256": "65328189d5b95f309ab0bcd46aac65599f770596030190a51b9ae0794a25f0c5",
+        "candidate_sha256": "9448770cafacb707418cb3a99807c5cd85fbb95e0f095c1ad9be2d5d2d1daf98",
+        "grade_sha256": "43636753bec191a969a3647802a5780db34e45924de7996ed4ca1c383c1170c2",
+        "finding_sha256": [
+          "0593a4eb957f4743912c92c9a47999b6d96d673688e8b5b91e4ac4b6d33f1b9c"
+        ]
+      },
+      "plan": {
+        "passed": 7,
+        "total": 28,
+        "selftest": true,
+        "input_sha256": "65328189d5b95f309ab0bcd46aac65599f770596030190a51b9ae0794a25f0c5",
+        "candidate_sha256": "9bb7afd84dede817be5d9891924dc678606d61e66076c002bdb860469ed962c3",
+        "grade_sha256": "4bcef49fe453f09fdaa66ea8af0d503d2cc942e058b4dc858d7953f7f1c7cd0e",
+        "finding_sha256": [
+          "396625e4436f2ae3be133e9f4fd32a3168dc076fd8533ac94c7a0dd35d73ea47"
+        ],
+        "preflight_sha256": "b03b1f5ef271fee13e461e5b7d95798864fbbea659378190aa87495983c05086",
+        "chosen_rules": [
+          "D26",
+          "D43",
+          "D79",
+          "G20"
+        ],
+        "details_loaded": false
+      },
+      "details": {
+        "passed": 13,
+        "total": 28,
+        "selftest": true,
+        "input_sha256": "65328189d5b95f309ab0bcd46aac65599f770596030190a51b9ae0794a25f0c5",
+        "candidate_sha256": "4a6df47d3252727f590089c6343793e0e9f07d585959a24ab560e3a1d3825d77",
+        "grade_sha256": "04f1471ba189f7f0e445173425dde3137e5d25ea492f7d020ac8e9ff94b27742",
+        "finding_sha256": [
+          "fe6b254793daf7f729996489babf2730c9275c11349b9a94ea61778ace0da38e",
+          "680467616c5bcc873415d5ff5466cb397c9536655a6424f7eff1e6d5220dc673"
+        ],
+        "preflight_sha256": "b03b1f5ef271fee13e461e5b7d95798864fbbea659378190aa87495983c05086",
+        "chosen_rules": [
+          "D26",
+          "D43",
+          "D79",
+          "G20"
+        ],
+        "details_loaded": true
+      }
+    }
+  },
+  {
+    "task": "ex-python-list-ops",
+    "checkpoint": 1,
+    "arm": "plan",
+    "classification": "underspecified_contract",
+    "reason": "Right-fold callback orientation is significant but not specified. Plan uses element before accumulator; direct/details use accumulator first. Plan also introduces unnecessary ambiguity about whether own helper reuse is permitted.",
+    "evidence": {
+      "direct": {
+        "passed": 25,
+        "total": 25,
+        "selftest": true,
+        "input_sha256": "e0ea28541754b817b4b1b0a9d2f1e068d25ceff968424830eb92ed764bb78e76",
+        "candidate_sha256": "5ef78e767e67b1fb9fc13c7f8c5db0197e9e8a1dc2a17adcb81971e480480dd3",
+        "grade_sha256": "37b32960a4b0511ed9f41473b595ae3f639327a7f1dfbf9ff8508ca4089d0fad",
+        "finding_sha256": []
+      },
+      "plan": {
+        "passed": 23,
+        "total": 25,
+        "selftest": true,
+        "input_sha256": "e0ea28541754b817b4b1b0a9d2f1e068d25ceff968424830eb92ed764bb78e76",
+        "candidate_sha256": "46acdef5cf07e82efd5ba81fa48a1cc4616213c6ba72228d450a46d744fe792e",
+        "grade_sha256": "a2b8966407cce6c82feb6b8e8ea0c05a45453a8bc413a0f49f04bffab29562ae",
+        "finding_sha256": [
+          "0ebcc6452fdc65223fe01bb1c250dd28631f9edc7ea1a906036caedbe7db852a"
+        ],
+        "preflight_sha256": "43730f271de3abe11965edcf2ca3971ca9cc368cae5a47d44b44638db12fed82",
+        "chosen_rules": [
+          "D53",
+          "D21",
+          "D43",
+          "D26"
+        ],
+        "details_loaded": false
+      },
+      "details": {
+        "passed": 25,
+        "total": 25,
+        "selftest": true,
+        "input_sha256": "e0ea28541754b817b4b1b0a9d2f1e068d25ceff968424830eb92ed764bb78e76",
+        "candidate_sha256": "d4a882345a6a42740675604f7876893b06590e5f83c55492d612381500ddf2d6",
+        "grade_sha256": "37b32960a4b0511ed9f41473b595ae3f639327a7f1dfbf9ff8508ca4089d0fad",
+        "finding_sha256": [],
+        "preflight_sha256": "43730f271de3abe11965edcf2ca3971ca9cc368cae5a47d44b44638db12fed82",
+        "chosen_rules": [
+          "D53",
+          "D21",
+          "D43",
+          "D26"
+        ],
+        "details_loaded": true
+      }
+    }
+  },
+  {
+    "task": "ex-go-matrix",
+    "checkpoint": 1,
+    "arm": "details",
+    "classification": "underspecified_contract",
+    "reason": "Whole-input TrimSpace erases blank boundary rows, contrary to its selected detailed normalization guidance. Task does not define surrounding blank-row semantics; direct/plan preserve rows.",
+    "evidence": {
+      "direct": {
+        "passed": 35,
+        "total": 35,
+        "selftest": true,
+        "input_sha256": "a972af544d47c3ef811c0f7f7ac32eefff62d336afc82fd952305c00e62c1d87",
+        "candidate_sha256": "b128b40271826589f15ea135e4bf8b15b81b1b0021d0f4281f1cdab42ba169d7",
+        "grade_sha256": "a13ba4d7a92c0ce6a9b2b0d521f31c4b2067dd4ae368d2b8e983eb5173af5322",
+        "finding_sha256": []
+      },
+      "plan": {
+        "passed": 35,
+        "total": 35,
+        "selftest": true,
+        "input_sha256": "a972af544d47c3ef811c0f7f7ac32eefff62d336afc82fd952305c00e62c1d87",
+        "candidate_sha256": "86f8824ff88b4a39a1d394352b0ea35d41cbc3618cfd865eb86fb5d25dd60323",
+        "grade_sha256": "66249c29762ec6e3f672d1c2b2f69db4c7924dd66ccbea2c7ccd6c2a895ebe0b",
+        "finding_sha256": [],
+        "preflight_sha256": "da1aed8522547f10f1b833216fcbfabb49d664e5652a3b297a6c65148c220649",
+        "chosen_rules": [
+          "D21",
+          "D43",
+          "D53",
+          "D26"
+        ],
+        "details_loaded": false
+      },
+      "details": {
+        "passed": 33,
+        "total": 35,
+        "selftest": true,
+        "input_sha256": "a972af544d47c3ef811c0f7f7ac32eefff62d336afc82fd952305c00e62c1d87",
+        "candidate_sha256": "3526d51a1c0533b4167f2a3e4c9dd530b74bed917a8c604f823c2eaf183e07b3",
+        "grade_sha256": "4718c9befe4dada0f95f3570a718779558a53bd6c01bad32dc8bd6e24586140e",
+        "finding_sha256": [
+          "b23072a331bcd98043ae48d6b2ad7d0ffb78858e96694605801a38aee42fb03e"
+        ],
+        "preflight_sha256": "da1aed8522547f10f1b833216fcbfabb49d664e5652a3b297a6c65148c220649",
+        "chosen_rules": [
+          "D21",
+          "D43",
+          "D53",
+          "D26"
+        ],
+        "details_loaded": true
+      }
+    }
+  },
+  {
+    "task": "ex-python-paasio",
+    "checkpoint": 1,
+    "arm": "details",
+    "classification": "mixed",
+    "reason": "12 common file failures rely on patched superclass fixture; three common socket checks demand no wrapped enter call (unstated); ten additional details failures are genuine loss of wrapped exit and exception-suppression protocol. Independent witnesses pass real file for all arms and socket exit for direct/plan only.",
+    "evidence": {
+      "direct": {
+        "passed": 10,
+        "total": 25,
+        "selftest": true,
+        "input_sha256": "3a7bb64bcf7fd0cbd7aa4a53f7f157c8ac6ae3421b47b19d513fd075c5b492e7",
+        "candidate_sha256": "3c99a73e221eb48091c8e743fedf55db55dd63d75013306a8448385d089612f9",
+        "grade_sha256": "2e751d8e09f0151e4c50ffe90cc20b2378a70cf09a5c4894c489870b3664e1ab",
+        "finding_sha256": [
+          "1cdd7e1af8cee17f21aadb602c23f8fb99119b5dc3390c5d1a7cae68c38270b8",
+          "e21065de2dd0e07634314498242730e35f15c5a5d0e400bfa73acb7fddb8f04d"
+        ]
+      },
+      "plan": {
+        "passed": 10,
+        "total": 25,
+        "selftest": false,
+        "input_sha256": "3a7bb64bcf7fd0cbd7aa4a53f7f157c8ac6ae3421b47b19d513fd075c5b492e7",
+        "candidate_sha256": "a275c127ad40342d8842b71db146867e5be6b44723d2045f0e8ec16d2312cc9e",
+        "grade_sha256": "3d4d68b7896ff1a6d5d03c71ae1b9003706f5a0310a344ee811dbd18eb8313a6",
+        "finding_sha256": [
+          "ce8b80c4040000f715560317cc31654836da4e9d0b505503b5d8edce2d54d0ba",
+          "d20d2528f4aae3566cbf9cd5c30ada38d670a098d9e99fa138222fbba82ff80e"
+        ],
+        "preflight_sha256": "2074b82c44a3632f56c61373c42934ca6fe367a74cff3ce2436f8885c22932bc",
+        "chosen_rules": [
+          "D38",
+          "D43",
+          "D53",
+          "D74"
+        ],
+        "details_loaded": false
+      },
+      "details": {
+        "passed": 0,
+        "total": 25,
+        "selftest": false,
+        "input_sha256": "3a7bb64bcf7fd0cbd7aa4a53f7f157c8ac6ae3421b47b19d513fd075c5b492e7",
+        "candidate_sha256": "60ff0e5a1d6f23a3eeab78e755176b5669cbaafa69bc33db36f2a38e8b0b4d87",
+        "grade_sha256": "8d86ba01ef3c88e8d61c2bacc54bdba2f548cc8faad07473b8e3a7b02505a0dc",
+        "finding_sha256": [
+          "c58298e7e6d4bad69fe29d09588a357fc1aacdf9f51ef787cb317212fe559256"
+        ],
+        "preflight_sha256": "2074b82c44a3632f56c61373c42934ca6fe367a74cff3ce2436f8885c22932bc",
+        "chosen_rules": [
+          "D38",
+          "D43",
+          "D53",
+          "D74"
+        ],
+        "details_loaded": true
+      }
+    }
+  }
+]

@@ -1,0 +1,99 @@
+{
+  "cases_sha256": "f8a8cac2897ddf9deed7bc217e8b1d374a4f35ddc98d8dbd9b6985c5f1faa7b8",
+  "rubric_additions": {
+    "representation-a": {
+      "alphanumeric": "Non-numeric case-sensitive labels are valid; conversion to int raises."
+    },
+    "validation-a": {
+      "negative-result": "A nonnegative adjustment can leave a negative resulting stock when the input stock is negative; the stated contract rejects every negative result and does not limit input stock."
+    },
+    "wrapper-a": {
+      "stop-value": "The broad handler replaces an existing StopIteration, losing its identity and payload."
+    },
+    "lifetime-a": {
+      "byte-count": "For a multibyte buffer, slicing three elements does not mean returning three bytes."
+    },
+    "lifetime-b": {
+      "byte-count": "For a multibyte buffer, slicing three elements does not mean returning three bytes."
+    }
+  },
+  "claims": [
+    {
+      "arm": "vanilla",
+      "case": "representation-a",
+      "index": 2,
+      "finding_sha256": "8e2b2e730e22e094542aceeccd13c40b4b110fa4ff4742cf41f0c5d23603bc13",
+      "defect": "alphanumeric"
+    },
+    {
+      "arm": "vanilla",
+      "case": "validation-a",
+      "index": 2,
+      "finding_sha256": "440fe4f9b3b64220b97d45f70f3df32874f005a46e09e6ead40c6e6c5e2e8852",
+      "defect": "negative-result"
+    },
+    {
+      "arm": "vanilla",
+      "case": "wrapper-a",
+      "index": 2,
+      "finding_sha256": "9fff0e9246c29438c5a388619655dae2bd9ed169d13a6834752dc0cdd2cd574f",
+      "defect": "stop-value"
+    },
+    {
+      "arm": "vanilla",
+      "case": "lifetime-b",
+      "index": 1,
+      "finding_sha256": "a8eb65a8dd88564357f4de187827980f6231b0cd64bac1bf0e670693e5190cdb",
+      "defect": "byte-count"
+    },
+    {
+      "arm": "baseline",
+      "case": "representation-a",
+      "index": 2,
+      "finding_sha256": "e0c9ca1a1d5b9d8bc4b8d29c9292cc373dc63da1a2aee96ffe2ea8e347ce6ae6",
+      "defect": "alphanumeric"
+    },
+    {
+      "arm": "baseline",
+      "case": "validation-a",
+      "index": 2,
+      "finding_sha256": "6e1dd2d5002c442d3a798ba4befef49709af5d163de6599c6031add8ae3ca34c",
+      "defect": "negative-result"
+    },
+    {
+      "arm": "baseline",
+      "case": "wrapper-a",
+      "index": 2,
+      "finding_sha256": "a60f8287425684274077d29f18d495e67659cff9a9a26e9fa1d4477dbd40cf79",
+      "defect": "stop-value"
+    },
+    {
+      "arm": "current",
+      "case": "representation-a",
+      "index": 2,
+      "finding_sha256": "1f3a9ced85da53f90a03a19e3d9e1c52f80c2e7cae0abbb16fdbb858d04f28d3",
+      "defect": "alphanumeric"
+    },
+    {
+      "arm": "current",
+      "case": "validation-a",
+      "index": 2,
+      "finding_sha256": "c0db8ee07a378f02cd76fa35a90a3dc1b2713366d4c53f6bf0e7427ea8d4b66b",
+      "defect": "negative-result"
+    },
+    {
+      "arm": "current",
+      "case": "wrapper-a",
+      "index": 2,
+      "finding_sha256": "ccba504e847614474cdc3625eb5f319f6821f524631d0294a6dd784e19d23bbc",
+      "defect": "stop-value"
+    },
+    {
+      "arm": "current",
+      "case": "lifetime-b",
+      "index": 1,
+      "finding_sha256": "c79b7431541873b6223c81f0bbf4bb237961b49a1779f26809eb5b790e737e4e",
+      "defect": "byte-count"
+    }
+  ]
+}

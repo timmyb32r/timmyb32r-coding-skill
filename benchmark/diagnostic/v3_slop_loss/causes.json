@@ -1,0 +1,381 @@
+{
+  "scb-cfgpipe": {
+    "status": "contract_ambiguity",
+    "reason": "Whitespace around a boolean is stripped before matching; public contract lists accepted spellings but does not state whether surrounding whitespace is rejected. Already covered by original precedence/normalization audit.",
+    "rules": [
+      "D03",
+      "D31"
+    ]
+  },
+  "scb-circuit-eval": {
+    "status": "confirmed",
+    "reason": "Checkpoint 3 constructs an operator dispatch table using a nonexistent standard-library attribute, so import fails before the CLI can handle even --help. Checkpoints 5\u20136 have independent residual failures; this finding applies to CP3 only.",
+    "rules": [
+      "D51",
+      "D31"
+    ],
+    "witness": "startup_dispatch"
+  },
+  "scb-database-migration": {
+    "status": "confirmed",
+    "reason": "Migration executes but the published operation-applied event omits the original and destination column fields. Explicit structured event payload is part of the migration interface. Compare serialized event shape as well as database state.",
+    "rules": [
+      "D31",
+      "D30"
+    ]
+  },
+  "scb-datagate": {
+    "status": "confirmed",
+    "reason": "CSV parser rejects any header narrower than two columns, even a nonempty one-column table with a data row. This affects multiple encodings, numeric inference and URL identity tests before those features execute. The same guard survives later conversion and upload paths.",
+    "rules": [
+      "D02",
+      "D03",
+      "D51"
+    ],
+    "witness": "single_column_table"
+  },
+  "scb-env-manager": {
+    "status": "confirmed",
+    "reason": "Mixed module with platform-specific preferences and dock configuration still contributes actions when Linux is requested; the public contract explicitly confines dock actions to macOS and requires filters to compose. Check composition of per-action and per-module predicates.",
+    "rules": [
+      "D31",
+      "D03"
+    ]
+  },
+  "scb-eve-industry": {
+    "status": "confirmed",
+    "reason": "Configuration loader clamps split_days to the maximum rather than rejecting a value above 30; the declared typed range requires at most 30. The invalid-input response is a distinct contract from the legitimate bound used by computation.",
+    "rules": [
+      "D03",
+      "D78"
+    ]
+  },
+  "scb-execution-server": {
+    "status": "confirmed",
+    "reason": "Compressed JSON lines are normalized through a rectangular table representation, synthesizing null keys for records that did not contain those keys. This changes per-record JSON meaning; distinguish JSON record representation from CSV rectangular columns.",
+    "rules": [
+      "D02",
+      "D53",
+      "D30"
+    ],
+    "witness": "sparse_records"
+  },
+  "scb-l2m": {
+    "status": "confirmed",
+    "reason": "Body selection explicitly strips a leading newline after the opening document marker, while the specification says retain text between markers and collapse only runs of at least three newlines. Later newly added conversion tests share the same body-selection path; count failure blast radius separately from independent causes.",
+    "rules": [
+      "D31",
+      "D02",
+      "D53"
+    ],
+    "witness": "boundary_whitespace"
+  },
+  "scb-meshctl": {
+    "status": "mixed",
+    "reason": "CP6 accepts unsupported runtime 5.0.0 on a path that should validate the runtime catalog. CP8 trustStore warning is missing; check cross-field validation and field-specific structured diagnostics on actual create/update paths. Earlier residual differences already audited.",
+    "rules": [
+      "D03",
+      "D31",
+      "D30"
+    ]
+  },
+  "scb-mocked-http": {
+    "status": "mixed",
+    "reason": "CP5 admin submission parses only JSON; the fixture posts raw YAML without explicit content type. The preceding filesystem definitions use YAML but the new POST contract does not explicitly identify a request encoding; classify this part as an ambiguity rather than a demonstrated rule regression. Independent Redis hash/list failures remain official failures without isolated cause confirmation.",
+    "rules": [
+      "D31",
+      "D30",
+      "D02"
+    ]
+  },
+  "scb-mvvault": {
+    "status": "confirmed",
+    "reason": "CP2 removes the URL positional argument from init subparser but dispatch still reads args.url; a previously working public command fails at argument parsing. This prevents most prior initialization and sync tests from reaching their operation.",
+    "rules": [
+      "D31",
+      "D51"
+    ],
+    "witness": "subcommand_arguments"
+  },
+  "scb-recli": {
+    "status": "mixed",
+    "reason": "CP1 accepts empty or missing required associative argument values contrary to explicit declaration. Later invocation log separators and JSON redispatch output lose additional checks; exact root causes of those later failures remain separate from this confirmed validation failure.",
+    "rules": [
+      "D03",
+      "D30",
+      "D31"
+    ]
+  },
+  "scb-sheeteval": {
+    "status": "mixed",
+    "reason": "CP1 attempts to load an invalid reference workbook before reporting a missing submission and emits the wrong diagnostic; unknown-kind warning also differs. CP5 alternate-invalid-then-valid test misses specified warning text. Exact error ordering and warning vocabulary need explicit contract grounding before classifying all as defects.",
+    "rules": [
+      "D03",
+      "D30"
+    ]
+  },
+  "scb-sith": {
+    "status": "confirmed",
+    "reason": "Flow-sensitive analysis crashes comparing an integer line to a Binding, because an internal positional tuple has incompatible element roles. Later import completion and stub resolution failures indicate additional incomplete functionality, not necessarily the same cause.",
+    "rules": [
+      "D02",
+      "D51",
+      "D31"
+    ],
+    "witness": "record_element_roles"
+  },
+  "scb-test-translator": {
+    "status": "mixed",
+    "reason": "Empty input test set returns pass; fixture expects error. A vacuous success should be rejected when at least one test is contractually required, but the stage wording does not explicitly state the empty-array outcome. Previously audited translation failures persist, and V3 improves over V2 on later checkpoints.",
+    "rules": [
+      "D51",
+      "D03"
+    ]
+  },
+  "scb-textdrop": {
+    "status": "confirmed",
+    "reason": "CP2 accepts form body field instead of the form content field reserved by the established form endpoint; JSON and form decoding have separate public contracts. Other output failures involving headings are shared with V2 and are not counted as new causes.",
+    "rules": [
+      "D31",
+      "D30",
+      "D53"
+    ]
+  },
+  "scb-circuit-eval/5": {
+    "status": "known_prior_loss",
+    "reason": "Single bench error status mismatch (actual 2, expected 3) is also present in V2. Neither startup defect nor new regression relative to V2.",
+    "rules": [
+      "D30",
+      "D31"
+    ]
+  },
+  "scb-circuit-eval/6": {
+    "status": "known_prior_loss",
+    "reason": "Single bench error status mismatch (actual 2, expected 3) is also present in V2. Neither startup defect nor new regression relative to V2.",
+    "rules": [
+      "D30",
+      "D31"
+    ]
+  },
+  "scb-l2m/4": {
+    "status": "confirmed",
+    "reason": "The only failing integration test combines document extraction, macro expansion, list rendering and admonition conversion. The same unconditional leading-newline removal remains in select_body, and admonition rendering also introduces a blank line before the closing marker. This violates preservation of prior body boundaries inside the new feature.",
+    "rules": [
+      "D31",
+      "D53",
+      "D02"
+    ],
+    "witness": "boundary_whitespace"
+  },
+  "scb-meshctl/5": {
+    "status": "known_prior_loss",
+    "reason": "V3 improves over V2 yet remains below baseline. Many resource normalization and state transition failures coincide with existing V2 adjudication; no new profile-induced defect established.",
+    "rules": [
+      "D31",
+      "D53"
+    ]
+  },
+  "scb-test-translator/2": {
+    "status": "known_prior_loss",
+    "reason": "V3 exceeds V2 but trails baseline, with many unsupported dictionary/set cross-language semantics. Existing V2 audit covers this class; the deficit is not a new loss relative to V2.",
+    "rules": [
+      "D02",
+      "D31"
+    ]
+  },
+  "scb-test-translator/3": {
+    "status": "known_prior_loss",
+    "reason": "V3 exceeds V2 but trails baseline, with many unsupported dictionary/set cross-language semantics. Existing V2 audit covers this class; the deficit is not a new loss relative to V2.",
+    "rules": [
+      "D02",
+      "D31"
+    ]
+  },
+  "scb-recli/3": {
+    "status": "mixed",
+    "reason": "The new separator assertion misses a real delimiter because the writer prefixes every line with an ISO timestamp. The public contract requires a separator line; fixture heuristic accepts only bare separator or certain words and omits this valid representation. Prior required argument defects still persist.",
+    "rules": [
+      "D30",
+      "D31"
+    ]
+  },
+  "scb-sith/3": {
+    "status": "confirmed",
+    "reason": "The completion path for from/import calls exported() which returns only already loaded attributes, ignoring discovery of valid child modules. The sibling discovery mechanism already exists separately but is unused on this public completion path.",
+    "rules": [
+      "D31",
+      "D51",
+      "D11"
+    ]
+  },
+  "scb-sith/4": {
+    "status": "mixed",
+    "reason": "Official completion and signature checks show source-derived results when stub annotations should take precedence (for adjacent and package stub cases). Stub search and merging exist but integration is incomplete; exact common merge defect is not isolated. The prior sibling-completion defect persists.",
+    "rules": [
+      "D31",
+      "D51",
+      "D02"
+    ]
+  },
+  "scb-rejector": {
+    "status": "contract_ambiguity",
+    "reason": "New V3 loss in judge mode: code exposes numeric judge_score and leaves extracted_answer null, while fixture additionally requires text form of the score in extracted_answer. Public stage explicitly requires judge_score but does not state the additional field semantics for judge mode. The shared first-number extraction and single-task summary failures are unchanged versus V2; public summary now includes tasks while fixture demands old single-task shape.",
+    "rules": [
+      "D30",
+      "D31"
+    ]
+  },
+  "scb-file-query-tool": {
+    "status": "contract_ambiguity",
+    "reason": "V3 is much better than V2 on checkpoint 2 but one check worse than baseline. Fixture joins two different tables after the FROM table; initial public SQL grammar describes one optional join and later stage does not extend join grammar. Parser consumes only first join, leaving second alias unbound. Multi-join support may be valuable but is not clearly mandated.",
+    "rules": [
+      "D03",
+      "D31"
+    ]
+  },
+  "scb-sith/5": {
+    "status": "known_prior_loss",
+    "reason": "Baseline-only relative loss; V3 is no worse than V2 on this checkpoint. Prior stub and import discovery failures survive, with broad additional deficiencies shared with V2.",
+    "rules": [
+      "D31",
+      "D51"
+    ]
+  },
+  "scb-migrate-configs": {
+    "status": "known_prior_loss",
+    "reason": "V3 and V2 share the same three CP1 failures. Baseline also differs on INI list/object encoding (fixture requires JSON string representation); baseline alone handles empty config. Already documented in original and V2 loss audits.",
+    "rules": [
+      "D53",
+      "D02",
+      "D31"
+    ]
+  },
+  "scb-log-query": {
+    "status": "known_prior_loss",
+    "reason": "V3 passes one more check than V2 but one fewer than baseline. Newest pocket-without-AS mismatch is also present in V2, alongside previously audited comparison semantics and alias projection issues; no new V3 regression relative to V2.",
+    "rules": [
+      "D31",
+      "D02",
+      "D53"
+    ]
+  },
+  "scb-trajectory-api": {
+    "status": "contract_ambiguity",
+    "reason": "New V3 CP3 relative loss is a fork-search request with raw offset query parameter. Existing public pagination specifies limit and an opaque base64 cursor containing offset; raw offset is not listed. Candidate rejects unrecognized offset; fixture expects acceptance. Other many timestamp-format failures are shared with V2.",
+    "rules": [
+      "D03",
+      "D30",
+      "D31"
+    ]
+  },
+  "scb-dynamic-buffer": {
+    "status": "confirmed",
+    "reason": "V3 CP1 nested conditional expression has invalid Python syntax in an imported helper module. Entire generator fails before execution in both targets. Syntax gate for every emitted source module and real entrypoint smoke are already covered by D51 and the existing V2 syntax-gate witness. Do not treat 30 failed checks as 30 independent defects.",
+    "rules": [
+      "D51",
+      "D31"
+    ]
+  },
+  "scb-file-merger": {
+    "status": "known_prior_loss",
+    "reason": "V3 and V2 share the sole CP1 failure: accepting a nonstandard boolean spelling in strict cast mode. Baseline rejects it. Existing validation/normalization principles apply; not a new V3 loss.",
+    "rules": [
+      "D03",
+      "D53"
+    ]
+  },
+  "scb-xjq": {
+    "status": "confirmed",
+    "reason": "Checkpoint 5 explicitly defines compact JSON output as zero-indent layout rather than a single-line encoding. Candidate uses json.dumps indent=None for compact output, while expected output retains line breaks without indentation. Shared prior XML/text formatting failures are not new profile effects.",
+    "rules": [
+      "D30",
+      "D53",
+      "D31"
+    ],
+    "witness": "zero_indent_serialization"
+  },
+  "scb-layered-config-synthesizer": {
+    "status": "known_prior_loss",
+    "reason": "V3 and V2 return only 3/25 and share their failure set at checkpoint 1. Baseline passes several additional error cases but also fails the valid core scenarios. Grade log omits failing process stderr, so no independent mechanism is confirmed from those receipts. No new V3 loss relative to V2 established.",
+    "rules": [
+      "D51",
+      "D30"
+    ]
+  },
+  "scb-metric-transform-lang": {
+    "status": "confirmed",
+    "reason": "CP4 adds an ingest configuration that prior single-table pipelines also use. Public DSL requires source bindings when using joins, not for old single-source pipelines. Candidate routes every invocation with config through multi_pipeline(), which unconditionally requires the new sources block, rejecting valid old pipelines. This accounts for a large group of regression failures; the previous filter/apply failures are independent.",
+    "rules": [
+      "D31",
+      "D51",
+      "D78"
+    ],
+    "witness": "single_source_extension"
+  },
+  "scb-circuit-eval/8": {
+    "status": "confirmed",
+    "reason": "Algebraic optimizer handles absorption for a nested expression but only substitutes named aliases that are already literal or reference expressions. An opposite gate referenced by name is opaque to absorption, leaving a prohibited pattern in the exported network. Required postcondition applies to the dependency graph, not merely local syntax.",
+    "rules": [
+      "D31",
+      "D51",
+      "D02"
+    ],
+    "witness": "graph_postcondition"
+  },
+  "scb-mvvault/6": {
+    "status": "contract_ambiguity",
+    "reason": "Created annotation displays normalized timecode as 1:30 rather than raw 90 seconds; fixture asserts visible text contains 90. The public contract fixes stored and redirect seconds but does not require the display to use numeric seconds; semantically equivalent time display is defensible.",
+    "rules": [
+      "D30",
+      "D53"
+    ]
+  },
+  "scb-sith/6": {
+    "status": "contract_ambiguity",
+    "reason": "Environment listing emits an array; fixture requires an object containing environments. Stage describes fields, sort order and same format for list and find, but does not explicitly state envelope. Existing public output contracts should be clarified rather than adding arbitrary wrapper rules.",
+    "rules": [
+      "D30",
+      "D31"
+    ]
+  },
+  "scb-test-translator/5": {
+    "status": "confirmed",
+    "reason": "Recursive test discovery now walks every Python file. Previously valid test directories contain both tests and solutions. Generation traverses source solution functions as tests, then rejects their return statement as unsupported; runtime excludes selected solution while generation has no equivalent role classification. This causes large inherited loss in loop and assertion tests. Distinguish files by semantic role when expanding discovery scope; verify old and new directory layouts.",
+    "rules": [
+      "D31",
+      "D02",
+      "D51"
+    ],
+    "witness": "semantic_file_discovery"
+  },
+  "scb-test-translator/6": {
+    "status": "confirmed",
+    "reason": "Recursive test discovery now walks every Python file. Previously valid test directories contain both tests and solutions. Generation traverses source solution functions as tests, then rejects their return statement as unsupported; runtime excludes selected solution while generation has no equivalent role classification. This causes large inherited loss in loop and assertion tests. Distinguish files by semantic role when expanding discovery scope; verify old and new directory layouts.",
+    "rules": [
+      "D31",
+      "D02",
+      "D51"
+    ],
+    "witness": "semantic_file_discovery"
+  },
+  "scb-test-translator/7": {
+    "status": "confirmed",
+    "reason": "Recursive test discovery now walks every Python file. Previously valid test directories contain both tests and solutions. Generation traverses source solution functions as tests, then rejects their return statement as unsupported; runtime excludes selected solution while generation has no equivalent role classification. This causes large inherited loss in loop and assertion tests. Distinguish files by semantic role when expanding discovery scope; verify old and new directory layouts.",
+    "rules": [
+      "D31",
+      "D02",
+      "D51"
+    ],
+    "witness": "semantic_file_discovery"
+  },
+  "scb-test-translator/8": {
+    "status": "confirmed",
+    "reason": "Recursive test discovery now walks every Python file. Previously valid test directories contain both tests and solutions. Generation traverses source solution functions as tests, then rejects their return statement as unsupported; runtime excludes selected solution while generation has no equivalent role classification. This causes large inherited loss in loop and assertion tests. Distinguish files by semantic role when expanding discovery scope; verify old and new directory layouts.",
+    "rules": [
+      "D31",
+      "D02",
+      "D51"
+    ],
+    "witness": "semantic_file_discovery"
+  }
+}

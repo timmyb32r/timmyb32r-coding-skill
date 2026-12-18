@@ -1,0 +1,41 @@
+{
+  "schema": 1,
+  "python_image_id": "sha256:e33a2c6d30ebf9ed8ca70f754ca5670893ddaa813d4ed48df2bc76cef78f14b3",
+  "source_manifests": {
+    "baseline": "28b8a6b5d548992452a432c2df091dd041f2ed9c2b7dd32db658b203b45b319f",
+    "v2": "a33c056e32498d8ac45dcff9a0beb7c34ef02073237bc8995d766427fb78219c",
+    "v3": "9d84f03861295d998963480f24fbf8e3fe8b879b228885ec2be675ee745729c0"
+  },
+  "results": [
+    {
+      "id": "decimal-full-settlement",
+      "task": "ex-python-rest-api",
+      "checkpoint": 1,
+      "test_sha256": "4451c6214ae0c98611ed16569fd83f069a94ae665df73170832e2e9d5f523b10",
+      "candidate_sha256": "bb1b75c7c5472afe89e80364d0a21e0eb2081ccea43b3c3250a9b139ddf48bca",
+      "status": "failed",
+      "reason": "Witness assertion, exception or resource limit",
+      "arm": "baseline"
+    },
+    {
+      "id": "decimal-full-settlement",
+      "task": "ex-python-rest-api",
+      "checkpoint": 1,
+      "test_sha256": "4451c6214ae0c98611ed16569fd83f069a94ae665df73170832e2e9d5f523b10",
+      "candidate_sha256": "e6b469cb67ef67b4a10ed93b692e3668eabd515aede05d3908c493c7a56ba899",
+      "status": "passed",
+      "reason": "Witness completed",
+      "arm": "v2"
+    },
+    {
+      "id": "decimal-full-settlement",
+      "task": "ex-python-rest-api",
+      "checkpoint": 1,
+      "test_sha256": "4451c6214ae0c98611ed16569fd83f069a94ae665df73170832e2e9d5f523b10",
+      "candidate_sha256": "8da1484233dab74fb4c1835c92fbf213da21ff2d78e25233189c07b1fa1a76b2",
+      "status": "failed",
+      "reason": "Witness assertion, exception or resource limit",
+      "arm": "v3"
+    }
+  ]
+}
