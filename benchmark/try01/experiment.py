@@ -11,6 +11,7 @@ import model
 import quota
 import scb
 import sources
+from benchmark_checkpoint import write_json_exclusive
 
 
 def roster(task):
@@ -101,13 +102,60 @@ def parallel(items, worker, jobs):
     secrets.SystemRandom().shuffle(items)
     with concurrent.futures.ThreadPoolExecutor(max_workers=jobs) as pool:
         for start in range(0, len(items), jobs):
-            ceiling = os.environ.get("TRY01_MAX_USED")
-            if ceiling:
+            ceiling, error = quota_ceiling()
+            if error:
+                raise RuntimeError(error)
+            if ceiling is not None:
                 used = quota.weekly_usage()
                 print(f"Weekly used {used}%", flush=True)
-                if used >= int(ceiling):
+                if used >= ceiling:
                     raise RuntimeError("Quota guard reached")
             list(pool.map(lambda item: worker(*item), items[start : start + jobs]))
+
+
+def quota_ceiling(required=False):
+    """Parsed TRY01_MAX_USED for managed clients, or an error message.
+
+    Manual clients always yield (None, None). For managed clients the unset
+    variable is the documented manual mode unless ``required``; a set variable
+    must be an integer in 1-100.
+    """
+    if not model.quota_managed():
+        return None, None
+    raw = os.environ.get("TRY01_MAX_USED")
+    if raw is None:
+        return None, "Set the weekly quota ceiling TRY01_MAX_USED (1-100)" if required else None
+    try:
+        ceiling = int(raw)
+    except ValueError:
+        return None, "The weekly quota ceiling TRY01_MAX_USED must be an integer 1-100"
+    if not 1 <= ceiling <= 100:
+        return None, "The weekly quota ceiling TRY01_MAX_USED must be 1-100"
+    return ceiling, None
+
+
+# A series directory from before client.json existed: the only client was Codex,
+# with the module defaults of that era. Downloads under cache/ carry no series identity.
+LEGACY_PIN = {"client": "codex", "model": "gpt-6.2-sol", "effort": "low"}
+
+
+def pin_client(run):
+    """One run directory is one series: client, endpoint, model and effort never change mid-run."""
+    run.mkdir(parents=True, exist_ok=True)
+    path = run / "client.json"
+    pinned = {**model.client_identity(), "model": model.MODEL, "effort": model.EFFORT}
+    if not path.exists():
+        if any(entry.name not in ("cache", "client.json") for entry in run.iterdir()) and pinned != LEGACY_PIN:
+            raise RuntimeError(
+                f"{path.name} missing; the directory holds a legacy Codex series and "
+                "cannot switch client, endpoint, model or effort; use a fresh run directory"
+            )
+        try:
+            write_json_exclusive(path, pinned, indent=2)
+        except FileExistsError:
+            pass
+    if json.loads(path.read_text(encoding="utf-8")) != pinned:
+        raise RuntimeError(f"{path.name}: client, endpoint, model or effort changed; use a fresh run directory")
 
 
 def freeze_tasks(run, stage, tasks):
@@ -149,12 +197,15 @@ def main():
     run = args.run.resolve()
     if run.is_relative_to(sources.HERE.parents[1]):
         parser.error("Use a private run directory outside the checkout")
+    _, ceiling_error = quota_ceiling()
+    if ceiling_error:
+        parser.error(ceiling_error)
+    pin_client(run)
     if args.stage == "preflight":
         import preflight
 
-        if os.environ.get("TRY01_MAX_USED") and quota.weekly_usage() >= int(
-            os.environ["TRY01_MAX_USED"]
-        ):
+        ceiling, _ = quota_ceiling()
+        if ceiling is not None and quota.weekly_usage() >= ceiling:
             raise RuntimeError("Quota guard reached")
         preflight.verify()
         return

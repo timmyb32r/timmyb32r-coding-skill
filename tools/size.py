@@ -16,8 +16,9 @@ INDEX_CHARS = 16600
 INDEX_TOKENS = 5000
 # The independently confirmed contract cue adds 406 characters to V2.
 # First-stage author input increased by about 100 tokens in the matched trial.
-CORE_CUE_CHARS = 410
-CORE_CUE_TOKENS = 110
+CORE_CUE_CHARS = 1210
+CORE_CUE_TOKENS = 330
+# Activation receipts and convergence instructions add a bounded core allowance.
 
 
 def routes(skills=SKILLS):

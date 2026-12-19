@@ -5,6 +5,8 @@ corpus digest, the resolved image IDs and the gate driver —
 together with the decision rules in ``pilot12.md`` and TODO.md. Run once before
 generation and keep the file outside the repository; later runs verify that
 the fingerprint did not change between the variants of a comparison.
+This file fingerprints only the stand; the run manifest records the client,
+its endpoint, the model and the CLI version.
 """
 
 from __future__ import annotations
@@ -22,6 +24,9 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 
 import gate
 import slop
+
+sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "try01"))
+import model  # noqa: E402
 
 def digest_file(path: Path) -> str:
     return hashlib.sha256(path.read_bytes()).hexdigest()
@@ -45,7 +50,8 @@ def digest_tree(root: Path, prefix: str, runner: dict) -> None:
 def tool_versions() -> dict[str, str]:
     """Host tools the author pipeline uses; missing tools are recorded too."""
     versions: dict[str, str] = {"python": sys.version.split()[0]}
-    for tool, arguments in (("go", ["version"]), ("codex", ["--version"])):
+    version_tool, *version_args = model.version_command()
+    for tool, arguments in [("go", ["version"]), (version_tool, version_args)]:
         try:
             output = subprocess.check_output(
                 [tool, *arguments], stderr=subprocess.STDOUT, text=True, timeout=30,
@@ -91,7 +97,8 @@ def plan_rules_slice(todo: Path) -> str:
 def emit() -> dict:
     """Compute the current fingerprint; callers write it to the run directory.
 
-    The host tool versions (python, go, codex) and the ``schema`` field are
+    The host tool versions (python, go, and the client CLI: codex or claude)
+    and the ``schema`` field are
     part of the fingerprint and are verified: the author pipeline must not
     silently change between variants. The runner
     digests cover the author pipeline of the first comparison; the plan

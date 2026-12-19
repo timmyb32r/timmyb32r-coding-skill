@@ -24,6 +24,7 @@ UI_SKILL = (
 START = (
     "Если только отвечаешь, читаешь или ищешь, не запускай автоматическое ревью. "
     "Перед изменением кода открой timmy-code-style/SKILL.md и timmy-posd/SKILL.md. "
+    "После чтения сообщи об использовании скиллов и их хешах по SKILL.md. "
     "После правок обязательно выполни протокол ревью. "
     "Явную просьбу пользователя провести ревью выполни."
 )
@@ -56,7 +57,9 @@ REMINDER = (
     "Исправь подтверждённое, повтори тесты и проверь новой парой до двух PASS на одной версии. "
     "Отдельно рассмотри упрощение, сохрани поведение и повтори тесты после правок. "
     f"Даже без упрощения вызови новую пару с первой строкой {FINAL}. "
-    "При замечаниях повтори цикл. При тупике назови спор и риск. "
+    "При замечаниях повтори цикл. После двух раундов одной причины или трёх CHANGES "
+    "сравни архитектуры и устрани общий источник. При отсутствии проверяемого прогресса "
+    "заверши ход первой строкой DISPUTED, затем назови спор и риск. "
     "Без agent_type сообщи, что хук не может подтвердить ревью."
 )
 FOLLOWUP = {
@@ -300,6 +303,7 @@ class Review:
     turn: str = ""
     prompt_cwd: str = ""
     idle_reminders: int = 0
+    rejected_rounds: int = 0
     pending_reminders: dict[str, int] = field(default_factory=dict)
     skip: bool = False
     disputed: bool = False
@@ -369,6 +373,7 @@ class Review:
         self.pending_reminders.clear()
         self.prompt_cwd = prompt_cwd
         self.idle_reminders = 0
+        self.rejected_rounds = 0
         self.disputed = False
         self.seen.clear()
         self.candidates.clear()
@@ -567,6 +572,7 @@ class Review:
             return
         self.idle_reminders = 0
         if "CHANGES" in statuses:
+            self.rejected_rounds += 1
             self.discard_round()
         elif self.phase == INITIAL:
             self.first_pass = {
@@ -591,6 +597,11 @@ class Review:
         ):
             self.pending_reminders.clear()
             return {}
+        verdict, _, explanation = (event.get("last_assistant_message") or "").partition("\n")
+        if (self.rejected_rounds >= 2 and not self.checks
+                and verdict.strip() == "DISPUTED" and explanation.strip()):
+            self.disputed = True
+            return {"systemMessage": DISPUTE_MESSAGE}
         if self.idle_reminders >= MAX_IDLE_REMINDERS:
             return {"systemMessage": UNVERIFIED}
         self.idle_reminders += 1

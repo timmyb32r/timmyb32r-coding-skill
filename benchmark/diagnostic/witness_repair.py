@@ -222,6 +222,9 @@ def main():
     parser.add_argument("--attempts", type=int, default=2, choices=(1, 2))
     parser.add_argument("--max-weekly-used", type=int, default=95, choices=range(1, 101))
     args = parser.parse_args()
+    error = diagnostic.model.codex_only_error('witness_repair')
+    if error:
+        parser.error(error)
     run(args)
 
 

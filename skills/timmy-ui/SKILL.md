@@ -3,6 +3,8 @@ name: timmy-ui
 description: "Apply Timmy’s interaction, accessibility and layout rules when building, testing or reviewing frontend and user interfaces. Skip backend-only changes."
 ---
 
+После чтения в каждом ходе сообщи `using timmy-ui sha256=<12 символов хеша SKILL.md>` по общему протоколу.
+
 # Как проверить интерфейс глазами пользователя
 
 Открой [общий скилл](../timmy-code-style/SKILL.md) и профиль языка, если ещё не читал их в этом ходе. Возьми тему, компоненты и соглашения проекта. Пройди один сценарий с клавиатурой и указателем. Что человек увидит сразу? Куда попадёт повторный клик? Что останется при ошибке?

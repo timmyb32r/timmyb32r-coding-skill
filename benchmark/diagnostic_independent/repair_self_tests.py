@@ -141,6 +141,9 @@ def main():
     output = args.output.resolve()
     if output == source or output.is_relative_to(source):
         parser.error("Use a separate private output root")
+    error = run.model.codex_only_error("repair_self_tests")
+    if error:
+        parser.error(error)
     manifest = json.loads((source / "manifest.json").read_text())
     source_sha = run.integrity.value_digest(manifest)
     if (run.integrity.file_digest(args.tasks) != manifest["fixtures_sha256"]

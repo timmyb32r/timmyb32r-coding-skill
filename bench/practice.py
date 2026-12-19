@@ -34,7 +34,7 @@ def validate_cases(cases, rule_ids, *, full=True):
     for rule_id, tasks in cases.items():
         if (
             not isinstance(tasks, list)
-            or not 1 <= len(tasks) <= 4
+            or not tasks
             or (full and len(tasks) != 4)
         ):
             raise ValueError(f"{rule_id}: check task count")

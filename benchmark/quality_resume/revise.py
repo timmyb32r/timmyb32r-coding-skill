@@ -55,6 +55,9 @@ def main(argv=None):
     run = args.run.resolve()
     if run.is_relative_to(HERE.parents[1]):
         parser.error("Use a private run directory outside the checkout")
+    error = model.codex_only_error("quality_resume revise")
+    if error:
+        parser.error(error)
     revise(run, args.draft, args.task, args.diagnostic)
     return run / "revision.json"
 

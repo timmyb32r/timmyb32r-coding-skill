@@ -57,7 +57,7 @@ check-diagnostic: check-python
 		test_diagnostic_judge_slop test_diagnostic_failed_slop test_diagnostic_failed_slop_group1 test_audit_index \
 		test_repair_replay test_retry_delta test_environment test_preflight test_compare_preflight test_deep_slop_audit_a test_deep_slop_audit_b \
 		test_merge_shards test_current_scb_loss_witnesses test_witness_repair \
-		test_gate test_stand_check test_pilot_manifest \
+		test_gate test_stand_check test_pilot_manifest test_frozen_clients \
 		test_slop.SlopReportTest test_slop.NativePilotTest test_slop.SlopWriteFilesTest \
 		test_slop.SlopInputTest.test_pinned_fixture_tree_rejects_unarchived_files \
 		test_slop.SlopInputTest.test_replay_submission_paths_do_not_escape_or_overwrite \

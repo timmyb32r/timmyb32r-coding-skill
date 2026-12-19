@@ -138,14 +138,15 @@ def main():
     parser.add_argument("--jobs", type=int, default=6, choices=range(1, 13))
     args = parser.parse_args()
     root = args.root.resolve()
-    ceiling = os.environ.get("TRY01_MAX_USED", "")
-    if not ceiling.isdecimal() or not 1 <= int(ceiling) <= 100:
-        parser.error("Specify the weekly usage ceiling")
+    _, error = experiment.quota_ceiling(required=True)
+    if error:
+        parser.error(error)
     if (
         root.is_relative_to(Path(__file__).resolve().parents[2])
         or not (root / "cache").is_dir()
     ):
         parser.error("Use a prepared private run outside the checkout")
+    experiment.pin_client(root)
     profiles.Book()
     groups = reference_runs(root)
     if args.stage == "solve":

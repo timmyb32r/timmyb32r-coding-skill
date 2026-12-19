@@ -227,12 +227,36 @@ def review(path, material, files, grade, second=False):
     )["answer"]
 
 
+def preflight_source_error(prior, manifest, environment):
+    """A reused preflight plan must come from the same client, endpoint and profile."""
+    if prior.get("author_workflow") != "plan":
+        return "The supplied preflight source uses a different workflow"
+    provenance = prior.get("provenance", {})
+    if provenance.get("author_protocol") != environment["author_protocol"]:
+        return "The supplied preflight source uses a different author protocol"
+    if provenance.get("rule_catalog") != environment.get("rule_catalog"):
+        return "The supplied preflight source uses a different rule catalog"
+    for key in ("skill_sha", "skill_digest", "arm", "model", "effort", "tasks"):
+        if prior.get(key) != manifest[key]:
+            return "The supplied preflight source uses a different profile or model"
+    if model.legacy_client(prior) != model.legacy_client(manifest):
+        return "The supplied preflight source uses a different profile or model"
+    if provenance.get("endpoint") != environment.get("endpoint"):
+        return "The supplied preflight source uses a different endpoint"
+    return None
+
+
 def validate_author_source(source, destination):
     if source.get("author_workflow", "direct") != destination.get("author_workflow", "direct"):
         raise ValueError("Author receipts use a different workflow")
     for key in ("skill_sha", "skill_digest", "arm", "model", "effort", "tasks"):
         if source.get(key) != destination[key]:
             raise ValueError(f"Author receipts use a different manifest field: {key}")
+    if model.legacy_client(source) != model.legacy_client(destination):
+        raise ValueError("Author receipts use a different or unrecorded client")
+    expected_endpoint = destination.get("provenance", {}).get("endpoint")
+    if expected_endpoint and source.get("provenance", {}).get("endpoint") != expected_endpoint:
+        raise ValueError("Author receipts use a different endpoint")
     expected = destination.get("provenance", {}).get("author_protocol")
     if not expected or source.get("provenance", {}).get("author_protocol") != expected:
         raise ValueError("Author receipts use a different or unrecorded author protocol")
@@ -375,6 +399,19 @@ def run_task(adapter, output, task, stop=None, previous_run=None,
               flush=True)
 
 
+def quota_state(measured):
+    """Exhausted or missing quota stops the run; manual clients always proceed."""
+    return model.quota_managed() and (measured is None or measured >= 100)
+
+
+def stop_for_error(text):
+    """A scheduler stops on exhausted quotas; rate limits stop only manual clients."""
+    lowered = text.lower()
+    if "usage limit" in lowered:
+        return True
+    return not model.quota_managed() and "rate limit" in lowered
+
+
 def weekly_usage():
     for attempt in range(3):
         try:
@@ -403,9 +440,13 @@ def schedule(queue, output, workers, previous_run=None, authors_only=False, wait
     with ThreadPoolExecutor(max_workers=workers) as pool:
         while active or not exhausted:
             if time.monotonic() >= next_measurement and not stop.is_set():
-                used = weekly_usage()
-                print(f"QUOTA {f'{used}% used' if used is not None else 'unavailable'}", flush=True)
-                if used is None or used >= 100:
+                if model.quota_managed():
+                    used = weekly_usage()
+                    print(f"QUOTA {f'{used}% used' if used is not None else 'unavailable'}", flush=True)
+                else:
+                    used = None
+                    print(f"QUOTA manual ({model.CLIENT} client, watch spend yourself)", flush=True)
+                if quota_state(used):
                     stop.set()
                     exhausted = True
                 next_measurement = time.monotonic() + 60
@@ -428,7 +469,9 @@ def schedule(queue, output, workers, previous_run=None, authors_only=False, wait
                     text = str(error)[:3500]
                     record(output / f"failure-{task['id']}-{time.time_ns()}.json", {"error": text})
                     print(f"ERROR {task['id']} {text}", flush=True)
-                    if "usage limit" in text.lower():
+                    if stop_for_error(text):
+                        # Codex has a managed weekly allowance and handles its own
+                        # transient rate limits; the deepclaude client has none.
                         stop.set()
                         used = 100
                         exhausted = True
@@ -492,14 +535,16 @@ def provenance(group):
     if group in (None, "slop"):
         code.append("slop.py")
     shared = [BENCH / name for name in ("model.py", "judging.py", "benchmark_checkpoint.py")]
-    tools = {"python": sys.version, "codex": subprocess.check_output(["codex", "--version"], text=True).strip()}
+    version_tool, *version_args = model.version_command()
+    tools = {"python": sys.version,
+             version_tool: subprocess.check_output([version_tool, *version_args], text=True).strip()}
     if group != "slop":
         code.extend(("exercises.py", "go_compile.py"))
         shared.extend(BENCH / name for name in ("fx.py", "isolation.py", "scb.py"))
         shared.extend(sorted((BENCH / "fx").glob("*")))
         shared.append(BENCH.parent / "try05" / "python_grade.py")
         tools["go"] = subprocess.check_output(["go", "version"], text=True).strip()
-    return {
+    environment = {
         "author_protocol": author_protocol(),
         "local_runner": {name: model.digest((ROOT / name).read_text(encoding="utf-8"))
                          for name in code},
@@ -508,7 +553,9 @@ def provenance(group):
         "tool_versions": tools,
         "native_slop": os.environ.get("TIMMY_SCB_PILOT_NATIVE"),
         "system": subprocess.check_output(["uname", "-srm"], text=True).strip(),
+        **model.client_identity(),
     }
+    return environment
 
 
 def private_output(path):
@@ -657,6 +704,7 @@ def main():
         cpus, memory = subprocess.check_output(["docker", "info", "--format", "{{.NCPU}} {{.MemTotal}}"], text=True).split()
         environment["docker_resources"] = {"cpus": int(cpus), "memory_bytes": int(memory), "container_jobs": arguments.container_jobs}
     manifest = {"skill_sha": sha, "skill_digest": skill_digest(), "arm": SKILL_MODE, "model": model.MODEL, "effort": model.EFFORT,
+                "client": model.CLIENT,
                 "tasks": [task for _, task in tasks], "scope": arguments.group,
                 "provenance": environment}
     if AUTHOR_WORKFLOW != "direct":
@@ -666,11 +714,9 @@ def main():
             environment["rule_catalog"] = model.digest((SKILL_ROOT / "tools/catalog.json").read_text())
     if PREFLIGHT_SOURCE:
         prior = read(PREFLIGHT_SOURCE / "manifest.json")
-        if (prior.get("author_workflow") != "plan"
-                or prior.get("provenance", {}).get("author_protocol") != environment["author_protocol"]
-                or prior.get("provenance", {}).get("rule_catalog") != environment.get("rule_catalog")
-                or any(prior.get(key) != manifest[key] for key in ("skill_sha", "skill_digest", "arm", "model", "effort", "tasks"))):
-            parser.error("The supplied preflight source uses a different profile or model")
+        error = preflight_source_error(prior, manifest, environment)
+        if error:
+            parser.error(error)
     if profile:
         repairs = {
             "assets_light": (ASSET_LIGHT_CHAINS, "Official static assets staged under tests/assets/<asset key>"),

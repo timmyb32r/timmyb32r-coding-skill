@@ -69,6 +69,7 @@ class PrivateOutputTests(unittest.TestCase):
             )
             for overrides in cases:
                 with self.subTest(overrides=overrides), patch.dict(os.environ, overrides, clear=True), \
+                        patch.object(runner.model, "CLIENT", "codex"), \
                         patch.object(sys, "argv", ["run.py"]), redirect_stderr(io.StringIO()), \
                         patch.object(runner.integrity, "image_id") as image:
                     with self.assertRaises(SystemExit) as result:

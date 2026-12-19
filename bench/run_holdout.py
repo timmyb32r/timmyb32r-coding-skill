@@ -1,4 +1,4 @@
-"""Run paired review tasks and obtain independently blinded scores with Codex CLI."""
+"""Run paired review tasks and obtain independently blinded scores with Codex CLI or deepclaude."""
 import argparse
 from concurrent.futures import ThreadPoolExecutor
 from hashlib import sha256
@@ -14,6 +14,9 @@ ROOT = BENCH.parent
 HOLDOUT_SPEC = importlib.util.spec_from_file_location("holdout", BENCH / "holdout.py")
 holdout = importlib.util.module_from_spec(HOLDOUT_SPEC)
 HOLDOUT_SPEC.loader.exec_module(holdout)
+sys.path.insert(0, str(ROOT / "benchmark" / "try01"))
+import model  # noqa: E402
+
 SKILL_PATHS = (
     "skills/timmy-code-style/SKILL.md",
     "skills/timmy-posd/SKILL.md",
@@ -29,18 +32,56 @@ CODEX = [
 ]
 
 
-def run_review(directory, blind_id, instructions, model):
+def codex_review_args(directory, model_name, output):
+    """The Codex review command; the deepclaude branch runs model.deepclaude_session."""
+    return [*CODEX, "-C", str(directory / "empty"), "-m", model_name, "-o", str(output), "-"]
+
+
+def run_review(directory, blind_id, instructions, model_name):
     prompt = directory / f"{blind_id}.prompt.txt"
     output = directory / f"{blind_id}.answer.txt"
     if output.exists() and output.stat().st_size != 0:
         raise ValueError(f"{blind_id}: preserve the previous review before retrying")
     prompt.write_text(instructions)
     with (directory / f"{blind_id}.log").open("w") as log:
-        process = subprocess.run([*CODEX, "-C", str(directory / "empty"), "-m", model, "-o", str(output), "-"], input=instructions,
-                                 text=True, stdout=log, stderr=subprocess.STDOUT, timeout=180)
-    if process.returncode or not output.is_file() or not output.read_text().strip():
-        raise ValueError(f"{blind_id}: empty or failed model answer, status {process.returncode}")
+        if model.CLIENT not in model.CLIENTS:
+            raise RuntimeError(f"unsupported client: {model.CLIENT}")
+        if model.CLIENT == "codex":
+            process = subprocess.run(
+                codex_review_args(directory, model_name, output),
+                input=instructions,
+                text=True,
+                stdout=log,
+                stderr=subprocess.STDOUT,
+                timeout=180,
+            )
+            if process.returncode or not output.is_file() or not output.read_text().strip():
+                raise ValueError(f"{blind_id}: empty or failed model answer, status {process.returncode}")
+        else:
+            try:
+                payload, _ = model.deepclaude_session(
+                    instructions, model_name, timeout=180,
+                    sink=lambda stdout, stderr: (log.write(stdout), log.write(stderr)),
+                )
+                answer = model.deepclaude_text(payload)
+            except RuntimeError as error:
+                raise ValueError(f"{blind_id}: {error}") from None
+            output.write_text(answer)
     print(f"{blind_id}: received", flush=True)
+
+
+def judge_reuse_error(metadata, model_name):
+    """--judge-only must not mix clients, endpoints, efforts or models into an existing run."""
+    if model.legacy_client(metadata) != model.CLIENT:
+        return f"the original run used the {model.legacy_client(metadata)} client, current is {model.CLIENT}"
+    if model.client_endpoint():
+        if metadata.get("endpoint") != model.client_endpoint():
+            return "the original run used a different endpoint"
+        if metadata.get("effort") != model.EFFORT:
+            return "the original run used a different effort"
+    if metadata["model"] != model_name:
+        return "--model must match the original run"
+    return None
 
 
 def skills_text(revision):
@@ -57,7 +98,7 @@ def skills_text(revision):
     return "\n".join(sections)
 
 
-def collect_reviews(directory, revision, workers, cases_path, model):
+def collect_reviews(directory, revision, workers, cases_path, model_name):
     directory.mkdir(mode=0o700)
     (directory / "empty").mkdir()
     manifest = json.loads(cases_path.read_text())
@@ -67,13 +108,17 @@ def collect_reviews(directory, revision, workers, cases_path, model):
     key = {f"review-{index:02}": {"variant": variant, "case": case}
            for index, (variant, case) in enumerate(pairs, 1)}
     (directory / "key.json").write_text(json.dumps(key, indent=2))
-    (directory / "inputs.json").write_text(json.dumps({
+    metadata = {
         "skill_revision": revision,
         "skill_payload_sha256": sha256(skill_text.encode()).hexdigest(),
         "cases_sha256": sha256(cases_path.read_bytes()).hexdigest(),
-        "model": model,
-        "profile": "Codex CLI; per-case ephemeral; no tools requested",
-    }, indent=2))
+        "model": model_name,
+        "profile": f"{model.client_label()}; per-case ephemeral; no tools requested",
+    }
+    metadata.update(model.client_identity())
+    if model.client_endpoint():
+        metadata["effort"] = model.EFFORT
+    (directory / "inputs.json").write_text(json.dumps(metadata, indent=2))
     with ThreadPoolExecutor(max_workers=workers) as pool:
         futures = []
         for blind_id, item in key.items():
@@ -89,7 +134,7 @@ def collect_reviews(directory, revision, workers, cases_path, model):
                 "Report independently actionable claims as separate bullets.\n"
                 + skill_block + "\n<exercise>\n" + exercise + "\n</exercise>\n"
             )
-            futures.append(pool.submit(run_review, directory, blind_id, prompt, model))
+            futures.append(pool.submit(run_review, directory, blind_id, prompt, model_name))
         for future in futures:
             future.result()
 
@@ -104,7 +149,7 @@ def load_judge_answer(path, expected_ids):
     return assessments
 
 
-def score_blind_reviews(directory, cases_path, model):
+def score_blind_reviews(directory, cases_path, model_name):
     manifest = json.loads(cases_path.read_text())
     key = holdout.load_object(directory / "key.json")
     packets = []
@@ -116,7 +161,7 @@ def score_blind_reviews(directory, cases_path, model):
     prompt = """Evaluate the following masked code reviews. You do not know the treatment.
 Take the supplied contracts literally. Some code has no defects. Assign each distinct actionable assertion in each review to the matching ID in that case's defect rubric, or null if unsupported. If one assertion explicitly includes two independent consequences, record them as two finding entries. List any genuinely unanticipated defect separately in reason and flag for manual review. Ignore restatement and nice-to-have suggestions unless presented as actual defects. Return plain JSON only, a top-level object with every answer_id mapping to a list. A list item has exactly three fields: finding (accurate summary), defect (id or null), reason (specific explanation). No tools.
 """ + json.dumps(packets, ensure_ascii=False)
-    run_review(directory, "judge", prompt, model)
+    run_review(directory, "judge", prompt, model_name)
     assessments = load_judge_answer(directory / "judge.answer.txt", key.keys())
     for variant in ("with", "without"):
         score_path = directory / f"{variant}.json"
@@ -133,7 +178,7 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("directory", type=Path)
     parser.add_argument("--revision", default="working", help="Skill Git revision, or the working files")
-    parser.add_argument("--model", required=True, help="Codex model for reviewers and judge")
+    parser.add_argument("--model", required=True, help="Model for reviewers and judge")
     parser.add_argument("--workers", type=int, default=4)
     parser.add_argument("--cases", type=Path, default=ROOT / "bench/holdout_cases.json")
     parser.add_argument("--judge-only", action="store_true")
@@ -148,8 +193,9 @@ def main():
         metadata = holdout.load_object(directory / "inputs.json")
         if metadata["cases_sha256"] != sha256(cases_path.read_bytes()).hexdigest():
             parser.error("--cases must match the original run")
-        if metadata["model"] != args.model:
-            parser.error("--model must match the original run")
+        error = judge_reuse_error(metadata, args.model)
+        if error:
+            parser.error(error)
     else:
         collect_reviews(directory, args.revision, args.workers, cases_path, args.model)
     score_blind_reviews(directory, cases_path, args.model)

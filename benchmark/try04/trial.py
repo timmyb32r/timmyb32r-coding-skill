@@ -13,6 +13,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 import assessment
 import evaluate
 import experiment
+import model
 import pool
 import profiles
 import quota
@@ -74,12 +75,13 @@ def main():
     root = args.root.resolve()
     if root.is_relative_to(Path(__file__).resolve().parents[2]):
         parser.error("Use a private working directory outside the checkout")
-    ceiling = os.environ.get("TRY01_MAX_USED", "")
-    if not ceiling.isdecimal() or not 1 <= int(ceiling) <= 100:
-        parser.error("Set the weekly usage ceiling in TRY01_MAX_USED")
+    ceiling, error = experiment.quota_ceiling(required=True)
+    if error:
+        parser.error(error)
     book = profiles.Book()
+    experiment.pin_client(root)
     if args.stage == "prepare":
-        if quota.weekly_usage() >= int(ceiling):
+        if ceiling is not None and quota.weekly_usage() >= ceiling:
             raise RuntimeError("Quota guard reached")
         previous.configure()
         previous.prepare(root)

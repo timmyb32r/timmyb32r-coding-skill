@@ -52,6 +52,9 @@ class FakeAdapter:
 
 class RepairReplayTests(unittest.TestCase):
     def setUp(self):
+        self._client = patch.object(diagnostic.model, "CLIENT", "codex")
+        self._client.start()
+        self.addCleanup(self._client.stop)
         self.temporary = TemporaryDirectory()
         self.addCleanup(self.temporary.cleanup)
         self.root = Path(self.temporary.name)
@@ -205,9 +208,54 @@ class RepairReplayTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, 'Incomplete repair evidence'):
             repair_replay.report(self.output)
 
+    def test_manual_client_skips_the_codex_quota(self):
+        manual = repair_replay.QuotaGuard(100, usage=lambda: (_ for _ in ()).throw(AssertionError()))
+        with patch.object(diagnostic.model, 'quota_managed', return_value=False):
+            self.assertTrue(manual.available())
+            self.assertTrue(manual.available())
+
+    def test_source_roots_reject_another_client_or_endpoint(self):
+        import regressions
+        from tempfile import TemporaryDirectory
+        corpus = make_corpus()
+        with TemporaryDirectory() as folder:
+            root = Path(folder)
+            make_run(root, corpus)
+            with patch.object(diagnostic.model, 'CLIENT', 'deepclaude'), \
+                    patch.object(diagnostic.model, 'client_endpoint', return_value='https://a.test/anthropic'):
+                with self.assertRaisesRegex(ValueError, 'client'):
+                    regressions.roots_by_task(corpus, [root])
+            (root / 'manifest.json').write_text(json.dumps({
+                'arm': 'baseline', 'skill_sha': 'sha', 'skill_digest': 'digest',
+                'tasks': corpus['tasks'], 'model': corpus['model'], 'effort': corpus['effort'],
+                'scope': 'slop', 'client': 'deepclaude',
+                'provenance': {'endpoint': 'https://b.test/anthropic'}}))
+            with patch.object(diagnostic.model, 'CLIENT', 'deepclaude'), \
+                    patch.object(diagnostic.model, 'client_endpoint', return_value='https://a.test/anthropic'):
+                with self.assertRaisesRegex(ValueError, 'endpoint'):
+                    regressions.roots_by_task(corpus, [root])
+
+    def test_run_rejects_model_mismatch_with_corpus(self):
+        with patch.object(diagnostic.model, "MODEL", "other"):
+            with self.assertRaisesRegex(ValueError, "pinned corpus"):
+                repair_replay.run(make_corpus(), {"stages": []}, [self.source], object())
+
+    def test_rate_limit_stops_only_manual_clients(self):
+        queue = [(self.adapter, self.task, self.entry)]
+        for managed, expected in ((True, 1), (False, 2)):
+            guard = repair_replay.QuotaGuard(100, usage=lambda: 0)
+            with self.subTest(managed=managed), \
+                    patch.object(repair_replay, 'repair_stage',
+                                 side_effect=RuntimeError('HTTP 429 rate limit exceeded')), \
+                    patch.object(diagnostic, 'record', return_value=None), \
+                    patch.object(diagnostic.model, 'quota_managed', return_value=managed):
+                status = repair_replay.schedule(queue, self.output, guard, 2, 0)
+            self.assertEqual(expected, status)
+
     def test_quota_block_prevents_paid_call_and_saved_candidate_resumes(self):
         blocked = repair_replay.QuotaGuard(100, usage=lambda: None)
-        with patch.object(diagnostic, 'write') as writer, patch.object(diagnostic, 'review') as reviewer:
+        with patch.object(diagnostic.model, 'quota_managed', return_value=True), \
+                patch.object(diagnostic, 'write') as writer, patch.object(diagnostic, 'review') as reviewer:
             repair_replay.repair_stage(self.adapter, self.task, self.entry, self.output, blocked, 0)
             writer.assert_not_called()
             reviewer.assert_not_called()

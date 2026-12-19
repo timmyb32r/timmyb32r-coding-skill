@@ -89,6 +89,9 @@ def main():
     parser.add_argument('--corpus', type=Path, default=Path(__file__).with_name('corpus.json'))
     parser.add_argument('--jobs', type=int, default=6)
     args = parser.parse_args()
+    error = diagnostic.model.codex_only_error('design_compare')
+    if error:
+        parser.error(error)
     corpus = regressions.read_json(args.corpus)
     paths = {arm: getattr(args, arm) for arm in ARMS}
     sources, identities = {}, {}

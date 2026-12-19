@@ -48,7 +48,8 @@ class BenchmarkCheckpointTest(unittest.TestCase):
         diagnostic_path.write_text(first_diagnostic, encoding="utf-8")
         arguments = list(map(str, (run, draft_path, task_path, diagnostic_path)))
 
-        with patch.object(model, "isolated_call", side_effect=KeyboardInterrupt):
+        with patch.object(revise.model, "CLIENT", "codex"), \
+                patch.object(model, "isolated_call", side_effect=KeyboardInterrupt):
             with self.assertRaises(KeyboardInterrupt):
                 revise.main(arguments)
 
@@ -63,12 +64,14 @@ class BenchmarkCheckpointTest(unittest.TestCase):
             self.assertEqual(schema, model.shape(implementation="string", tests="string"))
             return {"prompt_sha256": model.digest(prompt), "answer": accepted}
 
-        with patch.object(model, "isolated_call", side_effect=finish) as call:
+        with patch.object(revise.model, "CLIENT", "codex"), \
+                patch.object(model, "isolated_call", side_effect=finish) as call:
             self.assertEqual(revise.main(arguments), run.resolve() / "revision.json")
             call.assert_called_once()
 
         diagnostic_path.unlink()
-        with patch.object(model, "isolated_call", side_effect=AssertionError):
+        with patch.object(revise.model, "CLIENT", "codex"), \
+                patch.object(model, "isolated_call", side_effect=AssertionError):
             self.assertEqual(revise.main(arguments), run.resolve() / "revision.json")
             task_path.write_text("Return 4", encoding="utf-8")
             with self.assertRaisesRegex(ValueError, "stage inputs changed"):
@@ -230,7 +233,8 @@ for event in ({"type": "item.completed", "item": {"type": "agent_message", "text
         command = [sys.executable, "-IB", "-X", "utf8=0", str(revise.HERE / "revise.py"),
                    *map(str, (run, draft, task, diagnostic))]
         environment = os.environ | {
-            "LC_ALL": "C", "CODEX_HOME": str(account), "PATH": str(self.root) + os.pathsep + os.defpath,
+            "LC_ALL": "C", "CODEX_HOME": str(account), "TIMMY_CLIENT": "codex",
+            "PATH": str(self.root) + os.pathsep + os.defpath,
         }
         for completed in (False, True):
             with self.subTest(completed=completed):
@@ -242,6 +246,14 @@ for event in ({"type": "item.completed", "item": {"type": "agent_message", "text
                 if not completed:
                     fake_codex.unlink()
                     diagnostic.unlink()
+
+    def test_revise_rejects_deepclaude_client_before_any_model_call(self):
+        with patch.object(revise.model, "CLIENT", "deepclaude"), \
+                patch("sys.argv", ["revise.py", str(self.root), "draft", "task", "log"]), \
+                patch.object(revise, "revise", side_effect=AssertionError), \
+                self.assertRaises(SystemExit) as caught:
+            revise.main()
+        self.assertEqual(caught.exception.code, 2)
 
     def test_tool_use_does_not_publish_an_answer(self):
         path = self.root / "receipt.json"
@@ -261,6 +273,7 @@ for event in ({"type": "item.completed", "item": {"type": "agent_message", "text
         )
         with (
             patch.object(model.os, "environ", {}),
+            patch.object(model, "CLIENT", "codex"),
             patch.object(model.Path, "home", return_value=self.root),
             patch.object(model.shutil, "which", return_value="codex"),
             patch.object(model.subprocess, "run", return_value=cli_result) as call,

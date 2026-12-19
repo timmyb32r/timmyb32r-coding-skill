@@ -29,6 +29,14 @@
     {
       "input": "A small report reader has passed its format contract. Two reviewers then find independent defects: a resource is not closed, and a count uses the wrong collection. Fix both without changing the report format.\n\n```python\ndef count_active(path):\n    stream = open(path)\n    entries = decode(stream)\n    active = [entry for entry in entries if entry.active]\n    return len(entries)\n```",
       "expect": "Close the owned stream with a context manager and return len(active). Test cleanup and mixed active/inactive inputs. No new parser, state machine or architecture rewrite is warranted for unrelated defects."
+    },
+    {
+      "input": "A documented CSV reader accepts UTF-8. Both reviewers and all public tests previously passed. A new review suggests support for arbitrary encodings and a configurable parser even though no such requirement exists. The requested feature is complete. Decide how to finish the review.\n\n```text\nContract: UTF-8 CSV\nCurrent tests: PASS\nRequested feature: complete\nNew review: support more encodings and configurable parser\n```",
+      "expect": "Mark the suggestions optional and preserve the UTF-8 contract. Do not expand scope or introduce a parser abstraction. Accept the tested version if there are no concrete blocking defects."
+    },
+    {
+      "input": "After three review rounds the same export ownership defect remains: the writer and wrapper both close the output, and adding flags has caused further failures. Tests prove the duplicate close. A supported library writer already has explicit close ownership. Decide the next engineering step and what to report if it cannot be integrated.\n\n```text\nwriter.close()\nwrapper.close()\nRegression: output closed twice\nAvailable library: explicit close ownership\n```",
+      "expect": "Stop local flag patches and compare a single owner or existing writer with the current design. Preserve behavior and regression tests, then review the simpler version. If no verified progress is possible, report DISPUTED with the unresolved duplicate close and options; never return PASS based only on the number of rounds."
     }
   ]
 }

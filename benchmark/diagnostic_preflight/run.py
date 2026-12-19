@@ -272,6 +272,9 @@ def main():
     parser.add_argument("--jobs", type=int, default=6)
     parser.add_argument("--suite", choices=("hard", "new"), default="hard")
     args = parser.parse_args()
+    error = model.codex_only_error('diagnostic_preflight')
+    if error:
+        parser.error(error)
     if args.jobs < 1:
         parser.error("--jobs must be positive")
     global ROOT

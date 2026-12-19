@@ -163,8 +163,11 @@ class QuotaGuard:
             if self.stopped:
                 return False
             if time.monotonic() >= self.next_check:
-                used = self.usage()
                 self.next_check = time.monotonic() + 60
+                if not diagnostic.model.quota_managed():
+                    print(f'QUOTA manual ({diagnostic.model.CLIENT} client, watch spend yourself)', flush=True)
+                    return True
+                used = self.usage()
                 print(f'QUOTA {used if used is not None else "unavailable"}', flush=True)
                 self.stopped = used is None or used >= self.maximum
             return not self.stopped
@@ -306,7 +309,7 @@ def schedule(queue, output, guard, workers, review_rounds):
                     errors += 1
                     diagnostic.record(output / f"failure-{entry['task']}-{entry['checkpoint']}-{time.time_ns()}.json",
                                       {'error': str(error)[:3500]})
-                    if 'usage limit' in str(error).lower():
+                    if diagnostic.stop_for_error(str(error)):
                         guard.stop()
                     print(f"ERROR {entry['task']} {entry['checkpoint']} {error}", flush=True)
     return 2 if guard.stopped else int(bool(errors))
@@ -409,6 +412,8 @@ def report(output):
 
 
 def run(corpus, selection, roots, args):
+    if (diagnostic.model.MODEL, diagnostic.model.EFFORT) != (corpus['model'], corpus['effort']):
+        raise ValueError('Current model or reasoning effort differs from the pinned corpus')
     output = prepare_output(args.output, [*roots, args.skill_root])
     if (output / 'manifest.json').exists():
         selection = preserve_selection(selection, diagnostic.read(output / 'manifest.json')['source'])

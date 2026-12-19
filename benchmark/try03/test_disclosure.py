@@ -14,8 +14,25 @@ import model
 import sources
 
 
+class PreparePinTest(unittest.TestCase):
+    def test_prepare_pins_the_series_before_any_model_call(self):
+        with tempfile.TemporaryDirectory() as folder:
+            root = Path(folder)
+            with patch("sys.argv", ["run.py", str(root), "prepare"]), \
+                    patch.dict("os.environ", {"TRY01_MAX_USED": "80"}), \
+                    patch.object(run.model, "quota_managed", return_value=True), \
+                    patch.object(run.quota, "weekly_usage", return_value=0), \
+                    patch.object(run, "configure"), \
+                    patch.object(run, "prepare", side_effect=lambda root: (_ for _ in ()).throw(
+                        AssertionError("client.json missing")) if not (root / "client.json").is_file() else None):
+                run.main()
+            self.assertTrue((root / "client.json").is_file())
+
+
 class OfflineCase(unittest.TestCase):
     def setUp(self):
+        # The archived fixtures predate clients and belong to the Codex series.
+        self.enterContext(patch.object(run.model, "CLIENT", "codex"))
         self.root = Path(self.enterContext(tempfile.TemporaryDirectory())).resolve()
         self.enterContext(patch.multiple(sources, ENTRANTS=None, DIGESTS=None))
         run.configure()
@@ -42,6 +59,7 @@ class RoutingTests(OfflineCase):
         self.assertEqual(list(run.rounds(self.root)), groups)
 
     def test_control_and_reference_stages_partition_the_roster(self):
+        experiment.pin_client(self.root)
         (self.root / "cache").mkdir()
         controls = {"short", "vanilla", "ciembor"}
         baseline, readers = [], []
@@ -68,6 +86,7 @@ class RoutingTests(OfflineCase):
                 self.assertCountEqual(items, expected)
 
     def test_cached_handoff_is_rechecked_without_occupying_a_batch_slot(self):
+        experiment.pin_client(self.root)
         (self.root / "cache").mkdir()
         folder, items = next(run.rounds(self.root))
         task, key, alias = items[0]

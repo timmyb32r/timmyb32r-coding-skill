@@ -13,6 +13,21 @@ import model
 import trial
 
 
+class PreparePinTest(unittest.TestCase):
+    def test_prepare_pins_the_series_before_downloads(self):
+        with tempfile.TemporaryDirectory() as folder:
+            root = Path(folder)
+            with patch("sys.argv", ["holdout.py", str(root), "prepare"]), \
+                    patch.object(trial.previous, "configure"), \
+                    patch.object(holdout, "verify_inputs"), \
+                    patch.object(holdout, "requirement", return_value="requirement"), \
+                    patch.object(trial.profiles, "Book", return_value=object()), \
+                    patch.object(holdout.disclosure, "prepare", side_effect=lambda cache: (_ for _ in ()).throw(
+                        AssertionError("client.json missing")) if not (root / "client.json").is_file() else None):
+                holdout.main()
+            self.assertTrue((root / "client.json").is_file())
+
+
 class TrialTests(unittest.TestCase):
     def setUp(self):
         tmp = tempfile.TemporaryDirectory()

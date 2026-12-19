@@ -13,6 +13,14 @@ def grade(*passes):
     return run.integrity.grade_from_rows([{"pass": value} for value in passes], len(passes))
 
 
+class FrozenClientTest(unittest.TestCase):
+    def test_repair_self_tests_rejects_deepclaude_client(self):
+        with patch.object(run.model, "CLIENT", "deepclaude"),                 patch("sys.argv", ["repair_self_tests.py", "--source", "s", "--tasks", "t",
+                                  "--profiles", "p", "--output", "o", "--docker-dir", "d"]),                 self.assertRaises(SystemExit) as caught:
+            repair.main()
+        self.assertEqual(caught.exception.code, 2)
+
+
 class RepairTests(unittest.TestCase):
     def setUp(self):
         self.candidate = {"code": "x = 1", "self_tests": "assert x == 2", "requested_rules": []}

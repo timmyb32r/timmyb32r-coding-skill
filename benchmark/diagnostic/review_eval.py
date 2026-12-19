@@ -75,6 +75,9 @@ def main():
     parser.add_argument('--cases', type=Path, default=diagnostic.REPO / 'bench/diagnostic_review_cases.json')
     parser.add_argument('--jobs', type=int, default=6)
     args = parser.parse_args()
+    error = diagnostic.model.codex_only_error('review_eval')
+    if error:
+        parser.error(error)
     if args.jobs < 1:
         parser.error('jobs must be positive')
     args.output = args.output.resolve()

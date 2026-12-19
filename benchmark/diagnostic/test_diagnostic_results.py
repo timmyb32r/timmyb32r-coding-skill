@@ -9,6 +9,7 @@ from unittest.mock import patch
 import diagnostic_results as results
 import compare_full
 import design_compare
+import report_diagnostic
 
 
 def grade(passed, total=1, **extra):
@@ -73,6 +74,26 @@ class AggregateTests(unittest.TestCase):
         result = results.summarize_group({("stage", 1)}, {"v2": {}, "v3": {}})
         self.assertEqual(result["normalized_stages"], 0)
         self.assertEqual(result["profiles"]["v2"]["normalized_pass_fraction"], {"stage": None, "task": None})
+
+
+class LoadRunsSeriesTest(unittest.TestCase):
+    def test_load_runs_rejects_roots_from_different_clients(self):
+        import json as _json
+        with TemporaryDirectory() as folder:
+            root = Path(folder)
+            common = {"skill_sha": "s", "model": "m", "effort": "low",
+                      "tasks": [], "scope": "host"}
+            first, second = root / "first", root / "second"
+            for name, extra in (("first", {}),
+                                ("second", {"client": "deepclaude",
+                                            "provenance": {"endpoint": "https://a.test/anthropic"}})):
+                target = first if name == "first" else second
+                target.mkdir()
+                (target / "manifest.json").write_text(_json.dumps({**common, **extra}))
+            with self.assertRaisesRegex(ValueError, "Разные параметры запуска"):
+                report_diagnostic.load_runs([first, second])
+            (second / "manifest.json").write_text(_json.dumps(common))
+            report_diagnostic.load_runs([first, second])
 
 
 class DesignSummaryTests(unittest.TestCase):

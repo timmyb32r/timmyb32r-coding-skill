@@ -1,23 +1,26 @@
-"""Keep independent Codex sessions busy under a shared quota guard."""
+"""Keep independent model sessions busy under a shared quota guard."""
 
-import os
 import secrets
 import subprocess
 from concurrent.futures import FIRST_COMPLETED, ThreadPoolExecutor, wait
 
+import experiment
 import quota
 
 
 def guarded(items, worker, jobs):
+    """Callers validate the ceiling with experiment.quota_ceiling before dispatch."""
     pending = [(item, 0) for item in items]
     secrets.SystemRandom().shuffle(pending)
-    ceiling = int(os.environ["TRY01_MAX_USED"])
+    ceiling, error = experiment.quota_ceiling()
+    if error:
+        raise RuntimeError(error)
     with ThreadPoolExecutor(max_workers=jobs) as pool:
         running = {}
         attempts = 0
         while pending or running:
             while pending and len(running) < jobs:
-                if attempts % jobs == 0:
+                if attempts % jobs == 0 and ceiling is not None:
                     used = quota.weekly_usage()
                     print("Weekly used", used, flush=True)
                     if used >= ceiling:

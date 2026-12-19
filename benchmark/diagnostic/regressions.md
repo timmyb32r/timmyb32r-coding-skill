@@ -24,7 +24,7 @@ python3 -B regressions.py report "$run_dir/diagnostic-current-host" "$run_dir/di
 python3 -B regressions.py report "$run_dir/diagnostic-regressions-current" --format json > "$run_dir/diagnostic-regression-report.json"
 ```
 
-The report requires matching pinned tasks, model, effort and skill identity. For every target, it checks that the candidate ancestry is present and consistent, and that the official grade has the expected number of checks. A rejected submission is a failure, an absent, inconsistent or unmeasured result is missing, and a fully green official grade is a pass. Existing judge-only findings remain pending; a green replay alone cannot prove them fixed. The reporting command returns a successful process exit when it has rendered a report, even when some targets failed or remain pending. Use the report counts to assess completion.
+The report requires matching pinned tasks, model, effort, client (legacy manifests count as Codex) and, for the deepclaude client, the resolved endpoint, plus skill identity. For every target, it checks that the candidate ancestry is present and consistent, and that the official grade has the expected number of checks. A rejected submission is a failure, an absent, inconsistent or unmeasured result is missing, and a fully green official grade is a pass. Existing judge-only findings remain pending; a green replay alone cannot prove them fixed. The reporting command returns a successful process exit when it has rendered a report, even when some targets failed or remain pending. Use the report counts to assess completion.
 
 ## Supplemental failures from V2 and V3
 

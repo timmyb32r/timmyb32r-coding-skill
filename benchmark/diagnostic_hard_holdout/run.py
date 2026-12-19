@@ -287,6 +287,9 @@ def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("--jobs", type=int, default=6)
     args = parser.parse_args()
+    error = model.codex_only_error('diagnostic_hard_holdout')
+    if error:
+        parser.error(error)
     repo = SOURCE.parents[1]
     try:
         integrity.prepare_private_directories(repo, ROOT, SHARED)

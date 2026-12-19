@@ -18,6 +18,6 @@ python3 -B benchmark/diagnostic/witness_repair.py \
   --python-image python:3.12.13 --jobs 3 --attempts 2
 ```
 
-The runner validates source and skill hashes, locks a separate private receipt directory, and supports restarting with the same arguments. It checks the weekly usage quota before each model call. The printed JSON summary contains only status, hashes, contract classifications and quantitative results, while source and raw test evidence remain in local private receipts.
+The runner validates source and skill hashes, locks a separate private receipt directory, and supports restarting with the same arguments. It checks the weekly usage quota before each model call. The runner is frozen to the Codex client: `TIMMY_CLIENT=deepclaude` is rejected with a clear error, so its receipts stay comparable. The printed JSON summary contains only status, hashes, contract classifications and quantitative results, while source and raw test evidence remain in local private receipts.
 
 The resulting metric is explicitly feedback-assisted. It is not a first-attempt win and does not change the original leaderboard.

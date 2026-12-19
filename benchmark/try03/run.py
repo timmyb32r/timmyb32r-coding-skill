@@ -13,6 +13,7 @@ import disclosure
 import evaluate
 import experiment
 import fx
+import model
 import preflight
 import quota
 import scb
@@ -91,12 +92,13 @@ def main():
     root = args.root.resolve()
     if root.is_relative_to(HERE.parents[1]):
         parser.error("Use a private working directory outside the repository")
-    ceiling = os.environ.get("TRY01_MAX_USED", "")
-    if not ceiling.isdecimal() or not 1 <= int(ceiling) <= 100:
-        parser.error("Specify the weekly usage ceiling in TRY01_MAX_USED")
+    ceiling, error = experiment.quota_ceiling(required=True)
+    if error:
+        parser.error(error)
     configure()
+    experiment.pin_client(root)
     if args.stage == "prepare":
-        if quota.weekly_usage() >= int(ceiling):
+        if ceiling is not None and quota.weekly_usage() >= ceiling:
             raise RuntimeError("Quota guard reached")
         prepare(root)
         return

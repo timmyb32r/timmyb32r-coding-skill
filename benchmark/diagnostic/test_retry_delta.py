@@ -7,6 +7,62 @@ import retry_delta
 
 
 class DeltaTest(unittest.TestCase):
+    def test_quota_allows_managed_and_manual_clients(self):
+        with patch.object(retry_delta.diagnostic.model, 'quota_managed', return_value=False), \
+                patch.object(retry_delta.diagnostic, 'weekly_usage', side_effect=AssertionError):
+            self.assertTrue(retry_delta.quota_allows())
+        for used, allowed in ((None, False), (100, False), (50, True)):
+            with self.subTest(used=used), \
+                    patch.object(retry_delta.diagnostic.model, 'quota_managed', return_value=True), \
+                    patch.object(retry_delta.diagnostic, 'weekly_usage', return_value=used):
+                self.assertEqual(allowed, retry_delta.quota_allows())
+
+    def test_recover_run_rejects_another_client_or_endpoint(self):
+        import json
+        with TemporaryDirectory() as name:
+            root = Path(name)
+            (root / 'manifest.json').write_text(json.dumps({
+                'arm': 'vanilla', 'model': 'm', 'effort': 'low', 'skill_sha': 'none',
+                'skill_digest': 'd', 'client': 'deepclaude',
+                'provenance': {'endpoint': 'https://a.test/anthropic'}, 'tasks': []}))
+            args = SimpleNamespace(skill_root=retry_delta.diagnostic.REPO, run=root,
+                                   task='scb-code-search', checkpoint=1)
+            with patch.object(retry_delta.diagnostic, 'private_output', return_value=root), \
+                    patch.object(retry_delta.diagnostic, 'freeze_skill'), \
+                    patch.object(retry_delta.diagnostic, 'skill_digest', return_value='d'), \
+                    patch.object(retry_delta.diagnostic.model, 'MODEL', 'm'), \
+                    patch.object(retry_delta.diagnostic.model, 'EFFORT', 'low'), \
+                    patch.object(retry_delta.slop, 'verify_source'):
+                with patch.object(retry_delta.diagnostic.model, 'CLIENT', 'codex'):
+                    with self.assertRaisesRegex(ValueError, 'client'):
+                        retry_delta.recover_run(args)
+                with patch.object(retry_delta.diagnostic.model, 'CLIENT', 'deepclaude'), \
+                        patch.object(retry_delta.diagnostic.model, 'deepclaude_endpoint',
+                                     return_value='https://b.test/anthropic'):
+                    with self.assertRaisesRegex(ValueError, 'endpoint'):
+                        retry_delta.recover_run(args)
+
+    def test_recover_run_treats_legacy_manifests_as_codex(self):
+        import json
+        with TemporaryDirectory() as name:
+            root = Path(name)
+            (root / 'manifest.json').write_text(json.dumps({
+                'arm': 'vanilla', 'model': 'm', 'effort': 'low', 'skill_sha': 'none',
+                'skill_digest': 'd', 'provenance': {'author_protocol': 'old'}, 'tasks': []}))
+            args = SimpleNamespace(skill_root=retry_delta.diagnostic.REPO, run=root,
+                                   task='scb-code-search', checkpoint=1)
+            with patch.object(retry_delta.diagnostic, 'private_output', return_value=root), \
+                    patch.object(retry_delta.diagnostic, 'freeze_skill'), \
+                    patch.object(retry_delta.diagnostic, 'skill_digest', return_value='d'), \
+                    patch.object(retry_delta.diagnostic.model, 'MODEL', 'm'), \
+                    patch.object(retry_delta.diagnostic.model, 'EFFORT', 'low'), \
+                    patch.object(retry_delta.slop, 'verify_source'), \
+                    patch.object(retry_delta.diagnostic.model, 'CLIENT', 'codex'), \
+                    patch.object(retry_delta, 'verify_recovery_protocol',
+                                 side_effect=ValueError('author protocol differs')):
+                with self.assertRaisesRegex(ValueError, 'author protocol'):
+                    retry_delta.recover_run(args)
+
     def test_change_only_named_files(self):
         initial = {'one.py': 'old', 'keep.py': 'same', 'remove.py': 'old'}
         delta = {'remove': ['remove.py'], 'edits': [{'path': 'one.py', 'old': 'old', 'new': 'new'}], 'files': [{'path': 'add.py', 'contents': 'added'}]}

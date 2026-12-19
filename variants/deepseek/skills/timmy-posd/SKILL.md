@@ -3,6 +3,8 @@ name: timmy-posd
 description: "Apply Timmy’s adaptation of Ousterhout to modules, contracts and failures."
 ---
 
+После чтения в каждом ходе сообщи `using timmy-posd sha256=<12 символов хеша SKILL.md>` по общему протоколу.
+
 # Как упростить ментальную модель
 
 В контракте покажи путь данных списком. Что видно до старта, при пустом входе, сбое и повторе?

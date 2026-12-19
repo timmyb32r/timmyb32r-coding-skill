@@ -30,6 +30,10 @@ def skill_identity(manifest):
     return manifest["skill_sha"], manifest["skill_digest"]
 
 
+def provider_identity(manifest):
+    return manifest.get("client") or "codex", manifest["provenance"].get("endpoint")
+
+
 def verify_full_manifests(roots, corpus):
     expected_tasks = {task["id"]: task for task in corpus["tasks"]}
     manifests = {}
@@ -47,6 +51,8 @@ def verify_full_manifests(roots, corpus):
             if manifest.get("selected_ids") is not None or manifest.get("task_filter") is not None:
                 raise ValueError(f"Expected a full-scope manifest: {arm}/{scope}")
             manifests[arm, scope] = manifest
+    if len({provider_identity(manifest) for manifest in manifests.values()}) != 1:
+        raise ValueError("Client or endpoint differs across scopes or arms")
     for arm in ARMS:
         if skill_identity(manifests[arm, "host"]) != skill_identity(manifests[arm, "slop"]):
             raise ValueError(f"Skill identity differs across scopes: {arm}")
@@ -160,6 +166,8 @@ def verify_overlay_manifests(overlays, manifests, keys):
         for field in ("arm", "scope", "skill_sha", "skill_digest", "model", "effort", "tasks"):
             if overlay.get(field) != base[field]:
                 raise ValueError(f"DAG correction differs in {field}: {arm}")
+        if provider_identity(overlay) != provider_identity(base):
+            raise ValueError(f"DAG correction differs in client or endpoint: {arm}")
         if overlay.get("author_workflow", "direct") != base.get("author_workflow", "direct"):
             raise ValueError(f"DAG correction differs in author_workflow: {arm}")
         if overlay.get("selected_ids", overlay.get("task_filter")) != [DAG_TASK]:
@@ -347,7 +355,9 @@ def consolidate(roots, corpus, overlays=None):
     if overlays:
         original_stages = {arm: {key: (pair[0], pair[0]) for key, pair in stages[arm].items()} for arm in ARMS}
         _, original_summary = views(keys, original_stages, targets)
+    client, endpoint = provider_identity(manifests["vanilla", "host"])
     return {"model": corpus["model"], "effort": corpus["effort"],
+            "client": client, "endpoint": endpoint,
             "skill_identity": {arm: dict(zip(("revision", "content_sha256"), skill_identity(manifests[arm, "host"]))) for arm in ARMS},
             "runner_provenance": {scope: {field: manifests["vanilla", scope]["provenance"][field]
                                            for field in ("local_runner", "shared_runner", "tool_versions", "system", "slop_archive_sha256", "slop_image_ids", "docker_resources")

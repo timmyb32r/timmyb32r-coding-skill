@@ -1,6 +1,7 @@
 """Recompute the public standings without network, credentials or model calls."""
 
 import unittest
+from unittest.mock import patch
 
 import evaluate
 import experiment
@@ -18,8 +19,10 @@ class PublicationTests(unittest.TestCase):
         cls.runs = cls.data["runs"]
 
     def test_published_results_are_derived(self):
-        self.assertEqual(self.page, report.assemble(self.runs, self.page["date"]))
-        self.assertEqual(self.data["sensitivity"], report.sensitivity(self.runs))
+        with patch.object(report.model, "MODEL", "gpt-6.2-sol"), \
+                patch.object(report.model, "EFFORT", "low"):
+            self.assertEqual(self.page, report.assemble(self.runs, self.page["date"]))
+            self.assertEqual(self.data["sensitivity"], report.sensitivity(self.runs))
 
     def test_full_field_and_checks(self):
         unique = set()

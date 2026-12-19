@@ -314,6 +314,8 @@ def load_runs(roots, overrides=()):
         if manifest is None:
             raise FileNotFoundError(f"Манифест ещё не создан: {manifest_path}")
         comparable = {key: manifest[key] for key in ("skill_sha", "model", "effort", "tasks")}
+        comparable["client"] = manifest.get("client") or "codex"
+        comparable["endpoint"] = manifest.get("provenance", {}).get("endpoint")
         if common is not None and comparable != common:
             raise ValueError(f"Разные параметры запуска в манифестах: {manifest_path}")
         common = comparable

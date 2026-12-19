@@ -570,13 +570,124 @@ class DiagnosticTest(unittest.TestCase):
 
     def test_exhausted_quota_reports_incomplete_without_dispatching(self):
         task = {"id": "never-dispatched"}
-        with patch.object(diagnostic, "weekly_usage", return_value=100):
+        with patch.object(diagnostic.model, "quota_managed", return_value=True), \
+                patch.object(diagnostic, "weekly_usage", return_value=100):
             self.assertEqual(2, diagnostic.schedule([(None, task)], Path("/"), 2))
 
     def test_mix_host_and_container_jobs(self):
         tasks = [(None, {"group": group}) for group in ("slop", "slop", "fx", "ex-go")]
         order = [task["group"] for _, task in diagnostic.interleave(tasks)]
         self.assertEqual(["slop", "fx", "slop", "ex-go"], order)
+
+
+class ClientGateTest(unittest.TestCase):
+    def test_quota_state_follows_managed_clients(self):
+        with patch.object(diagnostic.model, "quota_managed", return_value=True):
+            self.assertTrue(diagnostic.quota_state(None))
+            self.assertTrue(diagnostic.quota_state(100))
+            self.assertFalse(diagnostic.quota_state(50))
+        with patch.object(diagnostic.model, "quota_managed", return_value=False):
+            self.assertFalse(diagnostic.quota_state(None))
+            self.assertFalse(diagnostic.quota_state(100))
+            self.assertFalse(diagnostic.quota_state(50))
+
+    def test_deepclaude_run_does_not_read_codex_quota(self):
+        task = {"id": "only-dispatch"}
+        with patch.object(diagnostic.model, "quota_managed", return_value=False), \
+                patch.object(diagnostic, "weekly_usage", side_effect=AssertionError), \
+                patch.object(diagnostic, "run_task", return_value=None) as dispatched:
+            status = diagnostic.schedule([(None, task)], Path("/"), 2)
+        self.assertEqual(0, status)
+        dispatched.assert_called_once()
+
+    def test_provenance_records_client_and_tool_version(self):
+        with patch.object(diagnostic.model, "CLIENT", "deepclaude"), \
+                patch.dict("os.environ", {"ANTHROPIC_BASE_URL": "https://api.deepseek.com/anthropic"}), \
+                patch("subprocess.check_output", side_effect=[
+                    "2.1.353 (Claude Code)", "Linux 6.8 x86_64",
+                ]):
+            provenance = diagnostic.provenance("slop")
+        self.assertEqual(provenance["client"], "deepclaude")
+        self.assertEqual(provenance["tool_versions"]["claude"], "2.1.353 (Claude Code)")
+        self.assertNotIn("codex", provenance["tool_versions"])
+        self.assertEqual(provenance["endpoint"], "https://api.deepseek.com/anthropic")
+
+    def test_author_source_rejects_different_client(self):
+        base = {"skill_sha": "s", "skill_digest": "d", "arm": "current", "model": "m",
+                "effort": "low", "tasks": [], "client": "codex",
+                "provenance": {"author_protocol": "p", "rule_catalog": "c"}}
+        with self.assertRaises(ValueError):
+            diagnostic.validate_author_source({**base, "client": "deepclaude"}, base)
+        diagnostic.validate_author_source(base, base)
+
+    def test_author_source_treats_legacy_manifests_as_codex(self):
+        destination = {"skill_sha": "s", "skill_digest": "d", "arm": "current", "model": "m",
+                       "effort": "low", "tasks": [], "client": "codex",
+                       "provenance": {"author_protocol": "p", "rule_catalog": "c"}}
+        source = {key: value for key, value in destination.items() if key != "client"}
+        diagnostic.validate_author_source(source, destination)
+
+    def test_author_source_rejects_different_endpoint(self):
+        base = {"skill_sha": "s", "skill_digest": "d", "arm": "current", "model": "deepseek-v4-pro",
+                "effort": "medium", "tasks": [], "client": "deepclaude",
+                "provenance": {"author_protocol": "p", "rule_catalog": "c",
+                               "endpoint": "https://a.test/anthropic"}}
+        diagnostic.validate_author_source(base, base)
+        other = {**base, "provenance": {**base["provenance"], "endpoint": "https://b.test/anthropic"}}
+        with self.assertRaises(ValueError):
+            diagnostic.validate_author_source(other, base)
+
+    def test_preflight_source_rejects_different_client_and_endpoint(self):
+        manifest = {"skill_sha": "s", "skill_digest": "d", "arm": "current",
+                    "model": "deepseek-v4-pro", "effort": "medium", "tasks": [],
+                    "client": "deepclaude"}
+        environment = {"author_protocol": "p", "rule_catalog": "c",
+                       "endpoint": "https://a.test/anthropic"}
+        prior = {"author_workflow": "plan",
+                 "provenance": {"author_protocol": "p", "rule_catalog": "c",
+                                "endpoint": "https://a.test/anthropic"},
+                 **manifest}
+        self.assertIsNone(diagnostic.preflight_source_error(prior, manifest, environment))
+        self.assertIsNotNone(diagnostic.preflight_source_error(
+            {**prior, "client": "codex"}, manifest, environment))
+        self.assertIsNotNone(diagnostic.preflight_source_error(
+            {**prior, "provenance": {**prior["provenance"], "endpoint": "https://b.test/anthropic"}},
+            manifest, environment))
+
+    def test_preflight_source_treats_legacy_manifests_as_codex(self):
+        manifest = {"skill_sha": "s", "skill_digest": "d", "arm": "current",
+                    "model": "m", "effort": "low", "tasks": [], "client": "codex"}
+        environment = {"author_protocol": "p", "rule_catalog": "c"}
+        prior = {"author_workflow": "plan",
+                 "provenance": {"author_protocol": "p", "rule_catalog": "c"},
+                 **{key: value for key, value in manifest.items() if key != "client"}}
+        self.assertIsNone(diagnostic.preflight_source_error(prior, manifest, environment))
+
+    def test_rate_limit_stops_only_manual_clients(self):
+        task = {"id": "failing"}
+        for managed, expected in ((True, 1), (False, 2)):
+            if managed:
+                quota = patch.object(diagnostic, "weekly_usage", return_value=50)
+            else:
+                quota = patch.object(diagnostic, "weekly_usage", side_effect=AssertionError)
+            with self.subTest(managed=managed), \
+                    patch.object(diagnostic, "run_task", side_effect=RuntimeError("HTTP 429 rate limit exceeded")), \
+                    patch.object(diagnostic, "record", return_value=None), \
+                    patch.object(diagnostic.model, "quota_managed", return_value=managed), \
+                    quota:
+                status = diagnostic.schedule([(None, task)], Path("/"), 2)
+            self.assertEqual(expected, status)
+
+    def test_pilot_manifest_records_the_client_cli(self):
+        import pilot_manifest
+        with patch.object(diagnostic.model, "CLIENT", "deepclaude"), \
+                patch("subprocess.check_output", side_effect=[
+                    "go version go1.26.4 linux/amd64", "2.1.353 (Claude Code)",
+                ]):
+            versions = pilot_manifest.tool_versions()
+        self.assertIn("claude", versions)
+        self.assertNotIn("codex", versions)
+        self.assertEqual(versions["claude"], "2.1.353 (Claude Code)")
 
 
 if __name__ == '__main__':

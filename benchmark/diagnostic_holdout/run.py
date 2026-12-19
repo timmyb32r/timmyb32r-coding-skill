@@ -256,6 +256,9 @@ def main():
     parser.add_argument("--jobs", type=int, default=6)
     parser.add_argument("--pilot", action="store_true")
     args = parser.parse_args()
+    error = model.codex_only_error('diagnostic_holdout')
+    if error:
+        parser.error(error)
     try:
         integrity.prepare_private_directories(REPO, ROOT, SHARED)
     except (ValueError, OSError) as error:

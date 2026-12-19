@@ -182,14 +182,16 @@ def main():
     experiment.requirement = requirement
     verify_inputs(root)
     book = trial.profiles.Book()
+    experiment.pin_client(root)
     if args.stage == "prepare":
         (root / "cache").mkdir(parents=True, exist_ok=True)
         disclosure.prepare(root / "cache")
     groups = list(rounds(root))
     items = [(p, *i) for p, group in groups for i in group]
     if args.stage in ("first", "judge"):
-        if not 1 <= int(os.environ.get("TRY01_MAX_USED", "0")) <= 100:
-            parser.error("Set the weekly quota ceiling TRY01_MAX_USED")
+        _, error = experiment.quota_ceiling(required=True)
+        if error:
+            parser.error(error)
     if args.stage == "prepare":
         for task in TASKS:
             print(task, model.digest(requirement(root / "cache", task)))

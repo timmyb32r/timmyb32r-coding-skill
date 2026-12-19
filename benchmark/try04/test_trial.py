@@ -52,6 +52,22 @@ def fixture_book():
         return profiles.Book()
 
 
+class PreparePinTest(unittest.TestCase):
+    def test_prepare_pins_the_series_before_any_model_call(self):
+        with tempfile.TemporaryDirectory() as folder:
+            root = Path(folder)
+            with patch("sys.argv", ["trial.py", str(root), "prepare"]), \
+                    patch.dict("os.environ", {"TRY01_MAX_USED": "80"}), \
+                    patch.object(trial.model, "quota_managed", return_value=True), \
+                    patch.object(trial.profiles, "Book", return_value=object()), \
+                    patch.object(trial.quota, "weekly_usage", return_value=0), \
+                    patch.object(trial.previous, "configure"), \
+                    patch.object(trial.previous, "prepare", side_effect=lambda root: (_ for _ in ()).throw(
+                        AssertionError("client.json missing")) if not (root / "client.json").is_file() else None):
+                trial.main()
+            self.assertTrue((root / "client.json").is_file())
+
+
 class TrialTests(unittest.TestCase):
     def setUp(self):
         self.root = Path(self.enterContext(tempfile.TemporaryDirectory())).resolve()
@@ -147,6 +163,7 @@ class TrialTests(unittest.TestCase):
         sources.bundle.assert_not_called()
 
     def test_quota_and_timeout(self):
+        self.enterContext(patch.object(model, "quota_managed", return_value=True))
         self.enterContext(patch.dict(os.environ, TRY01_MAX_USED="97"))
         self.enterContext(patch("builtins.print"))
         calls = []

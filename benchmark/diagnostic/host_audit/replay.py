@@ -131,6 +131,8 @@ def selected_roots(roots, tasks):
     locations = {}
     for root in roots:
         manifest = read_json(root / "manifest.json")
+        if (manifest.get("client") or "codex") != "codex":
+            raise ValueError(f"Host witness inputs must come from the Codex series: {root}")
         key = tuple(
             manifest.get(field)
             for field in ("arm", "model", "effort", "skill_sha", "skill_digest")
@@ -344,9 +346,13 @@ def main():
     args = parser.parse_args()
     if args.jobs < 1:
         parser.error("--jobs must be positive")
+    sys.path.insert(0, str(args.diagnostic_dir))
+    import diagnostic
+    error = diagnostic.model.codex_only_error('host_audit replay')
+    if error:
+        parser.error(error)
     if args.scratch is not None:
         args.scratch.mkdir(mode=0o700, parents=True, exist_ok=True)
-    sys.path.insert(0, str(args.diagnostic_dir))
     exercises = importlib.import_module("exercises")
     result = report(args.run, exercises, args.python_image, args.scratch, args.jobs)
     print(json.dumps(result, ensure_ascii=False, indent=2))

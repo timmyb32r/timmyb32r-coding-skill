@@ -7,6 +7,17 @@ from unittest.mock import patch
 import replay
 
 
+class SelectedRootsTests(unittest.TestCase):
+    def test_selected_roots_reject_deepclaude_manifests(self):
+        import json
+        from tempfile import TemporaryDirectory
+        with TemporaryDirectory() as folder:
+            root = Path(folder)
+            (root / "manifest.json").write_text(json.dumps({"client": "deepclaude"}))
+            with self.assertRaisesRegex(ValueError, f"Codex series: {root}"):
+                replay.selected_roots([root], {})
+
+
 class WitnessTests(unittest.TestCase):
     def test_pinned_witnesses(self):
         self.assertEqual(len(replay.load_witnesses()), 12)

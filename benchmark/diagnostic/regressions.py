@@ -8,6 +8,7 @@ from pathlib import Path
 import subprocess
 import sys
 
+import diagnostic
 from grade_result import is_green, official_counts
 
 
@@ -117,6 +118,11 @@ def roots_by_task(corpus, roots):
             raise ValueError(f"Different pinned task set in {root}")
         if any(manifest.get(key) != corpus[key] for key in ("model", "effort")):
             raise ValueError(f"Different model or reasoning effort in {root}")
+        if diagnostic.model.legacy_client(manifest) != diagnostic.model.CLIENT:
+            raise ValueError(f"Different client in {root}")
+        if diagnostic.model.client_endpoint() and \
+                manifest.get("provenance", {}).get("endpoint") != diagnostic.model.client_endpoint():
+            raise ValueError(f"Different endpoint in {root}")
         identity = tuple(manifest[key] for key in ("arm", "skill_sha", "skill_digest"))
         if arm_identity is None:
             arm_identity = identity

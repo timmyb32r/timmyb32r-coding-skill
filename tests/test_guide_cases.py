@@ -35,7 +35,7 @@ class GuideCasesTest(unittest.TestCase):
 
     def test_architecture_simplification_regressions_are_in_guide(self):
         article = self.html.split('<article id="d08">', 1)[1].split("</article>", 1)[0]
-        self.assertEqual(article.count('data-suite="regressions"'), 3)
+        self.assertEqual(article.count('data-suite="regressions"'), 5)
 
     def test_subsections_and_duplicate_titles_keep_their_own_tasks(self):
         for rule in ("i04", "d11", "d51"):

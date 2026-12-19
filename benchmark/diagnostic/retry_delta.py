@@ -95,6 +95,14 @@ def require_snapshot_timeouts(folder):
         raise ValueError('Delta recovery requires repeated full-snapshot timeouts at this checkpoint')
 
 
+def quota_allows():
+    """Manual clients always proceed; managed ones stop on missing or exhausted quota."""
+    if not diagnostic.model.quota_managed():
+        return True
+    used = diagnostic.weekly_usage()
+    return used is not None and used < 100
+
+
 def recover_run(args):
     diagnostic.SKILL_ROOT = args.skill_root.resolve()
     root = diagnostic.private_output(args.run)
@@ -107,6 +115,11 @@ def recover_run(args):
         if (source['model'], source['effort'], source['skill_sha'], source['skill_digest']) != (
             diagnostic.model.MODEL, diagnostic.model.EFFORT, sha, diagnostic.skill_digest()):
             raise ValueError('Different model, effort or exact skill content')
+        if (source.get('client') or 'codex') != diagnostic.model.CLIENT:
+            raise ValueError('Different or unrecorded client')
+        if (diagnostic.model.client_endpoint()
+                and source.get('provenance', {}).get('endpoint') != diagnostic.model.client_endpoint()):
+            raise ValueError('Different endpoint')
         verify_recovery_protocol(source)
         slop.verify_source()
         task, folder = recovery_target(root, source, args.task, args.checkpoint)
@@ -119,8 +132,7 @@ def recover_run(args):
             raise ValueError('Saved checkpoint input differs from its public contract or predecessor')
         if recover(folder, task, cached_only=True):
             return
-        used = diagnostic.weekly_usage()
-        if used is None or used >= 100:
+        if not quota_allows():
             raise ValueError('Weekly usage unavailable or exhausted')
         recover(folder, task)
         print(f'AUTHORED {args.task} {args.checkpoint} via delta')

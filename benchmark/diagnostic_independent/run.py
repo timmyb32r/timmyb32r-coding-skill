@@ -340,6 +340,9 @@ def main():
     parser.add_argument("--docker-dir", type=Path)
     parser.add_argument("--reuse-authors", type=Path)
     args = parser.parse_args()
+    error = model.codex_only_error('diagnostic_independent')
+    if error:
+        parser.error(error)
     if not args.output.is_absolute() or min(args.repeat, args.jobs) < 1:
         parser.error("Use an absolute output path and positive repeat and jobs")
     output = args.output.resolve()

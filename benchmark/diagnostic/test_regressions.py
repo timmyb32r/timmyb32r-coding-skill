@@ -6,6 +6,16 @@ from tempfile import TemporaryDirectory
 import unittest
 
 import regressions
+from unittest.mock import patch
+
+
+class CodexFixtureMixin:
+    """The archived fixtures predate clients and belong to the Codex series."""
+
+    def setUp(self):
+        self._client = patch.object(regressions.diagnostic.model, "CLIENT", "codex")
+        self._client.start()
+        self.addCleanup(self._client.stop)
 
 
 def write(path, data):
@@ -71,7 +81,7 @@ def complete_supplemental_runs(root, corpus):
                     previous = current
 
 
-class SupplementalTests(unittest.TestCase):
+class SupplementalTests(CodexFixtureMixin, unittest.TestCase):
     def test_exact_union_preserves_historical_report_and_whole_chains(self):
         corpus = sample_corpus()
         with TemporaryDirectory() as name:
@@ -117,7 +127,7 @@ class SupplementalTests(unittest.TestCase):
         self.assertEqual(regressions.plan(corpus, supplemental)["target_stages"], 223)
 
 
-class RegressionTests(unittest.TestCase):
+class RegressionTests(CodexFixtureMixin, unittest.TestCase):
     def test_select_whole_chains_and_ignore_green_tasks(self):
         corpus = sample_corpus()
         selected = regressions.plan(corpus)

@@ -149,7 +149,7 @@ class HookTests(unittest.TestCase):
             reminder = self.send(event, **fields)["hookSpecificOutput"][
                 "additionalContext"
             ]
-            for word in (*ROLES, "[review]", "[final-review]", "упрощение"):
+            for word in (*ROLES, "[review]", "[final-review]", "упрощение", "трёх CHANGES", "DISPUTED"):
                 self.assertIn(word, reminder)
         context = self.launch(ARCHITECT)["hookSpecificOutput"]["additionalContext"]
         for message in (context, profile["developer_instructions"]):
@@ -210,6 +210,20 @@ class HookTests(unittest.TestCase):
         self.complete_pair("[review]")
         self.complete_pair("[final-review]")
         self.assertEqual(self.send("Stop"), {})
+
+    def test_author_can_report_stalled_review_without_claiming_approval(self):
+        self.complete_pair("[review]", "CHANGES")
+        message = "DISPUTED\nOwnership contract still fails; compare the two designs."
+        self.assertEqual(self.send("Stop", last_assistant_message=message)["decision"], "block")
+        self.complete_pair("[review]", "CHANGES")
+        self.assertEqual(self.send("Stop", last_assistant_message="DISPUTED")["decision"], "block")
+        result = self.send("Stop", last_assistant_message=message)
+        self.assertIn("systemMessage", result)
+        self.assertNotIn("decision", result)
+        self.assertIn("systemMessage", self.send("Stop"))
+        self.send("UserPromptSubmit", prompt="Resolve the ownership contract")
+        self.send("PostToolUse", tool_name="apply_patch")
+        self.assertEqual(self.send("Stop", last_assistant_message=message)["decision"], "block")
 
     def test_architect_cannot_inherit_context_delegate_or_edit(self):
         result = self.spawn(
