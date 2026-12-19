@@ -5,6 +5,7 @@ from __future__ import annotations
 from functools import lru_cache
 import hashlib
 import base64
+import errno
 import json
 import os
 from pathlib import Path, PurePosixPath
@@ -36,6 +37,9 @@ python3 -c 'import tree_sitter_python; from tree_sitter import Language; Languag
 }
 
 
+FAMILY_IMAGES = {"dynamic_buffer": DYNAMIC_BUFFER_IMAGE, "test_translator": TRANSLATOR_IMAGE}
+
+
 def pin_images(include_all, families=None):
     if os.environ.get("TIMMY_SCB_PILOT_NATIVE"):
         if include_all:
@@ -43,7 +47,7 @@ def pin_images(include_all, families=None):
         return {}
     tags = {"default": os.environ.get("TIMMY_SCB_IMAGE", IMAGE)}
     if include_all:
-        tags.update(dynamic_buffer=DYNAMIC_BUFFER_IMAGE, test_translator=TRANSLATOR_IMAGE)
+        tags.update(FAMILY_IMAGES)
     resolved = {}
     for family, tag in tags.items():
         if families is not None and family not in families:
@@ -98,6 +102,13 @@ def verify_source():
 
 
 ENTRY_FILE = "main.py"
+ENTRY_COMMAND = f"python3 {ENTRY_FILE}"
+ENTRY_PLACEHOLDER = "%%%ENTRYPOINT:entry_command%%%"
+ENTRY_INTERPRETER = shlex.split(ENTRY_COMMAND)[0]
+SCRATCH = PurePosixPath("/tmp")
+SUBMISSION_DIR = "submission"
+HOME_DIR = f"{SCRATCH}/home"
+CANDIDATE_UID = 65534
 _READ_METADATA = """
 import json
 from pathlib import Path
@@ -154,7 +165,7 @@ def stage(task: dict, number: int) -> dict:
     specification = (
         checkpoint.read_text(encoding="utf-8")
         .replace("%%%ENTRYPOINT:entry_file%%%", ENTRY_FILE)
-        .replace("%%%ENTRYPOINT:entry_command%%%", f"python3 {ENTRY_FILE}")
+        .replace(ENTRY_PLACEHOLDER, ENTRY_COMMAND)
     )
     if "%%%ENTRYPOINT" in specification:
         raise ValueError(f"Unresolved entry point in {checkpoint}")
@@ -183,6 +194,12 @@ def _write_files(root: Path, files: dict[str, str]) -> None:
                 stream.write(content)
         except (FileExistsError, NotADirectoryError, IsADirectoryError) as error:
             raise InvalidSubmission(f"Conflicting submission path {relative!r}") from error
+        except UnicodeError as error:
+            raise InvalidSubmission(f"Unencodable submission content {relative!r}") from error
+        except OSError as error:
+            if error.errno == errno.ENAMETOOLONG:
+                raise InvalidSubmission(f"Candidate path too long: {relative!r}") from error
+            raise
 
 
 def _test_modules(name: str, checkpoint: str) -> list[str]:
@@ -250,7 +267,19 @@ raise SystemExit(pytest.main(sys.argv[1:]))
 """
 
 
-_RUN_TESTS = r"""
+_ENV_SETUP = (
+    "\nif [ \"${TMPDIR:-}\" = \"$scratch/dag-fixtures\" ]; then\n"
+    "    mkdir -m 700 -p \"$TMPDIR\" || exit 125\n"
+    "fi\n"
+    "if [ -f /opt/timmy-cargo/config.toml ]; then\n"
+    "    export CARGO_HOME=\"$scratch/cargo-home\"\n"
+    "    mkdir \"$CARGO_HOME\" || exit 125\n"
+    "    cp /opt/timmy-cargo/config.toml \"$CARGO_HOME/\" || exit 125\n"
+    "fi\n"
+)
+
+
+_RUN_TESTS = (r"""
 set -eu
 isolation=$1
 launcher=$2
@@ -259,15 +288,10 @@ shift 3
 scratch=/tmp
 tar --no-same-owner -xf - -C /tmp
 mkdir -p "$HOME"
-if [ "${TMPDIR:-}" = "$scratch/dag-fixtures" ]; then
-    mkdir -m 700 "$scratch/dag-fixtures"
-fi
+"""
+    + _ENV_SETUP
+    + r"""
 mkdir -m 700 "$scratch/grading"
-if [ -f /opt/timmy-cargo/config.toml ]; then
-    export CARGO_HOME="$scratch/cargo-home"
-    mkdir "$CARGO_HOME"
-    cp /opt/timmy-cargo/config.toml "$CARGO_HOME/"
-fi
 if [ "$isolation" = "separate_uid" ]; then
     printf '%s' "$launcher" > "$scratch/grading/entrypoint"
     chown -R 65534:65534 "$HOME" "$scratch/submission"
@@ -292,7 +316,7 @@ if [ -f "$scratch/grading/results.xml" ]; then
     printf '\n'
 fi
 exit "$result"
-"""
+""")
 _REPORT_MARKER = "\nTIMMY_SCB_REPORT\n"
 
 
@@ -300,7 +324,16 @@ class InvalidSubmission(ValueError):
     """The candidate cannot be evaluated against the pinned task contract."""
 
 
+def validate_asset_paths(files: dict[str, str], roots: list[str]) -> None:
+    """Reject candidate paths overlapping a pinned asset root."""
+    for name in files:
+        if any(name == root or name.startswith(root + "/")
+               or root.startswith(name + "/") for root in roots):
+            raise InvalidSubmission(f"Submission replaces the pinned upstream asset: {name}")
+
+
 def _prepare_input(name: str, checkpoint: str, root: Path, files: dict[str, str]) -> Path:
+    validate_asset_paths(files, _assets(name))
     problem = UPSTREAM / name
     submission = root / "submission"
     submission.mkdir()
@@ -326,43 +359,96 @@ def _prepare_input(name: str, checkpoint: str, root: Path, files: dict[str, str]
             source = problem / asset
             if not source.exists():
                 raise RuntimeError(f"Pinned upstream asset missing: {source}")
-            if (submission / asset).exists():
-                raise InvalidSubmission(f"Submission replaces the pinned upstream asset: {asset}")
             archive.add(source, f"submission/{asset}")
             archive.add(source, f"tests/assets/{asset_key}")
     return payload
 
 
+
+
+def container_prepare() -> str:
+    """The shell preparation every container check runs before its program.
+
+    Mirrors the grader's ``_RUN_TESTS`` preamble: extraction, home, the
+    dag-fixtures TMPDIR and the offline cargo registry. Every failing step
+    exits 125 so the gate classifies it as an inconclusive stand failure.
+    """
+    prepare = f"set -eu; scratch={SCRATCH}; tar --no-same-owner -xf - -C {SCRATCH} || exit 125; "
+    prepare += "mkdir -p \"$HOME\" || exit 125; "
+    prepare += _ENV_SETUP
+    return prepare
+
+
+def sandbox_flags(
+    container: str, *, identity: list[str] | None = None,
+    extra_env: list[tuple[str, str]] | None = None,
+) -> list[str]:
+    """Shared offline-container flags for grading and public gate checks.
+
+    Both the hidden grading and the author-visible gate must run candidates
+    in the same environment, so every limit and mount lives here.
+    """
+    return [
+        "docker", "run", "--pull=never", "--rm", "--interactive", "--name", container,
+        "--network=none", "--read-only", "--cap-drop=ALL", "--security-opt=no-new-privileges",
+        "--pids-limit=256", "--memory=2g", "--cpus=2",
+        *([f"--user={CANDIDATE_UID}:{CANDIDATE_UID}"] if identity is None else identity),
+        "--tmpfs=/tmp:exec,size=1g,mode=1777", "--env=PYTHONDONTWRITEBYTECODE=1",
+        f"--env=HOME={HOME_DIR}",
+        *(f"--env={key}={value}" for key, value in (extra_env or [])),
+    ]
+
+
+def task_environment(name: str, checkpoint: str) -> dict[str, str]:
+    """The environment variables the grader sets for a task checkpoint."""
+    metadata = _metadata()[name]
+    environment = {**metadata.get("env", {}),
+                   **metadata["checkpoints"][checkpoint].get("env", {})}
+    if name == "dag_execution":
+        # Upstream creates its own TemporaryDirectory instead of pytest tmp_path.
+        environment["TMPDIR"] = f"{SCRATCH / 'dag-fixtures'}"
+    return environment
+
+
+def resolve_image(name: str | None = None) -> str:
+    """The image that grades a task family, or the pinned default image.
+
+    A family image never silently falls back to the default: a partially
+    pinned set resolves the family from its pinned ID or its own tag.
+    """
+    if name and name in FAMILY_IMAGES:
+        return IMAGES.get(name) or FAMILY_IMAGES[name]
+    if name and IMAGES.get(name):
+        return IMAGES[name]
+    if IMAGES.get("default"):
+        return IMAGES["default"]
+    return os.environ.get("TIMMY_SCB_IMAGE", IMAGE)
+
+
+def _separate_uid(name: str) -> bool:
+    """Whether the grader isolates candidate processes under a separate UID.
+
+    dynamic_buffer tests execute the candidate's generated modules
+    themselves, so a launcher around the entry point cannot isolate every
+    candidate process; the rest run under uid 65534.
+    """
+    return name != "dynamic_buffer"
+
+
 def _test_command(name: str, checkpoint: str, container: str, image: str) -> list[str]:
-    # dynamic_buffer tests execute the candidate's generated modules themselves,
-    # so a launcher around the entry point cannot isolate every candidate process.
-    separate_uid = name != "dynamic_buffer"
-    identity = ["--user=65534:65534"]
-    scratch = PurePosixPath("/tmp")
-    main = str(scratch / "submission" / "main.py")
-    entrypoint = ["python3", main]
+    separate_uid = _separate_uid(name)
+    identity: list[str] | None = None
+    scratch = SCRATCH
+    main = str(scratch / SUBMISSION_DIR / ENTRY_FILE)
+    entrypoint = [ENTRY_INTERPRETER, main]
     if separate_uid:
         identity = ["--user=0:0", "--cap-add=CHOWN", "--cap-add=SETUID",
                     "--cap-add=SETGID", "--cap-add=DAC_OVERRIDE", "--cap-add=FOWNER",
                     "--cap-add=KILL"]
-        entrypoint = ["python3", "-I", str(scratch / "grading" / "entrypoint"), main]
-    command = [
-        "docker", "run", "--pull=never", "--rm", "--interactive", "--name", container,
-        "--network=none", "--read-only", "--cap-drop=ALL", "--security-opt=no-new-privileges",
-        "--pids-limit=256", "--memory=2g", "--cpus=2", *identity,
-        "--tmpfs=/tmp:exec,size=1g,mode=1777", "--env=PYTHONDONTWRITEBYTECODE=1",
-        f"--env=HOME={scratch / 'home'}",
-    ]
-    if name == "dag_execution":
-        # Upstream creates its own TemporaryDirectory instead of pytest tmp_path.
-        command.append(f"--env=TMPDIR={scratch / 'dag-fixtures'}")
-    metadata = _metadata()[name]
-    environment = {
-        **metadata.get("env", {}),
-        **metadata["checkpoints"][checkpoint].get("env", {}),
-    }
-    for key, value in environment.items():
-        command.append(f"--env={key}={value}")
+        entrypoint = [ENTRY_INTERPRETER, "-I", str(scratch / "grading" / "entrypoint"), main]
+    extra_env: list[tuple[str, str]] = []
+    extra_env.extend(sorted(task_environment(name, checkpoint).items()))
+    command = sandbox_flags(container, identity=identity, extra_env=extra_env)
     return [
         *command, image, "sh", "-c", _RUN_TESTS, "sh",
         "separate_uid" if separate_uid else "shared_uid", _CANDIDATE_LAUNCHER,
@@ -469,12 +555,12 @@ def grade(task: dict, number: int, files: dict[str, str]) -> dict:
     checkpoint = f"checkpoint_{number}"
     native_pilot = os.environ.get("TIMMY_SCB_PILOT_NATIVE")
     if name == "code_search" and native_pilot:
-        result = _grade_native_pilot(checkpoint, files, Path(native_pilot))
+        try:
+            result = _grade_native_pilot(checkpoint, files, Path(native_pilot))
+        except InvalidSubmission as error:
+            return {"status": "invalid_submission", "log": str(error)}
         return {**result, "environment": "macOS Seatbelt, CPython 3.12.13"}
-    fallback = {"dynamic_buffer": DYNAMIC_BUFFER_IMAGE, "test_translator": TRANSLATOR_IMAGE}
-    image = IMAGES.get(name) or IMAGES.get("default")
-    if image is None:
-        image = os.environ.get("TIMMY_SCB_IMAGE", fallback.get(name, IMAGE))
+    image = resolve_image(name)
     container = f"timmy-scb-{uuid.uuid4().hex}"
     with tempfile.TemporaryDirectory(prefix="timmy-scb-") as directory:
         try:
@@ -500,5 +586,47 @@ def grade(task: dict, number: int, files: dict[str, str]) -> dict:
         return {
             **findings,
             "environment": image,
-            "test_isolation": "shared_uid" if name == "dynamic_buffer" else "separate_uid",
+            "test_isolation": "shared_uid" if not _separate_uid(name) else "separate_uid",
         }
+
+def read_assets(name: str) -> dict[str, bytes]:
+    """Pinned upstream assets the grader stages, as raw bytes by path.
+
+    Directories are expanded into their files, matching the recursive archive
+    the hidden grader builds in ``_prepare_input``.
+    """
+    assets: dict[str, bytes] = {}
+    for path in _assets(name):
+        source = UPSTREAM / name / path
+        if source.is_dir():
+            for member in sorted(source.rglob("*")):
+                if member.is_file():
+                    assets[member.relative_to(UPSTREAM / name).as_posix()] = member.read_bytes()
+        elif source.is_file():
+            assets[path] = source.read_bytes()
+        else:
+            raise RuntimeError(f"Pinned upstream asset missing: {source}")
+    return assets
+
+
+def public_context(task_name: str, checkpoint: int) -> dict:
+    """Everything the public gate needs to mirror the hidden grader's view.
+
+    The current requirement, the requirements of every earlier checkpoint
+    whose tests the grader still runs, the staged assets and their roots,
+    the resolved image and the task environment. The gate and the stand
+    check share this single source.
+    """
+    task = next((entry for entry in load_tasks() if entry["name"] == task_name), None)
+    if task is None:
+        raise ValueError(f"Unknown task {task_name}")
+    current = stage(task, checkpoint)["requirement"]
+    prior = [
+        stage(task, number)["requirement"]
+        for number in range(1, checkpoint)
+        if f"test_checkpoint_{number}.py" in _test_modules(task_name, f"checkpoint_{checkpoint}")
+    ]
+    return {"requirement": current, "prior_specs": prior,
+            "assets": read_assets(task_name), "asset_roots": _assets(task_name),
+            "image": resolve_image(task_name), "task_name": task_name,
+            "env": task_environment(task_name, f"checkpoint_{checkpoint}")}

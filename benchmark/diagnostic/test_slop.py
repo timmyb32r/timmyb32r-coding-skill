@@ -6,6 +6,7 @@ import tarfile
 import tempfile
 from types import SimpleNamespace
 import unittest
+from unittest import mock
 from unittest.mock import patch
 import xml.etree.ElementTree as ET
 
@@ -141,8 +142,68 @@ class SlopInputTest(unittest.TestCase):
         self.assertIn("--user=0:0", command)
         self.assertIn("--network=none", command)
         self.assertIn('scratch / "dag-fixtures"', slop._CANDIDATE_LAUNCHER)
-        self.assertIn('mkdir -m 700 "$scratch/dag-fixtures"', slop._RUN_TESTS)
+        self.assertIn('mkdir -m 700 -p "$TMPDIR"', slop._RUN_TESTS)
+        self.assertIn('"$scratch/dag-fixtures"', slop._RUN_TESTS)
+        self.assertIn('CARGO_HOME', slop._RUN_TESTS)
         self.assertNotIn(f"--env=TMPDIR={fixture}", slop._test_command("cfgpipe", "checkpoint_1", "control", "example"))
+
+
+class SlopWriteFilesTest(unittest.TestCase):
+    def test_native_grade_turns_invalid_submission_into_a_verdict(self):
+        with patch.dict("os.environ", {"TIMMY_SCB_PILOT_NATIVE": "/usr/bin/python3"}):
+            with patch("slop._grade_native_pilot",
+                       side_effect=slop.InvalidSubmission("bad path")):
+                result = slop.grade({"name": "code_search", "lang": "python",
+                                     "group": "slop", "stages": 1,
+                                     "source_revision": ""}, 1,
+                                    {"main.py": "x = 1"})
+        self.assertEqual("invalid_submission", result["status"])
+
+    def test_uid_and_scratch_literals_match_in_every_embedded_script(self):
+        # Every occurrence, not just the first: a stale second chown or a
+        # launcher path must fail this test.
+        uid = str(slop.CANDIDATE_UID)
+        self.assertEqual(slop._RUN_TESTS.count(f"chown -R {uid}:{uid}"), 2)
+        self.assertEqual(slop._CANDIDATE_LAUNCHER.count(f"uid = {uid}"), 1)
+        self.assertEqual(slop._CANDIDATE_LAUNCHER.count(f'Path("{slop.SCRATCH}")'), 1)
+
+
+    def test_candidate_uid_is_a_single_source(self):
+        self.assertIn(f"--user={slop.CANDIDATE_UID}:{slop.CANDIDATE_UID}",
+                      slop.sandbox_flags("c"))
+        self.assertIn(f"uid = {slop.CANDIDATE_UID}", slop._CANDIDATE_LAUNCHER)
+        self.assertIn(f"chown -R {slop.CANDIDATE_UID}:{slop.CANDIDATE_UID}",
+                      slop._RUN_TESTS)
+
+    def test_prepare_and_run_tests_share_the_scratch_constants(self):
+        # A future SCRATCH change must keep the grading shell and the gate
+        # preparation in sync; this locks the invariant cheaply.
+        self.assertIn(f"scratch={slop.SCRATCH}", slop._RUN_TESTS)
+        self.assertIn(f"tar --no-same-owner -xf - -C {slop.SCRATCH}", slop._RUN_TESTS)
+        self.assertIn(slop.SUBMISSION_DIR, slop._RUN_TESTS)
+        self.assertIn("$scratch/dag-fixtures", slop._ENV_SETUP)
+        self.assertIn("$scratch/cargo-home", slop._ENV_SETUP)
+        self.assertIn(f"-C {slop.SCRATCH}", slop.container_prepare())
+
+
+    def test_unencodable_content_is_an_invalid_submission(self):
+        import tempfile
+        from pathlib import Path
+        with tempfile.TemporaryDirectory() as directory:
+            with self.assertRaisesRegex(slop.InvalidSubmission, "Unencodable"):
+                slop._write_files(Path(directory) / "submission",
+                                  {"bad.py": "x\ud800y"})
+
+    def test_too_long_candidate_path_is_an_invalid_submission(self):
+        import errno
+        import tempfile
+        from pathlib import Path
+        with tempfile.TemporaryDirectory() as directory:
+            with self.assertRaisesRegex(slop.InvalidSubmission, "too long"):
+                with mock.patch("pathlib.Path.open",
+                                         side_effect=OSError(errno.ENAMETOOLONG, "long")):
+                    slop._write_files(Path(directory) / "submission",
+                                      {"a" * 300 + ".py": "x"})
 
 
 if __name__ == "__main__":
