@@ -1,0 +1,3 @@
+# DeepSeek via Claude Code. Empty delta uses the canonical skill.
+[meta]
+client = "claude-code"

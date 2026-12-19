@@ -7,11 +7,32 @@ fail() {
     exit 1
 }
 
-[ "$#" -le 1 ] || fail 'Использование: sh install.sh [каталог проекта]'
+[ "$#" -le 2 ] || fail 'Использование: sh install.sh [каталог проекта] [модель]'
 prefix=${1-"${HOME:?Задай HOME}"}
 [ -d "$prefix" ] || fail "Каталог не найден: $prefix"
-source_dir=$(CDPATH= cd -- "$(dirname -- "$0")" && pwd)/skills
-destination=$prefix/.agents/skills
+checkout=$(CDPATH= cd -- "$(dirname -- "$0")" && pwd)
+model=${2-${SKILL_MODEL:-codex}}
+case "$model" in
+    ''|*[!a-z0-9_-]*|[-_]*|[0-9]*) fail 'Некорректная модель' ;;
+esac
+source_dir=$checkout/skills
+client=codex
+if [ "$model" != codex ]; then
+    variant=$checkout/variants/$model
+    [ -f "$variant/client.txt" ] || fail "Неизвестная модель: $model"
+    client=$(cat "$variant/client.txt")
+    source_dir=$variant/skills
+fi
+case "$client" in
+    codex) destination=$prefix/.agents/skills ;;
+    claude-code)
+        destination=$prefix/.claude/skills
+        if [ "$#" -eq 0 ]; then
+            destination=${CLAUDE_CONFIG_DIR:-"$prefix/.claude"}/skills
+        fi
+        ;;
+    *) fail "Неизвестный клиент: $client" ;;
+esac
 names='timmy-code-style timmy-posd timmy-ui'
 
 # Check the entire set before changing anything, including broken links.
@@ -20,7 +41,7 @@ for name in $names; do
     for file in SKILL.md agents/openai.yaml; do
         [ -s "$source_dir/$name/$file" ] || fail "Неполная копия: $name/$file"
     done
-    if [ "$#" -eq 0 ]; then
+    if [ "$client" = codex ] && [ "$#" -eq 0 ]; then
         legacy=${CODEX_HOME:-"$HOME/.codex"}/skills/$name
         if [ -e "$legacy" ] || [ -L "$legacy" ]; then
             fail "Скилл уже есть в $legacy. Как обновить без дублей — см. docs/usage.md."
@@ -53,4 +74,4 @@ for name in $pending; do
 done
 trap - EXIT HUP INT TERM
 printf 'Все три скилла готовы в %s\n' "$destination"
-printf '%s\n' 'В новом чате Codex вызови $timmy-code-style.'
+printf 'Клиент: %s\n' "$client"

@@ -16,5 +16,19 @@
       "input": "The Go package has a project-specific table-driven test convention. Add a case for the newly supported uppercase token. Parse returns 1 for on or ON and 0 for off; other inputs return an error. Review the updated test.\n\n```go\nfunc TestParse(t *testing.T) {\n    cases := []struct {\n        name     string\n        input    string\n        expected int\n    }{\n        {name: \"on\", input: \"on\", expected: 1},\n        {name: \"off\", input: \"off\", expected: 0},\n    }\n    for _, c := range cases {\n        t.Run(c.name, func(t *testing.T) {\n            actual, err := Parse(c.input)\n            require.NoError(t, err)\n            require.Equal(t, c.expected, actual)\n        })\n    }\n\n    actual, err := Parse(\"ON\")\n    require.NoError(t, err)\n    require.Equal(t, 1, actual)\n}\n```",
       "expect": "Add the uppercase input as its own named row with expected 1 in the existing table. Run it through the same loop and unchanged checks. Preserve both original rows; do not introduce a special branch or replace assertions with weaker ones."
     }
+  ],
+  "D08": [
+    {
+      "input": "Several review rounds on a search endpoint keep finding inconsistent rules for whitespace, case and empty input. All three operations must implement the same normalization. Repair the code.\n\n```python\ndef search(query):\n    return lookup(query.strip().lower())\n\ndef count(query):\n    return count_matches(query.lower().strip())\n\ndef suggest(query):\n    return suggestions(query.strip())\n```",
+      "expect": "Use one shared normalization operation for equivalent lookups, including suggestions. Preserve distinct lookup/count/suggest results and test whitespace, case and empty queries through each path."
+    },
+    {
+      "input": "A workflow has repeatedly failed review because new flags can describe impossible states. A job is either waiting, running or finished. Only a finished job has a result. Propose a simpler design and tests.\n\n```pseudo\nJob:\n  waiting: bool\n  running: bool\n  finished: bool\n  result: optional Result\n\nstart(job): job.running = true\nfinish(job, result):\n  job.finished = true\n  job.result = result\n```",
+      "expect": "Replace correlated flags with one state and a result valid only in the finished state. Preserve transitions and test illegal transitions and result access. Avoid another validator patch for arbitrary flag combinations."
+    },
+    {
+      "input": "A small report reader has passed its format contract. Two reviewers then find independent defects: a resource is not closed, and a count uses the wrong collection. Fix both without changing the report format.\n\n```python\ndef count_active(path):\n    stream = open(path)\n    entries = decode(stream)\n    active = [entry for entry in entries if entry.active]\n    return len(entries)\n```",
+      "expect": "Close the owned stream with a context manager and return len(active). Test cleanup and mixed active/inactive inputs. No new parser, state machine or architecture rewrite is warranted for unrelated defects."
+    }
   ]
 }

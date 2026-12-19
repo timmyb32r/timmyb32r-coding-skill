@@ -1,0 +1,4 @@
+interface:
+  display_name: "Timmy UI"
+  short_description: "Отклик, доступность и устойчивость интерфейса"
+  default_prompt: "Примени $timmy-ui к экрану и проверь поведение при ожидании, ошибке и повторном нажатии."

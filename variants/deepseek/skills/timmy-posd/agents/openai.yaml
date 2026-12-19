@@ -1,0 +1,4 @@
+interface:
+  display_name: "Timmy · A Philosophy of Software Design"
+  short_description: "Границы модулей, контракты и цена изменений"
+  default_prompt: "С помощью $timmy-posd оцени решение по вызовам, сбоям и следующей правке."

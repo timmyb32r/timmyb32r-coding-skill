@@ -5,9 +5,6 @@ import re
 from pathlib import Path
 
 SKILLS = Path(__file__).resolve().parents[1] / "skills"
-MAIN = SKILLS / "timmy-code-style"
-DESIGN = SKILLS / "timmy-posd"
-UI = SKILLS / "timmy-ui"
 
 
 def joined(paths):
@@ -23,18 +20,21 @@ CORE_CUE_CHARS = 410
 CORE_CUE_TOKENS = 110
 
 
-def routes():
-    entries = [MAIN / "SKILL.md", DESIGN / "SKILL.md"]
-    review = MAIN / "references/review.md"
-    walkthrough = MAIN / "references/behavior.md"
-    ui = UI / "SKILL.md"
-    indexes = [MAIN / "references" / (name + ".md") for name in ("design", "naming")]
+def routes(skills=SKILLS):
+    main = skills / "timmy-code-style"
+    design = skills / "timmy-posd"
+    ui_root = skills / "timmy-ui"
+    entries = [main / "SKILL.md", design / "SKILL.md"]
+    review = main / "references/review.md"
+    walkthrough = main / "references/behavior.md"
+    ui = ui_root / "SKILL.md"
+    indexes = [main / "references" / (name + ".md") for name in ("design", "naming")]
     yield "core", joined(entries), 4200 + INDEX_CHARS + CORE_CUE_CHARS, 1120 + INDEX_TOKENS + CORE_CUE_TOKENS
     links = re.findall(r"\]\(([^)]+\.md)\)", entries[0].read_text(encoding="utf-8"))
     profiles = {
         path.stem: path
         for link in links
-        if (path := (MAIN / link).resolve()) not in [*entries, *indexes, review, walkthrough, ui]
+        if (path := (main / link).resolve()) not in [*entries, *indexes, review, walkthrough, ui]
     }
     if not {"go", "cpp", "python", "java", "rust", "other"}.issubset(profiles):
         raise ValueError("Проверь ссылки на языковые профили")
@@ -44,15 +44,15 @@ def routes():
     frontend = [*entries, profiles["other"], ui]
     yield "ui", joined(frontend), 6500 + INDEX_CHARS + CORE_CUE_CHARS, 1820 + INDEX_TOKENS + CORE_CUE_TOKENS
     yield "review", joined([review]), 3900, 1050
-    architecture = MAIN / "references/architecture-review.md"
+    architecture = main / "references/architecture-review.md"
     common = [review, walkthrough, *indexes]
     for name, pages, budget in (
-        ("ui", [*frontend, *common, UI / "references/ui.md"], 5700),
-        ("go", [*entries, profiles["go"], *common, MAIN / "references/go-index.md"], 5850),
+        ("ui", [*frontend, *common, ui_root / "references/ui.md"], 5700),
+        ("go", [*entries, profiles["go"], *common, main / "references/go-index.md"], 5850),
     ):
         yield f"review-{name}", joined(pages), 22000 + INDEX_CHARS + CORE_CUE_CHARS, budget + INDEX_TOKENS + CORE_CUE_TOKENS
         yield f"architect-{name}", joined([*pages, architecture]), 22000 + INDEX_CHARS + CORE_CUE_CHARS, budget + INDEX_TOKENS + CORE_CUE_TOKENS + 460
-    yield "all-md", joined(sorted(SKILLS.rglob("*.md"))), None, None
+    yield "all-md", joined(sorted(skills.rglob("*.md"))), None, None
 
 
 def main():
@@ -60,7 +60,11 @@ def main():
     parser.add_argument(
         "--tokens", action="store_true", help="count o200k_base tokens with tiktoken"
     )
+    parser.add_argument("--model", default="codex")
     options = parser.parse_args()
+    if not re.fullmatch(r"[a-z][a-z0-9_-]*", options.model):
+        parser.error("Некорректная модель")
+    skills = SKILLS if options.model == "codex" else SKILLS.parent / "variants" / options.model / "skills"
     if options.tokens:
         try:
             import tiktoken
@@ -71,7 +75,7 @@ def main():
     print(
         "Маршрут       Знаки   Лимит" + ("    Токены   Лимит" if options.tokens else "")
     )
-    for name, text, chars, tokens in routes():
+    for name, text, chars, tokens in routes(skills):
         line = f"{name:<12} {len(text):6} {chars or '—':>7}"
         over = chars and len(text) > chars
         if options.tokens:

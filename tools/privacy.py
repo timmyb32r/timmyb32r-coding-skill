@@ -109,7 +109,7 @@ def working_files(root, deny=(), *, local_ide=False):
             if path.parent == root and path.name == ".git":
                 continue
             if stat.S_ISDIR(info.st_mode):
-                if local_ide and path == root / ".idea" and (root / ".git").exists():
+                if local_ide and path.parent == root and path.name in (".idea", ".omc") and (root / ".git").exists():
                     # Never exempt a file already tracked or queued for a commit.
                     if git(
                         root,
@@ -119,12 +119,12 @@ def working_files(root, deny=(), *, local_ide=False):
                         "--others",
                         "--exclude-standard",
                         "--",
-                        ".idea",
+                        path.name,
                     ):
                         raise Blocked("publishable-ide-files")
-                    if git(root, "check-ignore", "--", ".idea/").strip() != b".idea/":
+                    if git(root, "check-ignore", "--", f"{path.name}/").strip() != f"{path.name}/".encode():
                         raise Blocked("ide-files-not-ignored")
-                    print("Skipped local .idea/ ignored by Git.", file=sys.stderr)
+                    print(f"Skipped local {path.name}/ ignored by Git.", file=sys.stderr)
                     continue
                 check_name(path.name, directory=True)
                 inspect(path.relative_to(root).as_posix(), deny, 0)
@@ -403,7 +403,7 @@ def main():
     parser.add_argument(
         "--local-ide",
         action="store_true",
-        help="allow only a Git-ignored root .idea directory with no files to commit",
+        help="allow Git-ignored root .idea and .omc directories with no files to commit",
     )
     parser.add_argument(
         "--history",

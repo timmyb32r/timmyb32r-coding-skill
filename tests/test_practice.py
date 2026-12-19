@@ -29,7 +29,8 @@ class PracticeTests(unittest.TestCase):
         cases = PRACTICE["load_unique"](PRACTICE["SUITE"] / "regressions.json")
         indexed = PRACTICE["validate_cases"](cases, rules.keys(), full=False)
         self.assertEqual(len(cases["I01"]), 4)
-        self.assertEqual(len(indexed), 4)
+        self.assertEqual(len(cases["D08"]), 3)
+        self.assertEqual(len(indexed), 7)
         exported = PRACTICE["blind"](indexed)
         for key, (_, task) in indexed.items():
             self.assertEqual(exported[key], task["input"])

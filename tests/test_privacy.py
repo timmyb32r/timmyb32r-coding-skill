@@ -131,15 +131,22 @@ class PrivacyTests(unittest.TestCase):
             )
 
         git("init")
-        folder = self.root / ".idea"
-        folder.mkdir()
-        (folder / "local.xml").write_text("private", encoding="utf-8")
-        self.check("--local-ide", failure="publishable-ide-files")
-        (self.root / ".gitignore").write_text("/.idea/\n", encoding="utf-8")
-        self.check(failure="unexpected-name")
-        self.check("--local-ide")
-        git("add", "-f", ".idea/local.xml")
-        self.check("--local-ide", failure="publishable-ide-files")
+        for name in (".idea", ".omc"):
+            with self.subTest(name=name):
+                folder = self.root / name
+                folder.mkdir()
+                (folder / "local.xml").write_text("private", encoding="utf-8")
+                self.check("--local-ide", failure="publishable-ide-files")
+                ignore = self.root / ".gitignore"
+                ignore.write_text(f"/{name}/\n", encoding="utf-8")
+                self.check(failure="unexpected-name")
+                self.check("--local-ide")
+                git("add", "-f", f"{name}/local.xml")
+                self.check("--local-ide", failure="publishable-ide-files")
+                git("rm", "--cached", "-f", f"{name}/local.xml")
+                (folder / "local.xml").unlink()
+                folder.rmdir()
+                ignore.unlink()
 
     def test_no_following_symlinks(self):
         (self.root / "alias.md").symlink_to(self.doc)

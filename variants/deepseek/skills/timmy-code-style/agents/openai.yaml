@@ -1,0 +1,4 @@
+interface:
+  display_name: "Timmy Code Style"
+  short_description: "Архитектура, именование и независимое ревью"
+  default_prompt: "Примени $timmy-code-style к задаче и проверь весь результат."

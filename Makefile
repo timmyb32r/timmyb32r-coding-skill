@@ -1,18 +1,23 @@
 PYTHON ?= python3
 PY = $(PYTHON) -I -B
-.PHONY: all install check check-fast check-generated build rule guide score test size test-rules test-repair compare-repair
+MODELS = $(patsubst tools/models/%.toml,%,$(wildcard tools/models/*.toml))
+.PHONY: all install install-model check check-fast check-generated build rule guide score test size test-rules test-repair compare-repair
 
 # The checkout already contains the generated skills. Exercise a clean install.
 all:
 	@test -s guide.html || { echo 'Отсутствует guide.html'; exit 1; }
 	@set -eu; workspace=$$(mktemp -d); \
 		trap 'rm -rf -- "$$workspace"' EXIT; \
-		HOME="$$workspace" CODEX_HOME="$$workspace/.codex" sh install.sh >/dev/null; \
+		HOME="$$workspace" CODEX_HOME="$$workspace/.codex" SKILL_MODEL=codex sh install.sh >/dev/null; \
 		diff -qr skills "$$workspace/.agents/skills"
 	@echo 'Комплект проверен. Для установки в Codex запусти make install. Справочник — guide.html.'
 
 install:
 	@sh install.sh
+
+install-model:
+	@test -n "$(MODEL)" || { echo 'Укажи MODEL, например make install-model MODEL=deepseek'; exit 2; }
+	@SKILL_MODEL="$(MODEL)" sh install.sh
 
 check: all check-generated check-try01 check-try03 check-try04 check-try05 check-quality check-diagnostic
 	$(PY) tests/repair/experiment.py check
@@ -78,6 +83,7 @@ check-fast: check-generated
 check-generated: check-python
 	$(PY) tools/build.py
 	$(PY) tools/size.py
+	@set -eu; for m in $(MODELS); do $(PY) tools/size.py --model "$$m"; done
 
 build:
 	$(PY) tools/build.py --write
@@ -105,7 +111,7 @@ test: check-quality
 	$(PY) tests/repair/compare.py
 
 size:
-	$(PY) tools/size.py
+	$(PY) tools/size.py $(if $(MODEL),--model "$(MODEL)")
 
 test-rules:
 	$(PY) tests/run_rules.py $(if $(ID),--id "$(ID)") $(if $(ANSWERS),--answers "$(ANSWERS)") $(if $(VERBOSE),-v)
