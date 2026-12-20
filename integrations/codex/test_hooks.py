@@ -29,6 +29,7 @@ ROLES = ("timmy_reviewer", "timmy_architect")
 class HookTests(unittest.TestCase):
     def setUp(self):
         self.sequence = 0
+        self.tool_context = True
         workspace = tempfile.TemporaryDirectory()
         self.addCleanup(workspace.cleanup)
         self.directory = Path(workspace.name)
@@ -37,7 +38,7 @@ class HookTests(unittest.TestCase):
 
     def send(self, name, **values):
         event = {**self.root, "hook_event_name": name, **values}
-        return HANDLE(event, self.directory)
+        return HANDLE(event, self.directory, tool_context=self.tool_context)
 
     def spawn(self, **args):
         return self.send(
@@ -898,6 +899,8 @@ class HookTests(unittest.TestCase):
                     "git diff --cached --name-only && git status --short",
                     "find . -name '*.go' -print | sort",
                     "head -20 main.go 2>/dev/null",
+                    "sha256sum SKILL.md",
+                    "shasum -a 256 SKILL.md",
                 ):
                     for event in ("PreToolUse", "PostToolUse"):
                         self.assertEqual(
@@ -941,6 +944,8 @@ class HookTests(unittest.TestCase):
             "rg --pre ./rewrite pattern",
             "find . -delete",
             "cat $(touch marker)",
+            "sha256sum SKILL.md > hashes",
+            "shasum -a 256 $(touch marker)",
             "echo `touch marker`",
             "/bin/zsh -lc 'ls; echo test >> log'",
             'python3 -c \'open("result", "w")\'',
@@ -985,6 +990,82 @@ class HookTests(unittest.TestCase):
                         "UserPromptSubmit", prompt="What changed?", turn_id="next"
                     )
                     self.assertEqual(self.send("Stop", turn_id="next"), {})
+
+    def test_deepseek_compatible_tool_events_keep_review_state(self):
+        self.tool_context = False
+        for event in ("PreToolUse", "PostToolUse"):
+            with self.subTest(event=event):
+                prompt = self.send("UserPromptSubmit", prompt="Fix the bug")
+                self.assertIn("additionalContext", prompt["hookSpecificOutput"])
+                self.assertEqual(self.send("Stop"), {})
+                self.assertEqual(self.send(event, tool_name="apply_patch"), {})
+                self.assert_blocked()
+                denied = self.spawn(fork_turns="all")
+                self.assertEqual(
+                    denied["hookSpecificOutput"]["permissionDecision"], "deny"
+                )
+                for role in ROLES:
+                    agent = self.new_agent(role)
+                    start = self.launch(agent, "[review]")
+                    self.assert_skill_instructions(
+                        start["hookSpecificOutput"]["additionalContext"]
+                    )
+                    self.finish(**agent)
+                self.assert_blocked()
+                self.complete_pair("[final-review]")
+                self.assertEqual(self.send("Stop"), {})
+                self.send(
+                    "PreToolUse",
+                    tool_name="Bash",
+                    tool_input={"command": "rm -rf __pycache__"},
+                )
+                self.assert_blocked()
+                self.complete_pair("[final-review]")
+                self.assertEqual(self.send("Stop"), {})
+
+    def test_documented_deepseek_setup_preserves_all_hook_registrations(self):
+        expression = r's/review_hook\.py\\"/review_hook.py\\" --without-tool-context/g'
+        instructions = (HERE / "README.md").read_text()
+        self.assertIn(f"sed '{expression}'", instructions)
+        result = subprocess.run(
+            ["sed", expression, str(HERE / "hooks.json")],
+            text=True,
+            capture_output=True,
+            check=True,
+        )
+        expected = json.loads((HERE / "hooks.json").read_text())
+        for groups in expected["hooks"].values():
+            for group in groups:
+                for handler in group["hooks"]:
+                    handler["command"] += " --without-tool-context"
+        actual = json.loads(result.stdout)
+        self.assertEqual(actual, expected)
+
+    def test_tool_context_cli_option(self):
+        for options in ([], ["--without-tool-context"]):
+            with self.subTest(options=options):
+                for event, fields in (
+                    ("UserPromptSubmit", {"prompt": "Fix the bug"}),
+                    ("PreToolUse", {"tool_name": "apply_patch"}),
+                    ("Stop", {}),
+                ):
+                    result = subprocess.run(
+                        [sys.executable, "-I", "-B", str(SCRIPT), *options],
+                        input=json.dumps({**self.root, "hook_event_name": event, **fields}),
+                        text=True,
+                        capture_output=True,
+                        check=True,
+                        env={**os.environ, "HOME": str(self.directory)},
+                    )
+                    output = json.loads(result.stdout)
+                    if event == "Stop":
+                        self.assertEqual(output["decision"], "block")
+                        self.assertIn("финальн", output["reason"])
+                        self.assertIn("уборк", output["reason"])
+                    elif event == "PreToolUse" and options:
+                        self.assertEqual(output, {})
+                    else:
+                        self.assertIn("additionalContext", output["hookSpecificOutput"])
 
     def test_worker_write_and_unknown_tool_cannot_skip_review(self):
         for tool in ("apply_patch", "mcp__plugin__write", "unknown"):

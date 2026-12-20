@@ -1,5 +1,6 @@
 """Optional local Codex turn guard. Read one event from stdin. Never parse transcripts."""
 
+import argparse
 import hashlib
 import json
 import os
@@ -49,7 +50,9 @@ REMINDER = (
     "В v2 ВСЕГДА начинай новый task_name с review_ на первом этапе "
     "и с final_review_ на финальном. Например, review_correctness_1, "
     "review_architecture_1, final_review_correctness_1, final_review_architecture_1. "
-    "Автору: до старта каждой пары заверши свои команды. Пока идёт раунд, "
+    "Автору: заверши тесты и уборку артефактов до финальной пары. "
+    "После финальных PASS заверши ход без команд, способных изменить файлы. "
+    "До старта каждой пары заверши свои команды. Пока идёт раунд, "
     "дождись обоих ответов без обращений к оболочке. "
     "Ревьюерам разрешено и нужно читать инструкции и файлы через оболочку. "
     f"Начни каждое message строкой {INITIAL}. Передай задачу, ограничения, все изменения, "
@@ -75,6 +78,7 @@ REVIEW_INSTRUCTIONS = (
     "Проверяй только чтением. Заново открой timmy-code-style/SKILL.md, "
     "timmy-posd/SKILL.md и timmy-code-style/references/review.md. "
     f"{UI_SKILL} Не делегируй. "
+    "Избегай создания временных файлов (например, используй python3 -B). "
     "Первая строка ответа без разметки — PASS, CHANGES или DISPUTED."
 )
 ROLES = {
@@ -125,7 +129,7 @@ RG_FLAGS = frozenset(
 SIMPLE_INSPECTIONS = frozenset(
     (
         "pwd cd ls cat head tail nl wc grep cut stat du df which uname basename "
-        "dirname readlink echo true false tr test"
+        "dirname readlink echo true false tr test sha256sum shasum"
     ).split()
 )
 
@@ -626,7 +630,7 @@ class Review:
         return {}
 
 
-def handle_event(event: dict, directory: Path) -> dict:
+def handle_event(event: dict, directory: Path, *, tool_context: bool = True) -> dict:
     name = event["hook_event_name"]
     if name == "SessionStart":
         if event.get("source") != "compact":
@@ -666,14 +670,27 @@ def handle_event(event: dict, directory: Path) -> dict:
         db.execute(
             "REPLACE INTO reviews VALUES (?, ?)", (key, json.dumps(asdict(review)))
         )
+        # Some Responses API providers reject context inserted between a tool
+        # call and its result. Preserve decisions and the persisted review state.
+        if not tool_context and name in {"PreToolUse", "PostToolUse"}:
+            output = result.get("hookSpecificOutput", {})
+            output.pop("additionalContext", None)
+            if output.keys() == {"hookEventName"}:
+                del result["hookSpecificOutput"]
         return result
 
 
 def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--without-tool-context", action="store_true")
+    args = parser.parse_args()
     os.umask(0o077)
     try:
         event = json.load(sys.stdin)
-        result = handle_event(event, Path.home() / ".cache" / "timmy-review")
+        result = handle_event(
+            event, Path.home() / ".cache" / "timmy-review",
+            tool_context=not args.without_tool_context,
+        )
     except (OSError, sqlite3.Error, KeyError, TypeError, ValueError, AttributeError):
         # A broken hook cannot reliably count automatic continuations.
         result = {"systemMessage": UNVERIFIED}
