@@ -14,6 +14,7 @@ import public_feedback_metrics
 import public_witness_bank
 import witness_methods_bank as methods
 import witness_methods_execution as execution
+import witness_compare
 from diagnostic import model, record
 
 
@@ -90,6 +91,12 @@ class WitnessPipelineTest(unittest.TestCase):
         self.assertEqual([x["id"] for x in entry["method_witnesses"]], ["M08", "M09", "M12"])
         self.assertEqual(public_witness_bank.generate(self.root, HISTORY, 1, max_calls=0), bank)
         self.assertEqual(self.sample.call_count, 4)
+        checks = entry["method_witnesses"][0].pop("reference_checks")
+        incomplete = self.root / "missing-check.json"
+        record(incomplete, bank)
+        with self.assertRaisesRegex(ValueError, "reference comparisons"):
+            public_witness_bank.load_bank(incomplete, HISTORY)
+        entry["method_witnesses"][0]["reference_checks"] = checks
         entry["method_witnesses"][0]["requirement"] = "not in the contract"
         path = self.root / "different.json"
         record(path, bank)
@@ -193,6 +200,44 @@ class WitnessPipelineTest(unittest.TestCase):
             result = execution.run_cell({}, {}, {"witness": witness, "status": "ready"})
         self.assertEqual("inconclusive", result["status"])
         self.assertEqual([], result["signals"])
+
+    def test_empty_submission_is_one_entry_failure_in_both_pipelines(self):
+        key = {"task_id": "delivery", "checkpoint": 1, "profile": "current", "repeat": 1}
+        bank = self.build()
+        suite = bank["inputs"]["delivery"]["1"]
+        for index, files in enumerate(({}, {"helper.py": "pass"})):
+            draft = {"requirements": CONTRACT, "draft_files": files, "draft_invalid": False}
+            pair = {**key, **suite, "task": TASK, "prior_specs": [], "input": draft}
+            root = self.root / str(index)
+            with (patch.object(feedback_inputs, "draft_context", side_effect=AssertionError("no program")),
+                  patch.object(witness_compare, "calibration_cases", return_value=[]),
+                  patch.object(witness_compare, "run_cell", side_effect=AssertionError("no program"))):
+                result = feedback_run.diagnose(root / "compact", [pair], 1)
+                self.assertEqual(result["signals"], 1)
+                self.assertEqual(result["method_signals"], 0)
+                saved = feedback_run.pair_directory(root / "compact", key) / "feedback.json"
+                self.assertEqual("missing", feedback_run.read(saved)["entry"])
+                entries = {("delivery", 1, method): {} for method in witness_compare.METHODS}
+                plan = {"seed": 1, "container_jobs": 1, "pairs": [{"key": key}]}
+                rows, _ = witness_compare.populate(root, [pair], [("delivery", 1, {})], entries, plan)
+                self.assertEqual(len(rows), len(witness_compare.METHODS))
+                self.assertTrue(all(not row["stable"] and row["status"] == "invalid" for row in rows))
+                selected = {"delivery": {"methods": list(methods.DEFAULT_METHODS)}}
+                self.assertEqual(0, witness_compare.freeze_feedback(root, plan, rows, selected))
+
+    def test_skipped_reference_comparison_is_not_a_repair(self):
+        entry = self.build()["inputs"]["delivery"]["1"]
+        for witness in entry["method_witnesses"]:
+            if witness["id"] == "M09":
+                continue
+            result = run_result(7)
+            # A different check still succeeded on both paths, but the original total is missing.
+            for item in result["observations"]:
+                if item["kind"] == "comparison":
+                    item["label"] = "count"
+            with patch.object(execution, "evaluate", return_value=result):
+                cell = execution.run_cell({}, {}, {"witness": witness, "status": "ready"})
+                self.assertEqual("inconclusive", cell["status"])
 
     def test_long_detection_counted_privately_and_not_delivered(self):
         witness = methods.validate_answer("M09", answer("M09"), CONTRACT)["witness"]

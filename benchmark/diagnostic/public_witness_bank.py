@@ -213,7 +213,7 @@ def load_bank(path, prior_checkpoints):
             raise ValueError("Missing or repeated method in witness bank")
         for witness in extra:
             numbers = prior_checkpoints[task_id][str(checkpoint)] + [checkpoint]
-            methods.validate_frozen(witness, requirements, numbers)
+            methods.validate_frozen(witness, requirements, numbers, screened=True)
     return bank
 
 

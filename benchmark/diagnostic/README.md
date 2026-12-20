@@ -239,6 +239,8 @@ The [comparison of 16 methods](witness_methods_results.md) identified three chec
 
 The original checks run once. Each of the three additions must pass twice on the reference with the same observations and demonstrate the intended relationship. If one of these additions fails on a draft, it must reproduce the failure in a fresh container. Only concrete evidence goes to the author. A and B get identical prompts for drafts without deliverable feedback.
 
+A missing entry point counts once as an input error. It gives no method credit. To count a successful recheck, the scenario must reach the comparisons it reached on the reference, tracked by operation number, label and count. A missing comparison leaves the result inconclusive. These checks catch skipped steps and obvious placeholders. Blind review still determines whether an observed failure really violates the contract.
+
 Use the previous private plan and its nine completed source directories. Preserve their run IDs, receipts, skill checkouts and public checkpoint mapping. The witness author sees only public requirements. Reference implementations and official grades stay separate. Generate the bank once before opening the draft receipts. A fresh combined bank costs at most 84 model calls (21 stages × 4). For the historical baseline, pass `--base-only --max-calls 21` instead. For a cached bank use `--max-calls 0`. Keep the original data and use a new directory when a fingerprint changes.
 
 ```sh

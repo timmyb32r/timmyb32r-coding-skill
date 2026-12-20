@@ -205,7 +205,19 @@ def _arguments(call):
     return arguments
 
 
-def _observes_result(call):
+def _exit_names(tree):
+    """Recognize local names assigned directly from a process return code."""
+    names = set()
+    for node in ast.walk(tree):
+        if not isinstance(node, (ast.Assign, ast.AnnAssign)):
+            continue
+        if isinstance(node.value, ast.Attribute) and node.value.attr == "returncode":
+            targets = node.targets if isinstance(node, ast.Assign) else [node.target]
+            names.update(target.id for target in targets if isinstance(target, ast.Name))
+    return names
+
+
+def _observes_result(call, exit_names):
     """Reject obvious placeholders and process-status-only checks before execution."""
     arguments = _arguments(call)
     if call.func.id == "check":
@@ -213,7 +225,8 @@ def _observes_result(call):
         if isinstance(condition, ast.Constant):
             return False
     value = arguments.get("observed")
-    if value is None or any(isinstance(node, ast.Attribute) and node.attr == "returncode"
+    if value is None or any((isinstance(node, ast.Attribute) and node.attr == "returncode")
+                            or (isinstance(node, ast.Name) and node.id in exit_names)
                             for node in ast.walk(value)):
         return False
     return any(isinstance(node, ast.Name) for node in ast.walk(value))
@@ -222,9 +235,11 @@ def _observes_result(call):
 def _auxiliary_labels(code):
     """A process check can guard a call, but cannot prove a relation between its results."""
     labels = {"property"}
-    for call in ast.walk(ast.parse(code)):
+    tree = ast.parse(code)
+    exit_names = _exit_names(tree)
+    for call in ast.walk(tree):
         if not (isinstance(call, ast.Call) and isinstance(call.func, ast.Name)
-                and call.func.id == "observe") or _observes_result(call):
+                and call.func.id == "observe") or _observes_result(call, exit_names):
             continue
         label = _arguments(call).get("label")
         _require(isinstance(label, ast.Constant) and isinstance(label.value, str),
@@ -252,10 +267,11 @@ def validate_answer(method, answer, requirements, *, stages=None):
     _require(0 < len(answer["description"].strip()) <= 500 and 0 < len(answer["code"]) <= 8000
              and len(answer["method_data"]) <= 8000, "Invalid description or script size")
     tree = ast.parse(answer["code"])
+    exit_names = _exit_names(tree)
     calls = [node for node in ast.walk(tree)
              if isinstance(node, ast.Call) and isinstance(node.func, ast.Name)]
     _require(any(node.func.id in {"operation", "run_cli"} for node in calls)
-             and any(node.func.id in {"check", "observe"} and _observes_result(node) for node in calls),
+             and any(node.func.id in {"check", "observe"} and _observes_result(node, exit_names) for node in calls),
              "Need public operation and comparison")
     data = json.loads(answer["method_data"])
     # Decoding can expose a lone surrogate even when the outer JSON is valid UTF-8.
@@ -351,8 +367,16 @@ def validate_trace(method, witness, result):
                  "Protocol phases not observed in order")
 
 
-def validate_frozen(witness, requirements, stages):
+def validate_frozen(witness, requirements, stages, *, screened=False):
     """Check the stored, decoded scenario against the same public schema."""
+    if screened:
+        witness = dict(witness)
+        checks = witness.pop("reference_checks", None)
+        _require(isinstance(checks, list) and 1 <= len(checks) <= 32 and all(
+            isinstance(item, list) and len(item) == 2 and type(item[0]) is int
+            and 1 <= item[0] <= 8 and isinstance(item[1], str) and item[1].strip()
+            for item in checks
+        ), "Missing or invalid reference comparisons")
     method = witness["id"]
     answer = {field: witness[field] for field in ("requirement", "requirement_stage", "description", "code")}
     answer.update(status="ready", reason="", method_data=json.dumps(

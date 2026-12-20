@@ -1,5 +1,6 @@
 """Execute and reproduce method-specific checks in the existing offline sandbox."""
 
+from collections import Counter
 import json
 from pathlib import Path
 import subprocess
@@ -64,8 +65,22 @@ def execute_once(files, context, witness):
     return {**verdict, "seconds": time.monotonic() - started}
 
 
+def comparison_steps(result):
+    return [[item["step"], item["label"]] for item in result["observations"] if item["kind"] == "comparison"]
+
+
 def screen_reference(folder, result, files, context):
     """Admit only repeatable checks that exercise the claimed comparison."""
+    entry = _reference_receipt(folder, result, files, context)
+    if entry["status"] != "ready":
+        return entry
+    # Keep only step IDs and labels with the executable witness. Reference
+    # values and implementation details must stay out of public feedback.
+    checks = comparison_steps(entry["references"][0])
+    return {**entry, "witness": {**entry["witness"], "reference_checks": checks}}
+
+
+def _reference_receipt(folder, result, files, context):
     path = folder / "reference.json"
     if path.exists():
         cached = read(path)
@@ -116,6 +131,10 @@ def run_cell(files, context, entry):
     if result["status"] == "passed":
         try:
             bank.validate_trace(witness["id"], witness, result)
+            required = Counter(map(tuple, witness.get("reference_checks", ())))
+            reached = Counter(map(tuple, comparison_steps(result)))
+            if required - reached:
+                raise ValueError("A comparison reached on the reference was skipped")
         except ValueError as error:
             result = {**result, "status": "inconclusive", "evidence": str(error)}
     signals = []

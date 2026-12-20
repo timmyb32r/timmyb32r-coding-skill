@@ -149,8 +149,10 @@ def populate(output, pairs, stages, entries, frozen):
             return read(path)
         entry = entries[(pair["task_id"], pair["checkpoint"], method)]
         material = pair["input"]
-        result = ({"status": "invalid", "signals": [], "stable": False} if material["draft_invalid"]
-                  else run_cell(material["draft_files"], contexts[(pair["task_id"], pair["checkpoint"])], entry))
+        if feedback_inputs.has_program(material["draft_files"], material["draft_invalid"]):
+            result = run_cell(material["draft_files"], contexts[(pair["task_id"], pair["checkpoint"])], entry)
+        else:
+            result = {"status": "invalid", "signals": [], "stable": False}
         return record(path, {**identity, "method": method, **result})
 
     items = [(pair, method) for pair in pairs for method in METHODS]
@@ -229,9 +231,11 @@ def revise(output, pairs, frozen, guidance, selected, entries, stages, slots):
                         path = folder / "rechecks" / branch / (method + ".json")
                         if not path.exists():
                             candidate = candidates[branch]
-                            result = ({"status": "invalid"} if candidate["invalid"] else
-                                      run_cell(candidate["files"], contexts[(identity["task_id"], identity["checkpoint"])],
-                                               bank_entry))
+                            if feedback_inputs.has_program(candidate["files"], candidate["invalid"]):
+                                context = contexts[(identity["task_id"], identity["checkpoint"])]
+                                result = run_cell(candidate["files"], context, bank_entry)
+                            else:
+                                result = {"status": "invalid"}
                             record(path, result)
             if not feedback_run.evaluate_pair(folder, identity, candidates, slots):
                 return False

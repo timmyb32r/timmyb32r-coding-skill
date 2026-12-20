@@ -267,11 +267,19 @@ def method_report(pair):
     return {**details, "observed": any(row["stable"] for row in rows), "checks": rows}
 
 
+def has_program(files, invalid):
+    """Missing entry points are a single input defect shared by all methods."""
+    return not invalid and gate.ENTRY_FILE in files
+
+
 def public_feedback(pair):
     """Return only feedback about the draft, never official grader output."""
     material = pair["input"]
-    if material["draft_invalid"]:
-        feedback = {"submission": {"valid": False}, "summary": "Invalid draft file paths; no public checks ran."}
+    if not has_program(material["draft_files"], material["draft_invalid"]):
+        if material["draft_invalid"]:
+            feedback = {"submission": {"valid": False}, "summary": "Invalid draft file paths; no public checks ran."}
+        else:
+            feedback = {"entry": "missing", "summary": f"Missing {gate.ENTRY_FILE}; no public checks ran."}
         if "witnesses" in pair:
             feedback["semantic_witnesses"] = [
                 {"id": witness["id"], "description": witness["description"], "status": "inconclusive",

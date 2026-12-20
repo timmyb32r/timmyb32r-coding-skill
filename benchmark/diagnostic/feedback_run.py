@@ -327,7 +327,8 @@ def capture_feedback(output, pair, container_slots):
     folder = pair_directory(output, key(pair))
     feedback_path = folder / "feedback.json"
     methods_path = folder / "method-observations.json"
-    inspect_methods = pair.get("method_witnesses") and not pair["input"]["draft_invalid"]
+    inspect_methods = pair.get("method_witnesses") and feedback_inputs.has_program(
+        pair["input"]["draft_files"], pair["input"]["draft_invalid"])
     if feedback_path.exists():
         if inspect_methods and not methods_path.exists():
             raise ValueError("Missing method evidence for saved feedback")

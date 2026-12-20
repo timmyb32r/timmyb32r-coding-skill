@@ -71,20 +71,26 @@ class WitnessMethodTests(unittest.TestCase):
                     bank.validate_trace(method, witness["witness"], trace(inputs, {1: 3, 2: 3}))
 
     def test_exit_guard_cannot_prove_equivalence_when_second_result_is_missing(self):
-        data, inputs, _ = example("M12")
+        for method in ("M08", "M12"):
+            for value in ("proc.returncode", "exit_code"):
+                with self.subTest(method=method, value=value):
+                    self.check_skipped_value(method, value)
+
+    def check_skipped_value(self, method, value):
+        data, inputs, _ = example(method)
         submission = response(data)
         submission["code"] = ("for arg in ('a', 'b'):\n    proc = run_cli(arg)\n"
-                              "    observe('exit', 0, proc.returncode)\n"
+                              f"    exit_code = proc.returncode\n    observe('exit', 0, {value})\n"
                               "    if proc.stdout: observe('value', 3, int(proc.stdout))")
-        witness = bank.validate_answer("M12", submission, ["first contract", "second contract"])["witness"]
+        witness = bank.validate_answer(method, submission, ["first contract", "second contract"])["witness"]
         result = trace(inputs, {1: 3, 2: 3})
         for step in (1, 2):
             result["observations"].append({"kind": "comparison", "step": step, "label": "exit",
                                            "expected": 0, "observed": 0, "matched": True})
-        bank.validate_trace("M12", witness, result)
+        bank.validate_trace(method, witness, result)
         result["observations"].pop(3)
         with self.assertRaisesRegex(ValueError, "Method relation"):
-            bank.validate_trace("M12", witness, result)
+            bank.validate_trace(method, witness, result)
 
     def test_escaped_surrogate_is_cached_as_invalid(self):
         data, _, _ = example("M04")
