@@ -232,3 +232,34 @@ python3 -B feedback_run.py report --output "$run_dir/feedback"
 ```
 
 Reuse the same arguments after interruption. Accepted samples are immutable, and an unconfirmed paid attempt requires reconciliation before the run can continue. The private output contains the anonymous evaluation receipts and mapping. Only publish sanitized aggregates. The report records time and tokens per attempt, including median and 95th percentile. Monetary cost is unknown without provider billing data. Treat positive results as hypotheses for independent validation, using the decision criteria in the specification. The historical leaderboard stays separate.
+
+### Repeat with independent semantic feedback
+
+Use the previous private plan and its nine completed source directories. Preserve their run IDs, receipts, skill checkouts and public checkpoint mapping. The old drafts are reused, but both refinement arms are sampled again. The witness bank is generated and frozen before opening the draft receipts. Its author sees only public requirements; the reference implementation is used separately to reject invalid witnesses. Missing or rejected witnesses provide no positive evidence.
+
+```sh
+previous=/path/to/previous/private/run
+run_dir=$(mktemp -d)
+python3 -B pilot_manifest.py emit "$run_dir/pilot-manifest.json"
+python3 -B public_witness_bank.py --history "$previous/feedback-plan.json" \
+  --output "$run_dir/witness-bank" --jobs 4
+python3 -B - "$previous" "$run_dir" <<'PY2'
+import json
+from pathlib import Path
+import sys
+
+previous, root = map(lambda value: Path(value).resolve(), sys.argv[1:])
+plan = json.loads((previous / "feedback-plan.json").read_text())
+plan["pilot_manifest"] = str(root / "pilot-manifest.json")
+plan["witness_bank"] = str(root / "witness-bank" / "bank.json")
+(root / "feedback-plan.json").write_text(json.dumps(plan, indent=2))
+PY2
+python3 -B feedback_run.py register --plan "$run_dir/feedback-plan.json" --output "$run_dir/feedback" --jobs 36 --container-jobs 4
+python3 -B feedback_run.py plan --plan "$run_dir/feedback-plan.json" --output "$run_dir/feedback" --jobs 36 --container-jobs 4
+python3 -B feedback_run.py run --plan "$run_dir/feedback-plan.json" --output "$run_dir/feedback" \
+  --max-calls 378 --jobs 36 --container-jobs 4
+python3 -B feedback_run.py report --output "$run_dir/feedback"
+python3 -B public_feedback_metrics.py "$run_dir/feedback"
+```
+
+This adds at most 21 Codex witness-generation calls to the 378 paired refinement calls. Set concurrency to available resources and keep the registered values on resume. Each witness runs with its own disposable workspace and bounded execution. The metrics include the fraction of officially red drafts with concrete public evidence, signals on officially green drafts, and A/B changes among drafts with and without a signal. A green official grade is not proof that a public witness is wrong; investigate disagreements independently. Do not select or rewrite witnesses using hidden results. Compare both refinement arms against the prior experiment and retain the original results.
