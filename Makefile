@@ -60,6 +60,8 @@ check-diagnostic: check-python
 		test_gate test_stand_check test_pilot_manifest test_frozen_clients \
 		test_feedback_inputs test_feedback_report test_feedback_run \
 		test_public_witness test_public_witness_bank test_public_feedback_metrics \
+		test_witness_methods_bank test_witness_methods_execution test_witness_methods_calibration \
+		test_witness_methods_statistics test_witness_compare test_witness_pipeline \
 		test_slop.SlopReportTest test_slop.NativePilotTest test_slop.SlopWriteFilesTest \
 		test_slop.SlopInputTest.test_pinned_fixture_tree_rejects_unarchived_files \
 		test_slop.SlopInputTest.test_replay_submission_paths_do_not_escape_or_overwrite \

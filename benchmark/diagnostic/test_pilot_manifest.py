@@ -27,6 +27,8 @@ class EmitTest(unittest.TestCase):
         self.assertIn("transferia_replay.py", manifest["runner"])
         for name in ("feedback_inputs.py", "feedback_run.py", "feedback_report.py", "feedback_spec.md",
                      "public_witness.py", "public_witness_driver.py", "public_witness_bank.py",
+                     "witness_methods_bank.py", "witness_methods_driver.py", "witness_methods_scenario.py",
+                     "witness_methods_execution.py", "witness_methods_statistics.py",
                      "public_feedback_metrics.py"):
             self.assertEqual(pilot_manifest.digest_file(Path(pilot_manifest.__file__).parent / name),
                              manifest["runner"][name])

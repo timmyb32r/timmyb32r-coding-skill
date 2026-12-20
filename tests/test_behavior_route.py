@@ -85,3 +85,13 @@ class WalkthroughTest(unittest.TestCase):
         self.assertIn("(quality.md)", (refs / "behavior.md").read_text(encoding="utf-8"))
         self.assertNotIn(quality, texts["core"])
         self.assertNotIn(quality, texts["review-go"])
+
+    def test_paired_checks_keep_the_independent_expectation_and_contract_limits(self):
+        for root in (ROOT / "skills", ROOT / "variants/deepseek/skills"):
+            with self.subTest(root=root):
+                guide = (root / "timmy-code-style/references/quality.md").read_text(encoding="utf-8")
+                section = guide.split("### Сравни два вызова", 1)[1].split("\n## ", 1)[0]
+                for condition in ("Сначала проверь конкретный ответ", "ровно на 700 ₽",
+                                  "Если порядок позиций не влияет", "на независимых копиях данных",
+                                  "Номера заказов могут отличаться", "упало до расчёта"):
+                    self.assertIn(condition, section)

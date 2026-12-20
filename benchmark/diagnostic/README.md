@@ -235,14 +235,18 @@ Reuse the same arguments after interruption. Accepted samples are immutable, and
 
 ### Repeat with independent semantic feedback
 
-Use the previous private plan and its nine completed source directories. Preserve their run IDs, receipts, skill checkouts and public checkpoint mapping. The old drafts are reused, but both refinement arms are sampled again. The witness bank is generated and frozen before opening the draft receipts. Its author sees only public requirements; the reference implementation is used separately to reject invalid witnesses. Missing or rejected witnesses provide no positive evidence.
+The [comparison of 16 methods](witness_methods_results.md) identified three checks that complement the original gate. **M08** transforms an input while preserving a result, **M09** changes one input by an amount with a predictable effect, and **M12** compares equivalent public paths.
+
+The original checks run once. Each of the three additions must pass twice on the reference with the same observations and demonstrate the intended relationship. If one of these additions fails on a draft, it must reproduce the failure in a fresh container. Only concrete evidence goes to the author. A and B get identical prompts for drafts without deliverable feedback.
+
+Use the previous private plan and its nine completed source directories. Preserve their run IDs, receipts, skill checkouts and public checkpoint mapping. The witness author sees only public requirements. Reference implementations and official grades stay separate. Generate the bank once before opening the draft receipts. A fresh combined bank costs at most 84 model calls (21 stages × 4). For the historical baseline, pass `--base-only --max-calls 21` instead. For a cached bank use `--max-calls 0`. Keep the original data and use a new directory when a fingerprint changes.
 
 ```sh
 previous=/path/to/previous/private/run
 run_dir=$(mktemp -d)
 python3 -B pilot_manifest.py emit "$run_dir/pilot-manifest.json"
 python3 -B public_witness_bank.py --history "$previous/feedback-plan.json" \
-  --output "$run_dir/witness-bank" --jobs 4
+  --output "$run_dir/witness-bank" --jobs 4 --max-calls 84
 python3 -B - "$previous" "$run_dir" <<'PY2'
 import json
 from pathlib import Path
@@ -256,10 +260,24 @@ plan["witness_bank"] = str(root / "witness-bank" / "bank.json")
 PY2
 python3 -B feedback_run.py register --plan "$run_dir/feedback-plan.json" --output "$run_dir/feedback" --jobs 36 --container-jobs 4
 python3 -B feedback_run.py plan --plan "$run_dir/feedback-plan.json" --output "$run_dir/feedback" --jobs 36 --container-jobs 4
+python3 -B feedback_run.py diagnose --plan "$run_dir/feedback-plan.json" --output "$run_dir/feedback" --jobs 36 --container-jobs 4
+```
+
+`diagnose` runs the public gate and saves evidence for reuse. It makes **zero** model calls. The counters refer to distinct drafts.
+
+- `signals` counts drafts flagged by the original gate or by a reproduced failure from the three additions. This includes drafts where the feedback is too long to send.
+- `method_signals` counts drafts caught by the three extra methods. `additional` excludes those already caught by the previous gate.
+- `deliverable` counts drafts with feedback that fits the author prompt. Omitted checks stay in the private `method-observations.json` with the reason `length_limit`.
+
+Check the incremental coverage before deciding whether to pay for 378 paired refinements. When the combined gate has no deliverable feedback, `run` stops before the first revision. In the metrics, `red_with_signal` includes omitted examples. The `A_to_B` groups use only feedback that fits the prompt. If a bank worker loses a model response, the queue stops admitting calls. Let in-flight calls finish and reconcile the missing receipt before resuming.
+
+To run the separate experiment after approval, use the same plan and worker limits.
+
+```sh
 python3 -B feedback_run.py run --plan "$run_dir/feedback-plan.json" --output "$run_dir/feedback" \
   --max-calls 378 --jobs 36 --container-jobs 4
 python3 -B feedback_run.py report --output "$run_dir/feedback"
 python3 -B public_feedback_metrics.py "$run_dir/feedback"
 ```
 
-This adds at most 21 Codex witness-generation calls to the 378 paired refinement calls. Set concurrency to available resources and keep the registered values on resume. Each witness runs with its own disposable workspace and bounded execution. The metrics include the fraction of officially red drafts with concrete public evidence, signals on officially green drafts, and A/B changes among drafts with and without a signal. A green official grade is not proof that a public witness is wrong; investigate disagreements independently. Do not select or rewrite witnesses using hidden results. Compare both refinement arms against the prior experiment and retain the original results.
+Each witness runs with its own disposable workspace and bounded execution. The metrics include the fraction of officially red drafts with concrete public evidence, signals on officially green drafts, and A/B changes among drafts with and without a signal. Investigate disagreements independently. Do not select or rewrite witnesses using hidden results. Keep the results of the [full study](witness_methods_spec.md) separate from the new diagnostic profile.

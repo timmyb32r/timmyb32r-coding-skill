@@ -5,23 +5,14 @@ from collections import Counter, defaultdict
 import json
 from pathlib import Path
 
+from feedback_inputs import has_signal
 from feedback_report import compare_pair, KNOWN_FAILURES
-from feedback_run import pair_directory, read_rows as read_grade_rows
+from feedback_run import method_detected, pair_directory, read_rows as read_grade_rows
 from grade_result import is_green
 
 
 def _read_optional(path):
     return json.loads(path.read_text(encoding="utf-8")) if path.is_file() else None
-
-
-def _has_signal(feedback):
-    if not feedback:
-        return False
-    if feedback.get("entry") == "missing" or feedback.get("submission", {}).get("valid") is False:
-        return True
-    checks = [feedback.get("syntax", {}), feedback.get("import", {}),
-              *feedback.get("commands", []), *feedback.get("semantic_witnesses", [])]
-    return any(check.get("status") == "caught" for check in checks)
 
 
 def _red(grade):
@@ -39,7 +30,8 @@ def summarize(rows):
     transitions = defaultdict(lambda: defaultdict(Counter))
     for row in rows:
         feedback = row["feedback"]
-        signal = _has_signal(feedback)
+        deliverable = has_signal(feedback)
+        signal = deliverable or row.get("method_detected", False)
         draft = row["D"]
         red = _red(draft["grade"]) if draft else None
         for profile in (row["profile"], "all"):
@@ -50,6 +42,7 @@ def summarize(rows):
             else:
                 counts["feedback_present"] += 1
                 counts["signal"] += signal
+                counts["deliverable"] += deliverable
                 for field in ("commands", "semantic_witnesses"):
                     for check in feedback.get(field, []):
                         statuses[profile][field][check["status"]] += 1
@@ -63,7 +56,7 @@ def summarize(rows):
                 counts["green_with_signal"] += signal
             if feedback is not None:
                 delta = compare_pair(row["A"], row["B"])
-                bucket = transitions[profile]["signal" if signal else "no_signal"]
+                bucket = transitions[profile]["signal" if deliverable else "no_signal"]
                 bucket[delta["outcome"]] += 1
                 bucket["gained_checks"] += len(delta["gained"])
                 bucket["lost_checks"] += len(delta["lost"])
@@ -83,7 +76,9 @@ def summarize(rows):
 def read_rows(output):
     for row in read_grade_rows(output):
         key = {field: row[field] for field in ("task_id", "checkpoint", "profile", "repeat")}
-        yield {**row, "feedback": _read_optional(pair_directory(output, key) / "feedback.json")}
+        folder = pair_directory(output, key)
+        public = _read_optional(folder / "feedback.json")
+        yield {**row, "feedback": public, "method_detected": method_detected(folder, public)}
 
 
 def main():

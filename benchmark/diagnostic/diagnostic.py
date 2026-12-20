@@ -404,6 +404,15 @@ def quota_state(measured):
     return model.quota_managed() and (measured is None or measured >= 100)
 
 
+def allow_model_call(stopped):
+    """Call under the queue lock. A peer can lose its response during the quota read."""
+    if stopped.is_set():
+        return False
+    if model.quota_managed() and quota_state(weekly_usage()):
+        stopped.set()
+    return not stopped.is_set()
+
+
 def stop_for_error(text):
     """A scheduler stops on exhausted quotas; rate limits stop only manual clients."""
     lowered = text.lower()

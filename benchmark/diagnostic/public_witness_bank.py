@@ -7,25 +7,23 @@ import hashlib
 import json
 from pathlib import Path
 import re
-import subprocess
-from threading import Lock
+from threading import Event, Lock
 
 import diagnostic
 import feedback_inputs
 import gate
 import public_witness
 import slop
+import witness_methods_bank as methods
+import witness_methods_execution
 from diagnostic import model, read, record
+from witness_methods_bank import digest
 
 
 MAX_WITNESSES = 3
 WITNESS_FIELDS = {"id", "requirement", "description", "code"}
 SCHEMA = model.shape(witnesses={"type": "array", "items": model.shape(
     id="string", requirement="string", description="string", code="string")})
-
-
-def digest(value):
-    return model.digest(json.dumps(value, ensure_ascii=False, sort_keys=True, separators=(",", ":")))
 
 
 def public_stages(history):
@@ -135,16 +133,20 @@ def reference_files(task, checkpoint):
     return files
 
 
+def reference_context(task, checkpoint, requirements):
+    name = task["name"]
+    return {"requirement": requirements[-1], "prior_specs": requirements[:-1],
+            "assets": slop.read_assets(name), "asset_roots": slop._assets(name),
+            "image": slop.resolve_image(name), "task_name": name,
+            "env": slop.task_environment(name, f"checkpoint_{checkpoint}")}
+
+
 def check_reference(task, checkpoint, requirements, witnesses):
     """Keep evaluator-only implementation and observations outside the author prompt."""
     if not witnesses:
         return [], []
     files = reference_files(task, checkpoint)
-    name = task["name"]
-    context = {"requirement": requirements[-1], "prior_specs": requirements[:-1],
-               "assets": slop.read_assets(name), "asset_roots": slop._assets(name),
-               "image": slop.resolve_image(name), "task_name": name,
-               "env": slop.task_environment(name, f"checkpoint_{checkpoint}")}
+    context = reference_context(task, checkpoint, requirements)
     results = public_witness.evaluate(files, context, witnesses)
     if [row["id"] for row in results] != [witness["id"] for witness in witnesses]:
         raise ValueError("Reference evaluator returned mismatched witness IDs")
@@ -163,6 +165,10 @@ def provenance():
         "generator": Path(__file__),
         "executor": Path(public_witness.__file__),
         "driver": Path(public_witness.__file__).with_name("public_witness_driver.py"),
+        "methods": Path(methods.__file__),
+        "method_executor": Path(methods.__file__).with_name("witness_methods_execution.py"),
+        "method_driver": Path(methods.__file__).with_name("witness_methods_driver.py"),
+        "method_scenario": Path(methods.__file__).with_name("witness_methods_scenario.py"),
         "gate": Path(gate.__file__),
         "slop": Path(slop.__file__),
         "model": Path(model.__file__),
@@ -185,6 +191,9 @@ def load_bank(path, prior_checkpoints):
     bank = read(Path(path))
     if bank["provenance"] != provenance():
         raise ValueError("Witness bank provenance differs")
+    selected = bank.get("methods", [])
+    if selected not in ([], list(methods.DEFAULT_METHODS)):
+        raise ValueError("Unknown witness method selection")
     inputs = bank["inputs"]
     if set(inputs) != set(prior_checkpoints):
         raise ValueError("Witness bank task coverage differs")
@@ -198,10 +207,38 @@ def load_bank(path, prior_checkpoints):
         accepted, rejected = select_witnesses({"witnesses": entry["witnesses"]}, requirements)
         if rejected or accepted != entry["witnesses"]:
             raise ValueError("Invalid frozen witnesses")
+        extra = entry.get("method_witnesses", [])
+        observed = [item["id"] for item in extra] + list(entry.get("method_rejections", {}))
+        if sorted(observed) != sorted(selected):
+            raise ValueError("Missing or repeated method in witness bank")
+        for witness in extra:
+            numbers = prior_checkpoints[task_id][str(checkpoint)] + [checkpoint]
+            methods.validate_frozen(witness, requirements, numbers)
     return bank
 
 
-def generate_stage(output, task, checkpoint, requirements, quota_lock):
+def generate_in_parallel(items, jobs, generate):
+    """Stop admitting new calls at the failing worker, even if earlier jobs are still running."""
+    stopped = Event()
+    quota_lock = Lock()
+
+    def before_sample():
+        with quota_lock:
+            if not diagnostic.allow_model_call(stopped):
+                raise RuntimeError("Bank generation stopped after a failed job or unavailable quota")
+
+    def worker(item):
+        try:
+            return generate(item, before_sample)
+        except Exception:
+            stopped.set()
+            raise
+
+    with ThreadPoolExecutor(max_workers=jobs) as pool:
+        return list(pool.map(worker, items))
+
+
+def generate_stage(output, task, checkpoint, requirements, before_sample):
     folder = output / task["id"] / str(checkpoint)
     prompt = generation_prompt(requirements)
     result_path = folder / "result.json"
@@ -215,45 +252,79 @@ def generate_stage(output, task, checkpoint, requirements, quota_lock):
     if not sample_path.exists():
         if intent_path.exists():
             raise ValueError("Unconfirmed witness model call; operator reconciliation required")
-        with quota_lock:
-            if model.quota_managed() and diagnostic.quota_state(diagnostic.weekly_usage()):
-                raise RuntimeError("Quota unavailable or exhausted")
-            record(intent_path, {"prompt_sha256": model.digest(prompt)})
-    try:
-        sample = model.sample(sample_path, prompt, SCHEMA, timeout=300, allow_invalid=True)
-    except subprocess.TimeoutExpired:
-        accepted, rejected = [], [{"reason": "witness author timeout"}]
-    else:
-        accepted, rejected = select_witnesses(sample.get("answer"), requirements)
-        accepted, reference_rejected = check_reference(task, checkpoint, requirements, accepted)
-        rejected.extend(reference_rejected)
+        before_sample()
+        record(intent_path, {"prompt_sha256": model.digest(prompt)})
+    sample = model.sample(sample_path, prompt, SCHEMA, timeout=300, allow_invalid=True)
+    accepted, rejected = select_witnesses(sample.get("answer"), requirements)
+    accepted, reference_rejected = check_reference(task, checkpoint, requirements, accepted)
+    rejected.extend(reference_rejected)
     return record(result_path, {"public_sha256": digest(requirements),
                                 "witnesses": accepted, "rejected": rejected})
 
 
-def generate(output, history, jobs):
+def generate_suite(output, task, checkpoint, requirements, before_sample, numbers, selected):
+    base = generate_stage(output, task, checkpoint, requirements, before_sample)
+    if not selected:
+        return base
+    files = reference_files(task, checkpoint)
+    context = reference_context(task, checkpoint, requirements)
+    accepted, rejected = [], {}
+    for method in selected:
+        folder = output / task["id"] / str(checkpoint) / method
+        result = methods.generate_stage(folder, method, requirements, stages=numbers,
+                                        before_sample=before_sample)
+        entry = witness_methods_execution.screen_reference(folder, result, files, context)
+        if entry["status"] == "ready":
+            accepted.append(entry["witness"])
+        else:
+            rejected[method] = entry["status"]
+    return {**base, "method_witnesses": accepted, "method_rejections": rejected}
+
+
+def check_budget(output, stages, selected, maximum):
+    needed = 0
+    for task, checkpoint, _ in stages:
+        stage = output / task["id"] / str(checkpoint)
+        for folder in (stage, *(stage / method for method in selected)):
+            if (folder / "sample.json").exists() or (folder / "result.json").exists():
+                continue
+            if (folder / "intent.json").exists():
+                raise ValueError("Unconfirmed witness model call; operator reconciliation required")
+            needed += 1
+    if needed > maximum:
+        raise ValueError(f"Witness budget too small: {needed} uncached calls, limit {maximum}")
+
+
+def generate(output, history, jobs, *, max_calls, base_only=False):
     output = diagnostic.private_output(output)
+    selected = [] if base_only else list(methods.DEFAULT_METHODS)
     with diagnostic.acquire_output_lock(output):
         stages = list(public_stages(history))
-        registration = {"provenance": provenance(),
+        registration = {"provenance": provenance(), "methods": selected, "history": history,
                         "public": {f"{task['id']}/{number}": digest(requirements)
                                    for task, number, requirements in stages}}
         record(output / "registration.json", registration)
         bank_path = output / "bank.json"
         if bank_path.exists():
-            return load_bank(bank_path, history)
-        quota_lock = Lock()
+            frozen = load_bank(bank_path, history)
+            if frozen["methods"] != selected:
+                raise ValueError("Witness selection differs from the frozen bank")
+            return frozen
+        check_budget(output, stages, selected, max_calls)
+
+        def generate_one(stage, before_sample):
+            task, number, requirements = stage
+            numbers = history[task["id"]][str(number)] + [number]
+            result = generate_suite(output, task, number, requirements, before_sample, numbers, selected)
+            print(f"{task['id']}/{number}: {len(result['witnesses'])} accepted, "
+                  f"{len(result['rejected'])} rejected", flush=True)
+            return result
+
+        results = generate_in_parallel(stages, jobs, generate_one)
         inputs = {}
-        with ThreadPoolExecutor(max_workers=jobs) as pool:
-            futures = [(task["id"], number, pool.submit(generate_stage, output, task, number,
-                                                         requirements, quota_lock))
-                       for task, number, requirements in stages]
-            for task_id, number, future in futures:
-                result = future.result()
-                inputs.setdefault(task_id, {})[str(number)] = result
-                print(f"{task_id}/{number}: {len(result['witnesses'])} accepted, "
-                      f"{len(result['rejected'])} rejected", flush=True)
-        return record(bank_path, {"provenance": registration["provenance"], "inputs": inputs})
+        for (task, number, _), result in zip(stages, results, strict=True):
+            inputs.setdefault(task["id"], {})[str(number)] = result
+        return record(bank_path, {"provenance": registration["provenance"], "methods": selected, "inputs": inputs})
 
 
 def main():
@@ -262,14 +333,21 @@ def main():
                         help="Registered experiment plan; only prior_checkpoints is used")
     parser.add_argument("--output", required=True, type=Path)
     parser.add_argument("--jobs", default=4, type=int)
+    parser.add_argument("--max-calls", required=True, type=int,
+                        help="Maximum new generations, 0 to require saved receipts")
+    parser.add_argument("--base-only", action="store_true", help="Reproduce the original public bank alone")
     args = parser.parse_args()
     if args.jobs < 1:
         parser.error("jobs must be positive")
     if model.CLIENT != "codex":
         parser.error("Public witness generation is fixed to Codex")
     slop.verify_source()
-    bank = generate(args.output, read(args.history)["prior_checkpoints"], args.jobs)
+    bank = generate(args.output, read(args.history)["prior_checkpoints"], args.jobs,
+                    max_calls=args.max_calls, base_only=args.base_only)
     print(json.dumps({"checkpoints": sum(len(stages) for stages in bank["inputs"].values()),
+                      "methods": bank["methods"],
+                      "method_checks": sum(len(entry.get("method_witnesses", []))
+                                           for stages in bank["inputs"].values() for entry in stages.values()),
                       "accepted": sum(len(entry["witnesses"]) for stages in bank["inputs"].values()
                                       for entry in stages.values())}))
 

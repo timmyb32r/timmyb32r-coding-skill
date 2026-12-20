@@ -180,9 +180,14 @@ def prepare(plan, output, jobs=4, container_jobs=2):
         order = list(BRANCHES)
         rng.shuffle(order)
         if bank is not None:
-            pair["witnesses"] = bank["inputs"][pair["task_id"]][str(pair["checkpoint"])]["witnesses"]
+            suite = bank["inputs"][pair["task_id"]][str(pair["checkpoint"])]
+            pair["witnesses"] = suite["witnesses"]
+            if "method_witnesses" in suite:
+                pair["method_witnesses"] = suite["method_witnesses"]
         entries.append({
             **({"witnesses_sha256": fingerprint(pair["witnesses"])} if bank is not None else {}),
+            **({"method_witnesses_sha256": fingerprint(pair["method_witnesses"])}
+               if "method_witnesses" in pair else {}),
             "key": key(pair), "order": order,
             "source": pair["origin"], "input_sha256": fingerprint(pair["input"]),
             "prior_sha256": fingerprint(pair["prior_specs"]),
@@ -214,10 +219,7 @@ class Budget:
 
     def reserve(self, path, intent):
         with self.lock:
-            if self.stopped.is_set() or self.attempted >= self.maximum:
-                return False
-            if model.quota_managed() and diagnostic.quota_state(diagnostic.weekly_usage()):
-                self.stopped.set()
+            if self.attempted >= self.maximum or not diagnostic.allow_model_call(self.stopped):
                 return False
             record(path, intent)
             self.attempted += 1
@@ -321,16 +323,54 @@ def save_initial_draft(folder, material):
     return record(folder / "D-candidate.json", candidate)
 
 
+def capture_feedback(output, pair, container_slots):
+    folder = pair_directory(output, key(pair))
+    feedback_path = folder / "feedback.json"
+    methods_path = folder / "method-observations.json"
+    inspect_methods = pair.get("method_witnesses") and not pair["input"]["draft_invalid"]
+    if feedback_path.exists():
+        if inspect_methods and not methods_path.exists():
+            raise ValueError("Missing method evidence for saved feedback")
+        return read(feedback_path)
+    with container_slots:
+        public = feedback_inputs.public_feedback(pair)
+        if inspect_methods:
+            report = (read(methods_path) if methods_path.exists()
+                      else record(methods_path, feedback_inputs.method_report(pair)))
+            if report["text"]:
+                public["method_feedback"] = report["text"]
+        return record(feedback_path, public)
+
+
+def method_detected(folder, public):
+    path = folder / "method-observations.json"
+    return bool((public and public.get("method_feedback")) or (path.exists() and read(path)["observed"]))
+
+
+def diagnose(output, pairs, container_jobs):
+    """Measure how often public evidence exists without paying for revisions."""
+    slots = Semaphore(container_jobs)
+    with ThreadPoolExecutor(max_workers=container_jobs) as pool:
+        results = list(pool.map(lambda pair: capture_feedback(output, pair, slots), pairs))
+    detected = set()
+    base = set()
+    for index, (pair, public) in enumerate(zip(pairs, results, strict=True)):
+        if method_detected(pair_directory(output, key(pair)), public):
+            detected.add(index)
+        if feedback_inputs.base_signal(public):
+            base.add(index)
+    return {"drafts": len(results), "signals": len(base | detected),
+            "method_signals": len(detected), "additional": len(detected - base),
+            "deliverable": sum(map(feedback_inputs.has_signal, results))}
+
+
 def run_pair(output, pair, entry, guidance, budget, container_slots):
     folder = pair_directory(output, entry["key"])
     material = pair["input"]
     candidate = save_initial_draft(folder, material)
-    feedback_path = folder / "feedback.json"
-    if feedback_path.exists():
-        public = read(feedback_path)
-    else:
-        with container_slots:
-            public = record(feedback_path, feedback_inputs.public_feedback(pair))
+    public = capture_feedback(output, pair, container_slots)
+    if "method_witnesses" in pair and not feedback_inputs.has_signal(public):
+        public = None
     candidates = {"D": candidate}
     for branch in entry["order"]:
         prompt = refinement_prompt(guidance[pair["profile"]], material, public if branch == "B" else None)
@@ -341,13 +381,21 @@ def run_pair(output, pair, entry, guidance, budget, container_slots):
     return evaluate_pair(folder, entry["key"], candidates, container_slots)
 
 
-def run_pairs(output, frozen, pairs, guidance, jobs, container_jobs):
-    budget = Budget(output, frozen["max_calls"])
+def check_revision_intents(output):
     for intent in output.glob("pairs/*/*-intent.json"):
         branch = intent.name.removesuffix("-intent.json")
         if not any((intent.parent / f"{branch}-{suffix}.json").exists()
                    for suffix in ("sample", "candidate")):
             raise ValueError("Unconfirmed previous model call; operator reconciliation required")
+
+
+def run_pairs(output, frozen, pairs, guidance, jobs, container_jobs):
+    check_revision_intents(output)
+    if any("method_witnesses" in pair for pair in pairs):
+        if not diagnose(output, pairs, container_jobs)["deliverable"]:
+            print("No public feedback fits the author prompt. Skipping identical revisions.")
+            return False
+    budget = Budget(output, frozen["max_calls"])
     by_key = {fingerprint(key(pair)): pair for pair in pairs}
     chains = {}
     for entry in frozen["pairs"]:
@@ -465,7 +513,7 @@ def report(output):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("mode", choices=["register", "plan", "run", "report"])
+    parser.add_argument("mode", choices=["register", "plan", "diagnose", "run", "report"])
     parser.add_argument("--plan", type=Path)
     parser.add_argument("--output", type=Path, required=True)
     parser.add_argument("--max-calls", type=int)
@@ -497,6 +545,9 @@ def main():
         frozen, pairs, guidance = prepare(plan, output, args.jobs, args.container_jobs)
         if args.mode == "plan":
             print(json.dumps({"pairs": len(pairs), "max_calls": frozen["max_calls"]}))
+            return 0
+        if args.mode == "diagnose":
+            print(json.dumps(diagnose(output, pairs, args.container_jobs)))
             return 0
         completed = run_pairs(output, frozen, pairs, guidance, args.jobs, args.container_jobs)
         print(json.dumps(report(output), ensure_ascii=False, indent=2))

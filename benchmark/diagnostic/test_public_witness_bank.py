@@ -2,7 +2,6 @@
 
 import tempfile
 from pathlib import Path
-from threading import Lock
 import unittest
 from unittest.mock import patch
 
@@ -111,11 +110,11 @@ class WitnessBankTest(unittest.TestCase):
               patch.object(bank.model, "sample", return_value={"answer": {"witnesses": [witness()]}}) as sample,
               patch.object(bank, "check_reference", return_value=([witness()], []))):
             output = Path(tmp)
-            result = bank.generate_stage(output, TASK, 2, REQUIREMENTS, Lock())
-            self.assertEqual(result, bank.generate_stage(output, TASK, 2, REQUIREMENTS, Lock()))
+            result = bank.generate_stage(output, TASK, 2, REQUIREMENTS, lambda: None)
+            self.assertEqual(result, bank.generate_stage(output, TASK, 2, REQUIREMENTS, self.fail))
             sample.assert_called_once()
             with self.assertRaisesRegex(ValueError, "input changed"):
-                bank.generate_stage(output, TASK, 2, ["new requirements"], Lock())
+                bank.generate_stage(output, TASK, 2, ["new requirements"], self.fail)
 
     def test_infrastructure_failure_resumes_reference_validation_without_model_call(self):
         with (tempfile.TemporaryDirectory() as tmp,
@@ -127,10 +126,10 @@ class WitnessBankTest(unittest.TestCase):
             call.return_value = {"answer": {"witnesses": [witness()]},
                                  "prompt_sha256": bank.model.digest(bank.generation_prompt(REQUIREMENTS))}
             with self.assertRaisesRegex(RuntimeError, "Docker offline"):
-                bank.generate_stage(output, TASK, 2, REQUIREMENTS, Lock())
+                bank.generate_stage(output, TASK, 2, REQUIREMENTS, lambda: None)
             self.assertTrue((output / "sample/2/sample.json").exists())
             self.assertFalse((output / "sample/2/result.json").exists())
-            result = bank.generate_stage(output, TASK, 2, REQUIREMENTS, Lock())
+            result = bank.generate_stage(output, TASK, 2, REQUIREMENTS, self.fail)
             self.assertEqual([witness()], result["witnesses"])
             call.assert_called_once()
             self.assertEqual(2, validate.call_count)
@@ -141,7 +140,7 @@ class WitnessBankTest(unittest.TestCase):
             bank.record(output / "sample/2/intent.json", {"prompt_sha256": "sha"})
             with (patch.object(bank.model, "sample") as sample,
                   self.assertRaisesRegex(ValueError, "reconciliation")):
-                bank.generate_stage(output, TASK, 2, REQUIREMENTS, Lock())
+                bank.generate_stage(output, TASK, 2, REQUIREMENTS, self.fail)
             sample.assert_not_called()
 
     def test_frozen_bank_rejects_changed_image(self):

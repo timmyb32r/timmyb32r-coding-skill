@@ -9,6 +9,8 @@ import diagnostic
 import gate
 import public_witness
 import slop
+import witness_methods_execution
+import witness_methods_statistics
 from compare_full import validate_author_receipt
 
 
@@ -231,6 +233,40 @@ def load_pairs(plan):
     return result
 
 
+def base_signal(feedback):
+    if not feedback:
+        return False
+    if feedback.get("entry") == "missing" or feedback.get("submission", {}).get("valid") is False:
+        return True
+    checks = [feedback.get("syntax", {}), feedback.get("import", {}),
+              *feedback.get("commands", []), *feedback.get("semantic_witnesses", [])]
+    return any(check.get("status") == "caught" for check in checks)
+
+
+def has_signal(feedback):
+    return base_signal(feedback) or bool(feedback and feedback.get("method_feedback"))
+
+
+def draft_context(pair):
+    context = slop.public_context(pair["task"]["name"], pair["checkpoint"])
+    return {**context, "prior_specs": pair["prior_specs"],
+            "requirement": pair["input"]["requirements"][-1]}
+
+
+def method_report(pair):
+    witnesses = pair["method_witnesses"]
+    context = draft_context(pair)
+    rows = []
+    for witness in witnesses:
+        result = witness_methods_execution.run_cell(
+            pair["input"]["draft_files"], context, {"status": "ready", "witness": witness})
+        rows.append({"method": witness["id"], **result})
+    details = witness_methods_statistics.feedback_details(
+        rows, [witness["id"] for witness in witnesses], include_class=False,
+    )
+    return {**details, "observed": any(row["stable"] for row in rows), "checks": rows}
+
+
 def public_feedback(pair):
     """Return only feedback about the draft, never official grader output."""
     material = pair["input"]
@@ -243,9 +279,7 @@ def public_feedback(pair):
                 for witness in pair["witnesses"]
             ]
         return feedback
-    context = slop.public_context(pair["task"]["name"], pair["checkpoint"])
-    context = {**context, "prior_specs": pair["prior_specs"],
-               "requirement": material["requirements"][-1]}
+    context = draft_context(pair)
     verdict = gate.gate_from_context(material["draft_files"], context)
     if "witnesses" not in pair:
         return gate.feedback(verdict)
