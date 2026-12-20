@@ -221,16 +221,16 @@ class RepairReplayTests(unittest.TestCase):
         with TemporaryDirectory() as folder:
             root = Path(folder)
             make_run(root, corpus)
-            with patch.object(diagnostic.model, 'CLIENT', 'deepclaude'), \
+            with patch.object(diagnostic.model, 'CLIENT', 'dsh'), \
                     patch.object(diagnostic.model, 'client_endpoint', return_value='https://a.test/anthropic'):
                 with self.assertRaisesRegex(ValueError, 'client'):
                     regressions.roots_by_task(corpus, [root])
             (root / 'manifest.json').write_text(json.dumps({
                 'arm': 'baseline', 'skill_sha': 'sha', 'skill_digest': 'digest',
                 'tasks': corpus['tasks'], 'model': corpus['model'], 'effort': corpus['effort'],
-                'scope': 'slop', 'client': 'deepclaude',
+                'scope': 'slop', 'client': 'dsh',
                 'provenance': {'endpoint': 'https://b.test/anthropic'}}))
-            with patch.object(diagnostic.model, 'CLIENT', 'deepclaude'), \
+            with patch.object(diagnostic.model, 'CLIENT', 'dsh'), \
                     patch.object(diagnostic.model, 'client_endpoint', return_value='https://a.test/anthropic'):
                 with self.assertRaisesRegex(ValueError, 'endpoint'):
                     regressions.roots_by_task(corpus, [root])

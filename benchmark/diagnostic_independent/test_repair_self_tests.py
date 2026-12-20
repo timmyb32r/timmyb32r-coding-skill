@@ -14,8 +14,8 @@ def grade(*passes):
 
 
 class FrozenClientTest(unittest.TestCase):
-    def test_repair_self_tests_rejects_deepclaude_client(self):
-        with patch.object(run.model, "CLIENT", "deepclaude"),                 patch("sys.argv", ["repair_self_tests.py", "--source", "s", "--tasks", "t",
+    def test_repair_self_tests_rejects_dsh_client(self):
+        with patch.object(run.model, "CLIENT", "dsh"),                 patch("sys.argv", ["repair_self_tests.py", "--source", "s", "--tasks", "t",
                                   "--profiles", "p", "--output", "o", "--docker-dir", "d"]),                 self.assertRaises(SystemExit) as caught:
             repair.main()
         self.assertEqual(caught.exception.code, 2)

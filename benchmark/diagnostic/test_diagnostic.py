@@ -591,7 +591,7 @@ class ClientGateTest(unittest.TestCase):
             self.assertFalse(diagnostic.quota_state(100))
             self.assertFalse(diagnostic.quota_state(50))
 
-    def test_deepclaude_run_does_not_read_codex_quota(self):
+    def test_dsh_run_does_not_read_codex_quota(self):
         task = {"id": "only-dispatch"}
         with patch.object(diagnostic.model, "quota_managed", return_value=False), \
                 patch.object(diagnostic, "weekly_usage", side_effect=AssertionError), \
@@ -601,14 +601,14 @@ class ClientGateTest(unittest.TestCase):
         dispatched.assert_called_once()
 
     def test_provenance_records_client_and_tool_version(self):
-        with patch.object(diagnostic.model, "CLIENT", "deepclaude"), \
-                patch.dict("os.environ", {"ANTHROPIC_BASE_URL": "https://api.deepseek.com/anthropic"}), \
+        with patch.object(diagnostic.model, "CLIENT", "dsh"), \
+                patch.dict("os.environ", {"DEEPSEEK_BASE_URL": "https://api.deepseek.com/anthropic"}), \
                 patch("subprocess.check_output", side_effect=[
-                    "2.1.353 (Claude Code)", "Linux 6.8 x86_64",
+                    "0.3.0-rc.4", "Linux 6.8 x86_64",
                 ]):
             provenance = diagnostic.provenance("slop")
-        self.assertEqual(provenance["client"], "deepclaude")
-        self.assertEqual(provenance["tool_versions"]["claude"], "2.1.353 (Claude Code)")
+        self.assertEqual(provenance["client"], "dsh")
+        self.assertEqual(provenance["tool_versions"]["dsh"], "0.3.0-rc.4")
         self.assertNotIn("codex", provenance["tool_versions"])
         self.assertEqual(provenance["endpoint"], "https://api.deepseek.com/anthropic")
 
@@ -617,7 +617,7 @@ class ClientGateTest(unittest.TestCase):
                 "effort": "low", "tasks": [], "client": "codex",
                 "provenance": {"author_protocol": "p", "rule_catalog": "c"}}
         with self.assertRaises(ValueError):
-            diagnostic.validate_author_source({**base, "client": "deepclaude"}, base)
+            diagnostic.validate_author_source({**base, "client": "dsh"}, base)
         diagnostic.validate_author_source(base, base)
 
     def test_author_source_treats_legacy_manifests_as_codex(self):
@@ -629,7 +629,7 @@ class ClientGateTest(unittest.TestCase):
 
     def test_author_source_rejects_different_endpoint(self):
         base = {"skill_sha": "s", "skill_digest": "d", "arm": "current", "model": "deepseek-v4-pro",
-                "effort": "medium", "tasks": [], "client": "deepclaude",
+                "effort": "medium", "tasks": [], "client": "dsh",
                 "provenance": {"author_protocol": "p", "rule_catalog": "c",
                                "endpoint": "https://a.test/anthropic"}}
         diagnostic.validate_author_source(base, base)
@@ -640,7 +640,7 @@ class ClientGateTest(unittest.TestCase):
     def test_preflight_source_rejects_different_client_and_endpoint(self):
         manifest = {"skill_sha": "s", "skill_digest": "d", "arm": "current",
                     "model": "deepseek-v4-pro", "effort": "medium", "tasks": [],
-                    "client": "deepclaude"}
+                    "client": "dsh"}
         environment = {"author_protocol": "p", "rule_catalog": "c",
                        "endpoint": "https://a.test/anthropic"}
         prior = {"author_workflow": "plan",
@@ -680,14 +680,14 @@ class ClientGateTest(unittest.TestCase):
 
     def test_pilot_manifest_records_the_client_cli(self):
         import pilot_manifest
-        with patch.object(diagnostic.model, "CLIENT", "deepclaude"), \
+        with patch.object(diagnostic.model, "CLIENT", "dsh"), \
                 patch("subprocess.check_output", side_effect=[
-                    "go version go1.26.4 linux/amd64", "2.1.353 (Claude Code)",
+                    "go version go1.26.4 linux/amd64", "0.3.0-rc.4",
                 ]):
             versions = pilot_manifest.tool_versions()
-        self.assertIn("claude", versions)
+        self.assertIn("dsh", versions)
         self.assertNotIn("codex", versions)
-        self.assertEqual(versions["claude"], "2.1.353 (Claude Code)")
+        self.assertEqual(versions["dsh"], "0.3.0-rc.4")
 
 
 if __name__ == '__main__':

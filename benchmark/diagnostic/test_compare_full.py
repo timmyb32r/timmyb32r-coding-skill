@@ -75,14 +75,14 @@ class FullComparisonTest(unittest.TestCase):
                 comparison.verify_full_manifests(roots, data)
 
     def test_full_report_refuses_mixed_providers_across_scopes(self):
-        for slop_client, slop_endpoint in (("codex", None), ("deepclaude", "https://b.test/anthropic")):
+        for slop_client, slop_endpoint in (("codex", None), ("deepclaude", "https://a.test/anthropic"), ("dsh", "https://b.test/anthropic")):
             with self.subTest(client=slop_client, endpoint=slop_endpoint), TemporaryDirectory() as path:
                 data = corpus()
                 roots = prepare(Path(path), data)
                 for (arm, scope), root in roots.items():
                     manifest_path = root / "manifest.json"
                     manifest = comparison.read_json(manifest_path)
-                    manifest["client"] = "deepclaude" if scope == "host" else slop_client
+                    manifest["client"] = "dsh" if scope == "host" else slop_client
                     manifest["provenance"]["endpoint"] = "https://a.test/anthropic" if scope == "host" else slop_endpoint
                     write(manifest_path, manifest)
                 with self.assertRaisesRegex(ValueError, "Client or endpoint differs"):

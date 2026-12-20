@@ -75,7 +75,7 @@ python3 -I -B bench/holdout.py score "$run_dir"/review-without-skill.json
 
 ### Автоматизированный запуск
 
-Опциональный [CLI-скрипт](run_holdout.py) создаёт отдельные read-only сессии, сохраняет ответы и передаёт их судье без меток варианта. Нужен авторизованный Codex CLI (или Claude Code при `TIMMY_CLIENT=deepclaude`) и доступ к модели. Команда расходует лимиты модели. Перед запуском просмотри выбранные кейсы и файлы скилла, которые будут поданы модели.
+Опциональный [CLI-скрипт](run_holdout.py) создаёт отдельные read-only сессии, сохраняет ответы и передаёт их судье без меток варианта. Нужен авторизованный Codex CLI (или DeepSeek Harness при `TIMMY_CLIENT=dsh`) и доступ к модели. Команда расходует лимиты модели. Перед запуском просмотри выбранные кейсы и файлы скилла, которые будут поданы модели.
 
 ```sh
 run_dir=$(mktemp -d)
@@ -83,6 +83,6 @@ python3 -I -B bench/run_holdout.py "$run_dir/run" \
   --model "$model" --workers 4 --cases bench/holdout_hard_cases.json
 ```
 
-Как и диагностический прогон, скрипт поддерживает `TIMMY_CLIENT=deepclaude`: ревьюеры и судья работают через Claude Code, направленный на DeepSeek (`https://api.deepseek.com/anthropic`, модель задаёт `--model`, например `deepseek-v4-pro`), без инструментов (`--tools ""`). Нужны `ANTHROPIC_AUTH_TOKEN` или `DEEPSEEK_API_KEY`; явный `ANTHROPIC_BASE_URL` имеет приоритет. В `inputs.json` записываются клиент, модель, endpoint и уровень (у deepclaude), и `--judge-only` отказывается судить прогон другим клиентом или моделью (endpoint и уровень проверяются только у deepclaude). Квота Codex для этого клиента не проверяется — следи за расходом сам.
+Как и диагностический прогон, скрипт поддерживает `TIMMY_CLIENT=dsh`. Ревьюеры и судья используют официальный DeepSeek Harness в изолированном headless-режиме без инструментов. Нужен `DEEPSEEK_API_KEY`; модель задаёт `--model`, а endpoint — `DEEPSEEK_BASE_URL` (по умолчанию `https://api.deepseek.com/anthropic`). `inputs.json` фиксирует клиента, модель, endpoint и уровень для DSH. `--judge-only` отклоняет несовместимые прогоны, включая исторические результаты DeepClaude. Квота Codex для DSH не проверяется.
 
 Проверь спорные оценки вручную, прежде чем менять правила. При повторном запуске на известных кейсах результат измеряет регрессию. Состав пакета и версия модели записываются рядом с ответами.

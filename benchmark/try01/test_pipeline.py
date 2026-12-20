@@ -130,7 +130,7 @@ class PipelineTests(unittest.TestCase):
                     patch.dict("os.environ", {"TRY01_MAX_USED": value}):
                 _, error = experiment.quota_ceiling()
                 self.assertIsNotNone(error)
-        # Unset is the documented manual mode for Codex and the default for deepclaude.
+        # Unset is the documented manual mode for Codex and the default for dsh.
         for managed in (True, False):
             with patch.object(model, "quota_managed", return_value=managed), \
                     patch.dict("os.environ", {"TRY01_MAX_USED": "85"}):
@@ -157,7 +157,7 @@ class PipelineTests(unittest.TestCase):
                 with patch.object(model, "MODEL", "other-model"):
                     with self.assertRaisesRegex(RuntimeError, "client, endpoint, model or effort changed"):
                         experiment.pin_client(run)
-                with patch.object(model, "CLIENT", "deepclaude"):
+                with patch.object(model, "CLIENT", "dsh"):
                     with self.assertRaisesRegex(RuntimeError, "client, endpoint, model or effort changed"):
                         experiment.pin_client(run)
                 experiment.pin_client(run)
@@ -167,7 +167,7 @@ class PipelineTests(unittest.TestCase):
             run = Path(folder)
             (run / "first").mkdir()
             (run / "first" / "timmy.json").write_text("{}")
-            with patch.object(model, "CLIENT", "deepclaude"), \
+            with patch.object(model, "CLIENT", "dsh"), \
                     patch.object(model, "client_endpoint", return_value="https://a.test/anthropic"):
                 with self.assertRaisesRegex(RuntimeError, "legacy Codex series"):
                     experiment.pin_client(run)
@@ -185,7 +185,7 @@ class PipelineTests(unittest.TestCase):
     def test_client_pin_preserves_concurrent_publisher(self):
         with tempfile.TemporaryDirectory() as folder:
             run = Path(folder)
-            received = {"client": "deepclaude", "model": "other", "effort": "low"}
+            received = {"client": "dsh", "model": "other", "effort": "low"}
 
             def concurrent_publish(path, value, **kwargs):
                 path.write_text(json.dumps(received))
@@ -201,10 +201,10 @@ class PipelineTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as folder:
             run = Path(folder)
             (run / "cache").mkdir()
-            with patch.object(model, "CLIENT", "deepclaude"), \
+            with patch.object(model, "CLIENT", "dsh"), \
                     patch.object(model, "client_endpoint", return_value="https://a.test/anthropic"):
                 experiment.pin_client(run)
-            self.assertEqual(json.loads((run / "client.json").read_text())["client"], "deepclaude")
+            self.assertEqual(json.loads((run / "client.json").read_text())["client"], "dsh")
 
     def test_prepare_pins_the_series_before_downloads(self):
         with tempfile.TemporaryDirectory() as folder, \
@@ -220,12 +220,12 @@ class PipelineTests(unittest.TestCase):
     def test_client_pin_rejects_endpoint_switch(self):
         with tempfile.TemporaryDirectory() as folder:
             run = Path(folder) / "nested" / "run"
-            with patch.object(model, "CLIENT", "deepclaude"), \
+            with patch.object(model, "CLIENT", "dsh"), \
                     patch.object(model, "client_endpoint", return_value="https://a.test/anthropic"):
                 experiment.pin_client(run)
                 self.assertEqual(json.loads((run / "client.json").read_text())["endpoint"],
                                  "https://a.test/anthropic")
-            with patch.object(model, "CLIENT", "deepclaude"), \
+            with patch.object(model, "CLIENT", "dsh"), \
                     patch.object(model, "client_endpoint", return_value="https://b.test/anthropic"):
                 with self.assertRaisesRegex(RuntimeError, "client, endpoint, model or effort changed"):
                     experiment.pin_client(run)

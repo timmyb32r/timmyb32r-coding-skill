@@ -247,8 +247,8 @@ for event in ({"type": "item.completed", "item": {"type": "agent_message", "text
                     fake_codex.unlink()
                     diagnostic.unlink()
 
-    def test_revise_rejects_deepclaude_client_before_any_model_call(self):
-        with patch.object(revise.model, "CLIENT", "deepclaude"), \
+    def test_revise_rejects_dsh_client_before_any_model_call(self):
+        with patch.object(revise.model, "CLIENT", "dsh"), \
                 patch("sys.argv", ["revise.py", str(self.root), "draft", "task", "log"]), \
                 patch.object(revise, "revise", side_effect=AssertionError), \
                 self.assertRaises(SystemExit) as caught:

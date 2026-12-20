@@ -1,4 +1,4 @@
-"""Run paired review tasks and obtain independently blinded scores with Codex CLI or deepclaude."""
+"""Run paired review tasks and obtain independently blinded scores with Codex CLI or DeepSeek Harness."""
 import argparse
 from concurrent.futures import ThreadPoolExecutor
 from hashlib import sha256
@@ -33,7 +33,7 @@ CODEX = [
 
 
 def codex_review_args(directory, model_name, output):
-    """The Codex review command; the deepclaude branch runs model.deepclaude_session."""
+    """The Codex review command; the DSH branch runs model.dsh_session."""
     return [*CODEX, "-C", str(directory / "empty"), "-m", model_name, "-o", str(output), "-"]
 
 
@@ -59,11 +59,10 @@ def run_review(directory, blind_id, instructions, model_name):
                 raise ValueError(f"{blind_id}: empty or failed model answer, status {process.returncode}")
         else:
             try:
-                payload, _ = model.deepclaude_session(
+                answer, _, _ = model.dsh_session(
                     instructions, model_name, timeout=180,
                     sink=lambda stdout, stderr: (log.write(stdout), log.write(stderr)),
                 )
-                answer = model.deepclaude_text(payload)
             except RuntimeError as error:
                 raise ValueError(f"{blind_id}: {error}") from None
             output.write_text(answer)

@@ -80,15 +80,15 @@ run_profile current "$current" current
 run_profile current "$v3" v3-full
 ```
 
-### Run on DeepSeek via deepclaude
+### Run on DeepSeek via DeepSeek Harness
 
-The author and judge calls go through one model client per run. Set `TIMMY_CLIENT=deepclaude` to generate and judge with Claude Code pointed at DeepSeek, as the `deepclaude` wrapper configures it: endpoint `https://api.deepseek.com/anthropic`, main model `deepseek-v4-pro`, subagents `deepseek-v4-flash` (the wrapper also forces effort max; the harness passes its own `--effort`). The client reads credentials the same way: `ANTHROPIC_AUTH_TOKEN` or `DEEPSEEK_API_KEY`, and honors explicit `ANTHROPIC_BASE_URL`. `TIMMY_MODEL` overrides the default main model. The run commands above apply; the manifest records the client, the resolved endpoint, the model and the `claude` version. All calls run tool-free (`--tools ""`). The pinned [corpus](corpus.json) and its comparisons expect `gpt-6.2-sol`; a deepclaude series needs its own receipt roots with the matching model and effort, or a corpus that fits. The scheduler never reads the Codex weekly quota for this client and prints `QUOTA manual` — watch spend yourself, e.g. run the pilot first and check the provider dashboard. A deepclaude run is a separate series: author receipts and manifests are not interchangeable with Codex runs; `--reuse-authors`, the preflight source and `retry_delta` all reject a client or endpoint mismatch.
+Set `TIMMY_CLIENT=dsh` to use the official [DeepSeek Harness](https://github.com/deepseek-ai/deepseek-harness) (tested with `@deepseek-ai/dsh` version `0.3.0-rc.4`; install with compatible Node.js and ensure `dsh --version` works). Provide `DEEPSEEK_API_KEY`. The default model is `deepseek-v4-pro`; override it with `TIMMY_MODEL`. The default endpoint is `https://api.deepseek.com/anthropic` (the DSH provider's native Messages route); `DEEPSEEK_BASE_URL` can override it with a compatible endpoint. The diagnostic medium reasoning profile maps to DeepSeek high. Each sample has an isolated DSH home and workspace, a fixed model, disabled tool providers and telemetry; the driver rejects unexpected tool events, incomplete turns, malformed answers, or missing usage before writing receipts. Usage totals include cache reads and writes. The manifest records the client, endpoint, model, effort and DSH version. No Codex quota is read. Start with a pilot and track provider spend. Old DeepClaude/native API receipts remain historical records and cannot be resumed with DSH.
 
 ```sh
-export TIMMY_CLIENT=deepclaude
+export TIMMY_CLIENT=dsh
 export DEEPSEEK_API_KEY=...
 python3 -B diagnostic.py pilot --arm current --skill-root "$current" \
-  --output "$run_dir/pilot-deepseek" --jobs 3 --container-jobs 1
+  --output "$run_dir/pilot-dsh" --jobs 3 --container-jobs 1
 ```
 
 Each process parallelizes independent task chains. The four `run_profile` calls can also run independently, subject to the available quota, memory and CPU budget. Each process resumes completed stages and stops on exhausted or unavailable weekly quota. For additional parallelism, split an arm and scope across disjoint task lists with repeated `--task` flags and distinct private shard outputs. Once the shard writers stop, [merge them](compare_full.md#merging-disjoint-task-shards) into the same full-scope root name as above. The merger checks identities, task scope and original receipt bytes. Keep all four profiles under comparable grading conditions.
@@ -99,7 +99,7 @@ To replay the failed-stage subset with full preceding chains, see [regressions](
 
 ## Independent design and review assessments
 
-`design_compare.py` selects all SlopCodeBench final checkpoints, the original Uber Fx task, and 12 tasks for each Exercism language by SHA-256 rank of the task ID. Selection is fixed without looking at outcomes. Judges receive all three anonymous solutions with prior snapshots and contract, with official test scores withheld. They score four architecture properties on the same 0–4 scale. The report also separates cases in which all three submissions passed their official checks. Like `review_eval.py`, this runner is frozen to the Codex client and rejects `TIMMY_CLIENT=deepclaude`.
+`design_compare.py` selects all SlopCodeBench final checkpoints, the original Uber Fx task, and 12 tasks for each Exercism language by SHA-256 rank of the task ID. Selection is fixed without looking at outcomes. Judges receive all three anonymous solutions with prior snapshots and contract, with official test scores withheld. They score four architecture properties on the same 0–4 scale. The report also separates cases in which all three submissions passed their official checks. Like `review_eval.py`, this runner is frozen to the Codex client and rejects `TIMMY_CLIENT=dsh`.
 
 `review_eval.py` runs the 36 [paired review cases](../../bench/diagnostic_review_cases.json) using the same three profiles. The judge cannot see their mapping to the profiles. To repeat the fixed review experiment:
 

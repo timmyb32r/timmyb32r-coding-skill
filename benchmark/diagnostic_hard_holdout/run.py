@@ -22,7 +22,7 @@ sys.path[:0] = [str(BENCHMARK), str(SOURCE.parent)]
 import model
 import holdout_integrity as integrity
 
-model.EFFORT = "medium"
+model.set_effort("medium")
 AUTHOR = model.shape(
     code="string",
     self_tests="string",

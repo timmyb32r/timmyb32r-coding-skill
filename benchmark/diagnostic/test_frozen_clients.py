@@ -1,4 +1,4 @@
-"""Every frozen runner rejects TIMMY_CLIENT=deepclaude before touching inputs or models."""
+"""Every frozen runner rejects TIMMY_CLIENT=dsh before touching inputs or models."""
 
 import os
 from pathlib import Path
@@ -18,7 +18,7 @@ ROOT = Path(__file__).resolve().parent.parent.parent
 
 
 class InProcessGatesTest(unittest.TestCase):
-    def test_importable_frozen_runners_reject_deepclaude(self):
+    def test_importable_frozen_runners_reject_dsh(self):
         cases = (
             (design_compare, [str(ROOT / "unused"),
                               *(flag for arm in review_eval.ARMS for flag in (f"--{arm}", "h", "s"))]),
@@ -28,7 +28,7 @@ class InProcessGatesTest(unittest.TestCase):
         )
         for module, argv in cases:
             with self.subTest(module=module.__name__), \
-                    patch.object(diagnostic.model, "CLIENT", "deepclaude"), \
+                    patch.object(diagnostic.model, "CLIENT", "dsh"), \
                     patch.object(sys, "argv", [module.__file__, *argv]), \
                     self.assertRaises(SystemExit) as caught:
                 module.main()
@@ -37,7 +37,7 @@ class InProcessGatesTest(unittest.TestCase):
     def test_replay_guard_fires_before_creating_scratch(self):
         with tempfile.TemporaryDirectory() as folder:
             scratch = Path(folder) / "scratch"
-            with patch.object(diagnostic.model, "CLIENT", "deepclaude"), \
+            with patch.object(diagnostic.model, "CLIENT", "dsh"), \
                     patch.object(sys, "argv", [replay.__file__, "--run", "r", "--scratch", str(scratch)]), \
                     self.assertRaises(SystemExit):
                 replay.main()
@@ -52,8 +52,8 @@ class SubprocessGatesTest(unittest.TestCase):
         ("benchmark/diagnostic_independent/run.py", ["--tasks", "t", "--profiles", "p", "--output", "o"]),
     )
 
-    def test_cli_frozen_runners_reject_deepclaude_before_work(self):
-        environment = {**os.environ, "TIMMY_CLIENT": "deepclaude"}
+    def test_cli_frozen_runners_reject_dsh_before_work(self):
+        environment = {**os.environ, "TIMMY_CLIENT": "dsh"}
         for script, arguments in self.SCRIPTS:
             with self.subTest(script=script):
                 result = subprocess.run(

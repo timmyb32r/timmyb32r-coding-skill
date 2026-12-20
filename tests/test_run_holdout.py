@@ -1,7 +1,6 @@
 """Offline tests for the holdout runner client selection. No model calls."""
 
 import json
-import os
 from pathlib import Path
 import sys
 import tempfile
@@ -12,33 +11,6 @@ ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT / "bench"))
 
 import run_holdout  # noqa: E402
-
-FAKE_CLAUDE = """#!/bin/sh
-{
-  printf 'arg0=%s\\n' "$0"
-  i=1
-  for arg in "$@"; do
-    printf 'arg%s=%s\\n' "$i" "$arg"
-    i=$((i + 1))
-  done
-  env | sort
-} > "$(dirname "$0")/capture.txt"
-cat > "$(dirname "$0")/stdin.txt"
-printf '%s\\n' '{"type":"result","subtype":"success","is_error":false,"result":"found defect D1","usage":{"output_tokens":7}}'
-"""
-
-
-def captured(bin_dir):
-    text = (Path(bin_dir) / "capture.txt").read_text(encoding="utf-8")
-    args, env = [], {}
-    for line in text.splitlines():
-        if line.startswith("arg") and "=" in line:
-            args.append(line.split("=", 1)[1])
-        elif "=" in line:
-            key, _, value = line.partition("=")
-            env[key] = value
-    return args, env
-
 
 class ReviewArgsTest(unittest.TestCase):
     def test_codex_client_keeps_original_flags(self):
@@ -61,12 +33,12 @@ class CollectReviewsTest(unittest.TestCase):
             }))
             for client, model_name, endpoint in (
                 ("codex", "gpt-6.2-sol", None),
-                ("deepclaude", "deepseek-v4-pro", "https://a.test/anthropic"),
+                ("dsh", "deepseek-v4-pro", "https://a.test/anthropic"),
             ):
                 directory = root / f"run-{client}"
                 with self.subTest(client=client), \
                         patch.object(run_holdout.model, "CLIENT", client), \
-                        patch.object(run_holdout.model, "deepclaude_endpoint", return_value=endpoint), \
+                        patch.object(run_holdout.model, "dsh_endpoint", return_value=endpoint), \
                         patch.object(run_holdout, "skills_text", return_value="SKILL"), \
                         patch.object(run_holdout, "run_review",
                                      side_effect=lambda d, b, p, m: (d / f"{b}.answer.txt").write_text("ok")):
@@ -93,30 +65,30 @@ class JudgeReuseTest(unittest.TestCase):
             self.assertIsNone(run_holdout.judge_reuse_error({"model": "gpt-6.2-sol"}, "gpt-6.2-sol"))
 
     def test_judge_only_rejects_a_different_client(self):
-        with patch.object(run_holdout.model, "CLIENT", "deepclaude"):
+        with patch.object(run_holdout.model, "CLIENT", "dsh"):
             self.assertIsNotNone(run_holdout.judge_reuse_error(self.metadata(), "gpt-6.2-sol"))
         with patch.object(run_holdout.model, "CLIENT", "codex"):
             self.assertIsNotNone(run_holdout.judge_reuse_error(
-                self.metadata(client="deepclaude", model="deepseek-v4-pro"), "deepseek-v4-pro"))
+                self.metadata(client="dsh", model="deepseek-v4-pro"), "deepseek-v4-pro"))
 
     def test_judge_only_rejects_a_different_endpoint(self):
-        with patch.object(run_holdout.model, "CLIENT", "deepclaude"), \
-                patch.object(run_holdout.model, "deepclaude_endpoint", return_value="https://a.test/anthropic"):
+        with patch.object(run_holdout.model, "CLIENT", "dsh"), \
+                patch.object(run_holdout.model, "dsh_endpoint", return_value="https://a.test/anthropic"):
             self.assertIsNone(run_holdout.judge_reuse_error(
-                {**self.metadata(client="deepclaude", model="deepseek-v4-pro", endpoint="https://a.test/anthropic"), "effort": "low"},
+                {**self.metadata(client="dsh", model="deepseek-v4-pro", endpoint="https://a.test/anthropic"), "effort": "low"},
                 "deepseek-v4-pro"))
             self.assertIsNotNone(run_holdout.judge_reuse_error(
-                {**self.metadata(client="deepclaude", model="deepseek-v4-pro", endpoint="https://b.test/anthropic"), "effort": "low"},
+                {**self.metadata(client="dsh", model="deepseek-v4-pro", endpoint="https://b.test/anthropic"), "effort": "low"},
                 "deepseek-v4-pro"))
 
     def test_judge_only_keeps_the_model_check(self):
         with patch.object(run_holdout.model, "CLIENT", "codex"):
             self.assertIsNotNone(run_holdout.judge_reuse_error(self.metadata(model="gpt-6.2-sol"), "other"))
 
-    def test_judge_only_checks_effort_only_for_deepclaude(self):
-        metadata = self.metadata(client="deepclaude", model="deepseek-v4-pro",
+    def test_judge_only_checks_effort_only_for_dsh(self):
+        metadata = self.metadata(client="dsh", model="deepseek-v4-pro",
                                   endpoint="https://a.test/anthropic")
-        with patch.object(run_holdout.model, "CLIENT", "deepclaude"), \
+        with patch.object(run_holdout.model, "CLIENT", "dsh"), \
                 patch.object(run_holdout.model, "client_endpoint", return_value="https://a.test/anthropic"), \
                 patch.object(run_holdout.model, "EFFORT", "low"):
             self.assertIsNotNone(run_holdout.judge_reuse_error(metadata, "deepseek-v4-pro"))
@@ -131,75 +103,42 @@ class JudgeReuseTest(unittest.TestCase):
             self.assertIsNone(run_holdout.judge_reuse_error(self.metadata(model="gpt-6.2-sol"), "gpt-6.2-sol"))
 
 
-class DeepclaudeReviewTest(unittest.TestCase):
-    def setUp(self):
-        self.temp = tempfile.TemporaryDirectory()
-        self.root = Path(self.temp.name)
-        self.directory = self.root / "run"
-        (self.directory / "empty").mkdir(parents=True)
-        self.bin_dir = self.root / "bin"
-        self.bin_dir.mkdir()
-        self.script = self.bin_dir / "claude"
-        self.script.write_text(FAKE_CLAUDE, encoding="utf-8")
-        self.script.chmod(0o755)
+class DshReviewTest(unittest.TestCase):
+    def test_run_review_uses_dsh_and_publishes_answer_and_log(self):
+        with tempfile.TemporaryDirectory() as folder:
+            directory = Path(folder)
+            def run(prompt, model_name, *, timeout, sink):
+                self.assertEqual("review this", prompt)
+                self.assertEqual("deepseek-v4-pro", model_name)
+                self.assertEqual(180, timeout)
+                sink('{"type":"final"}\n', 'diagnostic\n')
+                return "found defect D1", {"output_tokens": 7}, 1.0
 
-    def tearDown(self):
-        self.temp.cleanup()
+            with patch.object(run_holdout.model, "CLIENT", "dsh"), \
+                    patch.object(run_holdout.model, "dsh_session", side_effect=run):
+                run_holdout.run_review(directory, "b01", "review this", "deepseek-v4-pro")
+            self.assertEqual("found defect D1", (directory / "b01.answer.txt").read_text())
+            self.assertEqual("review this", (directory / "b01.prompt.txt").read_text())
+            self.assertIn("diagnostic", (directory / "b01.log").read_text())
 
-    def environment(self):
-        return {
-            "PATH": str(self.bin_dir) + os.pathsep + os.environ.get("PATH", ""),
-            "DEEPSEEK_API_KEY": "key-123",
-            "ANTHROPIC_AUTH_TOKEN": "",
-            "ANTHROPIC_BASE_URL": "",
-        }
+    def test_failed_dsh_review_keeps_log_without_answer(self):
+        with tempfile.TemporaryDirectory() as folder:
+            directory = Path(folder)
+            def run(prompt, model_name, *, timeout, sink):
+                sink("", "HTTP_429: Too Many Requests")
+                raise RuntimeError("DSH did not complete")
 
-    def test_run_review_writes_answer_from_deepclaude_result(self):
-        with patch.object(run_holdout.model, "CLIENT", "deepclaude"), \
-                patch.dict(os.environ, self.environment(), clear=False):
-            run_holdout.run_review(self.directory, "b01", "review this", "deepseek-v4-pro")
-        answer = self.directory / "b01.answer.txt"
-        self.assertEqual(answer.read_text(encoding="utf-8"), "found defect D1")
-        self.assertEqual((self.directory / "b01.prompt.txt").read_text(encoding="utf-8"),
-                         "review this")
-        self.assertEqual((self.bin_dir / "stdin.txt").read_text(encoding="utf-8"), "review this")
-        args, env = captured(self.bin_dir)
-        self.assertIn("--tools", args)
-        self.assertEqual(args[args.index("--tools") + 1], "")
-        self.assertIn("--model", args)
-        self.assertEqual(args[args.index("--model") + 1], "deepseek-v4-pro")
-        self.assertEqual(env["ANTHROPIC_BASE_URL"], "https://api.deepseek.com/anthropic")
-        self.assertEqual(env["ANTHROPIC_AUTH_TOKEN"], "key-123")
-        self.assertEqual(env["ANTHROPIC_DEFAULT_OPUS_MODEL"], "deepseek-v4-pro")
-        self.assertIn("CLAUDE_CONFIG_DIR", env)
-        self.assertTrue(env["HOME"].endswith("/home"))
+            with patch.object(run_holdout.model, "CLIENT", "dsh"), \
+                    patch.object(run_holdout.model, "dsh_session", side_effect=run):
+                with self.assertRaises(ValueError):
+                    run_holdout.run_review(directory, "b01", "review this", "deepseek-v4-pro")
+            self.assertFalse((directory / "b01.answer.txt").exists())
+            self.assertIn("HTTP_429", (directory / "b01.log").read_text())
 
-    def test_run_review_rejects_failed_deepclaude_answer(self):
-        self.script.write_text(
-            '#!/bin/sh\ncat > /dev/null\nprintf \'%s\\n\' \'{"type":"result","is_error":true,"subtype":"error_max_turns"}\'\n'
-        )
-        self.script.chmod(0o755)
-        with patch.object(run_holdout.model, "CLIENT", "deepclaude"), \
-                patch.dict(os.environ, self.environment(), clear=False):
-            with self.assertRaises(ValueError):
-                run_holdout.run_review(self.directory, "b01", "review this", "deepseek-v4-pro")
-
-    def test_run_review_rejects_nonzero_exit_and_logs_stderr(self):
-        self.script.write_text('#!/bin/sh\ncat > /dev/null\necho boom >&2\nexit 5\n')
-        self.script.chmod(0o755)
-        with patch.object(run_holdout.model, "CLIENT", "deepclaude"), \
-                patch.dict(os.environ, self.environment(), clear=False):
-            with self.assertRaises(ValueError):
-                run_holdout.run_review(self.directory, "b01", "review this", "deepseek-v4-pro")
-        self.assertIn("boom", (self.directory / "b01.log").read_text())
-
-    def test_run_review_rejects_non_object_payload(self):
-        self.script.write_text('#!/bin/sh\ncat > /dev/null\nprintf \'%s\\n\' \'[]\'\n')
-        self.script.chmod(0o755)
-        with patch.object(run_holdout.model, "CLIENT", "deepclaude"), \
-                patch.dict(os.environ, self.environment(), clear=False):
-            with self.assertRaises(ValueError):
-                run_holdout.run_review(self.directory, "b01", "review this", "deepseek-v4-pro")
+    def test_historical_deepclaude_review_cannot_resume_with_dsh(self):
+        with patch.object(run_holdout.model, "CLIENT", "dsh"):
+            error = run_holdout.judge_reuse_error({"model": "deepseek-v4-pro", "client": "deepclaude"}, "deepseek-v4-pro")
+        self.assertIn("deepclaude", error)
 
 
 if __name__ == "__main__":

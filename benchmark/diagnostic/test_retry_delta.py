@@ -23,7 +23,7 @@ class DeltaTest(unittest.TestCase):
             root = Path(name)
             (root / 'manifest.json').write_text(json.dumps({
                 'arm': 'vanilla', 'model': 'm', 'effort': 'low', 'skill_sha': 'none',
-                'skill_digest': 'd', 'client': 'deepclaude',
+                'skill_digest': 'd', 'client': 'dsh',
                 'provenance': {'endpoint': 'https://a.test/anthropic'}, 'tasks': []}))
             args = SimpleNamespace(skill_root=retry_delta.diagnostic.REPO, run=root,
                                    task='scb-code-search', checkpoint=1)
@@ -36,8 +36,8 @@ class DeltaTest(unittest.TestCase):
                 with patch.object(retry_delta.diagnostic.model, 'CLIENT', 'codex'):
                     with self.assertRaisesRegex(ValueError, 'client'):
                         retry_delta.recover_run(args)
-                with patch.object(retry_delta.diagnostic.model, 'CLIENT', 'deepclaude'), \
-                        patch.object(retry_delta.diagnostic.model, 'deepclaude_endpoint',
+                with patch.object(retry_delta.diagnostic.model, 'CLIENT', 'dsh'), \
+                        patch.object(retry_delta.diagnostic.model, 'dsh_endpoint',
                                      return_value='https://b.test/anthropic'):
                     with self.assertRaisesRegex(ValueError, 'endpoint'):
                         retry_delta.recover_run(args)

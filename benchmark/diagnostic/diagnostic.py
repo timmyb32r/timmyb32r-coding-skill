@@ -26,7 +26,7 @@ import judging
 import model
 from benchmark_checkpoint import write_json_exclusive
 
-model.EFFORT = "medium"
+model.set_effort("medium")
 
 FILES = {"type": "array", "items": model.shape(path="string", contents="string")}
 REQUESTED = {"type": "array", "items": {"type": "string"}}
@@ -409,7 +409,7 @@ def stop_for_error(text):
     lowered = text.lower()
     if "usage limit" in lowered:
         return True
-    return not model.quota_managed() and "rate limit" in lowered
+    return not model.quota_managed() and any(marker in lowered for marker in ("rate limit", "http_429", "too many requests"))
 
 
 def weekly_usage():
@@ -471,7 +471,7 @@ def schedule(queue, output, workers, previous_run=None, authors_only=False, wait
                     print(f"ERROR {task['id']} {text}", flush=True)
                     if stop_for_error(text):
                         # Codex has a managed weekly allowance and handles its own
-                        # transient rate limits; the deepclaude client has none.
+                        # transient rate limits; the DSH client has none.
                         stop.set()
                         used = 100
                         exhausted = True

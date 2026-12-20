@@ -17,7 +17,7 @@ sys.path[:0] = [str(BENCHMARK), str(BENCHMARK / "try01")]
 import holdout_integrity as integrity
 import model
 
-model.EFFORT = "medium"
+model.set_effort("medium")
 SPEC = importlib.util.spec_from_file_location(
     "hard_reference_runner", BENCHMARK / "diagnostic_hard_holdout/run.py"
 )

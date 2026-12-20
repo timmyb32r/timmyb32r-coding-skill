@@ -1,6 +1,6 @@
 #!/bin/sh
 # Usage: TRY01_MAX_USED=80 sh benchmark/try01/repeat.sh
-# The Codex client requires the weekly ceiling; TIMMY_CLIENT=deepclaude never
+# The Codex client requires the weekly ceiling; TIMMY_CLIENT=dsh never
 # reads it. Stage-by-stage runs without the variable are the manual mode.
 set -eu
 umask 077

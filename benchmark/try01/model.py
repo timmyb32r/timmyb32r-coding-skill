@@ -1,8 +1,4 @@
-"""One fresh, tool-free session per sample. Codex CLI or deepclaude (Claude Code on DeepSeek).
-
-The deepclaude client mirrors the deepclaude wrapper's default DeepSeek backend:
-Claude Code pointed at ``https://api.deepseek.com/anthropic`` with a DeepSeek key.
-"""
+"""One fresh, tool-free session per sample through Codex CLI or DeepSeek Harness."""
 
 import hashlib
 import json
@@ -17,17 +13,21 @@ from benchmark_checkpoint import write_json_exclusive
 
 CLIENTS = {
     "codex": {"model": "gpt-6.2-sol", "cli": "codex", "label": "Codex CLI", "quota": True},
-    "deepclaude": {"model": "deepseek-v4-pro", "cli": "claude",
-                   "label": "deepclaude (Claude Code on DeepSeek)", "quota": False},
+    "dsh": {"model": "deepseek-v4-pro", "cli": "dsh", "label": "DeepSeek Harness", "quota": False},
 }
 CLIENT = os.environ.get("TIMMY_CLIENT", "codex")
 if CLIENT not in CLIENTS:
     raise ValueError(f"TIMMY_CLIENT must be one of {tuple(CLIENTS)}, got {CLIENT!r}")
 MODEL = os.environ.get("TIMMY_MODEL") or CLIENTS[CLIENT]["model"]
 EFFORT = "low"
+DSH_ENDPOINT = "https://api.deepseek.com/anthropic"
+DSH_VERSION = "0.3.0-rc.4"
 
-DEEPCLAUDE_URL = "https://api.deepseek.com/anthropic"
-DEEPCLAUDE_SUBAGENT = "deepseek-v4-flash"
+
+def set_effort(level):
+    """Record the effective provider effort for the active protocol."""
+    global EFFORT
+    EFFORT = "high" if CLIENT == "dsh" and level == "medium" else level
 
 
 def digest(text):
@@ -49,21 +49,19 @@ def client_label():
     return client_settings()["label"]
 
 
-def deepclaude_endpoint():
-    return os.environ.get("ANTHROPIC_BASE_URL") or DEEPCLAUDE_URL
+def dsh_endpoint():
+    return os.environ.get("DEEPSEEK_BASE_URL") or DSH_ENDPOINT
 
 
 def client_endpoint():
-    """Resolved provider endpoint for the current client; None for Codex."""
     if CLIENT == "codex":
         return None
-    if CLIENT == "deepclaude":
-        return deepclaude_endpoint()
+    if CLIENT == "dsh":
+        return dsh_endpoint()
     raise RuntimeError(f"unsupported client: {CLIENT}")
 
 
 def client_identity():
-    """Client and endpoint of the current series; endpoint only for deepclaude."""
     identity = {"client": CLIENT}
     endpoint = client_endpoint()
     if endpoint:
@@ -74,15 +72,6 @@ def client_identity():
 def legacy_client(manifest):
     """Client of a manifest recorded before clients existed; that was Codex."""
     return manifest.get("client") or "codex"
-
-
-def deepclaude_token():
-    token = os.environ.get("ANTHROPIC_AUTH_TOKEN") or os.environ.get("DEEPSEEK_API_KEY")
-    if not token:
-        raise RuntimeError(
-            "Set ANTHROPIC_AUTH_TOKEN or DEEPSEEK_API_KEY for the deepclaude client"
-        )
-    return token
 
 
 def parent_env():
@@ -102,160 +91,143 @@ def parent_env():
     }
 
 
-def isolated_home(folder):
-    """Fresh HOME for one session, with an empty Claude config directory."""
-    home = Path(folder) / "home"
-    (home / ".claude").mkdir(parents=True)
-    return home
+# Headless is an agent profile by default. Remove its tool providers, local
+# instruction discovery and the extra title-generation model call for evals.
+DSH_DISABLED_PLUGINS = (
+    "tool-bash", "tool-pwsh", "tool-jobs", "tool-fs", "tool-fs-search", "tool-skill",
+    "tool-agent-team", "tool-subagent-control", "tool-subagent", "tool-subagent-fork",
+    "tool-workflow", "tool-todo", "tool-goal", "tool-web", "mcp-resources", "plan-mode",
+    "agent-instructions", "upstream-skills", "skill-filesystem", "session-title-llm",
+)
 
 
-def deepclaude_env(home, tmpdir, model_name):
-    """One isolated, tool-free Claude Code session, configured like the deepclaude wrapper."""
-    env = parent_env()
-    env.update(
-        HOME=str(home),
-        CLAUDE_CONFIG_DIR=str(home / ".claude"),
-        TMPDIR=str(tmpdir),
-        ANTHROPIC_BASE_URL=deepclaude_endpoint(),
-        ANTHROPIC_AUTH_TOKEN=deepclaude_token(),
-        ANTHROPIC_DEFAULT_OPUS_MODEL=model_name,
-        ANTHROPIC_DEFAULT_SONNET_MODEL=model_name,
-        ANTHROPIC_DEFAULT_HAIKU_MODEL=DEEPCLAUDE_SUBAGENT,
-        CLAUDE_CODE_SUBAGENT_MODEL=DEEPCLAUDE_SUBAGENT,
-    )
-    return env
-
-
-def deepclaude_args(model_name, schema=None):
-    if not shutil.which("claude"):
-        raise RuntimeError("Install Claude Code CLI first (the deepclaude client runs on it)")
-    args = [
-        "claude",
-        "-p",
-        "--output-format", "json",
+def dsh_patch(model_name):
+    if EFFORT not in ("low", "high", "max"):
+        raise ValueError(f"Unsupported DSH reasoning effort: {EFFORT}")
+    return [
+        {"id": "agent-default-model", "config": {
+            "provider": "deepseek-official", "model": model_name, "reasoningEffort": EFFORT}},
+        {"id": "llm-deepseek", "config": {"baseURL": dsh_endpoint()}},
+        *({"id": plugin, "disabled": True} for plugin in DSH_DISABLED_PLUGINS),
     ]
-    if schema is not None:
-        args.extend(["--json-schema", json.dumps(schema)])
-    args.extend([
-        "--model", model_name,
-        "--effort", EFFORT,
-        "--no-session-persistence",
-        "--permission-prompts", "none",
-        "--tools", "",
-    ])
-    return args
 
 
-def deepclaude_payload(stdout, stderr="", returncode=0):
-    """Decode the CLI result once, preserving provider errors on failure."""
+def dsh_usage(events):
+    """DSH inputTokens excludes cache reads and writes; sum completed steps."""
+    total = dict.fromkeys(("input_tokens", "output_tokens", "cached_input_tokens", "cache_write_input_tokens"), 0)
+    steps = [event for event in events if event.get("type") == "status" and event.get("phase") == "step_end"]
+    if not steps:
+        raise RuntimeError("DSH returned no usable usage accounting")
+    for step in steps:
+        usage = step.get("usage")
+        if not isinstance(usage, dict):
+            raise RuntimeError("DSH returned no usable usage accounting")
+        counts = (usage.get("inputTokens"), usage.get("outputTokens"),
+                  usage.get("cacheReadTokens", 0), usage.get("cacheWriteTokens", 0))
+        if any(type(value) is not int or value < 0 for value in counts):
+            raise RuntimeError("DSH returned no usable usage accounting")
+        incoming, outgoing, cached, written = counts
+        total["input_tokens"] += incoming + cached + written
+        total["output_tokens"] += outgoing
+        total["cached_input_tokens"] += cached
+        total["cache_write_input_tokens"] += written
+    return total
+
+
+def dsh_result(stdout, stderr, returncode):
     try:
-        payload = json.loads(stdout)
-    except ValueError:
-        payload = None
-    if returncode or isinstance(payload, dict) and payload.get("is_error"):
-        detail = failed_detail(payload) if isinstance(payload, dict) else ""
-        subtype = payload.get("subtype") if isinstance(payload, dict) else None
-        raise RuntimeError(detail or stderr.strip()[-200:] or subtype or "deepclaude failed")
-    if not isinstance(payload, dict):
-        raise RuntimeError("deepclaude returned an unreadable answer")
-    return payload
-
-
-def failed_detail(payload):
-    """Provider-side failure text; empty when the CLI hid it in stderr instead."""
-    for field in ("error", "result"):
-        value = payload.get(field)
-        if isinstance(value, str) and value.strip():
-            return value[:200]
-    errors = payload.get("errors")
-    if isinstance(errors, list):
-        for entry in errors:
-            if isinstance(entry, dict) and isinstance(entry.get("message"), str) and entry["message"].strip():
-                return entry["message"][:200]
-            if isinstance(entry, str) and entry.strip():
-                return entry[:200]
-    if isinstance(errors, dict) and isinstance(errors.get("message"), str) and errors["message"].strip():
-        return errors["message"][:200]
-    return ""
-
-
-def deepclaude_answer(payload, schema):
-    """The schema-bound CLI must return structured output before a receipt is saved."""
-    answer = payload.get("structured_output")
-    if not isinstance(answer, dict):
-        raise RuntimeError("deepclaude returned no structured object")
-    if not set(schema.get("required", ())).issubset(answer):
-        raise RuntimeError("deepclaude answer is missing required fields")
-    if schema.get("additionalProperties") is False and answer.keys() - schema.get("properties", {}).keys():
-        raise RuntimeError("deepclaude answer has unexpected fields")
-    return answer
-
-
-def deepclaude_text(payload):
-    """Plain-text answer for runners that request no schema."""
-    answer = payload.get("result")
+        events = [json.loads(line) for line in stdout.split("\n") if line]
+    except ValueError as error:
+        raise RuntimeError(stderr.strip()[-200:] or "DSH returned invalid JSON events") from error
+    if not events or any(not isinstance(event, dict) for event in events):
+        raise RuntimeError(stderr.strip()[-200:] or "DSH returned invalid JSON events")
+    final = events[-1]
+    if returncode or final.get("type") != "final" or final.get("reason") != {"kind": "completed"}:
+        raise RuntimeError(stderr.strip()[-200:] or "DSH did not complete the task")
+    if any(event.get("type") in ("tool_call", "tool_result") for event in events):
+        raise RuntimeError("Unexpected tool use, discard sample")
+    if any(event.get("type") == "error" for event in events):
+        raise RuntimeError("DSH emitted an error, discard sample")
+    answer = final.get("text")
     if not isinstance(answer, str) or not answer.strip():
-        raise RuntimeError("deepclaude returned an empty or failed answer")
-    return answer
+        raise RuntimeError("DSH returned an empty answer")
+    return answer, dsh_usage(events)
 
 
-def deepclaude_session(prompt, model_name, schema=None, timeout=180, sink=None):
-    """One isolated, tool-free deepclaude run; returns (payload, seconds).
-
-    ``sink(stdout, stderr)`` receives the raw process output before any
-    failure is raised, so callers can keep their logs.
-    """
+def dsh_session(prompt, model_name, timeout=180, sink=None):
+    """Run the official headless CLI in a disposable profile and workspace."""
+    cli = shutil.which("dsh")
+    if not cli:
+        raise RuntimeError("Install DeepSeek Harness CLI first")
+    key = os.environ.get("DEEPSEEK_API_KEY")
+    if not key:
+        raise RuntimeError("Set DEEPSEEK_API_KEY for DSH")
     with tempfile.TemporaryDirectory() as folder:
-        home = isolated_home(folder)
-        workspace = Path(folder) / "work"
+        root = Path(folder)
+        workspace = root / "work"
         workspace.mkdir()
+        patch = root / "profile.json"
+        patch.write_text(json.dumps(dsh_patch(model_name)), encoding="utf-8")
+        env = parent_env()
+        # HOME locates the installed launcher; DSH_HOME isolates all harness state.
+        env.update(HOME=str(Path.home()), DSH_HOME=str(root / "dsh"), TMPDIR=folder,
+                   DEEPSEEK_API_KEY=key, DSH_TELEMETRY_MODE="DISABLED")
+        version_env = {name: value for name, value in env.items() if name != "DEEPSEEK_API_KEY"}
+        version = subprocess.check_output([cli, "--version"], env=version_env, cwd=workspace, text=True, timeout=15).strip()
+        if version != DSH_VERSION:
+            raise RuntimeError(f"Expected DSH {DSH_VERSION} for the pinned tool-free profile, got {version}")
         start = time.monotonic()
         try:
             result = subprocess.run(
-                deepclaude_args(model_name, schema=schema),
-                cwd=workspace,
-                env=deepclaude_env(home, folder, model_name),
-                input=prompt,
-                encoding="utf-8",
-                capture_output=True,
+                [cli, "--profile", "headless", "--patch", str(patch), "--json",
+                 "--permission-mode", "read-only", "--approval-policy", "never", "-"],
+                cwd=workspace, env=env, input=prompt, encoding="utf-8", capture_output=True,
                 timeout=timeout,
             )
         except subprocess.TimeoutExpired:
             if sink:
                 sink("", f"timeout after {timeout}s\n")
             raise
-        seconds = round(time.monotonic() - start, 1)
+        stdout = result.stdout.replace(key, "[redacted]")
+        stderr = result.stderr.replace(key, "[redacted]")
         if sink:
-            sink(result.stdout, result.stderr)
-        return deepclaude_payload(result.stdout, result.stderr, result.returncode), seconds
+            sink(stdout, stderr)
+        answer, usage = dsh_result(stdout, stderr, result.returncode)
+        return answer, usage, round(time.monotonic() - start, 1)
 
 
-def deepclaude_usage(payload):
-    """Normalize Anthropic usage to total input and separate cache counts."""
-    usage = payload.get("usage")
-    if not isinstance(usage, dict):
-        raise RuntimeError("deepclaude returned no usable usage accounting")
-    input_tokens = usage.get("input_tokens")
-    output_tokens = usage.get("output_tokens")
-    cached = usage.get("cache_read_input_tokens", 0)
-    cache_write = usage.get("cache_creation_input_tokens", 0)
-    if any(type(value) is not int or value < 0 for value in (input_tokens, output_tokens, cached, cache_write)):
-        raise RuntimeError("deepclaude returned no usable usage accounting")
-    return {"input_tokens": input_tokens + cached + cache_write, "output_tokens": output_tokens,
-            "cached_input_tokens": cached, "cache_write_input_tokens": cache_write}
+def validate_answer(value, schema):
+    """Validate the object/array/scalar/enum shapes used by our benchmark prompts."""
+    types = {"object": dict, "array": list, "string": str, "integer": int, "boolean": bool}
+    if schema.keys() - {"type", "properties", "required", "additionalProperties", "items", "enum"}:
+        raise ValueError("Unsupported benchmark schema")
+    if type(value) is not types.get(schema.get("type")) or ("enum" in schema and value not in schema["enum"]):
+        raise RuntimeError("DSH answer does not match the benchmark schema")
+    if isinstance(value, dict):
+        properties = schema.get("properties", {})
+        if not set(schema.get("required", ())).issubset(value) or (
+            schema.get("additionalProperties") is False and value.keys() - properties.keys()
+        ):
+            raise RuntimeError("DSH answer does not match the benchmark schema")
+        for name in value.keys() & properties.keys():
+            validate_answer(value[name], properties[name])
+    if isinstance(value, list):
+        for item in value:
+            validate_answer(item, schema["items"])
 
 
-def deepclaude_call(prompt, schema, timeout=180):
-    payload, seconds = deepclaude_session(prompt, MODEL, schema=schema, timeout=timeout)
-    record = {
-        "prompt_sha256": digest(prompt),
-        "usage": deepclaude_usage(payload),
-        "seconds": seconds,
-        "answer": deepclaude_answer(payload, schema),
-    }
-    if payload.get("total_cost_usd") is not None:
-        record["total_cost_usd"] = payload["total_cost_usd"]
-    return record
+def dsh_call(prompt, schema, timeout=180):
+    instruction = prompt + "\nReturn only one JSON value matching this schema, without Markdown:\n" + json.dumps(schema)
+    text, usage, seconds = dsh_session(instruction, MODEL, timeout=timeout)
+    text = text.strip()
+    if text.startswith("```json\n") and text.endswith("\n```"):
+        text = text.removeprefix("```json\n").removesuffix("\n```")
+    try:
+        answer = json.loads(text)
+    except ValueError as error:
+        raise RuntimeError("DSH returned no structured JSON answer") from error
+    validate_answer(answer, schema)
+    return {"prompt_sha256": digest(prompt), "usage": usage, "seconds": seconds, "answer": answer}
 
 
 def version_command():
@@ -370,6 +342,6 @@ def sample(path, prompt, schema, timeout=180):
 def isolated_call(prompt, schema, timeout=180):
     if CLIENT == "codex":
         return codex_call(prompt, schema, timeout)
-    if CLIENT == "deepclaude":
-        return deepclaude_call(prompt, schema, timeout)
+    if CLIENT == "dsh":
+        return dsh_call(prompt, schema, timeout)
     raise RuntimeError(f"unsupported client: {CLIENT}")
