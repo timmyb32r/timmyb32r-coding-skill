@@ -134,6 +134,14 @@ def dsh_usage(events):
     return total
 
 
+class CompletedInvalidAnswer(RuntimeError):
+    """The provider completed generation, but the submission cannot be decoded."""
+    def __init__(self, reason, usage, seconds=None):
+        super().__init__(reason)
+        self.usage = usage
+        self.seconds = seconds
+
+
 def dsh_result(stdout, stderr, returncode):
     try:
         events = [json.loads(line) for line in stdout.split("\n") if line]
@@ -150,7 +158,7 @@ def dsh_result(stdout, stderr, returncode):
         raise RuntimeError("DSH emitted an error, discard sample")
     answer = final.get("text")
     if not isinstance(answer, str) or not answer.strip():
-        raise RuntimeError("DSH returned an empty answer")
+        raise CompletedInvalidAnswer("DSH returned an empty answer", dsh_usage(events))
     return answer, dsh_usage(events)
 
 
@@ -192,8 +200,13 @@ def dsh_session(prompt, model_name, timeout=180, sink=None):
         stderr = result.stderr.replace(key, "[redacted]")
         if sink:
             sink(stdout, stderr)
-        answer, usage = dsh_result(stdout, stderr, result.returncode)
-        return answer, usage, round(time.monotonic() - start, 1)
+        seconds = round(time.monotonic() - start, 1)
+        try:
+            answer, usage = dsh_result(stdout, stderr, result.returncode)
+        except CompletedInvalidAnswer as error:
+            error.seconds = seconds
+            raise
+        return answer, usage, seconds
 
 
 def validate_answer(value, schema):
@@ -225,8 +238,11 @@ def dsh_call(prompt, schema, timeout=180):
     try:
         answer = json.loads(text)
     except ValueError as error:
-        raise RuntimeError("DSH returned no structured JSON answer") from error
-    validate_answer(answer, schema)
+        raise CompletedInvalidAnswer("DSH returned no structured JSON answer", usage, seconds) from error
+    try:
+        validate_answer(answer, schema)
+    except RuntimeError as error:
+        raise CompletedInvalidAnswer(str(error), usage, seconds) from error
     return {"prompt_sha256": digest(prompt), "usage": usage, "seconds": seconds, "answer": answer}
 
 
@@ -303,9 +319,13 @@ def codex_call(prompt, schema, timeout=180):
         items = [e["item"] for e in events if e["type"] == "item.completed"]
         if any(i["type"] not in {"agent_message", "reasoning"} for i in items):
             raise RuntimeError("Unexpected tool use, discard sample")
-        answer = json.loads(
-            [i["text"] for i in items if i["type"] == "agent_message"][-1]
-        )
+        try:
+            answer = json.loads(
+                [i["text"] for i in items if i["type"] == "agent_message"][-1]
+            )
+        except (ValueError, IndexError, TypeError) as error:
+            raise CompletedInvalidAnswer("Codex returned no structured JSON answer",
+                                         events[-1]["usage"], seconds) from error
         return {
             "prompt_sha256": digest(prompt),
             "usage": events[-1]["usage"],
@@ -325,7 +345,7 @@ def shape(**fields):
     }
 
 
-def sample(path, prompt, schema, timeout=180):
+def sample(path, prompt, schema, timeout=180, *, allow_invalid=False):
     path.parent.mkdir(parents=True, exist_ok=True)
     if path.exists():
         record = json.loads(path.read_text(encoding="utf-8"))
@@ -333,8 +353,25 @@ def sample(path, prompt, schema, timeout=180):
             raise ValueError(
                 f"{path.name}: input changed, use a fresh output directory"
             )
+        if record.get("invalid") and not allow_invalid:
+            raise CompletedInvalidAnswer(record["invalid"], record["usage"], record["seconds"])
         return record
-    record = isolated_call(prompt, schema, timeout)
+    try:
+        record = isolated_call(prompt, schema, timeout)
+    except CompletedInvalidAnswer as error:
+        if not allow_invalid:
+            raise
+        record = {"prompt_sha256": digest(prompt), "usage": error.usage,
+                  "seconds": error.seconds, "answer": None, "invalid": str(error)}
+    try:
+        # JSON permits escaped lone surrogates, but our UTF-8 receipts do not.
+        json.dumps(record, ensure_ascii=False).encode("utf-8")
+    except UnicodeEncodeError as error:
+        if not allow_invalid:
+            raise
+        record = {"prompt_sha256": digest(prompt), "usage": record["usage"],
+                  "seconds": record["seconds"], "answer": None,
+                  "invalid": "Completed answer contains unencodable Unicode"}
     write_json_exclusive(path, record)
     return record
 

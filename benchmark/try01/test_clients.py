@@ -183,6 +183,21 @@ class DshTests(unittest.TestCase):
             with self.subTest(records=records), self.client(), self.assertRaises(RuntimeError):
                 model.dsh_call("prompt", self.schema)
 
+    def test_completed_invalid_answers_can_be_recorded_with_usage(self):
+        for index, text in enumerate(("", "not JSON", '{"answer": "wrong"}')):
+            self.reply(events(text))
+            path = self.root / f"invalid-{index}.json"
+            with self.subTest(text=text), self.client():
+                record = model.sample(path, "prompt", self.schema, allow_invalid=True)
+                self.assertIsNone(record["answer"])
+                self.assertTrue(record["invalid"])
+                self.assertEqual(record["usage"]["output_tokens"], 3)
+                with patch.object(model, "isolated_call") as call:
+                    self.assertEqual(record, model.sample(path, "prompt", self.schema, allow_invalid=True))
+                    call.assert_not_called()
+                with self.assertRaises(RuntimeError):
+                    model.sample(path, "prompt", self.schema)
+
     def test_usage_must_be_present_and_nonnegative(self):
         for usage in ({}, {"inputTokens": True, "outputTokens": 1}, {"inputTokens": 2, "outputTokens": -1}):
             self.reply(events(usage=usage))
