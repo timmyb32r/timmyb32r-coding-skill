@@ -480,7 +480,30 @@ def _candidate_startup_error(problem: str, error: ET.Element) -> bool:
     return message.startswith(_CANDIDATE_STARTUP_ERRORS.get(problem, ()))
 
 
-def _read_report(problem: str, report: bytes, log: str) -> dict:
+def _case_outcomes(cases: list[ET.Element]) -> dict[str, str]:
+    outcomes = {}
+    for case in cases:
+        module, classname, name = case.get("file"), case.get("classname"), case.get("name")
+        # Pytest can emit an empty classname and repeat names across modules.
+        # The xunit1 report preserves the source file for each collected case.
+        if not module or classname is None or not name:
+            raise RuntimeError("JUnit testcase lacks a complete identity")
+        identity = json.dumps([module, classname, name], ensure_ascii=False)
+        if identity in outcomes:
+            raise RuntimeError("JUnit report has a duplicate testcase identity")
+        if case.find("error") is not None:
+            outcome = "error"
+        elif case.find("failure") is not None:
+            outcome = "fail"
+        elif case.find("skipped") is not None:
+            outcome = "skipped"
+        else:
+            outcome = "pass"
+        outcomes[identity] = outcome
+    return outcomes
+
+
+def _read_report(problem: str, report: bytes, log: str, *, include_cases=False) -> dict:
     cases = ET.fromstring(report).findall(".//testcase")
     errors = [error for case in cases if (error := case.find("error")) is not None]
     if not cases or any(not _candidate_startup_error(problem, error) for error in errors):
@@ -490,16 +513,19 @@ def _read_report(problem: str, report: bytes, log: str) -> dict:
     executed = len(cases) - len(skipped)
     if not executed:
         raise RuntimeError(f"Every SlopCodeBench test was skipped\n{log}")
-    return {
+    result = {
         "passed": executed - len(failed) - len(errors),
         "total": executed,
         "skipped": len(skipped),
         "startup_errors": len(errors),
         "log": log,
     }
+    if include_cases:
+        result["cases"] = _case_outcomes(cases)
+    return result
 
 
-def _grade_native_pilot(checkpoint: str, files: dict[str, str], runtime: Path) -> dict:
+def _grade_native_pilot(checkpoint: str, files: dict[str, str], runtime: Path, *, include_cases=False) -> dict:
     # code_search passes test inputs to a CLI. The grader and its report stay
     # outside the CLI sandbox, while the CLI can update disposable fixtures.
     python = runtime / "bin/python"
@@ -537,7 +563,8 @@ def _grade_native_pilot(checkpoint: str, files: dict[str, str], runtime: Path) -
              "--confcutdir", str(suite), "-c", "/dev/null", "--tb=short",
              *(str(suite / name) for name in _test_modules("code_search", checkpoint)),
              "--entrypoint", entrypoint, "--checkpoint", checkpoint, "--basetemp",
-             str(fixtures), "--junitxml", str(report)],
+             str(fixtures), "--junitxml", str(report),
+             *(["-o", "junit_family=xunit1"] if include_cases else [])],
             env={"PYTEST_DISABLE_PLUGIN_AUTOLOAD": "1", "TMPDIR": str(fixtures)},
             cwd=submission,
             capture_output=True,
@@ -547,16 +574,16 @@ def _grade_native_pilot(checkpoint: str, files: dict[str, str], runtime: Path) -
         log = f"{result.stdout}\n{result.stderr}"
         if result.returncode not in (0, 1) or not report.exists() or "sandbox_apply:" in log:
             raise RuntimeError(f"Native pilot pytest stopped with exit {result.returncode}\n{log}")
-        return _read_report("code_search", report.read_bytes(), log)
+        return _read_report("code_search", report.read_bytes(), log, include_cases=include_cases)
 
 
-def grade(task: dict, number: int, files: dict[str, str]) -> dict:
+def grade(task: dict, number: int, files: dict[str, str], *, include_cases=False) -> dict:
     name = task["name"]
     checkpoint = f"checkpoint_{number}"
     native_pilot = os.environ.get("TIMMY_SCB_PILOT_NATIVE")
     if name == "code_search" and native_pilot:
         try:
-            result = _grade_native_pilot(checkpoint, files, Path(native_pilot))
+            result = _grade_native_pilot(checkpoint, files, Path(native_pilot), include_cases=include_cases)
         except InvalidSubmission as error:
             return {"status": "invalid_submission", "log": str(error)}
         return {**result, "environment": "macOS Seatbelt, CPython 3.12.13"}
@@ -568,6 +595,8 @@ def grade(task: dict, number: int, files: dict[str, str]) -> dict:
         except InvalidSubmission as error:
             return {"status": "invalid_submission", "log": str(error)}
         command = _test_command(name, checkpoint, container, image)
+        if include_cases:
+            command.extend(["-o", "junit_family=xunit1"])
         try:
             with payload.open("rb") as stream:
                 result = subprocess.run(
@@ -582,7 +611,7 @@ def grade(task: dict, number: int, files: dict[str, str]) -> dict:
                 f"Docker tests stopped with exit {result.returncode}\n{result.stdout}\n{result.stderr}"
             )
         report = base64.b64decode(encoded.strip(), validate=True)
-        findings = _read_report(name, report, f"{stdout}\n{result.stderr}")
+        findings = _read_report(name, report, f"{stdout}\n{result.stderr}", include_cases=include_cases)
         return {
             **findings,
             "environment": image,

@@ -145,3 +145,90 @@ python3 -B diagnostic_results.py "$run_dir" \
   --design-v2 "$run_dir/design-comparison" \
   --design-v3 "$run_dir/design-v3-comparison" > "$run_dir/results.json"
 ```
+
+## Public-feedback pilot
+
+[Experiment specification](feedback_spec.md) defines a paired refinement of the same draft at each checkpoint. The control receives all public requirements and the draft. The treatment additionally receives the public gate verdict. Both receive one independent call in the same model configuration. Four chains, three profiles and three independent repeats yield 189 pairs, 378 refinement calls and 567 evaluated snapshots including drafts. Subsequent checkpoints keep the original draft ancestry.
+
+### Offline verification
+
+From this directory, run:
+
+```sh
+python3 -B -m unittest -v test_feedback_inputs test_feedback_report test_feedback_run
+````
+
+The original historical candidates have also been replayed in the pinned offline Docker grader. The results match their recorded official scores:
+
+| Original profile | Task | Checkpoint | Passed | Public evidence |
+| --- | --- | ---: | ---: | --- |
+| V2 | file-query-tool | 2 | 0/50 | Missing entry file, import fails |
+| V3 | dynamic-buffer | 1 | 0/30 | Syntax check and import fail |
+| V3 | circuit-eval | 3 | 1/205 | Import fails |
+| V3 | mvvault | 2 | 34/67 | Previous `init <name> <url>` command fails |
+
+The detailed grader reproduces all four scores, with 352 distinct checkpoint-scoped test identities in total. It uses the xunit1 JUnit format to retain module paths even when pytest emits an empty classname and repeated names across modules. The reconstructed stand check also passes, including the 37/37 healthy reference. Raw candidates and logs are private. Regrade the original comparison under the final grader before starting a new model series as required by the specification.
+
+### Freeze a run
+
+Complete the prerequisites in the specification and [pilot plan](pilot12.md). Prepare the pinned corpus and images as above. Use the same client, model, effort and tool versions for all drafts and refinements. Run Codex and DeepSeek as separate experiments. For DeepSeek, set `TIMMY_CLIENT=dsh` and configure the provider as described above before emitting the manifest. The default effort is medium (mapped to high by the DeepSeek adapter).
+
+Create two detached, clean skill checkouts at `29e04dcf0b8351154d07439e44bd5af3401d9623` (baseline) and `7e98329b3fe941a8bd469e717034b1fd763b1cd3` (Contract). Set shell variables `baseline` and `contract` to those paths. Prepare the private plan and source directories **before generating drafts**:
+
+```sh
+run_dir=$(mktemp -d)
+python3 -B pilot_manifest.py emit "$run_dir/pilot-manifest.json"
+python3 -B - "$run_dir" "$baseline" "$contract" <<'PY'
+import json
+from pathlib import Path
+import sys
+import uuid
+from feedback_inputs import default_prior_checkpoints
+
+root, baseline, contract = map(lambda value: Path(value).resolve(), sys.argv[1:])
+runs = []
+for profile, skill_root in (("vanilla", None), ("baseline", baseline), ("current", contract)):
+    for repeat in range(1, 4):
+        directory = root / f"{profile}-{repeat}"
+        directory.mkdir(mode=0o700)
+        run_id = uuid.uuid4().hex
+        (directory / "run_id.json").write_text(json.dumps({"run_id": run_id}))
+        runs.append({"profile": profile, "repeat": repeat, "run_id": run_id,
+                     "directory": str(directory), "skill_root": str(skill_root) if skill_root else None})
+plan = {"runs": runs, "prior_checkpoints": default_prior_checkpoints(), "seed": 20261220,
+        "pilot_manifest": str(root / "pilot-manifest.json"), "max_calls": 378}
+with (root / "feedback-plan.json").open("x") as stream:
+    json.dump(plan, stream, indent=2)
+PY
+```
+
+Review the public history mapping before generation. For the four pilot tasks, all earlier concrete CLI invocations remain valid through subsequent public changes. The mvvault migration changes output semantics, and dynamic-buffer expands languages, while earlier invocation forms remain supported.
+
+Register the plan before any model calls, including the first drafts:
+
+```sh
+python3 -B feedback_run.py register --plan "$run_dir/feedback-plan.json" --output "$run_dir/feedback" --jobs 6 --container-jobs 1
+```
+
+Registration binds the plan, public history, seed, budget, provider and code fingerprints. Use the same effort, worker counts and container limit for registration, planning and execution. A change requires a new registered experiment.
+
+After an operator authorizes generation, run the first-comparison author mode for each original source described by the plan. For example, for the first Contract repeat:
+
+```sh
+python3 -B diagnostic.py authors --arm current --skill-root "$contract" --group slop \
+  --task scb-file-query-tool --task scb-dynamic-buffer --task scb-mvvault \
+  --task scb-execution-server --output "$run_dir/current-1" --jobs 4
+```
+
+Repeat with each distinct profile/repeat directory. For vanilla, omit the skill checkout argument. For baseline, set `--arm baseline --skill-root "$baseline"`. Preserve each original run identity and all receipts. Historical imports require their original run registry and provenance. Before registration, add an entry for each imported origin to the plan's optional `original_runs` list with `directory`, `run_id`, `profile`, `repeat` and `manifest_sha256` (the SHA-256 of its manifest bytes). Each chain must belong to one original run. Repeating a directory under another label is rejected.
+
+Once the nine sources are complete, verify the registered conditions and freeze the input snapshots. The plan mode makes no model calls. The run mode requires the explicit approved call budget to match the plan. Choose container concurrency according to the VM resources.
+
+```sh
+python3 -B feedback_run.py plan --plan "$run_dir/feedback-plan.json" --output "$run_dir/feedback" --jobs 6 --container-jobs 1
+python3 -B feedback_run.py run --plan "$run_dir/feedback-plan.json" --output "$run_dir/feedback" \
+  --max-calls 378 --jobs 6 --container-jobs 1
+python3 -B feedback_run.py report --output "$run_dir/feedback"
+```
+
+Reuse the same arguments after interruption. Accepted samples are immutable, and an unconfirmed paid attempt requires reconciliation before the run can continue. The private output contains the anonymous evaluation receipts and mapping. Only publish sanitized aggregates. The report records time and tokens per attempt, including median and 95th percentile. Monetary cost is unknown without provider billing data. Treat positive results as hypotheses for independent validation, using the decision criteria in the specification. The historical leaderboard stays separate.

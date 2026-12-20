@@ -25,6 +25,9 @@ class EmitTest(unittest.TestCase):
         self.assertIn("plan_rules_sha256", manifest)
         self.assertNotIn("plan_todo_sha256", manifest)
         self.assertIn("transferia_replay.py", manifest["runner"])
+        for name in ("feedback_inputs.py", "feedback_run.py", "feedback_report.py", "feedback_spec.md"):
+            self.assertEqual(pilot_manifest.digest_file(Path(pilot_manifest.__file__).parent / name),
+                             manifest["runner"][name])
 
     def test_tool_versions_record_a_missing_tool(self):
         with patch("pilot_manifest.subprocess.check_output",
@@ -81,6 +84,19 @@ class VerifyTest(unittest.TestCase):
         with (patch("pilot_manifest.slop.verify_source", return_value="corpus"),
                 patch("pilot_manifest.slop.pin_images", return_value={"default": "img1"})):
             self.assertEqual([], pilot_manifest.verify(self._manifest()))
+
+    def test_diverged_feedback_runner_or_spec_is_reported(self):
+        manifest = self._manifest()
+        digest_file = pilot_manifest.digest_file
+        for name in ("feedback_run.py", "feedback_inputs.py", "feedback_report.py", "feedback_spec.md"):
+            with (
+                self.subTest(name=name),
+                patch("pilot_manifest.slop.verify_source", return_value="corpus"),
+                patch("pilot_manifest.slop.pin_images", return_value={"default": "img1"}),
+                patch("pilot_manifest.digest_file", side_effect=lambda path:
+                      "changed" if path.name == name else digest_file(path)),
+            ):
+                self.assertIn("runner differs", pilot_manifest.verify(manifest))
 
     def test_diverged_gate_is_reported(self):
         manifest = self._manifest()

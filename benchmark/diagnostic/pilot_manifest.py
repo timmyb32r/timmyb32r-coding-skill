@@ -111,7 +111,8 @@ def emit() -> dict:
     # alters the author protocol, the grading path or the comparison inputs.
     runner = {}
     for name in ("diagnostic.py", "preflight.py", "retry_delta.py", "exercises.py",
-                 "go_compile.py", "compare_full.py", "grade_result.py"):
+                 "go_compile.py", "compare_full.py", "grade_result.py",
+                 "feedback_inputs.py", "feedback_run.py", "feedback_report.py", "feedback_spec.md"):
         runner[name] = digest_file(directory / name)
     try01 = directory.parent / "try01"
     for name in ("model.py", "judging.py", "benchmark_checkpoint.py", "fx.py",
