@@ -248,6 +248,53 @@ class FeedbackInputsTest(unittest.TestCase):
         self.assertEqual(feedback, {"summary": "public only"})
         self.assertEqual(pair["input"]["requirements"], ["Public checkpoint 1", "Public checkpoint 2"])
 
+    def test_enhanced_feedback_distinguishes_verified_and_unknown_behavior(self):
+        pair = inputs.load_pairs(self.plan)[1]
+        pair["witnesses"] = [
+            {"id": name, "description": f"Check {name}", "requirement": "Public checkpoint 2",
+             "code": f"# {name}"}
+            for name in ("caught", "ok", "timeout", "inconclusive")
+        ]
+        verdict = {"entry": "present", "syntax": {"status": "ok", "evidence": []},
+                   "import": {"status": "ok", "evidence": ""}, "commands": [
+                       {"argv": ["unknown-failed"], "expect": None, "status": "ok", "exit": 1},
+                       {"argv": ["unknown-zero"], "expect": None, "status": "ok", "exit": 0},
+                       {"argv": ["expected-zero"], "expect": 0, "status": "ok", "exit": 0},
+                       {"argv": ["wrong-exit"], "expect": 0, "status": "caught", "exit": 1,
+                        "evidence": "reproduction failed"},
+                   ]}
+        results = [{"id": witness["id"], "status": witness["id"], "evidence": "public evidence",
+                    "private": "must not be forwarded"} for witness in pair["witnesses"]]
+        with (patch.object(inputs.slop, "public_context", return_value={"prior_specs": ["unused"]}),
+              patch.object(inputs.gate, "gate_from_context", return_value=verdict),
+              patch.object(inputs.public_witness, "evaluate", return_value=results) as evaluate):
+            feedback = inputs.public_feedback(pair)
+        self.assertEqual([command["status"] for command in feedback["commands"]],
+                         ["inconclusive", "inconclusive", "ok", "caught"])
+        self.assertEqual(feedback["commands"][3]["evidence"], "reproduction failed")
+        self.assertEqual(evaluate.call_args.args,
+                         (pair["input"]["draft_files"], {"prior_specs": ["Public checkpoint 1"],
+                          "requirement": "Public checkpoint 2"}, pair["witnesses"]))
+        witnesses = feedback["semantic_witnesses"]
+        self.assertEqual(witnesses[0]["code"], "# caught")
+        self.assertEqual(witnesses[0]["requirement"], "Public checkpoint 2")
+        self.assertEqual([witness["status"] for witness in witnesses],
+                         ["caught", "ok", "timeout", "inconclusive"])
+        self.assertTrue(all("code" not in witness and "requirement" not in witness for witness in witnesses[1:]))
+        self.assertTrue(all("private" not in witness for witness in witnesses))
+
+    def test_invalid_draft_reports_witnesses_as_inconclusive_without_execution(self):
+        pair = inputs.load_pairs(self.plan)[1]
+        pair["input"]["draft_invalid"] = True
+        pair["witnesses"] = [{"id": "w1", "description": "Check contract"}]
+        with (patch.object(inputs.gate, "gate_from_context") as gate_run,
+              patch.object(inputs.public_witness, "evaluate") as evaluate):
+            feedback = inputs.public_feedback(pair)
+        self.assertFalse(feedback["submission"]["valid"])
+        self.assertEqual(feedback["semantic_witnesses"][0]["status"], "inconclusive")
+        gate_run.assert_not_called()
+        evaluate.assert_not_called()
+
     def test_public_history_controls_actual_command_selection(self):
         previous = "| Syntax | `python3 main.py old` |\n"
         current = "| Syntax | `python3 main.py new` |\n"

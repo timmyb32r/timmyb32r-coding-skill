@@ -7,6 +7,7 @@ from pathlib import Path
 
 import diagnostic
 import gate
+import public_witness
 import slop
 from compare_full import validate_author_receipt
 
@@ -234,8 +235,41 @@ def public_feedback(pair):
     """Return only feedback about the draft, never official grader output."""
     material = pair["input"]
     if material["draft_invalid"]:
-        return {"submission": {"valid": False}, "summary": "Invalid draft file paths; no public checks ran."}
+        feedback = {"submission": {"valid": False}, "summary": "Invalid draft file paths; no public checks ran."}
+        if "witnesses" in pair:
+            feedback["semantic_witnesses"] = [
+                {"id": witness["id"], "description": witness["description"], "status": "inconclusive",
+                 "evidence": "Invalid draft; witness did not run"}
+                for witness in pair["witnesses"]
+            ]
+        return feedback
     context = slop.public_context(pair["task"]["name"], pair["checkpoint"])
     context = {**context, "prior_specs": pair["prior_specs"],
                "requirement": material["requirements"][-1]}
-    return gate.feedback(gate.gate_from_context(material["draft_files"], context))
+    verdict = gate.gate_from_context(material["draft_files"], context)
+    if "witnesses" not in pair:
+        return gate.feedback(verdict)
+    # Running a command without a documented expected exit cannot establish
+    # its behavior, even when it happens to return zero.
+    for command in verdict["commands"]:
+        if command["status"] == "ok" and command.get("expect") is None:
+            command["status"] = "inconclusive"
+    feedback = gate.feedback(verdict)
+    for command, result in zip(feedback["commands"], verdict["commands"], strict=True):
+        if result["status"] == "caught":
+            command["evidence"] = result.get("evidence", "")[-400:]
+    witnesses = pair["witnesses"]
+    results = public_witness.evaluate(material["draft_files"], context, witnesses)
+    if [result["id"] for result in results] != [witness["id"] for witness in witnesses]:
+        raise ValueError("Public witness results must correspond to the frozen bank")
+    feedback["semantic_witnesses"] = []
+    for witness, result in zip(witnesses, results, strict=True):
+        status = result["status"]
+        entry = {"id": witness["id"], "description": witness["description"], "status": status}
+        for field in ("expected", "observed", "evidence"):
+            if field in result:
+                entry[field] = str(result[field])[-400:]
+        if status == "caught":
+            entry.update(requirement=witness["requirement"], code=witness["code"])
+        feedback["semantic_witnesses"].append(entry)
+    return feedback

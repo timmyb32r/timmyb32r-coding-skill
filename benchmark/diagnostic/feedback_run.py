@@ -16,6 +16,7 @@ import diagnostic
 import feedback_inputs
 import feedback_report
 import pilot_manifest
+import public_witness_bank
 from diagnostic import model, read, record
 
 ROOT = Path(__file__).resolve().parent
@@ -118,9 +119,17 @@ def load_guidance(plan, pairs):
     return guidance
 
 
-def registration(plan, jobs, container_jobs):
+def load_witness_bank(plan):
+    if "witness_bank" not in plan:
+        return None
+    return public_witness_bank.load_bank(Path(plan["witness_bank"]), plan["prior_checkpoints"])
+
+
+def registration(plan, jobs, container_jobs, *, bank=None):
     """Fingerprint planned inputs and code without opening first-attempt receipts."""
     sources = feedback_inputs.validate_plan_sources(plan)
+    if bank is None:
+        bank = load_witness_bank(plan)
     pilot = read(Path(plan["pilot_manifest"]))
     if problems := pilot_manifest.verify(pilot):
         raise ValueError("Pilot manifest differs: " + ", ".join(problems))
@@ -142,6 +151,7 @@ def registration(plan, jobs, container_jobs):
             pilot_manifest.digest_tree(root / "skills" / name, prefix + name + "/", skill_files)
         skill_files[prefix + "rules.toml"] = pilot_manifest.digest_file(root / "tools" / "rules.toml")
     return {
+        **({"witness_bank_sha256": fingerprint(bank)} if bank is not None else {}),
         "plan_sha256": fingerprint(plan),
         "sources": sources,
         "pilot_sha256": fingerprint(pilot),
@@ -158,7 +168,8 @@ def prepare(plan, output, jobs=4, container_jobs=2):
     path = output / "registration.json"
     if not path.is_file():
         raise ValueError("Register the experiment before first-attempt generation")
-    registered = registration(plan, jobs, container_jobs)
+    bank = load_witness_bank(plan)
+    registered = registration(plan, jobs, container_jobs, bank=bank)
     if read(path) != registered:
         raise ValueError("Registered experiment differs; use the original plan and stand")
     pairs = feedback_inputs.load_pairs(plan)
@@ -168,7 +179,10 @@ def prepare(plan, output, jobs=4, container_jobs=2):
     for pair in sorted(pairs, key=lambda p: tuple(key(p).values())):
         order = list(BRANCHES)
         rng.shuffle(order)
+        if bank is not None:
+            pair["witnesses"] = bank["inputs"][pair["task_id"]][str(pair["checkpoint"])]["witnesses"]
         entries.append({
+            **({"witnesses_sha256": fingerprint(pair["witnesses"])} if bank is not None else {}),
             "key": key(pair), "order": order,
             "source": pair["origin"], "input_sha256": fingerprint(pair["input"]),
             "prior_sha256": fingerprint(pair["prior_specs"]),
@@ -408,7 +422,7 @@ def receipt_costs(output, entries):
     return costs
 
 
-def report(output):
+def read_rows(output):
     frozen = read(output / "plan.json")
     rows = []
     for entry in frozen["pairs"]:
@@ -430,6 +444,12 @@ def report(output):
                 receipt = feedback_report.known_submission_failure(candidate)
             row[branch] = receipt
         rows.append(row)
+    return rows
+
+
+def report(output):
+    frozen = read(output / "plan.json")
+    rows = read_rows(output)
     result = feedback_report.summarize(rows)
     result["costs"] = receipt_costs(output, frozen["pairs"])
     discrepancies = [

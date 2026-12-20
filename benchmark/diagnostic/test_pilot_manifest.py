@@ -25,7 +25,9 @@ class EmitTest(unittest.TestCase):
         self.assertIn("plan_rules_sha256", manifest)
         self.assertNotIn("plan_todo_sha256", manifest)
         self.assertIn("transferia_replay.py", manifest["runner"])
-        for name in ("feedback_inputs.py", "feedback_run.py", "feedback_report.py", "feedback_spec.md"):
+        for name in ("feedback_inputs.py", "feedback_run.py", "feedback_report.py", "feedback_spec.md",
+                     "public_witness.py", "public_witness_driver.py", "public_witness_bank.py",
+                     "public_feedback_metrics.py"):
             self.assertEqual(pilot_manifest.digest_file(Path(pilot_manifest.__file__).parent / name),
                              manifest["runner"][name])
 

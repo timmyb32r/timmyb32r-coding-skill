@@ -82,11 +82,12 @@ class FeedbackRunTest(unittest.TestCase):
     def test_paired_prompts_only_differ_by_public_feedback(self):
         material = {"requirements": ["p"], "input_files": {}, "draft_files": {}, "draft_invalid": None}
         a = runner.refinement_prompt("guidance", material)
-        b = runner.refinement_prompt("guidance", material, {"status": "caught"})
+        feedback = {"semantic_witnesses": [{"id": "w1", "status": "caught", "code": "check()"}]}
+        b = runner.refinement_prompt("guidance", material, feedback)
         preamble_a, data_a = a.split("\n", 1)
         preamble_b, data_b = b.split("\n", 1)
         payload = json.loads(data_b)
-        self.assertEqual(payload.pop("public_feedback"), {"status": "caught"})
+        self.assertEqual(payload.pop("public_feedback"), feedback)
         self.assertEqual(preamble_a, preamble_b)
         self.assertEqual(data_a, runner.canonical(payload))
 
@@ -313,6 +314,40 @@ class FeedbackRunTest(unittest.TestCase):
             load.assert_not_called()
             sample.assert_not_called()
             self.assertEqual(diagnostic.read(self.root / "registration.json"), original)
+
+    def test_public_witness_bank_is_frozen_before_drafts_are_imported(self):
+        pilot = self.root / "pilot.json"
+        record(pilot, {"stand": "fixture"})
+        plan = {"pilot_manifest": str(pilot), "seed": 17, "runs": [],
+                "max_calls": 4, "prior_checkpoints": {"scb-example": {"1": []}},
+                "witness_bank": str(self.root / "bank.json")}
+        witness = {"id": "w1", "description": "contract", "requirement": "p", "code": "check()"}
+        witnesses = [witness]
+        bank = {"inputs": {"scb-example": {"1": {"witnesses": witnesses}}}}
+        pairs = [{"task_id": "scb-example", "checkpoint": 1, "profile": profile, "repeat": repeat,
+                  "origin": {"run_id": f"{profile}-{repeat}"}, "prior_specs": [], "asset_roots": [],
+                  "input": {"requirements": ["p"], "input_files": {}, "draft_files": {"main.py": "ok"},
+                            "draft_invalid": False}}
+                 for profile, repeat in (("current", 1), ("vanilla", 2))]
+        with (patch.object(runner.pilot_manifest, "verify", return_value=[]),
+              patch.object(runner.feedback_inputs, "validate_plan_sources", return_value={}),
+              patch.object(runner.public_witness_bank, "load_bank", return_value=bank) as load_bank,
+              patch.object(runner.feedback_inputs, "load_pairs", return_value=pairs) as load_pairs,
+              patch.object(runner, "load_guidance", return_value={"current": "frozen", "vanilla": ""})):
+            registered = runner.registration(plan, 4, 2)
+            self.assertEqual(registered["witness_bank_sha256"], runner.fingerprint(bank))
+            load_pairs.assert_not_called()
+            load_bank.assert_called_with(Path(plan["witness_bank"]), plan["prior_checkpoints"])
+            record(self.root / "registration.json", registered)
+            frozen, loaded, _ = runner.prepare(plan, self.root)
+            self.assertTrue(all(pair["witnesses"] == witnesses for pair in loaded))
+            self.assertTrue(all(entry["witnesses_sha256"] == runner.fingerprint(witnesses)
+                                for entry in frozen["pairs"]))
+            load_pairs.reset_mock()
+            witness["code"] = "different()"
+            with self.assertRaisesRegex(ValueError, "Registered experiment differs"):
+                runner.prepare(plan, self.root)
+            load_pairs.assert_not_called()
 
     def test_draft_protocol_must_be_direct_and_match_registered_author(self):
         manifest = {"model": model.MODEL, "effort": model.EFFORT, "client": model.CLIENT,

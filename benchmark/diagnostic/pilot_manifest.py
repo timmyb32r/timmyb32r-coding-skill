@@ -112,7 +112,9 @@ def emit() -> dict:
     runner = {}
     for name in ("diagnostic.py", "preflight.py", "retry_delta.py", "exercises.py",
                  "go_compile.py", "compare_full.py", "grade_result.py",
-                 "feedback_inputs.py", "feedback_run.py", "feedback_report.py", "feedback_spec.md"):
+                 "feedback_inputs.py", "feedback_run.py", "feedback_report.py", "feedback_spec.md",
+                 "public_witness.py", "public_witness_driver.py", "public_witness_bank.py",
+                 "public_feedback_metrics.py"):
         runner[name] = digest_file(directory / name)
     try01 = directory.parent / "try01"
     for name in ("model.py", "judging.py", "benchmark_checkpoint.py", "fx.py",
