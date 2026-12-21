@@ -542,7 +542,7 @@ def author_protocol():
 def provenance(group):
     code = ["diagnostic.py", "compare_full.py", "grade_result.py"]
     if group in (None, "slop"):
-        code.append("slop.py")
+        code.extend(("slop.py", "slop_clarifications.py"))
     shared = [BENCH / name for name in ("model.py", "judging.py", "benchmark_checkpoint.py")]
     version_tool, *version_args = model.version_command()
     tools = {"python": sys.version,

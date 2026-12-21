@@ -51,7 +51,7 @@ def tool_versions() -> dict[str, str]:
     """Host tools the author pipeline uses; missing tools are recorded too."""
     versions: dict[str, str] = {"python": sys.version.split()[0]}
     version_tool, *version_args = model.version_command()
-    for tool, arguments in [("go", ["version"]), (version_tool, version_args)]:
+    for tool, arguments in [("go", ["version"]), ("ruff", ["--version"]), (version_tool, version_args)]:
         try:
             output = subprocess.check_output(
                 [tool, *arguments], stderr=subprocess.STDOUT, text=True, timeout=30,
@@ -97,7 +97,7 @@ def plan_rules_slice(todo: Path) -> str:
 def emit() -> dict:
     """Compute the current fingerprint; callers write it to the run directory.
 
-    The host tool versions (python, go, and the client CLI: codex or claude)
+    The host tool versions (python, go, ruff, and the client CLI: codex or claude)
     and the ``schema`` field are
     part of the fingerprint and are verified: the author pipeline must not
     silently change between variants. The runner
@@ -116,7 +116,7 @@ def emit() -> dict:
                  "public_witness.py", "public_witness_driver.py", "public_witness_bank.py",
                  "witness_methods_bank.py", "witness_methods_driver.py", "witness_methods_scenario.py",
                  "witness_methods_execution.py", "witness_methods_statistics.py",
-                 "public_feedback_metrics.py"):
+                 "public_feedback_metrics.py", "slop_clarifications.py"):
         runner[name] = digest_file(directory / name)
     try01 = directory.parent / "try01"
     for name in ("model.py", "judging.py", "benchmark_checkpoint.py", "fx.py",
@@ -134,6 +134,7 @@ def emit() -> dict:
             "gate_runner_sha256": digest_file(directory / "gate_runner.py"),
             "manifest_sha256": digest_file(directory / "pilot_manifest.py"),
             "slop_sha256": digest_file(directory / "slop.py"),
+            "slop_clarifications": slop.clarification_provenance(),
             "stand_check_sha256": digest_file(directory / "stand_check.py"),
             "corpus_sha256": corpus,
             "image_ids": images,

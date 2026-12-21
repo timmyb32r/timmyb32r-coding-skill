@@ -239,6 +239,7 @@ def base_signal(feedback):
     if feedback.get("entry") == "missing" or feedback.get("submission", {}).get("valid") is False:
         return True
     checks = [feedback.get("syntax", {}), feedback.get("import", {}),
+              *feedback.get("static", []), *feedback.get("build", []),
               *feedback.get("commands", []), *feedback.get("semantic_witnesses", [])]
     return any(check.get("status") == "caught" for check in checks)
 

@@ -1,5 +1,7 @@
 # Full diagnostic regression benchmark
 
+For new comparisons on the four audited SlopCodeBench families, the [clarification variant v1](slop_clarifications.md) makes the ambiguous contracts explicit for every participant. Run it as a separate benchmark with `TIMMY_SCB_CLARIFICATIONS=v1`. Keep original historical runs and independent holdouts on their original contracts.
+
 The same 306 tasks and 466 stages as the diagnostic run are available. Exercism uses the pinned official test suites, with the fixed exclusion of the Go Paasio hardware-dependent runtime test `TestMultiThreaded` for both reference and candidate runs. SlopCodeBench uses all 36 sequential tasks. A stage receives its own arm's previous candidate, never the official answers, judge notes or earlier candidate's test log. Model sessions are separate and tool-free. The judge receives a masked packet with the requirement, before and after source and test results. Judge findings require verification against an actual contract before becoming regressions.
 
 ## Setup (macOS, Docker)
@@ -149,6 +151,57 @@ python3 -B diagnostic_results.py "$run_dir" \
 ## Public-feedback pilot
 
 [Experiment specification](feedback_spec.md) defines a paired refinement of the same draft at each checkpoint. The control receives all public requirements and the draft. The treatment additionally receives the public gate verdict. Both receive one independent call in the same model configuration. Four chains, three profiles and three independent repeats yield 189 pairs, 378 refinement calls and 567 evaluated snapshots including drafts. Subsequent checkpoints keep the original draft ancestry.
+
+### Static and compiler checks
+
+The public gate compiles Python files in the pinned grading image and imports
+the entry point. Install Ruff on the host for an additional check of undefined
+names and unbound locals (F821 and F823), including code reached only inside a
+function or a sibling module. Ruff receives source on stdin with isolated
+configuration and caching disabled; candidate code is never executed on the
+host. Its version is part of the pilot manifest. Explicit dynamic bindings and
+source templates read and rewritten by a generator produce inconclusive
+static findings when the name cannot be resolved without execution.
+
+The same gate invokes supported compilers inside the offline container:
+Node syntax checks, shell syntax checks, standalone C/C++, Go, Rust and Java
+compilation, and TypeScript checks with a standalone or root tsconfig contract.
+Compiler commands are independent within a bounded sequence. Missing tools,
+external dependencies and sources requiring project-specific flags are reported
+as inconclusive. The gate preserves the original public invocation sequence
+and reports binding/import crashes in documented examples. A clean static
+check does not establish runtime correctness: compile and exercise generated
+artifacts through their public interfaces and run the project's own build and
+tests when those commands are known.
+
+Run the portable regression fixtures with `python3 -B -m unittest -v test_gate`
+from this directory. They exercise real locally available compilers on trusted
+positive and negative inputs and verify that an environment limitation is
+distinguished from a defect. The same isolated Docker path can be checked with:
+
+```sh
+TIMMY_DIAGNOSTIC_SOURCES=/path/to/prepared-sources python3 -B - <<'PYTHON'
+import gate
+files = {
+    "main.py": "pass",
+    "worker.py": "def encode(value):\n    return json.dumps(value)\n",
+    "worker.js": "const = ;",
+    "worker.cpp": "int f() { return missing; }",
+    "worker.rs": "pub fn f() -> i32 { missing }",
+}
+result = gate.gate(files, "", image="timmy-scb-dynamic:20261217")
+print(gate.feedback(result))
+PYTHON
+```
+
+This fixture passes Python syntax and entry import while the static check
+reports the missing binding in `worker.py`. JavaScript, C++ and Rust errors
+are detected if their respective tools are available. The previously pinned
+TypeScript image can be checked the same way using
+`image="timmy-scb-typescript:20261217"` and
+`"worker.ts": "export function f(): number { return missing; }"`.
+
+A read-only Ruff replay over the 189 archived drafts identified two confirmed missing imports in the generator implementation. One was already flagged by the preceding public gate; the other is additional evidence. No officially green draft was flagged as a definite static failure after distinguishing explicit generated bindings from unresolved names. Twenty-one red drafts and one green draft had at least one inconclusive static finding. Combining the observed static flags with the archived three-method gate gives 7 of 120 red drafts with a signal (previously 6). This is a retrospective union; it does not measure repair gains or the additional compiler checks on this entire corpus.
 
 ### Offline verification
 

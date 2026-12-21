@@ -42,7 +42,7 @@ def run_command(argv, timeout):
             "traceback": traceback, "usage": first.lstrip().lower().startswith("usage:")}
 
 
-def run_commands(commands):
+def run_commands(commands, *, independent=False):
     deadline = time.monotonic() + _SEQUENCE_SECONDS
     results = []
     interrupted = False
@@ -55,10 +55,11 @@ def run_commands(commands):
         if result["status"] == "timeout" and remaining < _COMMAND_SECONDS:
             result = {"status": "inconclusive", "evidence": "Sequence time budget exhausted"}
         results.append(result)
-        interrupted = result["status"] != "ok"
+        interrupted = not independent and result["status"] != "ok"
     return results
 
 
 if __name__ == "__main__":
     os.chdir(sys.argv[2])
-    print(json.dumps(run_commands(json.loads(sys.argv[1]))))
+    independent = len(sys.argv) > 3 and sys.argv[3] == "independent"
+    print(json.dumps(run_commands(json.loads(sys.argv[1]), independent=independent)))

@@ -156,7 +156,7 @@ class DiagnosticTest(unittest.TestCase):
         original = Path.read_text
         with patch.object(diagnostic.subprocess, "check_output", return_value="fixed-version"):
             baseline = diagnostic.provenance("slop")
-            for name in ("compare_full.py", "grade_result.py"):
+            for name in ("compare_full.py", "grade_result.py", "slop_clarifications.py"):
                 with self.subTest(name=name):
                     def edited(path, *args, **kwargs):
                         content = original(path, *args, **kwargs)
@@ -682,12 +682,13 @@ class ClientGateTest(unittest.TestCase):
         import pilot_manifest
         with patch.object(diagnostic.model, "CLIENT", "dsh"), \
                 patch("subprocess.check_output", side_effect=[
-                    "go version go1.26.4 linux/amd64", "0.3.0-rc.4",
+                    "go version go1.26.4 linux/amd64", "ruff 0.15.20", "0.3.0-rc.4",
                 ]):
             versions = pilot_manifest.tool_versions()
         self.assertIn("dsh", versions)
         self.assertNotIn("codex", versions)
         self.assertEqual(versions["dsh"], "0.3.0-rc.4")
+        self.assertEqual(versions["ruff"], "ruff 0.15.20")
 
 
 if __name__ == '__main__':

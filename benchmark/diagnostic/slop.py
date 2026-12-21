@@ -5,6 +5,7 @@ from __future__ import annotations
 from functools import lru_cache
 import hashlib
 import base64
+import io
 import errno
 import json
 import os
@@ -15,6 +16,8 @@ import tarfile
 import tempfile
 import uuid
 import xml.etree.ElementTree as ET
+
+import slop_clarifications
 
 
 SOURCE = Path(os.environ.get("TIMMY_SCB_SOURCE", Path(os.environ.get("TIMMY_DIAGNOSTIC_SOURCES", Path.home() / ".cache/timmy-diagnostic")) / "scb"))
@@ -134,8 +137,13 @@ def _metadata() -> dict:
     return json.loads(result.stdout)
 
 
+def clarification_provenance():
+    return slop_clarifications.provenance(UPSTREAM, REVISION)
+
+
 def load_tasks() -> list[dict]:
     tasks = []
+    clarifications = clarification_provenance()
     for name, metadata in _metadata().items():
         task = {
             "id": f"scb-{name.replace('_', '-')}",
@@ -145,6 +153,8 @@ def load_tasks() -> list[dict]:
             "stages": len(metadata["checkpoints"]),
             "source_revision": REVISION,
         }
+        if clarifications is not None:
+            task["clarifications"] = clarifications
         tasks.append(task)
     if len(tasks) != 36 or sum(task["stages"] for task in tasks) != 196:
         raise ValueError("Pinned SlopCodeBench release must contain 36 tasks and 196 checkpoints")
@@ -178,7 +188,8 @@ def stage(task: dict, number: int) -> dict:
     assets = _assets(name)
     if assets:
         environment += " The upstream runner provides these local assets: " + ", ".join(assets) + "."
-    return {"requirement": f"{environment}\n\n{specification}", "files": {}}
+    amendments = slop_clarifications.additions(UPSTREAM, REVISION, name, number)
+    return {"requirement": f"{environment}\n\n{specification}{amendments}", "files": {}}
 
 
 def _write_files(root: Path, files: dict[str, str]) -> None:
@@ -340,9 +351,12 @@ def _prepare_input(name: str, checkpoint: str, root: Path, files: dict[str, str]
     _write_files(submission, files)
     payload = root / "input.tar"
     selected_tests = set(_test_modules(name, checkpoint))
+    corrected = slop_clarifications.superseded_test(UPSTREAM, REVISION, name, checkpoint)
 
     def select_test_files(member: tarfile.TarInfo) -> tarfile.TarInfo | None:
         path = PurePosixPath(member.name)
+        if corrected is not None and member.name == corrected[0]:
+            return None
         if (
             path.parent == PurePosixPath("tests")
             and path.name.startswith("test_checkpoint_")
@@ -355,6 +369,11 @@ def _prepare_input(name: str, checkpoint: str, root: Path, files: dict[str, str]
     with tarfile.open(payload, "w", dereference=True) as archive:
         archive.add(submission, "submission")
         archive.add(problem / "tests", "tests", filter=select_test_files)
+        if corrected is not None:
+            relative, contents = corrected
+            member = archive.gettarinfo(problem / relative, relative)
+            member.size = len(contents)
+            archive.addfile(member, io.BytesIO(contents))
         for asset_key, asset in _asset_mapping(name).items():
             source = problem / asset
             if not source.exists():

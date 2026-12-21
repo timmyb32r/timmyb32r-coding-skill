@@ -29,9 +29,25 @@ class EmitTest(unittest.TestCase):
                      "public_witness.py", "public_witness_driver.py", "public_witness_bank.py",
                      "witness_methods_bank.py", "witness_methods_driver.py", "witness_methods_scenario.py",
                      "witness_methods_execution.py", "witness_methods_statistics.py",
-                     "public_feedback_metrics.py"):
+                     "public_feedback_metrics.py", "slop_clarifications.py"):
             self.assertEqual(pilot_manifest.digest_file(Path(pilot_manifest.__file__).parent / name),
                              manifest["runner"][name])
+
+    def test_clarification_mode_and_patch_revision_are_frozen(self):
+        variant = {"version": "v1", "sha256": "a", "upstream_revision": "revision"}
+        with (patch("pilot_manifest.slop.verify_source", return_value="corpus"),
+              patch("pilot_manifest.slop.pin_images", return_value={}),
+              patch("pilot_manifest.slop.clarification_provenance", return_value=variant) as provenance):
+            manifest = pilot_manifest.emit()
+            self.assertEqual(variant, manifest["stand"]["slop_clarifications"])
+            for changed in (None, {**variant, "sha256": "b"}):
+                provenance.return_value = changed
+                self.assertIn("stand differs", pilot_manifest.verify(manifest))
+            provenance.return_value = variant
+            original = pilot_manifest.digest_file
+            with patch("pilot_manifest.digest_file", side_effect=lambda path:
+                       "changed" if path.name == "slop_clarifications.py" else original(path)):
+                self.assertIn("runner differs", pilot_manifest.verify(manifest))
 
     def test_tool_versions_record_a_missing_tool(self):
         with patch("pilot_manifest.subprocess.check_output",

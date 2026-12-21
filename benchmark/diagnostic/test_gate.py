@@ -1,6 +1,8 @@
 """Public gate contracts, including the actual structured child-process driver."""
 import json
+import os
 from pathlib import Path
+import shutil
 import subprocess
 import sys
 import tarfile
@@ -10,6 +12,7 @@ from unittest.mock import patch
 
 import gate
 import gate_runner
+import feedback_inputs
 
 class SplitCommandTest(unittest.TestCase):
     def test_multiword_placeholder_is_one_token(self):
@@ -460,3 +463,148 @@ class GateTest(unittest.TestCase):
         self.assertEqual("timeout", public["commands"][0]["status"])
         self.assertNotIn("evidence", public["commands"][0])
         self.assertIn("timeout=1", public["summary"])
+
+class StaticGateTest(unittest.TestCase):
+    @unittest.skipUnless(shutil.which("ruff"), "Ruff is unavailable")
+    def test_dormant_names_in_sibling_module(self):
+        clean = {"status": "ok", "exit": 0, "evidence": ""}
+        files = {
+            "main.py": "import json\nfrom worker import encode\n",
+            "worker.py": "def encode(value):\n    return json.dumps(value)\n",
+        }
+        with patch("gate._execute", side_effect=[[clean, clean], []]):
+            verdict = gate.gate(files, "", image="test")
+        self.assertEqual("ok", verdict["syntax"]["status"])
+        self.assertEqual("ok", verdict["import"]["status"])
+        public = gate.feedback(verdict)
+        self.assertTrue(feedback_inputs.base_signal(public))
+        self.assertEqual("worker.py", public["static"][1]["file"])
+        self.assertIn("Undefined name", public["static"][1]["evidence"])
+
+        files["worker.py"] = "import json\n" + files["worker.py"]
+        with patch("gate._execute", side_effect=[[clean, clean], []]):
+            public = gate.feedback(gate.gate(files, "", image="test"))
+        self.assertFalse(feedback_inputs.base_signal(public))
+
+    @unittest.skipUnless(shutil.which("ruff"), "Ruff is unavailable")
+    def test_explicit_dynamic_namespace_is_not_rejected(self):
+        cases = [
+            "globals()['value'] = 3\ndef read():\n    return value\n",
+            "exec('value = 3')\ndef read():\n    return value\n",
+            "from math import *\ndef read():\n    return sqrt(4)\n",
+        ]
+        for source in cases:
+            with self.subTest(source=source):
+                result = gate.static_checks({"worker.py": source})[0]
+                self.assertIn(result["status"], ("ok", "inconclusive"))
+
+    @unittest.skipUnless(shutil.which("ruff"), "Ruff is unavailable")
+    def test_generator_template_is_not_mistaken_for_runtime_module(self):
+        files = {
+            "main.py": "from pathlib import Path\ntext = Path('template.py').read_text()\n"
+                       "Path('out.py').write_text('value = 1\\n' + text)\n",
+            "template.py": "def get():\n    return value\n",
+            "runtime.py": "def serialize():\n    return json.dumps(1)\n",
+        }
+        checks = {item["file"]: item for item in gate.static_checks(files)}
+        self.assertEqual("inconclusive", checks["template.py"]["status"])
+        self.assertEqual("caught", checks["runtime.py"]["status"])
+
+        files["main.py"] += "import template\n"
+        checks = {item["file"]: item for item in gate.static_checks(files)}
+        self.assertEqual("inconclusive", checks["template.py"]["status"])
+        files["template.py"] += "def other():\n    return json.dumps(1)\n"
+        checks = {item["file"]: item for item in gate.static_checks(files)}
+        self.assertEqual("caught", checks["template.py"]["status"])
+
+    @unittest.skipUnless(shutil.which("ruff"), "Ruff is unavailable")
+    def test_unbound_local_in_dormant_branch(self):
+        source = "x = 1\ndef f():\n    print(x)\n    x = 2\n"
+        self.assertEqual("caught", gate.static_checks({"main.py": source})[0]["status"])
+
+    def test_missing_linter_is_inconclusive(self):
+        with patch("gate.subprocess.run", side_effect=FileNotFoundError):
+            result = gate.static_checks({"worker.py": "pass"})[0]
+        self.assertEqual("inconclusive", result["status"])
+
+    def test_runtime_name_error_is_not_an_expected_domain_failure(self):
+        run = {"status": "ok", "exit": 1, "traceback": True,
+               "evidence": "NameError: name 'config' is not defined"}
+        self.assertEqual("caught", gate.command_verdict(run, ["run"], "nonzero")["status"])
+
+
+class BuildGateTest(unittest.TestCase):
+    def test_typescript_uses_project_or_standalone_compiler_contract(self):
+        standalone = gate._build_commands({"worker.ts": "export const value = 1;"})
+        self.assertEqual("tsc", standalone[0][1][0])
+        self.assertIn("--noEmit", standalone[0][1])
+        self.assertIn("./worker.ts", standalone[0][1])
+        project = gate._build_commands({"worker.ts": "export const value = 1;", "tsconfig.json": "{}"})
+        self.assertEqual(["tsc", "--project", "./tsconfig.json", "--noEmit", "--pretty", "false"], project[0][1])
+        observation = {"status": "ok", "exit": 2, "evidence": "error TS2304: Cannot find name 'value'."}
+        self.assertEqual("caught", gate._build_verdict("worker.ts", standalone[0][1], observation)["status"])
+
+    def test_checks_missing_tools_independently(self):
+        commands = [["command-not-installed"], [sys.executable, "-c", "pass"]]
+        result = gate_runner.run_commands(commands, independent=True)
+        self.assertEqual(["inconclusive", "ok"], [entry["status"] for entry in result])
+
+    def test_build_report_reaches_refinement(self):
+        clean = {"status": "ok", "exit": 0, "evidence": ""}
+        broken = {"status": "ok", "exit": 1, "evidence": "SyntaxError: unexpected token"}
+        with patch("gate._execute", side_effect=[[clean, clean], [broken], []]):
+            verdict = gate.gate({"main.py": "pass", "worker.js": "const = ;"}, "", image="test")
+        feedback = gate.feedback(verdict)
+        self.assertTrue(feedback_inputs.base_signal(feedback))
+        self.assertEqual("caught", feedback["build"][0]["status"])
+
+    def test_project_specific_build_is_not_silently_credited(self):
+        clean = {"status": "ok", "exit": 0, "evidence": ""}
+        with patch("gate._execute", side_effect=[[clean, clean], []]):
+            verdict = gate.gate({"main.py": "pass", "go.mod": "module example",
+                                 "worker.go": "package worker"}, "", image="test")
+        self.assertEqual("inconclusive", verdict["build"][0]["status"])
+        self.assertFalse(feedback_inputs.base_signal(gate.feedback(verdict)))
+
+    def test_missing_dependency_is_not_proof_of_compile_defect(self):
+        result = gate._build_verdict("example.cpp", ["c++"], {
+            "status": "ok", "exit": 1, "evidence": "fatal error: project.h: No such file or directory",
+        })
+        self.assertEqual("inconclusive", result["status"])
+
+    def test_standalone_source_fixtures_with_available_compilers(self):
+        # Trusted, autonomous fixtures only. Submitted programs compile inside
+        # the offline container in gate(); these exercise the same compiler argv.
+        fixtures = (
+            ("node", "example.js", "const value = 1;", "const = 1;"),
+            ("node", "example.mjs", "export const value = 1;", "export const = 1;"),
+            ("sh", "script.sh", "printf ok", "if true; then"),
+            ("bash", "script.bash", "values=(1 2)", "values=("),
+            ("cc", "example.c", "int f(void) { return 1; }", "int f(void) { return missing; }"),
+            ("c++", "example.cpp", "#include <vector>\nint f() { std::vector<int> v; return v.size(); }",
+             "int f() { std::vector<int> v; return v.size(); }"),
+            ("rustc", "example.rs", "pub fn f() -> u32 { 1 }", "pub fn f() -> u32 { missing }"),
+            ("javac", "Example.java", "class Example { int f() { return 1; } }",
+             "class Example { int f() { return missing; } }"),
+            ("go", "example.go", "package example\nfunc f() int { return 1 }",
+             "package example\nfunc f() int { return missing }"),
+        )
+        for tool, name, valid, invalid in fixtures:
+            with self.subTest(language=tool, file=name):
+                if not shutil.which(tool):
+                    self.skipTest(f"{tool} is unavailable")
+                with tempfile.TemporaryDirectory() as directory:
+                    root = Path(directory)
+                    for source, expected in ((valid, "ok"), (invalid, "caught")):
+                        (root / name).write_text(source)
+                        _, argv = gate._build_commands({name: source})[0]
+                        # Keep trusted test artifacts and caches in the temp directory.
+                        argv = [str(root / Path(arg).name) if Path(arg).parent == Path("/tmp") else
+                                str(root) if arg == "/tmp" else arg for arg in argv]
+                        env = {**os.environ, "GOCACHE": str(root / "go-cache"),
+                               "GOPATH": str(root / "go-path")}
+                        run = subprocess.run(argv, cwd=root, env=env, capture_output=True,
+                                             text=True, timeout=60)
+                        result = gate._build_verdict(name, argv, {"status": "ok", "exit": run.returncode,
+                                                                 "evidence": run.stderr})
+                        self.assertEqual(expected, result["status"], result["evidence"])

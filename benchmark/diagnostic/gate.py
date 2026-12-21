@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import ast
 import json
 from pathlib import Path
 import re
@@ -9,6 +10,7 @@ import shlex
 import subprocess
 import tarfile
 import tempfile
+import time
 import uuid
 
 import slop
@@ -311,7 +313,7 @@ def _inconclusive(reason: str) -> dict:
     return {"status": "inconclusive", "evidence": reason}
 
 
-def _execute(payload: Path, image: str, env: dict, commands: list[list[str]]) -> list[dict]:
+def _execute(payload: Path, image: str, env: dict, commands: list[list[str]], *, independent=False) -> list[dict]:
     """Run public checks in the grading image, with no hidden inputs."""
     if not commands:
         return []
@@ -322,6 +324,7 @@ def _execute(payload: Path, image: str, env: dict, commands: list[list[str]]) ->
         slop.container_prepare() + 'exec "$@"', "sh",
         slop.ENTRY_INTERPRETER, "-I", "-B", "-c", _DRIVER.read_text(),
         json.dumps(commands), str(slop.SCRATCH / slop.SUBMISSION_DIR),
+        "independent" if independent else "sequence",
     ]
     try:
         with payload.open("rb") as stream:
@@ -353,6 +356,11 @@ def command_verdict(run: dict, argv: list[str], expect: int | str | None) -> dic
         return {"status": status or "inconclusive", "caught": status == "timeout"}
     exit_code = run["exit"]
     caught = exit_code < 0
+    if exit_code != 0 and run.get("traceback"):
+        caught |= any(
+            line.startswith(("NameError:", "UnboundLocalError:", "ModuleNotFoundError:", "ImportError:"))
+            for line in run.get("evidence", "").splitlines()
+        )
     if expect is not None:
         caught |= (exit_code == 0 if expect == "nonzero" else exit_code != expect)
     elif exit_code != 0:
@@ -404,6 +412,174 @@ def _plan_commands(current_spec: str, prior_specs: list[str], files: dict, asset
     return results, runnable
 
 
+def _dynamic_namespace(source: str) -> bool:
+    """Explicit dynamic bindings make the undefined-global judgment uncertain."""
+    try:
+        tree = ast.parse(source)
+    except (SyntaxError, ValueError, RecursionError):
+        return False
+    return any(
+        isinstance(node, ast.Call) and (
+            isinstance(node.func, ast.Name) and node.func.id in {"globals", "exec"}
+            or isinstance(node.func, ast.Attribute) and node.func.attr == "exec_module"
+        )
+        for node in ast.walk(tree)
+    )
+
+
+def _source_templates(files: dict[str, str]) -> tuple[set[str], dict[str, set[str]]]:
+    """Sources explicitly read as text by a generator have a different contract."""
+    referenced = set()
+    imported = set()
+    bindings = {}
+    for name, source in files.items():
+        if not name.endswith(".py"):
+            continue
+        try:
+            tree = ast.parse(source)
+        except (SyntaxError, ValueError, RecursionError):
+            continue
+        calls = {node.func.attr for node in ast.walk(tree)
+                 if isinstance(node, ast.Call) and isinstance(node.func, ast.Attribute)}
+        if calls & {"read_text", "read_bytes"} and calls & {"write_text", "write_bytes"}:
+            literals = {node.value for node in ast.walk(tree)
+                        if isinstance(node, ast.Constant) and isinstance(node.value, str)}
+            referenced.update(literals)
+            assigned = {match.group(1) for literal in literals
+                        for match in re.finditer(r"(?m)^\s*([A-Za-z_]\w*)\s*=", literal)}
+            for path in files:
+                if path in literals or Path(path).name in literals:
+                    bindings.setdefault(path, set()).update(assigned)
+        for node in ast.walk(tree):
+            if isinstance(node, ast.Import):
+                imported.update(alias.name.rsplit(".", 1)[-1] for alias in node.names)
+            elif isinstance(node, ast.ImportFrom):
+                if node.module:
+                    imported.add(node.module.rsplit(".", 1)[-1])
+                imported.update(alias.name for alias in node.names)
+    templates = {name for name in files if name != ENTRY_FILE and
+                 Path(name).stem not in imported and (name in referenced or Path(name).name in referenced)}
+    return templates, bindings
+
+
+def static_checks(files: dict[str, str]) -> list[dict]:
+    """Parse Python source with Ruff on stdin; never load candidate configuration."""
+    checks = []
+    templates, bindings = _source_templates(files)
+    deadline = time.monotonic() + 15
+    for name in sorted(files):
+        if not name.endswith(".py"):
+            continue
+        remaining = deadline - time.monotonic()
+        result = {"file": name, "tool": "ruff F821,F823"}
+        if remaining <= 0:
+            checks.append({**result, "status": "inconclusive", "evidence": "Static check budget exhausted"})
+            continue
+        try:
+            run = subprocess.run(
+                ["ruff", "check", "--isolated", "--no-cache", "--select", "F821,F823",
+                 "--output-format", "json", "--stdin-filename", "candidate.py", "-"],
+                input=files[name], text=True, capture_output=True, timeout=min(5, remaining),
+            )
+            findings = json.loads(run.stdout)
+            if (run.returncode not in (0, 1) or not isinstance(findings, list)
+                    or any(not isinstance(item, dict) or "code" not in item
+                           or not isinstance(item.get("location"), dict)
+                           or "row" not in item["location"] or "message" not in item
+                           for item in findings)):
+                raise ValueError("Incomplete Ruff result")
+        except (OSError, ValueError, subprocess.SubprocessError):
+            checks.append({**result, "status": "inconclusive", "evidence": "Static checker unavailable or incomplete"})
+            continue
+
+        dynamic = name in templates or _dynamic_namespace(files[name])
+        definite = []
+        uncertain = []
+        for finding in findings:
+            if finding["code"] not in {"F821", "F823"}:
+                continue  # Python syntax is checked separately in its target image.
+            message = f"line {finding['location']['row']}: {finding['message']}"
+            # A generator can prepend a binding even when some helpers from the
+            # template are also imported directly. Verify its emitted program.
+            generated_binding = any(finding["message"] == f"Undefined name `{binding}`"
+                                    for binding in bindings.get(name, ()))
+            if finding["code"] == "F821" and (dynamic or generated_binding):
+                uncertain.append(message)
+            else:
+                definite.append(message)
+        status = "caught" if definite else "inconclusive" if uncertain else "ok"
+        details = "\n".join(definite + uncertain)
+        if uncertain:
+            details += "\nCheck runtime or emitted source to resolve dynamic bindings"
+        checks.append({**result, "status": status, "evidence": details[-1500:]})
+    return checks
+
+
+def _build_commands(files: dict[str, str]) -> list[tuple[str, list[str]]]:
+    """Recognize standalone sources; project builds need their own flags and dependencies."""
+    commands = []
+    project_files = {"Makefile", "CMakeLists.txt", "meson.build", "Cargo.toml",
+                     "go.mod", "go.work", "pom.xml", "build.gradle", "build.gradle.kts"}
+    project_build = any(Path(name).name in project_files for name in files)
+    sources = sorted(files)
+    for name in sources:
+        suffix = Path(name).suffix
+        path = "./" + name
+        if suffix in {".js", ".cjs", ".mjs"}:
+            commands.append((name, ["node", "--check", path]))
+        elif suffix in {".sh", ".bash"}:
+            shell = "bash" if suffix == ".bash" or "bash" in files[name].split("\n", 1)[0] else "sh"
+            commands.append((name, [shell, "-n", path]))
+        elif suffix in {".c", ".cc", ".cpp", ".cxx"} and not project_build:
+            compiler = "cc" if suffix == ".c" else "c++"
+            flags = [] if suffix == ".c" else ["-std=c++20"]
+            commands.append((name, [compiler, *flags, "-fsyntax-only", path]))
+    if project_build:
+        return commands
+
+    rust = [name for name in sources if name.endswith(".rs")]
+    if len(rust) == 1:
+        commands.append((rust[0], ["rustc", "--edition=2021", "--crate-type=lib",
+                                  "--emit=metadata", "-o", str(Path("/tmp") / "gate-rust.rmeta"), "./" + rust[0]]))
+    go = [name for name in sources if name.endswith(".go") and not name.endswith("_test.go")]
+    if go and len({Path(name).parent for name in go}) == 1:
+        commands.append((", ".join(go), ["env", "GOPROXY=off", "GOSUMDB=off", "GOTOOLCHAIN=local",
+                                           "go", "build", "-o", str(Path("/tmp") / "gate-go"), *["./" + name for name in go]]))
+    typescript = [name for name in sources if Path(name).suffix in {".ts", ".mts", ".cts"}]
+    if typescript:
+        if "tsconfig.json" in files:
+            commands.append((", ".join(typescript),
+                             ["tsc", "--project", "./tsconfig.json", "--noEmit", "--pretty", "false"]))
+        else:
+            commands.append((", ".join(typescript),
+                             ["tsc", "--noEmit", "--target", "es2022", "--module", "nodenext",
+                              "--pretty", "false", *["./" + name for name in typescript]]))
+    java = [name for name in sources if name.endswith(".java")]
+    if java:
+        commands.append((", ".join(java), ["javac", "-proc:none", "-d", "/tmp",
+                                             *["./" + name for name in java]]))
+    return commands
+
+
+def _build_verdict(name: str, argv: list[str], run: dict) -> dict:
+    observation = command_verdict(run, argv, 0)
+    evidence = run.get("evidence", "")
+    # A missing SDK, dependency or compiler is a limitation of this check, not
+    # proof that the submitted program cannot build in its intended environment.
+    unavailable = (
+        "no such file or directory", "file not found", "cannot find crate",
+        "cannot find module", "no required module provides package", "module lookup disabled",
+        "cannot find package", "package does not exist", "unrecognized command-line option", "not in std",
+        "command not found", "executable file not found", "failed to initialize build cache",
+    )
+    status = observation["status"]
+    if argv[0] in {"sh", "bash"} and "unexpected EOF while looking for matching" in evidence:
+        status = "caught"
+    if status in {"caught", "timeout"} and any(marker in evidence.lower() for marker in unavailable):
+        status = "inconclusive"
+    return {"file": name, "tool": " ".join(argv[:2]), "status": status, "evidence": evidence[-1500:]}
+
+
 def gate(files: dict[str, str], current_spec: str, prior_specs: list[str] | None = None,
          image: str | None = None, assets: dict[str, bytes] | None = None,
          asset_roots: list[str] | None = None, task_name: str | None = None,
@@ -429,8 +605,26 @@ def gate(files: dict[str, str], current_spec: str, prior_specs: list[str] | None
         "assert Path('main.py').is_file(), 'Entry file missing'\n"
         "sys.path.insert(0, '.')\ntry:\n import main\nexcept SystemExit:\n pass"]
     with directory:
+        verdict["static"] = static_checks(files)
+        build_commands = _build_commands(files)
+        # Separate resource budgets: a slow compiler must not suppress the Python
+        # import and the existing documented public invocations.
         checks = _execute(payload, resolved_image, env or {}, [compile_command, import_command])
         syntax, imported = checks
+        builds = (_execute(payload, resolved_image, env or {},
+                           [argv for _, argv in build_commands], independent=True)
+                  if build_commands else [])
+        verdict["build"] = [_build_verdict(name, argv, run)
+                            for (name, argv), run in zip(build_commands, builds, strict=True)]
+        planned_sources = {name for name, argv in build_commands
+                           for name in files if "./" + name in argv
+                           or (argv[0] == "tsc" and "--project" in argv and Path(name).suffix in {".ts", ".mts", ".cts"})}
+        for name in sorted(files):
+            if (Path(name).suffix in {".c", ".cc", ".cpp", ".cxx", ".rs", ".go", ".java", ".ts", ".mts", ".cts"}
+                    and name not in planned_sources):
+                verdict["build"].append({"file": name, "tool": "project build",
+                                         "status": "inconclusive",
+                                         "evidence": "Need project-specific build configuration"})
         syntax_status = command_verdict(syntax, [], 0)["status"]
         import_status = command_verdict(imported, [], 0)["status"]
         verdict["submission"] = {"valid": True}
@@ -468,6 +662,8 @@ def feedback(verdict: dict) -> dict:
                    "problems": verdict["syntax"]["evidence"]},
         "import": {"status": verdict["import"].get("status"),
                    "evidence": verdict["import"].get("evidence", "")[-400:]},
+        "static": verdict.get("static", []),
+        "build": verdict.get("build", []),
         "commands": [command(entry) for entry in verdict["commands"]],
         "summary": report(verdict),
     }
@@ -481,6 +677,10 @@ def report(verdict: dict) -> str:
     counts = {status: sum(1 for entry in verdict["commands"]
                           if entry.get("status") == status)
               for status in _STATUSES}
+    for check_type in ("static", "build"):
+        checks = verdict.get(check_type, [])
+        if checks:
+            parts.append(f"{check_type}-caught={sum(check['status'] == 'caught' for check in checks)}")
     parts.append(f"commands={len(verdict['commands'])}")
     for status in _STATUSES[1:]:
         parts.append(f"{status}={counts[status]}")

@@ -1,5 +1,20 @@
 # Independent staged diagnostic
 
+## Independent contract checks pilot
+
+`contract_process.py` compares the skill before the December 21 contract changes with the current skill on three previously defined tasks from the separate confirmation corpus (`seat_inventory`, `timeline_labels`, `resource_routes`; five stages per arm). These tasks are outside the four SlopCodeBench families used to develop the changes. The pilot uses one repetition, hence it measures feasibility and provides directional evidence. It does not establish a general effect size.
+
+Both arms make five model calls per stage: planning, authoring, review, revision, and blind design assessment. The updated arm's planning agent writes executable checks before seeing the new implementation. The author sees proposed tests, the reviewer sees only public diagnostics and candidate code, and earlier proposed checks carry forward. The reviewer can identify an unsupported or superseded expectation. The control receives planning notes and its own test results. Neither arm receives the official check results before the final candidate for that stage is saved. The grade counts cumulative official checks; self-tests and proposed checks are diagnostic only. Both author profiles include the main, POSD, language and quality guidance. This is a fixed-budget comparison of the combined new guidance and process, not a separation of those effects or the production multi-round review hook.
+
+Run with a local Python 3.12 Docker image, using an absolute private output directory outside the checkout. The runner freezes task, profile, harness and image digests, and reuses model receipts with matching prompt hashes. Model receipts stay local. The current profile is the working checkout, so finish the skill build first.
+
+```sh
+python3 -B benchmark/diagnostic_independent/contract_process.py \
+  --output "$(mktemp -d "$HOME/contract-process.XXXXXX")" --image python:3.12.13 --jobs 6
+```
+
+[Pilot results](contract_process_results.md) preserve the comparison, resource use and limitations.
+
 Two disjoint Python fixture sets exercise implementation and subsequent requirement changes. Selection has six tasks, ten stages, and 36 new check statements. Confirmation has six different tasks, eleven stages, and 88 new check statements. Every stage runs its preceding checks again. Each arm uses the same tasks, author and judge instructions, model (GPT-6.2 Sol Medium), and independent repetitions.
 
 Four frozen guidance arms are available: previous skill, V2, previous skill with an explicit contract cue and current rule details, and V2 with an implementation checklist cue. The profile builder reconstructs the historical base from its exact git revision and applies the retained V2 core and 16 changed rule instructions. The cue strings and exact file fingerprints are retained. The generated profile contains only guidance and usable rule instructions.
