@@ -737,6 +737,30 @@ class HookTests(unittest.TestCase):
             self.send("PostToolUse", tool_name="collaborationwait_agent")
         self.assertEqual(self.send("Stop"), {})
 
+    def test_reviewer_progress_messages_preserve_both_rounds(self):
+        # Live Codex v2 sends status messages as joined PostToolUse names.
+        for phase in ("[review]", "[final-review]"):
+            first, second = self.launch_pair(phase)
+            for tool in ("collaborationsend_message", "collaboration.send_message", "send_message"):
+                self.send("PostToolUse", **first, tool_name=tool)
+                self.send("PostToolUse", **second, tool_name=tool)
+            self.finish(**first)
+            self.send("PostToolUse", **second, tool_name="collaborationsend_message")
+            self.send("PostToolUse", tool_name="collaborationwait_agent")
+            self.finish(**second)
+        self.assertEqual(self.send("Stop"), {})
+
+    def test_nonreviewer_messages_can_invalidate_an_active_round(self):
+        for sender in ({}, {"agent_type": "worker", "agent_id": "worker-1"}):
+            with self.subTest(sender=sender):
+                self.send("UserPromptSubmit", prompt="next task")
+                self.complete_pair("[review]")
+                first, second = self.launch_pair("[final-review]")
+                self.finish(**first)
+                self.send("PostToolUse", tool_name="collaborationsend_message", **sender)
+                self.finish(**second)
+                self.assert_blocked()
+
     def test_opaque_launch_still_needs_a_stage_and_clean_context(self):
         self.send("PostToolUse", tool_name="apply_patch")
         args = dict(

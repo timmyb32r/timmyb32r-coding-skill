@@ -229,7 +229,7 @@ def tool_name(raw: str) -> str:
     tool = re.split(r"[.:/]", raw)[-1]
     for prefix in ("collaboration", "multi_agent_v1"):
         action = tool.removeprefix(prefix)
-        if action in {"spawn_agent", "wait_agent", "list_agents", "close_agent"}:
+        if action in {"spawn_agent", "wait_agent", "list_agents", "close_agent", "send_message"}:
             return action
     return tool
 
@@ -474,6 +474,10 @@ class Review:
         if self.disputed:
             return {}
         role = event.get("agent_type")
+        if tool == "send_message" and role in ROLES and event.get("agent_id"):
+            # Reviewer progress messages do not modify the workspace. A parent
+            # or worker message may assign new work, so it remains conservative.
+            return {}
         if tool == "Bash" and role in ROLES and event.get("agent_id"):
             agent = digest(event["agent_id"])
             check = self.checks.get(role)
