@@ -282,11 +282,7 @@ def public_feedback(pair):
         else:
             feedback = {"entry": "missing", "summary": f"Missing {gate.ENTRY_FILE}; no public checks ran."}
         if "witnesses" in pair:
-            feedback["semantic_witnesses"] = [
-                {"id": witness["id"], "description": witness["description"], "status": "inconclusive",
-                 "evidence": "Invalid draft; witness did not run"}
-                for witness in pair["witnesses"]
-            ]
+            feedback["semantic_witnesses"] = evaluate_witnesses(pair, pair["witnesses"])
         return feedback
     context = draft_context(pair)
     verdict = gate.gate_from_context(material["draft_files"], context)
@@ -301,11 +297,27 @@ def public_feedback(pair):
     for command, result in zip(feedback["commands"], verdict["commands"], strict=True):
         if result["status"] == "caught":
             command["evidence"] = result.get("evidence", "")[-400:]
-    witnesses = pair["witnesses"]
+    feedback["semantic_witnesses"] = evaluate_witnesses(pair, pair["witnesses"], context=context)
+    return feedback
+
+
+def evaluate_witnesses(pair, witnesses, *, context=None):
+    """Run public witnesses and expose concrete observations, never grader data."""
+    if not witnesses:
+        return []
+    material = pair["input"]
+    if not has_program(material["draft_files"], material["draft_invalid"]):
+        return [
+            {"id": witness["id"], "description": witness["description"], "status": "inconclusive",
+             "evidence": "Invalid draft; witness did not run"}
+            for witness in witnesses
+        ]
+    if context is None:
+        context = draft_context(pair)
     results = public_witness.evaluate(material["draft_files"], context, witnesses)
     if [result["id"] for result in results] != [witness["id"] for witness in witnesses]:
         raise ValueError("Public witness results must correspond to the frozen bank")
-    feedback["semantic_witnesses"] = []
+    entries = []
     for witness, result in zip(witnesses, results, strict=True):
         status = result["status"]
         entry = {"id": witness["id"], "description": witness["description"], "status": status}
@@ -314,5 +326,5 @@ def public_feedback(pair):
                 entry[field] = str(result[field])[-400:]
         if status == "caught":
             entry.update(requirement=witness["requirement"], code=witness["code"])
-        feedback["semantic_witnesses"].append(entry)
-    return feedback
+        entries.append(entry)
+    return entries

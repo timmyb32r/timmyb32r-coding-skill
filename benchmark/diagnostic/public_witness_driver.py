@@ -21,9 +21,17 @@ import subprocess
 import sys
 
 
-def run_cli(*argv, input=None, timeout=10):
-    return subprocess.run([sys.executable, "-B", "main.py", *argv], input=input,
-                          capture_output=True, text=True, timeout=timeout)
+def run_cli(*argv, input=None, timeout=10, expected_returncode=None):
+    if expected_returncode is not None and type(expected_returncode) is not int:
+        raise ValueError("Expected returncode must be an integer")
+    result = subprocess.run([sys.executable, "-B", "main.py", *argv], input=input,
+                            capture_output=True, text=True, timeout=timeout)
+    if expected_returncode is not None and result.returncode != expected_returncode:
+        raise AssertionError(
+            f"Expected exit {expected_returncode}; observed {result.returncode}: "
+            f"{result.stderr[-500:]}"
+        )
+    return result
 
 
 _checks = 0

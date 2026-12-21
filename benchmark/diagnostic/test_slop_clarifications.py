@@ -43,7 +43,7 @@ class ClarificationTests(unittest.TestCase):
         }
         self.patch_file.write_text(json.dumps(self.data))
         for context in (
-            patch.object(clarifications, "PATCH_FILE", self.patch_file),
+            patch.dict(clarifications.PATCH_FILES, {"v1": self.patch_file}),
             patch.object(slop, "UPSTREAM", self.upstream),
             patch.object(slop, "_assets", return_value=[]),
             patch.object(slop, "_asset_mapping", return_value={}),
@@ -81,7 +81,7 @@ class ClarificationTests(unittest.TestCase):
     def test_revision_and_version_drift_fail(self):
         with self.assertRaisesRegex(ValueError, "different benchmark revision"):
             clarifications.provenance(self.upstream, "next-release")
-        with patch.dict("os.environ", {clarifications.ENVIRONMENT_VARIABLE: "v2"}):
+        with patch.dict("os.environ", {clarifications.ENVIRONMENT_VARIABLE: "v3"}):
             with self.assertRaisesRegex(ValueError, "Unknown"):
                 slop.stage(self.task, 1)
 
@@ -103,3 +103,24 @@ class ClarificationTests(unittest.TestCase):
         (self.task_root / "tests/test_checkpoint_2.py").write_text("def test_changed():\n    pass\n")
         with self.assertRaisesRegex(ValueError, "changed upstream file"):
             clarifications.superseded_test(self.upstream, slop.REVISION, "sequence", "checkpoint_3")
+
+    def test_v2_is_opt_in_and_cumulative(self):
+        v2_path = self.root / "v2.json"
+        version_two = json.loads(self.patch_file.read_text())
+        version_two["version"] = "v2"
+        version_two["tasks"]["sequence"]["2"]["notes"].append(
+            {"reason": "Ambiguous output", "addition": "New explicit rule."})
+        v2_path.write_text(json.dumps(version_two))
+        with patch.dict(clarifications.PATCH_FILES, {"v2": v2_path}):
+            historical = slop.stage(self.task, 2)
+            with patch.dict("os.environ", {clarifications.ENVIRONMENT_VARIABLE: "v2"}):
+                for arm in ("vanilla", "baseline", "current"):
+                    with patch.dict("os.environ", {"TIMMY_DIAGNOSTIC_ARM": arm}):
+                        stage = slop.stage(self.task, 2)
+                        self.assertIn("Local contract clarification v2", stage["requirement"])
+                        self.assertIn("Explicit rule 1", stage["requirement"])
+                        self.assertIn("New explicit rule.", stage["requirement"])
+                self.assertNotIn("New explicit rule.", slop.stage(self.task, 1)["requirement"])
+                self.assertEqual("v2", clarifications.provenance(self.upstream, slop.REVISION)["version"])
+            self.assertEqual(historical, slop.stage(self.task, 2))
+            self.assertNotIn("New explicit rule.", historical["requirement"])

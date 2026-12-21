@@ -6,7 +6,10 @@ import os
 from pathlib import Path
 
 
-PATCH_FILE = Path(__file__).with_name("slop_clarifications_v1.json")
+PATCH_FILES = {
+    version: Path(__file__).with_name(f"slop_clarifications_{version}.json")
+    for version in ("v1", "v2")
+}
 ENVIRONMENT_VARIABLE = "TIMMY_SCB_CLARIFICATIONS"
 
 
@@ -14,9 +17,9 @@ def active_patch(revision):
     choice = os.environ.get(ENVIRONMENT_VARIABLE, "")
     if not choice:
         return None
-    if choice != "v1":
+    if choice not in PATCH_FILES:
         raise ValueError(f"Unknown {ENVIRONMENT_VARIABLE} value: {choice!r}")
-    raw = PATCH_FILE.read_bytes()
+    raw = PATCH_FILES[choice].read_bytes()
     patch = json.loads(raw)
     if patch["version"] != choice or patch["upstream_revision"] != revision:
         raise ValueError("Clarification patch belongs to a different benchmark revision")
@@ -58,7 +61,9 @@ def additions(upstream, revision, task, number):
         lines.extend(f"- Checkpoint {ordinal}: {note['addition']}" for note in entry["notes"])
     if not lines:
         return ""
-    return "\n\n## Local contract clarification v1\n\nThese additions clarify or explicitly supersede earlier requirements. " + "\n" + "\n".join(lines) + "\n"
+    return (f"\n\n## Local contract clarification {patch['version']}\n\n"
+            "These additions clarify or explicitly supersede earlier requirements. \n"
+            + "\n".join(lines) + "\n")
 
 
 def superseded_test(upstream, revision, task, checkpoint):

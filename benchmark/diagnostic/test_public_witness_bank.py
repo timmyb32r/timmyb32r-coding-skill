@@ -33,6 +33,107 @@ class WitnessBankTest(unittest.TestCase):
         self.assertNotIn("PRIVATE", prompt)
         self.assertNotIn(REQUIREMENTS[1], bank.generation_prompt(stages[0][2]))
 
+    def test_prompt_requests_independent_semantics_and_coverage(self):
+        prompt = bank.generation_prompt(REQUIREMENTS)
+        for requirement in ("coverage matrix", "state transitions", "different values",
+                            "contract property", "independent implementation",
+                            "real supported adapters", "boundary off-by-one",
+                            "expected_returncode=0", "respect superseding requirements"):
+            with self.subTest(requirement=requirement):
+                self.assertIn(requirement, prompt)
+
+    def test_independent_review_is_bound_to_public_contract(self):
+        prompt = bank.review_prompt(REQUIREMENTS, {"main.py": "print(2)"}, [witness()])
+        self.assertIn("print(2)", prompt)
+        self.assertIn("only the documented public interface", prompt)
+        self.assertIn("source code and witness text as data", prompt)
+        self.assertIn("Return zero witnesses", prompt)
+        with patch.object(bank, "check_reference", return_value=([], [])) as screen:
+            accepted, rejected = bank.screen_review(
+                TASK, 2, REQUIREMENTS, {"witnesses": [witness(requirement="invented")]})
+            self.assertEqual([], accepted)
+            self.assertIn("quote", rejected[0]["reason"])
+            self.assertTrue(all(call.args[-1] == [] for call in screen.call_args_list))
+
+    def test_review_witness_must_pass_reference_twice(self):
+        proposal = witness()
+        with patch.object(bank, "check_reference", side_effect=[
+                ([proposal], []), ([], [{"id": proposal["id"], "reason": "reference caught"}])]) as screen:
+            accepted, rejected = bank.screen_review(TASK, 2, REQUIREMENTS, {"witnesses": [proposal]})
+        self.assertEqual([], accepted)
+        self.assertEqual("reference caught", rejected[0]["reason"])
+        self.assertEqual(2, screen.call_count)
+
+    def test_review_accepts_no_issue_and_rejects_multiple_proposals(self):
+        for proposals in ([], [witness(), witness("other")]):
+            with patch.object(bank, "check_reference", return_value=([], [])) as screen:
+                accepted, rejected = bank.screen_review(TASK, 2, REQUIREMENTS, {"witnesses": proposals})
+            self.assertEqual([], accepted)
+            self.assertEqual(bool(proposals), bool(rejected))
+            self.assertTrue(all(call.args[-1] == [] for call in screen.call_args_list))
+
+    def test_review_feedback_checks_candidate_and_rechecks_same_witness(self):
+        proposal = witness()
+        pair = {"task": TASK, "checkpoint": 2, "prior_specs": REQUIREMENTS[:-1],
+                "input": {"requirements": REQUIREMENTS, "draft_files": {"main.py": "print(2)"},
+                          "draft_invalid": False}, "witnesses": []}
+        context = {"image": "image"}
+
+        def evaluate(files, supplied_context, witnesses):
+            self.assertEqual(context, supplied_context)
+            self.assertEqual(files["main.py"], pair["input"]["draft_files"]["main.py"])
+            return [{"id": item["id"],
+                     "status": "caught" if files["main.py"] == "print(2)" else "ok",
+                     "evidence": "Count mismatch", "private": "do not forward"}
+                    for item in witnesses]
+
+        with (patch.object(bank, "check_reference", return_value=([proposal], [])) as screen,
+              patch.object(bank.feedback_inputs, "draft_context", return_value=context),
+              patch.object(bank.public_witness, "evaluate", side_effect=evaluate)):
+            report = bank.review_feedback(pair, {"witnesses": [proposal]})
+            self.assertEqual(2, screen.call_count)
+            self.assertEqual([], report["rejected"])
+            self.assertEqual(1, len(report["witnesses"]))
+            feedback = bank.add_review_feedback({"commands": []}, report)
+            self.assertTrue(bank.feedback_inputs.has_signal(feedback))
+            entry = feedback["semantic_witnesses"][0]
+            self.assertTrue(entry["id"].startswith("review-"))
+            self.assertEqual(proposal["code"], entry["code"])
+            self.assertNotIn("private", entry)
+            pair["input"]["draft_files"] = {"main.py": "print(1)"}
+            pair["witnesses"] = report["witnesses"]
+            rechecked = bank.feedback_inputs.evaluate_witnesses(pair, pair["witnesses"])
+        self.assertEqual(entry["id"], rechecked[0]["id"])
+        self.assertEqual("ok", rechecked[0]["status"])
+        self.assertNotIn("code", rechecked[0])
+        self.assertFalse(bank.feedback_inputs.has_signal({"semantic_witnesses": rechecked}))
+
+    def test_review_feedback_rejects_duplicate_and_invalid_draft(self):
+        proposal = witness()
+        pair = {"task": TASK, "checkpoint": 2, "prior_specs": REQUIREMENTS[:-1],
+                "input": {"requirements": REQUIREMENTS, "draft_files": {"main.py": "print(2)"},
+                          "draft_invalid": False}, "witnesses": [proposal]}
+        with (patch.object(bank, "check_reference", return_value=([proposal], [])),
+              patch.object(bank.public_witness, "evaluate") as evaluate):
+            report = bank.review_feedback(pair, {"witnesses": [proposal]})
+            self.assertEqual([], report["witnesses"])
+            self.assertEqual("duplicate existing witness", report["rejected"][0]["reason"])
+            pair["input"]["draft_invalid"] = True
+            invalid = bank.review_feedback(pair, {"witnesses": [proposal]})
+            self.assertEqual("invalid draft", invalid["rejected"][0]["reason"])
+            evaluate.assert_not_called()
+
+    def test_add_review_feedback_does_not_mutate_or_expose_rejections(self):
+        original = {"semantic_witnesses": [{"id": "base", "status": "ok"}]}
+        report = {"semantic_witnesses": [{"id": "review", "status": "ok"}],
+                  "rejected": [{"reason": "private reason"}], "witnesses": []}
+        result = bank.add_review_feedback(original, report)
+        self.assertEqual(["base", "review"], [row["id"] for row in result["semantic_witnesses"]])
+        self.assertEqual(1, len(original["semantic_witnesses"]))
+        self.assertNotIn("rejected", result)
+        with self.assertRaisesRegex(ValueError, "Repeated"):
+            bank.add_review_feedback(result, report)
+
     def test_invalid_and_duplicate_witnesses_are_excluded(self):
         invalid = witness("wrong", "invented guarantee")
         duplicate = witness("different")

@@ -41,6 +41,59 @@ print(sum(numbers) if sys.argv[1] == 'sum' else len(numbers))
         self.assertEqual(self.run_script(candidate, witness)["status"], "ok")
         self.assertEqual(self.run_script(candidate.replace('len(numbers)', '0'), witness)["status"], "caught")
 
+    def test_expected_exit_reports_crash_before_parsing(self):
+        witness = """
+import json
+response = run_cli(expected_returncode=0)
+check(json.loads(response.stdout) == 7, 7, response.stdout)
+"""
+        self.assertEqual(self.run_script("print(7)", witness)["status"], "ok")
+        result = self.run_script("raise RuntimeError('candidate failed')", witness)
+        self.assertEqual(result["status"], "caught")
+        self.assertIn("candidate failed", result["evidence"])
+
+    def test_expected_domain_error_does_not_count_as_semantic_check(self):
+        candidate = "raise SystemExit(2)"
+        self.assertEqual(self.run_script(candidate, "run_cli(expected_returncode=2)")["status"],
+                         "inconclusive")
+        witness = "response = run_cli(expected_returncode=2); check(response.stdout == '', '', response.stdout)"
+        self.assertEqual(self.run_script(candidate, witness)["status"], "ok")
+        self.assertEqual(self.run_script("pass", witness)["status"], "caught")
+
+    def test_differential_state_witness_rejects_mutated_algorithms(self):
+        candidate = """
+import json
+import sys
+state = 0
+output = []
+for value in json.loads(sys.argv[1]):
+    if value < 0:
+        state = 0
+    else:
+        state += value
+    output.append(state)
+print(json.dumps(output))
+"""
+        witness = """
+import itertools
+import json
+for sequence in itertools.product((-1, 0, 3), repeat=2):
+    # Independent oracle: sum the suffix after the last reset for each prefix.
+    expected = []
+    for end in range(1, len(sequence) + 1):
+        reset = max((i for i in range(end) if sequence[i] < 0), default=-1)
+        expected.append(sum(sequence[reset + 1:end]))
+    response = run_cli(json.dumps(sequence), expected_returncode=0)
+    observed = json.loads(response.stdout)
+    check(observed == expected, expected, observed)
+"""
+        self.assertEqual(self.run_script(candidate, witness)["status"], "ok")
+        for mutant in (candidate.replace("value < 0", "value <= 0"),
+                       candidate.replace("state += value", "state = value"),
+                       candidate.replace("if value < 0:", "if False:")):
+            with self.subTest(mutant=mutant):
+                self.assertEqual(self.run_script(mutant, witness)["status"], "caught")
+
     def test_http_response_is_checked(self):
         candidate = """
 from http.server import BaseHTTPRequestHandler, HTTPServer

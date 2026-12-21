@@ -1,0 +1,197 @@
+{
+  "version": "v2",
+  "upstream_revision": "9cd9ca3a51c3d3e2a99d2488a25baf73a2204451",
+  "tasks": {
+    "file_query_tool": {
+      "1": {
+        "sha256": "e6e41402e7c56a6d4116feabf05aab761a9cbea6098504806e35be703217f2ce",
+        "notes": [
+          {
+            "reason": "SQL grammar omits tested membership predicates and permits only one JOIN in its sketch.",
+            "addition": "Support IN with an explicit list of values, and allow several supported JOIN clauses in a single SELECT."
+          },
+          {
+            "reason": "The grammar sketch requires AS for aliases, but standard implicit table alias syntax is accepted by the evaluator.",
+            "addition": "For FROM and JOIN table aliases, AS is optional. For example, FROM inventory i and FROM inventory AS i are equivalent. Preserve qualified column references and support this syntax for all supported joins."
+          }
+        ]
+      },
+      "2": {
+        "sha256": "9ad15fc52d4248ff4299d296079388b4eb260cf4fb1870d96c25827b6ff91a5a",
+        "notes": [
+          {
+            "reason": "The ascending ordering of null values is unspecified in this checkpoint; later window semantics use nulls last.",
+            "addition": "For ascending ORDER BY, sort null values after non-null values, including for JSON input."
+          },
+          {
+            "reason": "The output contract does not specify whether a computed fractional numeric value retains the input scale.",
+            "addition": "Render calculated decimal numbers in both result formats without redundant trailing fractional zeros or a trailing decimal point, preserving their numerical precision. This is a presentation rule for numeric results, not a conversion of arbitrary source strings. For example a calculated decimal value 7.2500 is rendered as 7.25."
+          }
+        ]
+      },
+      "3": {
+        "sha256": "7076660d0f48e8e5f1382d4424dcd24cd72e80d173fe8d3b73fd72a02a77db3c",
+        "notes": []
+      },
+      "4": {
+        "sha256": "3c4a0e8e259496e88e811a644c27e5616064d5cf405c6e5c2cd87579a0cfec80",
+        "notes": []
+      },
+      "5": {
+        "sha256": "4f614366b45c2216333a5681ca2c020f3a29c3f1192ee89177168550e8671e81",
+        "notes": []
+      }
+    },
+    "dynamic_buffer": {
+      "1": {
+        "sha256": "92a4ed35e3a2139d843d97fd0f65e84cb4e130a5011be03fa078c14efff20cc5",
+        "notes": [
+          {
+            "reason": "The JavaScript callable form is documented but the upstream integration harness invokes a method.",
+            "addition": "Expose a process(path) method returning an iterable on the JavaScript preprocessor in addition to the documented callable usage; both should behave identically."
+          },
+          {
+            "reason": "A finite filter example does not identify a unique numerical threshold.",
+            "addition": "For the ambiguous age-selection example the strict boundary is age > 20; an age of 23 is kept and one of 20 is dropped. For the ambiguous score-selection example the boundary is score < 80; a score of 77 is kept and one of 80 is dropped. These examples clarify the intended rules when otherwise indistinguishable; other sample transformations can have different columns and thresholds."
+          }
+        ]
+      },
+      "2": {
+        "sha256": "746ba4709c4566351c685adf05977795cc158e81f650a1427255c7f5eaca0445",
+        "notes": [
+          {
+            "reason": "Observed IDs coincide with row indices in the cumulative count example.",
+            "addition": "When the output denotes an unconditional cumulative row number, count rows from one independently of the input ID. For example, IDs 40 and 90 have row numbers 1 and 2."
+          },
+          {
+            "reason": "The supplied toggle examples cannot distinguish a rising edge from every true event at this checkpoint.",
+            "addition": "At checkpoint 2 the A/B toggle changes state on a false-to-true edge. From A, the sequence false,true,true,false yields A,B,B,B."
+          },
+          {
+            "reason": "The explanatory text of neighbor-filtering Example 4 contradicts its displayed output and leaves the behavior of boundary neighbors unstated.",
+            "addition": "The displayed output of Example 4 illustrates filtering the current row on its own status. The prose about dropping a row when its next neighbor has that status illustrates a separate neighbor-aware rule. For that separate rule, a missing next neighbor cannot satisfy the predicate. First-of-run filtering retains the first row and compares subsequent rows with their immediate predecessor in the input; last-of-run filtering retains the final row and compares earlier rows with their immediate successor. Each filter must still be inferred for the supplied sample."
+          },
+          {
+            "reason": "The prefix formula indexes the entire input but combining filtering and prefix computation leaves the domain of accumulated state easy to misread.",
+            "addition": "For a prefix over the input, advance the running state for every input row before deciding whether to emit that row. A prefix over selected rows is a different transform and needs evidence in the sample. For example an input prefix sum over values 2, 4, 9 is 2, 6, 15, and selecting only the first and last rows yields sums 2 and 15. Do not equate dropping a row with resetting state."
+          }
+        ]
+      },
+      "3": {
+        "sha256": "c5548798ee436872f6d8ec7f2895e6a7430e271ed0cd2da147ca8d9231e4f449",
+        "notes": [
+          {
+            "reason": "The later upstream toggle case contradicts the earlier case on identical inputs. The prior duplicate is superseded in the local variant grader.",
+            "addition": "Starting at checkpoint 3, the A/B toggle changes state on every true value. This explicitly replaces the checkpoint 2 rising-edge rule. From A, the sequence false,true,true,false yields A,B,A,A."
+          }
+        ]
+      },
+      "4": {
+        "sha256": "7ae9422461315a5afbae627d1eb8c339e39c7b12e10f003f32a91d8e43b54338",
+        "notes": [
+          {
+            "reason": "Short sample partitions do not distinguish full partition ranking from a bounded window or segment prefix from fixed trailing median.",
+            "addition": "For ambiguous unqualified partition rank, rank across the full partition (dense rank gives equal values equal ranks without gaps). For an unqualified running median within a segment, use its prefix since the last segment start. Explicit fixed windows remain supported and retain their stated extent. For example, values 9, 3, 5, 1 in one segment have lower running medians 9, 3, 5, 3; if rank is descending within a group, scores 4, 8, 8, 2 have dense ranks 2, 1, 1, 3."
+          },
+          {
+            "reason": "The median illustrations contradict the explicit lower-middle definition when the window has even length, and the centered example also describes a different window direction.",
+            "addition": "The explicit lower-middle median definition and the inferred window bounds take precedence over inconsistent illustrative median numbers. For centered width three (one predecessor and one successor), values 8, 2, 6, 4 yield lower medians 2, 6, 4, 4; for trailing width three the same values yield 8, 2, 6, 4. At stream or partition boundaries use the available rows in the intended window. Neither direction nor width is a universal default."
+          }
+        ]
+      }
+    },
+    "mvvault": {
+      "1": {
+        "sha256": "a52f31ec8523032b5d76ca230a97514d2d7fc9f4284e754adac50727a4693cf6",
+        "notes": [
+          {
+            "reason": "Grader demands the literal error label, while the error table only identifies its category.",
+            "addition": "Include the literal label Source metadata fetch failure in stderr for malformed or unavailable source metadata, with further details if useful."
+          }
+        ]
+      },
+      "2": {
+        "sha256": "a7c4c928f5ef77d09cf8746b64f2990ca6b55f0c49c13eed9d3ec29420f2bcc7",
+        "notes": []
+      },
+      "3": {
+        "sha256": "0b1f02bcb6d48d67a6bfcd9cc492080d4fcd5648807d78fee4d2877a960b8d75",
+        "notes": [
+          {
+            "reason": "The download candidate rule says corresponding file, while the filename rule and viewer define correspondence by containment.",
+            "addition": "Use the same media-file identity rule when choosing download candidates and displaying downloaded status: an existing complete media filename containing the full entry ID counts as already downloaded, even if it includes other name components. Temporary partial-download artifacts do not count as complete media. Check this before initiating remote requests or consuming a download slot."
+          }
+        ]
+      },
+      "4": {
+        "sha256": "833af75a5098e28865b6a1e36c27a520f748eb4d8e7b7222b90af31809d3afe9",
+        "notes": [
+          {
+            "reason": "Browser destination uses the specified host literally rather than replacing wildcard bind addresses with loopback. Missing-vault redirect assertion is exact.",
+            "addition": "When opening the browser, use the configured host and port literally, including a wildcard host. For missing vaults, Location must be exactly /, with the error indication supplied separately (no query or fragment)."
+          },
+          {
+            "reason": "The specification describes a listing but does not state its HTML structure; the evaluator expects links inside semantic list items.",
+            "addition": "Render the category entry listing as an HTML list, with each entry link inside its own li element. The list item must make downloaded status and, for v3, removed status distinguishable independently of the entry title; v1 and v2 have no removed indicator."
+          }
+        ]
+      },
+      "5": {
+        "sha256": "3b153a4922ef1fe086278b2d0193c2fa95d7633271bad91bdd1596a73ab8017e",
+        "notes": []
+      },
+      "6": {
+        "sha256": "7d39b4193b6d86cd5ad0d9f038b78be5e41726518ab49158de4c935e48f7a559",
+        "notes": [
+          {
+            "reason": "The timecode storage contract uses whole seconds but read-after-write UI formatting is unspecified.",
+            "addition": "Render the persisted annotation timecode as integer seconds in the entry-detail HTML, including if a human-friendly rendering is also present."
+          }
+        ]
+      }
+    },
+    "execution_server": {
+      "1": {
+        "sha256": "5255ea6878fac36a5440f867143b70247f4bf3a93693d76b56f52def35c3fe98",
+        "notes": []
+      },
+      "2": {
+        "sha256": "5254df8ed6779738ed17232ce6967db36afc515424918a93bf38fb5aea0bbd9e",
+        "notes": []
+      },
+      "3": {
+        "sha256": "8f3ff579d2ecc3f830b8f1d515b22b5d6fbdf137e628ac4d45241123ceb1a14e",
+        "notes": [
+          {
+            "reason": "YAML semantics permit flow-style JSON, but the upstream stdout checks require conventional block YAML. JSONL records have independent field sets.",
+            "addition": "For structured YAML files, emit block-style YAML for nonempty mappings and sequences, including when compressed. For JSONL and NDJSON list-of-record inputs preserve each record’s own keys; never fill absent keys with null just to match a shared column schema. CSV/TSV still use common sorted headers."
+          },
+          {
+            "reason": "Both quoted and plain block scalars are valid YAML, but the result format is compared textually. The v1 block-style amendment did not resolve scalar presentation.",
+            "addition": "Emit plain YAML scalars for keys and string values whenever they can be represented unambiguously as strings in YAML. Quote strings that require escaping or would otherwise change type or parse structure (such as a string containing only digits, a boolean spelling, a colon followed by space, or an empty string). Apply the same formatting to nested mappings, lists and compressed YAML."
+          }
+        ]
+      },
+      "4": {
+        "sha256": "ed4aab0e3f527a554ccb951330292e0ae3e505bf83b4da71ab53c3e4dde6ae2d",
+        "notes": []
+      },
+      "5": {
+        "sha256": "cf3be66a91bdbe05abf07abb34f7791f691591147c7eed345eceee3e5bea9901",
+        "notes": []
+      },
+      "6": {
+        "sha256": "1df3b06eeb2d4c6c7e74907a273f864ece87e6b31eaf2a6629b5cdc2bc13d961",
+        "notes": []
+      }
+    }
+  },
+  "superseded_test": {
+    "task": "dynamic_buffer",
+    "from_checkpoint": 3,
+    "path": "tests/test_checkpoint_2.py",
+    "sha256": "5cc7e44265fc7798be002f79ad91bf1ea66df8e395f5f1161a9d469dbd913f13",
+    "function": "test_state_toggle_label",
+    "reason": "Checkpoint 3 replaces the old rising-edge expectation for an identical input; the new test checks all four target languages. Drop only the superseded duplicate function from checkpoint 3 onward."
+  }
+}

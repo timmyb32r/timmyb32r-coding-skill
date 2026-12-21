@@ -1,6 +1,6 @@
 # Full diagnostic regression benchmark
 
-For new comparisons on the four audited SlopCodeBench families, the [clarification variant v1](slop_clarifications.md) makes the ambiguous contracts explicit for every participant. Run it as a separate benchmark with `TIMMY_SCB_CLARIFICATIONS=v1`. Keep original historical runs and independent holdouts on their original contracts.
+For new comparisons on the four audited SlopCodeBench families, the [clarification variant v2](slop_clarifications.md) makes the ambiguous contracts explicit for every participant. Run it as a separate benchmark with `TIMMY_SCB_CLARIFICATIONS=v2`. Keep original historical runs and independent holdouts on their original contracts.
 
 The same 306 tasks and 466 stages as the diagnostic run are available. Exercism uses the pinned official test suites, with the fixed exclusion of the Go Paasio hardware-dependent runtime test `TestMultiThreaded` for both reference and candidate runs. SlopCodeBench uses all 36 sequential tasks. A stage receives its own arm's previous candidate, never the official answers, judge notes or earlier candidate's test log. Model sessions are separate and tool-free. The judge receives a masked packet with the requirement, before and after source and test results. Judge findings require verification against an actual contract before becoming regressions.
 

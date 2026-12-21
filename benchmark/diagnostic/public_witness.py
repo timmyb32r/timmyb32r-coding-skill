@@ -21,6 +21,8 @@ your scenario needs yourself. Do not use any existing test suite or solution
 implementation details. Use pathlib, json, csv, subprocess, urllib.request,
 etc. For CLI calls, run_cli(*argv, input=None, timeout=10) runs main.py and returns
 a subprocess.CompletedProcess with text stdout, stderr, and returncode.
+Pass expected_returncode=0 for documented success, or an explicitly specified
+error code; mismatch reports the actual exit and stderr before parsing output.
 Check observable expected results, not just exit status. Use
 check(condition, expected, observed) at least once on every normal return.
 An explicit failed assertion also reports a contract violation. Handle expected domain errors
