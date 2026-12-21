@@ -174,6 +174,10 @@ check does not establish runtime correctness: compile and exercise generated
 artifacts through their public interfaces and run the project's own build and
 tests when those commands are known.
 
+Standalone Go builds compile the package for the current target, respecting
+platform suffixes and build constraints. Other platforms and optional tags
+require their own build configuration.
+
 Run the portable regression fixtures with `python3 -B -m unittest -v test_gate`
 from this directory. They exercise real locally available compilers on trusted
 positive and negative inputs and verify that an environment limitation is

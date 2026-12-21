@@ -534,6 +534,35 @@ class StaticGateTest(unittest.TestCase):
 
 
 class BuildGateTest(unittest.TestCase):
+    @unittest.skipUnless(shutil.which("go"), "Go is unavailable")
+    def test_go_build_respects_target_and_build_constraints(self):
+        files = {
+            "worker_linux.go": "package worker\nfunc Worker() int { return 1 }\n",
+            "worker_windows.go": "package worker\nfunc Worker() int { return 2 }\n",
+            "optional.go": "//go:build optional_feature\n\npackage worker\nfunc Other() int { return absent }\n",
+        }
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            env = {**os.environ, "GOOS": "linux", "GOFLAGS": "",
+                   "GOCACHE": str(root / "go-cache"), "GOPATH": str(root / "go-path")}
+            for name, source in files.items():
+                (root / name).write_text(source)
+            argv = gate._build_commands(files)[0][1]
+            argv = [str(root / Path(arg).name) if Path(arg).parent == Path("/tmp") else arg for arg in argv]
+            for expected, source in (("ok", files["worker_linux.go"]),
+                                     ("caught", "package worker\nfunc Worker() int { return absent }\n")):
+                (root / "worker_linux.go").write_text(source)
+                run = subprocess.run(argv, cwd=root, env=env, capture_output=True, text=True, timeout=60)
+                result = gate._build_verdict("worker package", argv,
+                                             {"status": "ok", "exit": run.returncode, "evidence": run.stderr})
+                self.assertEqual(expected, result["status"], result["evidence"])
+
+    def test_go_missing_target_is_inconclusive(self):
+        result = gate._build_verdict("worker package", ["go", "build", "."], {
+            "status": "ok", "exit": 1, "evidence": "build constraints exclude all Go files",
+        })
+        self.assertEqual("inconclusive", result["status"])
+
     def test_typescript_uses_project_or_standalone_compiler_contract(self):
         standalone = gate._build_commands({"worker.ts": "export const value = 1;"})
         self.assertEqual("tsc", standalone[0][1][0])

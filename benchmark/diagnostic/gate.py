@@ -515,7 +515,7 @@ def static_checks(files: dict[str, str]) -> list[dict]:
     return checks
 
 
-def _build_commands(files: dict[str, str]) -> list[tuple[str, list[str]]]:
+def _build_commands(files: dict[str, str]) -> list[tuple[tuple[str, ...], list[str]]]:
     """Recognize standalone sources; project builds need their own flags and dependencies."""
     commands = []
     project_files = {"Makefile", "CMakeLists.txt", "meson.build", "Cargo.toml",
@@ -526,37 +526,40 @@ def _build_commands(files: dict[str, str]) -> list[tuple[str, list[str]]]:
         suffix = Path(name).suffix
         path = "./" + name
         if suffix in {".js", ".cjs", ".mjs"}:
-            commands.append((name, ["node", "--check", path]))
+            commands.append(((name,), ["node", "--check", path]))
         elif suffix in {".sh", ".bash"}:
             shell = "bash" if suffix == ".bash" or "bash" in files[name].split("\n", 1)[0] else "sh"
-            commands.append((name, [shell, "-n", path]))
+            commands.append(((name,), [shell, "-n", path]))
         elif suffix in {".c", ".cc", ".cpp", ".cxx"} and not project_build:
             compiler = "cc" if suffix == ".c" else "c++"
             flags = [] if suffix == ".c" else ["-std=c++20"]
-            commands.append((name, [compiler, *flags, "-fsyntax-only", path]))
+            commands.append(((name,), [compiler, *flags, "-fsyntax-only", path]))
     if project_build:
         return commands
 
     rust = [name for name in sources if name.endswith(".rs")]
     if len(rust) == 1:
-        commands.append((rust[0], ["rustc", "--edition=2021", "--crate-type=lib",
+        commands.append((tuple(rust), ["rustc", "--edition=2021", "--crate-type=lib",
                                   "--emit=metadata", "-o", str(Path("/tmp") / "gate-rust.rmeta"), "./" + rust[0]]))
     go = [name for name in sources if name.endswith(".go") and not name.endswith("_test.go")]
     if go and len({Path(name).parent for name in go}) == 1:
-        commands.append((", ".join(go), ["env", "GOPROXY=off", "GOSUMDB=off", "GOTOOLCHAIN=local",
-                                           "go", "build", "-o", str(Path("/tmp") / "gate-go"), *["./" + name for name in go]]))
+        package = "./" + Path(go[0]).parent.as_posix()
+        # A list of .go files bypasses build constraints; compile the package
+        # in the current target environment, without fetching modules.
+        commands.append((tuple(go), ["env", "GO111MODULE=off", "GOPROXY=off", "GOSUMDB=off", "GOTOOLCHAIN=local",
+                                      "go", "build", "-o", str(Path("/tmp") / "gate-go"), package]))
     typescript = [name for name in sources if Path(name).suffix in {".ts", ".mts", ".cts"}]
     if typescript:
         if "tsconfig.json" in files:
-            commands.append((", ".join(typescript),
+            commands.append((tuple(typescript),
                              ["tsc", "--project", "./tsconfig.json", "--noEmit", "--pretty", "false"]))
         else:
-            commands.append((", ".join(typescript),
+            commands.append((tuple(typescript),
                              ["tsc", "--noEmit", "--target", "es2022", "--module", "nodenext",
                               "--pretty", "false", *["./" + name for name in typescript]]))
     java = [name for name in sources if name.endswith(".java")]
     if java:
-        commands.append((", ".join(java), ["javac", "-proc:none", "-d", "/tmp",
+        commands.append((tuple(java), ["javac", "-proc:none", "-d", "/tmp",
                                              *["./" + name for name in java]]))
     return commands
 
@@ -571,6 +574,7 @@ def _build_verdict(name: str, argv: list[str], run: dict) -> dict:
         "cannot find module", "no required module provides package", "module lookup disabled",
         "cannot find package", "package does not exist", "unrecognized command-line option", "not in std",
         "command not found", "executable file not found", "failed to initialize build cache",
+        "build constraints exclude all go files",
     )
     status = observation["status"]
     if argv[0] in {"sh", "bash"} and "unexpected EOF while looking for matching" in evidence:
@@ -614,11 +618,9 @@ def gate(files: dict[str, str], current_spec: str, prior_specs: list[str] | None
         builds = (_execute(payload, resolved_image, env or {},
                            [argv for _, argv in build_commands], independent=True)
                   if build_commands else [])
-        verdict["build"] = [_build_verdict(name, argv, run)
-                            for (name, argv), run in zip(build_commands, builds, strict=True)]
-        planned_sources = {name for name, argv in build_commands
-                           for name in files if "./" + name in argv
-                           or (argv[0] == "tsc" and "--project" in argv and Path(name).suffix in {".ts", ".mts", ".cts"})}
+        verdict["build"] = [_build_verdict(", ".join(sources), argv, run)
+                            for (sources, argv), run in zip(build_commands, builds, strict=True)]
+        planned_sources = {name for sources, _ in build_commands for name in sources}
         for name in sorted(files):
             if (Path(name).suffix in {".c", ".cc", ".cpp", ".cxx", ".rs", ".go", ".java", ".ts", ".mts", ".cts"}
                     and name not in planned_sources):
