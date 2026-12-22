@@ -251,3 +251,9 @@ def validate_public_contexts(pairs, history):
         prior = [requirements[n - 1] for n in history[task_id][str(checkpoint)]]
         if pair["prior_specs"] != prior or pair["asset_roots"] != slop._assets(task["name"]):
             raise ValueError("Public prior context differs from registered catalog")
+
+
+def contract_material(task_id, checkpoint, requirements, clarifications):
+    """Public conditions, including active history and amendments, before D is read."""
+    import gate_portfolio
+    return gate_portfolio.contract(task_id, checkpoint, requirements, clarifications)

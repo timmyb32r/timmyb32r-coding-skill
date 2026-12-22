@@ -233,6 +233,82 @@ class GateReplayTest(unittest.TestCase):
             with self.assertRaisesRegex(ValueError, "Result receipt mismatch"):
                 gate_replay.run(plan, output, preflight=unavailable, screen_bank=unavailable)
 
+    def test_coverage_waits_for_every_dataset_calibration_before_loading_drafts(self):
+        descriptors = [{"id": name, "kind": "new", "coverage_version": gate_replay.gate_portfolio.VERSION}
+                       for name in ("first", "second")]
+        plan = {"run_id": "synthetic", "datasets": descriptors,
+                "coverage_registration": gate_replay.gate_portfolio.registration(descriptors)}
+        with tempfile.TemporaryDirectory() as directory, \
+                patch.object(gate_replay.gate_inputs, "load_pairs", return_value=[]) as load_pairs, \
+                patch.object(gate_replay.gate_inputs, "load_grades", return_value=[]):
+            output = Path(directory)
+            def incomplete(descriptor, _):
+                if descriptor["id"] == "first":
+                    raise RuntimeError("reference unavailable")
+                return bank()
+            result = gate_replay.run(plan, output, preflight=lambda: {}, screen_bank=incomplete)
+            self.assertEqual("BLOCKED", result["status"])
+            self.assertIn("portfolio", result["blocked"])
+            load_pairs.assert_not_called()
+            screened = []
+            def resumed(descriptor, _):
+                screened.append(descriptor["id"])
+                return bank()
+            gate_replay.run(plan, output, preflight=lambda: {}, screen_bank=resumed)
+            self.assertEqual(screened, ["first"])
+            self.assertEqual(load_pairs.call_count, 2)
+
+    def test_bound_method_packet_keeps_public_fixture_script(self):
+        source = pair()
+        witness = {"id": "M12", "requirement": "public", "description": "Compare",
+                   "code": 'Path("values.csv").write_text("1,2")\nrun_cli("read", "values.csv")'}
+        identity = gate_replay.gate_portfolio.bind_row(gate_replay._row(source, "base", "M12", "M12"),
+            gate_replay.gate_portfolio.contract("task", 1, ["public"]))
+        signal = {"class": "semantic", "property": "count", "step": 1,
+                  "input": {"argv": ["read", "values.csv"]}, "expected": 2, "observed": 1}
+        cell = {"status": "semantic", "stable": True, "signals": [signal], "seconds": 1}
+        with tempfile.TemporaryDirectory() as directory, \
+                patch.object(gate_replay.feedback_inputs, "draft_context", return_value={}), \
+                patch.object(gate_replay.witness_methods_execution, "run_cell", return_value=cell):
+            result = gate_replay._capture_method(identity, source, witness, Path(directory))
+        observation = gate_replay.gate_portfolio.bind_observation(identity, result)
+        packet, = gate_replay._blind_packets([observation])
+        self.assertIn('values.csv', packet["public"]["input"]["script"])
+        self.assertEqual(signal["input"], packet["public"]["input"]["operation"])
+
+    def test_compact_registered_method_input_fits_feedback_budget(self):
+        source = pair()
+        witness = {"id": "M12", "requirement": "public", "description": "Compare",
+                   "code": 'Path("values.csv").write_text("1,2")\n' + '# ' + 'x' * 5000}
+        identity = gate_replay.gate_portfolio.bind_row(gate_replay._row(source, "base", "M12", "M12"),
+            gate_replay.gate_portfolio.contract("task", 1, ["public"]))
+        signal = {"class": "semantic", "property": "count", "step": 1,
+                  "input": {"argv": ["read", "values.csv"]}, "expected": 2, "observed": 1}
+        cell = {"status": "semantic", "stable": True, "signals": [signal], "seconds": 1}
+        with tempfile.TemporaryDirectory() as directory, \
+                patch.object(gate_replay.feedback_inputs, "draft_context", return_value={}), \
+                patch.object(gate_replay.witness_methods_execution, "run_cell", return_value=cell):
+            for supplied in (None, {"values.csv": "1,2"}):
+                row = {**identity, "public_input": supplied}
+                result = gate_replay._capture_method(row, source, witness, Path(directory))
+                observed = gate_replay.gate_portfolio.bind_observation(row, result)
+                packet, = gate_replay._blind_packets([observed])
+                delivery = gate_metrics._feedback([("M12", observed["signals"][0])])
+                if supplied is None:
+                    self.assertEqual(packet["evidence_form"], "unminimized_script")
+                    self.assertEqual(delivery["omissions"][0]["reason"], "length_limit")
+                else:
+                    self.assertEqual(packet["public"]["input"]["data"], supplied)
+                    self.assertEqual(packet["evidence_form"], "structured")
+                    self.assertEqual(delivery["selected"], [packet["id"]])
+
+    def test_coverage_registration_binds_task_documents(self):
+        plan = {"datasets": [{"coverage_version": gate_replay.gate_portfolio.VERSION}]}
+        registered = gate_replay._registration(plan)
+        self.assertEqual(set(registered["coverage_documents"]),
+                         {"quality_gate_coverage_plan.md", "quality_gate_coverage_tasks.md"})
+        self.assertNotIn("coverage_documents", gate_replay._registration({"datasets": [{}]}))
+
     def test_base_command_stability_uses_structured_comparison(self):
         first = {"status": "caught", "argv": ["--check"], "expect": 0, "exit": 1,
                  "evidence": "first text"}

@@ -110,5 +110,152 @@ class GateMetricsTest(unittest.TestCase):
         self.assertFalse(result["delta"]["complete"])
 
 
+def bound_rows(name, component, *signals, contract="ordered", checkpoint=1, **fields):
+    plan, observation = rows(name, component, *signals, applicable=fields.pop("applicable", True),
+                             check=fields.pop("check", "one"))
+    plan.update(fields, contract_fingerprint=contract, checkpoint=checkpoint)
+    observation.update(plan)
+    observation["signals"] = [dict(s, contract_fingerprint=contract,
+                                   id=metrics.evidence_id(s["public"], s["phase"], contract))
+                            for s in signals]
+    return plan, observation
+
+
+def relation(pair, state):
+    plan, observation = pair
+    return {**dict(zip(metrics.D_FIELDS, metrics.draft_key(plan))),
+            "id": observation["signals"][0]["id"], "relation": state}
+
+
+def bound_report(pairs, *, relations=(), green=(), verdicts=None):
+    planned, observations = zip(*pairs)
+    drafts = {metrics.draft_key(row) for row in planned}
+    grades = [dict(zip(metrics.D_FIELDS, key), grade=dict(status="tested", passed=int(key[1] in green), total=1))
+              for key in drafts]
+    if verdicts is None:
+        verdicts = {s["id"]: dict(verdict="confirmed", phase=s["phase"],
+                                  contract_fingerprint=s["contract_fingerprint"])
+                    for row in observations for s in row["signals"]}
+    return metrics.summarize(planned, observations, grades, verdicts, attribution=relations)["datasets"]["pilot"]
+
+
+class ContractBoundMetricsTest(unittest.TestCase):
+    def test_contract_and_per_d_attribution(self):
+        reordered = signal("elements", observed=[2, 1])
+        first = bound_rows("D1", "B", reordered)
+        second = bound_rows("D2", "A", reordered)
+        third = bound_rows("D3", "A", reordered, contract="unordered")
+        self.assertEqual(first[1]["signals"][0]["id"], second[1]["signals"][0]["id"])
+        self.assertNotEqual(first[1]["signals"][0]["id"], third[1]["signals"][0]["id"])
+        same_id = first[1]["signals"][0]["id"]
+        other_id = third[1]["signals"][0]["id"]
+        verdicts = {same_id: dict(verdict="confirmed", phase="semantic", contract_fingerprint="ordered"),
+                    other_id: dict(verdict="false_positive", phase="semantic", contract_fingerprint="unordered")}
+        result = bound_report([first, second, third], green={"D3"}, verdicts=verdicts,
+                              relations=[relation(first, "matched"), relation(second, "different_cause")])
+        full = result["full"]
+        self.assertEqual(2, full["groups"]["red"]["semantic"]["count"])
+        self.assertEqual((1, 2), tuple(full["groups"]["red"]["attributed"][k] for k in ("count", "total")))
+        self.assertEqual(1, full["groups"]["green"]["false_blocking"]["count"])
+        self.assertEqual(1, len(full["attribution"]["different_cause"]))
+        self.assertTrue(full["complete"])
+
+        for state in (None, "insufficient_data"):
+            relations = [relation(first, "matched")]
+            if state:
+                relations.append(relation(second, state))
+            incomplete = bound_report([first, second], relations=relations)["full"]
+            self.assertEqual(1, incomplete["groups"]["red"]["attributed"]["count"])
+            self.assertFalse(incomplete["complete"])
+
+        with self.assertRaisesRegex(ValueError, "fingerprint"):
+            bound_report([first], verdicts={same_id: dict(verdict="confirmed", phase="semantic")})
+        with self.assertRaisesRegex(ValueError, "Duplicate or invalid attribution"):
+            bound_report([first], relations=[relation(first, "matched")] * 2)
+        with self.assertRaisesRegex(ValueError, "outside observed facts"):
+            bound_report([first], relations=[relation(second, "matched")])
+        with self.assertRaisesRegex(ValueError, "Conflicting public contracts"):
+            bound_report([first, bound_rows("D1", "A", reordered, contract="unordered")])
+        first[1]["signals"][0]["public"] = {"property": "tampered"}
+        with self.assertRaisesRegex(ValueError, "Evidence contract fingerprint"):
+            bound_report([first])
+
+    def test_unstable_false_positive_is_not_false_blocking(self):
+        pair = bound_rows("D1", "A", dict(signal("value"), stable=False))
+        pair[1]["status"] = "unstable"
+        identity = pair[1]["signals"][0]["id"]
+        report = bound_report([pair], green={"D1"}, verdicts={identity: {
+            "verdict": "false_positive", "phase": "semantic", "contract_fingerprint": "ordered"}})
+        group = report["full"]["groups"]["green"]
+        self.assertEqual(group["false_positive"]["count"], 1)
+        self.assertEqual(group["false_blocking"]["count"], 0)
+        self.assertFalse(report["full"]["complete"])
+
+    def test_execution_verdict_cannot_be_semantic(self):
+        pair = bound_rows("D1", "B", signal("exit", phase="execution"))
+        identity = pair[1]["signals"][0]["id"]
+        with self.assertRaisesRegex(ValueError, "phase mismatch"):
+            bound_report([pair], verdicts={identity: {"verdict": "confirmed", "phase": "semantic",
+                                                      "contract_fingerprint": "ordered"}},
+                         relations=[relation(pair, "matched")])
+
+    def test_refused_component_blocks_its_own_comparison(self):
+        refused = bound_rows("D1", "A", admitted=False)
+        refused[1].update(status="not_run", executions=0)
+        result = bound_report([refused, bound_rows("D1", "B"), bound_rows("D1", "C")])
+        self.assertTrue(result["base"]["complete"])
+        self.assertFalse(result["components"]["A"]["standalone"]["complete"])
+        self.assertFalse(result["components"]["A"]["marginal"]["complete"])
+        self.assertTrue(result["components"]["C"]["standalone"]["complete"])
+        self.assertFalse(result["full"]["complete"])
+
+    def test_switch_group_carry_and_repeated_fact(self):
+        public = signal("same fact")
+        current = bound_rows("D1", "A", public, switch_group="X")
+        carried = bound_rows("D1", "A", public, checkpoint=2, carried=True, switch_group="X")
+        independent = bound_rows("D2", "C", public, switch_group="X")
+        base = bound_rows("D1", "B", checkpoint=1)
+        other = bound_rows("D1", "Y", public, checkpoint=2)
+        items = [current, carried, independent, base, other]
+        result = bound_report(items, relations=[relation(item, "matched") for item in (current, carried, independent)])
+        self.assertEqual(["A", "C"], result["components"]["X"]["members"])
+        self.assertEqual(3, result["full"]["groups"]["red"]["attributed"]["count"])
+        self.assertEqual(3, result["components"]["X"]["only"]["groups"]["red"]["attributed"]["count"])
+        self.assertEqual(1, result["components"]["X"]["without"]["groups"]["red"]["attributed"]["count"])
+        self.assertEqual(3, result["carry"]["current_full"]["groups"]["red"]["attributed"]["count"])
+        result = bound_report(items[:-1], relations=[relation(item, "matched") for item in (current, carried, independent)])
+        self.assertEqual(2, result["carry"]["current_full"]["groups"]["red"]["attributed"]["count"])
+        self.assertEqual(1, result["carry"]["full_delta"]["groups"]["red"]["attributed"]["delta"])
+
+    def test_calibration_without_observation_and_property_counts(self):
+        refused = bound_rows("D1", "A", admitted=False, properties=["sum"])
+        refused[1].update(status="not_run", executions=0)
+        available = bound_rows("D1", "B", properties=["total", "exit"])
+        available[1]["properties"] = {"exit": "reached", "total": "compared"}
+        refused[1]["properties"] = {}
+        result = bound_report([refused, available, bound_rows("D1", "N", applicable=False)])
+        self.assertEqual("not admitted", result["components"]["A"]["status"])
+        self.assertEqual("N/A", result["components"]["N"]["status"])
+        self.assertEqual(0, result["full"]["groups"]["red"]["observed"]["count"])
+        counts = result["full"]["property_counts"]
+        self.assertEqual((1, 2, 1), tuple(counts[k] for k in ("missing", "reached", "compared")))
+        self.assertFalse(result["admission"]["unfiltered"]["complete"])
+        no_red = bound_report([bound_rows("green", "B")], green={"green"})
+        self.assertIsNone(no_red["full"]["groups"]["red"]["attributed"]["fraction"])
+
+    def test_shared_execution_cost_and_report_status(self):
+        fact = signal("effect")
+        owner = bound_rows("D1", "A", fact)
+        shared = bound_rows("D1", "C", fact)
+        shared[1].update(shared_execution=list(metrics.row_key(owner[0])), seconds=0, executions=0)
+        result = bound_report([owner, shared], relations=[relation(owner, "matched")])
+        self.assertEqual(1, result["full"]["executions"])
+        self.assertEqual(1, result["components"]["C"]["only"]["executions"])
+        self.assertEqual(1, len(result["overlaps"]["confirmed_causes"][0]["causes"]))
+        grades = [dict(draft("D1"), grade=dict(status="tested", passed=0, total=1))]
+        summary = metrics.summarize([owner[0]], [owner[1]], grades, {}, attribution=[])
+        self.assertEqual("BLOCKED", summary["status"])
+
+
 if __name__ == "__main__":
     unittest.main()

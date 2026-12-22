@@ -4,6 +4,7 @@ from collections import Counter, defaultdict
 from itertools import combinations
 
 from feedback_report import KNOWN_FAILURES
+from gate_attribution import index_relations
 from grade_result import is_green
 from witness_methods_statistics import _digest, _message
 
@@ -49,9 +50,12 @@ def _ordered(keys):
     return [list(key) for key in sorted(keys)]
 
 
-def evidence_id(public, phase):
+def evidence_id(public, phase, contract_fingerprint=None):
     """Identify a public fact without attaching method, profile or grade."""
-    return _digest({"phase": phase, "public": public})
+    fact = {"phase": phase, "public": public}
+    if contract_fingerprint is not None:
+        fact["contract_fingerprint"] = contract_fingerprint
+    return _digest(fact)
 
 
 def _feedback(candidates):
@@ -83,13 +87,53 @@ def _feedback(candidates):
     return {"selected": chosen, "omissions": omissions}
 
 
-def _coverage(plan, data, groups, verdicts):
+def _property_counts(plan, data):
+    """Count registered comparisons, including ones never reached."""
+    properties = defaultdict(set)
+    for key, row in plan.items():
+        if not row["applicable"]:
+            continue
+        statuses = data.get(key, {}).get("properties", {})
+        for property_id in set(row.get("properties", ())) | set(statuses):
+            status = statuses.get(property_id, "missing")
+            properties[status].add((*key, property_id))
+    return {
+        "missing": len(properties["missing"]),
+        "reached": len(properties["reached"] | properties["compared"]),
+        "compared": len(properties["compared"]),
+        "missing_properties": _ordered(properties["missing"]),
+        "reached_properties": _ordered(properties["reached"] | properties["compared"]),
+        "compared_properties": _ordered(properties["compared"]),
+    }
+
+
+def _execution_cost(observations, data):
+    executions = {}
+    for row in observations:
+        key = tuple(row.get("shared_execution", row_key(row)))
+        owner = data.get(key)
+        if (owner is None or draft_key(owner) != draft_key(row)
+                or owner.get("contract_fingerprint") != row.get("contract_fingerprint")):
+            raise ValueError("Invalid shared execution receipt")
+        executions[key] = owner
+    return (sum(row.get("seconds", 0) for row in executions.values()),
+            sum(row.get("executions", 0) for row in executions.values()))
+
+
+def _coverage(plan, data, groups, verdicts, attribution=None, *, include_unadmitted=False):
     applicable = {key[:len(D_FIELDS)] for key, row in plan.items() if row["applicable"]}
+    refused = {key for key, row in plan.items() if row["applicable"] and not row.get("admitted", True)}
+    selected_plan = plan
+    if not include_unadmitted:
+        plan = {key: row for key, row in plan.items() if key not in refused}
     observations = [data[key] for key, row in plan.items() if row["applicable"] and key in data]
     missing = {key for key, row in plan.items() if row["applicable"] and key not in data}
     found = {metric: set() for metric in METRICS}
     evidence, candidates, causes = {}, defaultdict(list), defaultdict(set)
     uncertain = set()
+    relations = defaultdict(set)
+    if attribution is not None:
+        found.update(attributed=set(), false_blocking=set())
     for row in observations:
         draft = draft_key(row)
         if row["observed"]:
@@ -102,15 +146,22 @@ def _coverage(plan, data, groups, verdicts):
             identity = signal["id"]
             verdict = verdicts.get(identity, {})
             state = verdict.get("verdict", "missing")
-            phase = verdict.get("phase", "unknown")
+            phase = signal["phase"] if attribution is not None else verdict.get("phase", "unknown")
             evidence[identity] = state
             if state == "false_positive":
                 found["false_positive"].add(draft)
+                if attribution is not None and row["observed"] and signal["stable"]:
+                    found["false_blocking"].add(draft)
             if state == "confirmed" and signal["stable"]:
                 found["confirmed"].add(draft)
                 causes[draft].add(identity)
                 if phase == "semantic":
                     found["semantic"].add(draft)
+                    if attribution is not None and draft in groups["red"]:
+                        relation = attribution.get((draft, identity), "missing")
+                        relations[relation].add((*draft, identity))
+                        if relation == "matched":
+                            found["attributed"].add(draft)
             if signal["stable"] and signal["public"]:
                 candidates[draft].append((row["component"], signal))
     delivery = []
@@ -144,7 +195,7 @@ def _coverage(plan, data, groups, verdicts):
                                     for group, keys in groups.items()})
             for value in sorted({draft[offset] for draft in all_drafts})
         }
-    return {
+    result = {
         "groups": by_group, "strata": strata, "applicable": _ordered(applicable),
         "missing": _ordered(missing), "unresolved": sorted(unresolved),
         "incomplete_evidence": _ordered(incomplete), "uncertain": _ordered(uncertain),
@@ -156,6 +207,29 @@ def _coverage(plan, data, groups, verdicts):
         "seconds_sum": sum(row.get("seconds", 0) for row in observations),
         "executions": sum(row.get("executions", 0) for row in observations),
     }
+    if attribution is not None:
+        chain_fields = ("dataset", "task_id", "profile", "repeat")
+        def chain(draft):
+            return tuple(draft[D_FIELDS.index(field)] for field in chain_fields)
+
+        strata["chain"] = [
+            {"chain": list(value), "groups": counts_by_group({
+                group: {draft for draft in keys if chain(draft) == value}
+                for group, keys in groups.items()})}
+            for value in sorted({chain(draft) for draft in all_drafts})
+        ]
+        result.update(
+            property_counts=_property_counts(selected_plan, {key: row for key, row in data.items() if key in plan}),
+            not_admitted=_ordered(refused),
+            attribution={name: _ordered(relations[name]) for name in
+                         ("matched", "different_cause", "insufficient_data", "missing")},
+        )
+        result["complete"] &= not (refused or relations["missing"] or relations["insufficient_data"])
+        measured_properties = _property_counts(plan, data)
+        result["complete"] &= measured_properties["compared"] == (
+            measured_properties["missing"] + measured_properties["reached"])
+        result["seconds_sum"], result["executions"] = _execution_cost(observations, data)
+    return result
 
 
 def _delta(before, after):
@@ -175,7 +249,43 @@ def _delta(before, after):
     return {"groups": groups, "complete": before["complete"] and after["complete"]}
 
 
-def summarize(planned, observations, grades, verdicts):
+def _validate_contracts(plan, data, verdicts):
+    contracts = {}
+    facts = {}
+    for key, row in plan.items():
+        fingerprint = row.get("contract_fingerprint")
+        if not isinstance(fingerprint, str) or not fingerprint:
+            raise ValueError("Missing contract fingerprint in registered row")
+        stage = key[:3]
+        if contracts.setdefault(stage, fingerprint) != fingerprint:
+            raise ValueError("Conflicting public contracts for one stage")
+        for field in ("admitted", "carried"):
+            if field in row and type(row[field]) is not bool:
+                raise ValueError(f"Invalid {field} flag")
+        if row.get("switch_group", row["component"]) in (None, ""):
+            raise ValueError("Missing switch group")
+    for key, row in data.items():
+        fingerprint = plan[key]["contract_fingerprint"]
+        if row.get("contract_fingerprint") != fingerprint:
+            raise ValueError("Observation contract fingerprint mismatch")
+        if not isinstance(row.get("properties", {}), dict) or any(
+                value not in {"missing", "reached", "compared"} for value in row.get("properties", {}).values()):
+            raise ValueError("Invalid property status")
+        for signal in row["signals"]:
+            identity = signal["id"]
+            if (signal.get("contract_fingerprint") != fingerprint
+                    or identity != evidence_id(signal["public"], signal["phase"], fingerprint)):
+                raise ValueError("Evidence contract fingerprint mismatch")
+            facts[identity] = (fingerprint, signal["phase"])
+    for identity, verdict in verdicts.items():
+        fingerprint = verdict.get("contract_fingerprint")
+        if not fingerprint or (identity in facts and fingerprint != facts[identity][0]):
+            raise ValueError("Blind verdict contract fingerprint mismatch")
+        if identity in facts and verdict["phase"] != facts[identity][1]:
+            raise ValueError("Blind verdict phase mismatch")
+
+
+def summarize(planned, observations, grades, verdicts, *, attribution=None):
     """Summarize JSON-ready records with the same D population in every composition.
 
     Plan rows use ROW_FIELDS and applicable (bool); observation rows use the
@@ -183,6 +293,13 @@ def summarize(planned, observations, grades, verdicts):
     Each signal uses id, phase, stable, public (witness-style public fields).
     Grades use D_FIELDS and grade (official receipt, or None). Verdicts map
     signal IDs to {verdict, phase}. The input never contains generated repairs.
+
+    The contract-bound schema additionally requires `contract_fingerprint`
+    on all plan/observation rows, signals and verdicts. Plan rows can register
+    `carried`, `admitted`, `switch_group` and `properties` (required label IDs).
+    Observations can contain `properties` mapping label IDs to comparison
+    status. `attribution` is a sequence of evaluator-only judgements with
+    D_FIELDS, id and relation, independent from the blind verdicts.
     """
     plan = _index(planned, row_key)
     data = _index(observations, row_key)
@@ -202,6 +319,12 @@ def summarize(planned, observations, grades, verdicts):
     for verdict in verdicts.values():
         if verdict["verdict"] not in {"confirmed", "false_positive", "inconclusive"} or verdict["phase"] not in PHASES:
             raise ValueError("Invalid blind verdict")
+    contract_bound = attribution is not None or any(
+        "contract_fingerprint" in row for row in (*plan.values(), *data.values(), *verdicts.values()))
+    if contract_bound:
+        _validate_contracts(plan, data, verdicts)
+        observed_facts = {(draft_key(row), signal["id"]) for row in data.values() for signal in row["signals"]}
+        attribution = index_relations(attribution or (), observed_facts, D_FIELDS)
     datasets = {}
     for dataset in sorted({key[0] for key in drafts}):
         registered = {key: row for key, row in plan.items() if key[0] == dataset}
@@ -209,15 +332,19 @@ def summarize(planned, observations, grades, verdicts):
         for draft in drafts:
             if draft[0] == dataset:
                 groups[_group(grade_rows.get(draft, {}).get("grade") or {})].add(draft)
-        extras = {key[-2] for key in registered if key[-3] == "extra"}
+        switches = {key: row.get("switch_group", key[-2]) if contract_bound else key[-2]
+                    for key, row in registered.items()}
+        extras = {switches[key] for key in registered if key[-3] == "extra"}
         cache = {}
 
-        def composition(enabled):
-            identity = frozenset(enabled)
+        def composition(enabled, *, include_carried=True, include_unadmitted=False):
+            identity = (frozenset(enabled), include_carried, include_unadmitted)
             if identity not in cache:
                 selected = {key: row for key, row in registered.items()
-                            if key[-3] == "base" or key[-2] in identity}
-                cache[identity] = _coverage(selected, data, groups, verdicts)
+                            if (key[-3] == "base" or switches[key] in enabled)
+                            and (include_carried or not row.get("carried", False))}
+                cache[identity] = _coverage(selected, data, groups, verdicts, attribution,
+                                            include_unadmitted=include_unadmitted)
             return cache[identity]
 
         base, full = composition(set()), composition(extras)
@@ -225,12 +352,11 @@ def summarize(planned, observations, grades, verdicts):
         for component in sorted(extras):
             only, without = composition({component}), composition(extras - {component})
             selected = {key: row for key, row in registered.items()
-                        if key[-3] == "extra" and key[-2] == component}
-            isolated = _coverage(selected, data, groups, verdicts)
-            eligible = {key[:len(D_FIELDS)] for key, row in registered.items()
-                        if key[-3] == "extra" and key[-2] == component and row["applicable"]}
+                        if key[-3] == "extra" and switches[key] == component}
+            isolated = _coverage(selected, data, groups, verdicts, attribution)
+            eligible = {key[:len(D_FIELDS)] for key, row in selected.items() if row["applicable"]}
             executed = any(key in data and data[key]["status"] != "not_run"
-                           for key, row in selected.items() if row["applicable"])
+                           for key, row in selected.items() if row["applicable"] and row.get("admitted", True))
             components[component] = {
                 "applicable": _ordered(eligible),
                 "status": "N/A" if not eligible else ("measured" if executed else "not measured"),
@@ -246,8 +372,13 @@ def summarize(planned, observations, grades, verdicts):
                 },
                 "standalone": _delta(base, only), "marginal": _delta(without, full),
             }
+            if contract_bound:
+                components[component]["members"] = sorted({key[-2] for key in selected})
+                if eligible and all(not row.get("admitted", True) for row in selected.values() if row["applicable"]):
+                    components[component]["status"] = "not admitted"
         overlaps = {}
-        for metric in ("observed", "confirmed", "semantic"):
+        for metric in ("observed", "confirmed", "semantic", "attributed") if contract_bound else (
+                "observed", "confirmed", "semantic"):
             found = {}
             new = {}
             for component, result in components.items():
@@ -258,11 +389,51 @@ def summarize(planned, observations, grades, verdicts):
                  "additional_drafts": _ordered(new[a] & new[b])}
                 for a, b in combinations(sorted(new), 2)
             ]
+            if contract_bound:
+                memberships = defaultdict(list)
+                for component, keys in new.items():
+                    for key in keys:
+                        memberships[key].append(component)
+                overlaps[metric + "_membership"] = [
+                    {"draft": list(key), "components": sorted(owners)}
+                    for key, owners in sorted(memberships.items())
+                ]
         base_components = {}
         for component in sorted({key[-2] for key in registered if key[-3] == "base"}):
             selected = {key: row for key, row in registered.items()
                         if key[-3] == "base" and key[-2] == component}
-            base_components[component] = _coverage(selected, data, groups, verdicts)
+            base_components[component] = _coverage(selected, data, groups, verdicts, attribution)
         datasets[dataset] = {"base": base, "full": full, "delta": _delta(base, full),
                              "components": components, "base_components": base_components, "overlaps": overlaps}
-    return {"datasets": datasets}
+        if contract_bound:
+            def causes(coverage):
+                return {(tuple(row["draft"]), identity) for row in coverage["confirmed_causes"]
+                        for identity in row["ids"]}
+
+            base_causes = causes(base)
+            component_causes = {component: causes(result["isolated"])
+                                for component, result in components.items()}
+            def ordered_causes(keys):
+                return [{"draft": list(draft), "id": identity} for draft, identity in sorted(keys)]
+
+            overlaps["confirmed_causes"] = [
+                {"components": [a, b], "causes": ordered_causes(component_causes[a] & component_causes[b])}
+                for a, b in combinations(sorted(component_causes), 2)
+            ]
+            for component, result in components.items():
+                result["overlap_with_base"]["confirmed_causes"] = ordered_causes(
+                    base_causes & component_causes[component])
+            current_base = composition(set(), include_carried=False)
+            current_full = composition(extras, include_carried=False)
+            unfiltered = composition(extras, include_unadmitted=True)
+            datasets[dataset].update(
+                carry={"current_base": current_base, "current_full": current_full,
+                       "cumulative_base": base, "cumulative_full": full,
+                       "base_delta": _delta(current_base, base), "full_delta": _delta(current_full, full)},
+                admission={"unfiltered": unfiltered, "admitted": full, "delta": _delta(unfiltered, full)},
+            )
+    result = {"datasets": datasets}
+    if contract_bound:
+        result["status"] = ("complete" if all(value["delta"]["complete"] for value in datasets.values())
+                            else "BLOCKED")
+    return result

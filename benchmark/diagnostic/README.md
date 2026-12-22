@@ -237,6 +237,11 @@ uses the saved first submissions and a frozen public bank. It stores one receipt
 per check, then calculates standalone and marginal coverage from those receipts.
 It counts the officially green drafts as well as the red drafts.
 
+The [analysis of 111 missed drafts](quality_gate_coverage_plan.md) separates
+repeated failures, public contract gaps and ambiguous expectations. The
+[next experiment](quality_gate_coverage_tasks.md) specifies parallel work
+and a single measurement of each addition's contribution.
+
 Without an archive or Docker, run `python3 -B gate_replay.py --local-calibration`
 from this directory. This measures the new JSON-count and resume checks on the
 bundled independent implementations, valid alternatives and explicit mutations.
@@ -262,6 +267,44 @@ saves `observations.json`, `blind-packets.json` and versioned reports under
 (semantic, execution or unknown). Load those verdicts using
 `--verdicts "$verdicts"` with the same plan and output. Completed observations
 are reused. Keep every input, receipt and verdict file outside Git.
+
+### Register the G0–G9 coverage mode
+
+Use the same archive registration with `--coverage`; this selects the versioned
+public scenario portfolio, contract-bound evidence and the cumulative registry.
+It preserves the original control bank and Q4/Q5 adapters. For example, from a
+private working directory with the source checkout configured:
+
+```sh
+python3 -B gate_replay.py --register-historical "$R2" --r1 "$R1" --r3 "$R3" --plan "$plan" --coverage --jobs 4
+python3 -B gate_replay.py --plan "$plan" --output "$run_dir"
+```
+
+The run first registers the public witness sequence and compatibility decisions,
+screens each new mandatory scenario against clean and alternative synthetic
+implementations, two distinct mutations, a transfer example, and the official
+reference. The G1 comparison policy uses the same original reference attempts
+as the strict control. Hypotheses remain separately recorded. Calibration
+and draft chains execute with the registered job limit. Duplicate work can
+share a raw execution only within the same draft and public contract.
+
+The contract fingerprint binds the public requirement history and amendments to
+each planned row, observation and blind packet. New registered structured inputs
+provide compact reproducible facts. Older scenarios without verified structured
+inputs retain their public script for blind review, are marked unminimized,
+and may exceed the feedback budget. After capture, a blind reviewer
+records the contract fingerprint with each verdict. An independent evaluator
+records per-draft cause links in a private JSON list with `dataset`, `task_id`,
+`checkpoint`, `profile`, `repeat`, `id` and `relation` (`matched`,
+`different_cause`, `insufficient_data`). The evaluator should retain references
+to the official first divergence when establishing the link. Then recompute
+from frozen receipts using the same plan and output with `--verdicts` and
+`--attribution`. This operation executes no drafts. The principal metric is
+`attributed` among red drafts. Coverage reports include individual and marginal
+contributions, carry and admission comparisons, the pre-registered failure
+strata, and cost. Incomplete evidence or missing cause links blocks a definitive
+comparison. Historical coverage is descriptive; independent fresh families and
+versioned clarified drafts need their own registered populations.
 
 New populations use a dataset descriptor with `kind: new`, a unique `id`,
 `tasks` (task ID to checkpoint count), `profiles`, `repeats`, optional

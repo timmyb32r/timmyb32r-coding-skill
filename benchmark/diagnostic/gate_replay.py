@@ -21,6 +21,7 @@ import gate_calibration
 import gate_file_query
 import gate_inputs
 import gate_metrics
+import gate_portfolio
 import gate_resume
 import public_witness
 import public_witness_bank
@@ -72,8 +73,11 @@ def _cached_receipt(path, registration, callback, *, bind_stand=True):
 
 
 def _draft_receipt(identity, pair, value):
-    return {"row": list(gate_metrics.row_key(identity)),
-            "input": feedback_run.fingerprint(pair), "check": feedback_run.fingerprint(value)}
+    result = {"row": list(gate_metrics.row_key(identity)),
+              "input": feedback_run.fingerprint(pair), "check": feedback_run.fingerprint(value)}
+    if "contract_fingerprint" in identity:
+        result["registered_identity"] = feedback_run.fingerprint(identity)
+    return result
 
 
 def _reference_binding(files, context):
@@ -84,12 +88,16 @@ def _reference_binding(files, context):
 
 
 def _registration(plan):
-    return {"plan": plan, "python": sys.version,
+    result = {"plan": plan, "python": sys.version,
             "runner": {path.name: _sha(path) for path in sorted(ROOT.glob("*.py"))},
             "clarifications": {path.name: _sha(path) for path in sorted(ROOT.glob("slop_clarifications_v*.json"))},
             "environment": {key: os.environ.get(key) for key in
                             ("TIMMY_SCB_SOURCE", "TIMMY_DIAGNOSTIC_SOURCES", "TIMMY_SCB_IMAGE",
                              "TIMMY_SCB_PILOT_NATIVE")}}
+    if any(dataset.get("coverage_version") == gate_portfolio.VERSION for dataset in plan["datasets"]):
+        result["coverage_documents"] = {name: _sha(ROOT / name) for name in
+                                        ("quality_gate_coverage_plan.md", "quality_gate_coverage_tasks.md")}
+    return result
 
 
 @contextmanager
@@ -225,17 +233,23 @@ def _capture_witness(identity, pair, witness, labels, folder):
     return gate_calibration.observe(identity, files, context, witness, set(labels), run_attempt=attempt)
 
 
-def _capture_method(identity, pair, witness, folder):
+def _capture_method(identity, pair, witness, folder, *, policy=None):
     files = pair["input"]["draft_files"]
     context = feedback_inputs.draft_context(pair)
 
     def attempt(number):
-        return _cached_receipt(folder / f"attempt-{number}.json",
-                               [_draft_receipt(identity, pair, witness), number], lambda:
+        if "contract_fingerprint" in identity:
+            digest = feedback_run.fingerprint([pair, witness])
+            path = folder.parent / "method-attempts" / digest / f"attempt-{number}.json"
+            registration = [digest, number]
+        else:
+            path = folder / f"attempt-{number}.json"
+            registration = [_draft_receipt(identity, pair, witness), number]
+        return _cached_receipt(path, registration, lambda:
                                witness_methods_execution.execute_once(files, context, witness))
 
     cell = witness_methods_execution.run_cell(files, context, {"status": "ready", "witness": witness},
-                                              run_attempt=attempt)
+                                              run_attempt=attempt, comparison_policy=policy)
     result = {"method": witness["id"], **cell}
     first = result.get("attempts", [result])[0]
     signals = []
@@ -244,13 +258,18 @@ def _capture_method(identity, pair, witness, folder):
         public = {field: signal[field] for field in
                   ("phase", "step", "property", "requirement", "input", "expected", "observed", "message")
                   if field in signal}
+        if "contract_fingerprint" in identity:
+            input_data = identity.get("public_input")
+            public["input"] = {"operation": public.get("input"),
+                               **({"data": input_data} if input_data is not None else {"script": witness["code"]})}
+            public["message"] = witness.get("description", witness["requirement"])
         signals.append(_signal(public, phase, result["stable"]))
     return {**identity, "status": result["status"], "observed": result["stable"],
             "signals": signals, "seconds": result.get("seconds", 0),
             "executions": len(result.get("attempts", [first])), "trace": result}
 
 
-def _work(pair, bank):
+def _legacy_work(pair, bank, *, include_extras=True):
     yield _row(pair, "base", "public", "ordinary"), "base", None
     for witness in bank.get("witnesses", []):
         yield _row(pair, "base", "witness:" + witness["id"], witness["id"]), "witness", (witness, [])
@@ -261,6 +280,8 @@ def _work(pair, bank):
             yield _row(pair, "hypothesis", "model:" + witness["id"], witness["id"]), "witness", (witness, [])
     for witness in bank.get("method_witnesses", []):
         yield _row(pair, "base", witness["id"], witness["id"]), "method", witness
+    if not include_extras:
+        return
     for component in EXTRAS:
         extra = bank["extras"][component]
         if extra["status"] == "accepted":
@@ -271,15 +292,64 @@ def _work(pair, bank):
                        extra["status"] != "not_applicable", extra["reason"]), "none", None
 
 
+def _work(pair, bank):
+    if "contract" not in bank:
+        yield from _legacy_work(pair, bank)
+        return
+    material = bank["contract"]
+    active_requirements = pair["prior_specs"] + pair["input"]["requirements"][-1:]
+    if (material["requirements"] != active_requirements or material["task_id"] != pair["task_id"]
+            or material["checkpoint"] != pair["checkpoint"]):
+        raise ValueError("Registered contract differs from draft public conditions")
+    for identity, kind, value in _legacy_work(pair, bank, include_extras=False):
+        lineage = bank.get("control_lineage", {}).get(identity["component"], {})
+        yield {**gate_portfolio.bind_row(identity, material), **lineage}, kind, value
+    for rejected in bank.get("rejected", []):
+        component = rejected.get("component", rejected["id"])
+        identity = _row(pair, "base", component, rejected["id"], True, rejected["reason"])
+        lineage = bank.get("control_lineage", {}).get(component, {})
+        yield {**gate_portfolio.bind_row(identity, material, admitted=False), **lineage}, "none", None
+    for component, entry in gate_portfolio.registered_rows(bank["extras"]):
+        status = entry["status"]
+        source = "hypothesis" if status == "hypothesis" else "extra"
+        admitted = status == "accepted"
+        applicable = status != "not_applicable"
+        labels = entry.get("required_labels", [])
+        identity = _row(pair, source, component, entry["check"], applicable, entry.get("reason"))
+        identity = gate_portfolio.bind_row(identity, material, properties=labels,
+                                           admitted=admitted, carried=entry.get("carried", False))
+        if "public_input" in entry:
+            identity["public_input"] = entry["public_input"]
+        if "origin_contract_sha256" in entry:
+            identity.update(origin_stage=entry["origin_stage"], scenario_fingerprint=entry["fingerprint"],
+                            origin_contract_sha256=entry["origin_contract_sha256"])
+            if "history_id" in entry:
+                identity["history_id"] = entry["history_id"]
+        if admitted and "policy" in entry:
+            yield identity, "method_policy", (entry["witness"], entry["policy"])
+        elif admitted and entry.get("kind") == "method":
+            yield identity, "method", entry["witness"]
+        elif (admitted or source == "hypothesis") and "witness" in entry:
+            yield identity, "witness", (entry["witness"], labels)
+        else:
+            yield identity, "none", None
+
+
 def capture_row(identity, pair, kind, value, folder):
     if kind == "none" or not identity["applicable"] or (kind != "base" and not feedback_inputs.has_program(
             pair["input"]["draft_files"], pair["input"]["draft_invalid"])):
-        return {**identity, "status": "not_run", "observed": False, "signals": [],
-                "seconds": 0, "executions": 0}
+        result = {**identity, "status": "not_run", "observed": False, "signals": [],
+                  "seconds": 0, "executions": 0}
+        if "contract_fingerprint" in identity and not result.get("reason"):
+            result["reason"] = "no valid entry point" if kind != "none" else "scenario not admitted"
+        return result
     if kind == "base":
         return _capture_base(identity, pair, folder)
     if kind == "method":
         return _capture_method(identity, pair, value, folder)
+    if kind == "method_policy":
+        witness, policy = value
+        return _capture_method(identity, pair, witness, folder, policy=policy)
     return _capture_witness(identity, pair, *value, folder)
 
 
@@ -292,18 +362,39 @@ def capture_population(output, pairs, bank, *, jobs=1, capture=capture_row):
         plan.extend(identity for identity, _, _ in work)
         chain = (pair["dataset"], task, pair["profile"], pair["repeat"])
         chains.setdefault(chain, []).append((pair, work))
+    keys = [gate_metrics.row_key(row) for row in plan]
+    if len(set(keys)) != len(keys):
+        raise ValueError("Duplicate planned observation")
     _save(output / "planned.json", plan)
 
     def run_chain(entries):
         results = []
         for pair, work in entries:
+            shared, raw_methods = {}, {}
             for identity, kind, value in work:
                 path = output / "rows" / feedback_run.fingerprint(gate_metrics.row_key(identity))
                 receipt = _draft_receipt(identity, pair, value)
                 _save(path / "identity.json", receipt)
+                execution_key = None
+                if "contract_fingerprint" in identity and kind == "witness":
+                    execution_key = feedback_run.fingerprint([identity["contract_fingerprint"], identity["source"], value,
+                                                               identity.get("public_input")])
+                owner = shared.get(execution_key)
+
+                def execute():
+                    if owner is None:
+                        observation = capture(identity, pair, kind, value, path)
+                    else:
+                        observation = {**owner, **identity, "seconds": 0, "executions": 0,
+                                       "shared_execution": list(gate_metrics.row_key(owner))}
+                    if kind == "method_policy" and feedback_run.fingerprint(value[0]) in raw_methods:
+                        raw_owner = raw_methods[feedback_run.fingerprint(value[0])]
+                        observation.update(seconds=0, executions=0,
+                                           shared_execution=list(gate_metrics.row_key(raw_owner)))
+                    return gate_portfolio.bind_observation(identity, observation)
+
                 try:
-                    result = _cached_receipt(path / "observation.json", receipt,
-                                             lambda: capture(identity, pair, kind, value, path))
+                    result = _cached_receipt(path / "observation.json", receipt, execute)
                 except (OSError, RuntimeError, subprocess.SubprocessError) as error:
                     # Preserve the failed attempt. No completed observation is
                     # written, so a resumed run can fill just this missing row.
@@ -313,6 +404,10 @@ def capture_population(output, pairs, bank, *, jobs=1, capture=capture_row):
                 if gate_metrics.row_key(result) != gate_metrics.row_key(identity):
                     raise ValueError("Observation identity mismatch")
                 results.append(result)
+                if execution_key is not None and owner is None:
+                    shared[execution_key] = result
+                if kind == "method" and result["executions"]:
+                    raw_methods[feedback_run.fingerprint(value)] = result
         return results
 
     with ThreadPoolExecutor(max_workers=jobs) as pool:
@@ -322,9 +417,14 @@ def capture_population(output, pairs, bank, *, jobs=1, capture=capture_row):
 
 def _blind_packets(observations):
     packets = {}
+    bound = any("contract_fingerprint" in row for row in observations)
+    if bound and any("contract_fingerprint" not in row for row in observations):
+        raise ValueError("Mixed legacy and contract-bound observations")
     for row in observations:
+        if row.get("source") == "hypothesis" and "contract_fingerprint" in row:
+            continue
         for signal in row["signals"]:
-            packet = {"id": signal["id"], "phase": signal["phase"], "public": signal["public"]}
+            packet = gate_portfolio.packet(row, signal)
             identity = packet["id"]
             if identity in packets and packets[identity] != packet:
                 raise ValueError("Conflicting evidence identity")
@@ -332,13 +432,15 @@ def _blind_packets(observations):
     return [packets[key] for key in sorted(packets)]
 
 
-def _summary(output, planned, observations, grades, verdicts, *, plan=None, bundle=None):
+def _summary(output, planned, observations, grades, verdicts, *, plan=None, bundle=None, attribution=None):
     packets = _blind_packets(observations)
     if set(verdicts) - {packet["id"] for packet in packets}:
         raise ValueError("Verdict outside observed evidence")
     controls = [row for row in planned if row["source"] != "hypothesis"]
     measured = [row for row in observations if row["source"] != "hypothesis"]
-    value = gate_metrics.summarize(controls, measured, grades, verdicts)
+    value = (gate_metrics.summarize(controls, measured, grades, verdicts)
+             if attribution is None else gate_metrics.summarize(controls, measured, grades, verdicts,
+                                                               attribution=attribution))
     hypotheses = [row for row in planned if row["source"] == "hypothesis"]
     clues = [row for row in observations if row["source"] == "hypothesis"]
     planned_keys = {gate_metrics.row_key(row) for row in hypotheses}
@@ -351,13 +453,28 @@ def _summary(output, planned, observations, grades, verdicts, *, plan=None, bund
         "missing": [list(key) for key in sorted(planned_keys - observed_keys)],
     }
     if plan is not None:
-        value.update(run_id=plan["run_id"], status="BLOCKED" if bundle["blocked"] else "complete",
-                     scope="registered replay of saved drafts", blocked=bundle["blocked"],
+        blocked = dict(bundle["blocked"])
+        if value.get("status") == "BLOCKED":
+            for dataset, report in value["datasets"].items():
+                if not report["delta"]["complete"]:
+                    blocked.setdefault(dataset + ".assessment", "unknown, incomplete or unresolved observations")
+        value.update(run_id=plan["run_id"], status="BLOCKED" if blocked else "complete",
+                     scope="registered replay of saved drafts", blocked=blocked,
                      registered_datasets=[{"id": dataset["id"], "kind": dataset["kind"],
                                            "clarifications": dataset.get("clarifications")}
                                           for dataset in plan["datasets"]],
                      cards=_cards(value["datasets"], bundle))
-    digest = feedback_run.fingerprint([planned, observations, grades, verdicts, value])
+    if any("contract_fingerprint" in row for row in planned):
+        value["coverage_cards"] = gate_portfolio.coverage_cards(value["datasets"], planned, observations,
+                                                                 (bundle or {}).get("calibration", {}))
+        value["carry_history"] = gate_portfolio.history(planned, observations)
+        value["failure_strata"] = gate_portfolio.failure_strata(value["datasets"], grades)
+        if plan is not None:
+            value["coverage_registration"] = plan.get("coverage_registration")
+    report_material = [planned, observations, grades, verdicts, value]
+    if attribution is not None:
+        report_material.append(attribution)
+    digest = feedback_run.fingerprint(report_material)
     _save(output / "reports" / f"{digest}.json", value)
     return value
 
@@ -527,13 +644,15 @@ def _auxiliary(plan, output):
     return result
 
 
-def _screen_extra(folder, witness, labels, requirements, context, reference):
+def _screen_extra(folder, witness, labels, requirements, context, reference, *, case=None):
     binding = [witness, sorted(labels), requirements, _reference_binding(reference, context)]
+    if case is not None:
+        binding.append(case)
 
     def attempt(variant, number, execute):
         def checked_execute():
             receipt = execute()
-            if receipt["verdict"]["status"] == "infrastructure_error":
+            if case is None and receipt["verdict"]["status"] == "infrastructure_error":
                 raise RuntimeError(receipt["verdict"]["evidence"])
             return receipt
 
@@ -541,7 +660,8 @@ def _screen_extra(folder, witness, labels, requirements, context, reference):
         return _cached_receipt(path, [binding, variant, number], checked_execute)
 
     return gate_calibration.screen(witness, labels, requirements, context, reference_files=reference,
-                                   reference_context=context, run_attempt=attempt)
+                                   reference_context=context, run_attempt=attempt, case=case,
+                                   require_transfer=case is not None)
 
 
 def _screen_bank(descriptor, output):
@@ -571,75 +691,214 @@ def _screen_bank(descriptor, output):
             if inputs[task_id][checkpoint].get("public_sha256") != witness_methods_bank.digest(requirements):
                 raise ValueError("Registered bank public requirements differ")
             public[task_id, checkpoint] = (requirements, stages)
-    result = {}
-    for task_id, entries in sorted(inputs.items()):
+    portfolio = {}
+    if descriptor.get("coverage_version") == gate_portfolio.VERSION:
+        for task_id, entries in sorted(inputs.items()):
+            prepared = []
+            for checkpoint in sorted(entries, key=int):
+                number = int(checkpoint)
+                requirements, _ = public[task_id, checkpoint]
+                material = gate_inputs.contract_material(task_id, number, requirements,
+                                                         descriptor.get("clarifications"))
+                proposals = gate_portfolio.propose(task_id, number, requirements)
+                for component, (family, proposer) in EXTRAS.items():
+                    raw = proposer(number, requirements) if task_id == family else "different task family"
+                    proposals[component] = gate_portfolio.proposal_list(raw, component, requirements)
+                policies = {witness["id"]: policy for witness in entries[checkpoint].get("method_witnesses", [])
+                            if (policy := gate_portfolio.method_policy(task_id, number, witness, requirements)) is not None}
+                prepared.append({"contract": material, "proposals": proposals, "policies": policies,
+                                 "control": entries[checkpoint]})
+            for stage, control in zip(gate_portfolio.carry_portfolio(prepared),
+                                      gate_portfolio.control_carry(task_id, prepared), strict=True):
+                stage["proposals"]["G2.carry-control"] = control["rows"]
+                stage["control_lineage"] = control["lineage"]
+                portfolio[task_id, str(stage["contract"]["checkpoint"])] = stage
+        _save(output / "portfolio.json", [portfolio[key] for key in sorted(portfolio)])
+    def screen_stage(entry):
+        task_id, checkpoint, original = entry
         task = tasks[task_id]
-        result[task_id] = {}
-        for checkpoint, original in sorted(entries.items(), key=lambda entry: int(entry[0])):
-            number = int(checkpoint)
-            requirements, stages = public[task_id, checkpoint]
-            reference = public_witness_bank.reference_files(task, number)
-            context = public_witness_bank.reference_context(task, number, requirements)
-            stage_folder = output / feedback_run.fingerprint([task_id, number])
-            reference_binding = [task_id, number, requirements, _reference_binding(reference, context)]
-            stage = {"witnesses": [], "model_witnesses": [], "method_witnesses": [], "extras": {},
-                     "rejected": [], "hypotheses_rejected": []}
-            for field in ("witnesses", "model_witnesses"):
-                for witness in original.get(field, []):
-                    public_witness_bank.validate_witness(witness, requirements)
-                    hypothesis = field == "model_witnesses" and witness["id"].startswith("model-hypothesis-")
-                    if field == "model_witnesses" and not (hypothesis or witness["id"].startswith("model-contract-")):
-                        continue
-                    key = feedback_run.fingerprint([field, witness])
-                    binding = [reference_binding, field, witness]
-                    def screen():
-                        return [_cached_receipt(stage_folder / key / f"attempt-{number}.json",
-                                                [binding, number], lambda:
-                                                public_witness.evaluate(reference, context, [witness],
-                                                                        required_labels=set())[0])
-                                for number in (1, 2)]
-                    attempts = _cached_receipt(stage_folder / f"{key}.json", binding, screen)
-                    if all(a["status"] == "ok" for a in attempts):
-                        stage[field].append(witness)
-                    else:
-                        rejected = "hypotheses_rejected" if hypothesis else "rejected"
-                        stage[rejected].append({"id": witness["id"], "reason": "reference rejected"})
-            for witness in original.get("method_witnesses", []):
-                witness_methods_bank.validate_frozen(witness, requirements, stages, screened=True)
-                bare = {k: v for k, v in witness.items() if k != "reference_checks"}
-                key = feedback_run.fingerprint(bare)
-                binding = [reference_binding, bare]
-
-                def method_attempt(attempt_number):
-                    return _cached_receipt(stage_folder / key / f"attempt-{attempt_number}.json",
-                                           [binding, attempt_number],
-                                           lambda: witness_methods_execution.execute_once(reference, context, bare))
-
-                checked = _cached_receipt(stage_folder / key / "screen.json", binding, lambda:
-                    witness_methods_execution.screen_reference(
-                        stage_folder / key, {"status": "ready", "method": bare["id"], "witness": bare,
-                                             "prompt_sha256": key}, reference, context, run_attempt=method_attempt))
-                if checked["status"] == "ready":
-                    stage["method_witnesses"].append(checked["witness"])
-                else:
-                    stage["rejected"].append({"id": bare["id"], "reason": "reference rejected"})
-            for component, (family, propose) in EXTRAS.items():
-                proposal = propose(number, requirements) if task_id == family else "different task family"
-                if isinstance(proposal, str):
-                    stage["extras"][component] = {"status": "not_applicable", "reason": proposal}
+        number = int(checkpoint)
+        requirements, stages = public[task_id, checkpoint]
+        reference = public_witness_bank.reference_files(task, number)
+        context = public_witness_bank.reference_context(task, number, requirements)
+        stage_folder = output / feedback_run.fingerprint([task_id, number])
+        reference_binding = [task_id, number, requirements, _reference_binding(reference, context)]
+        stage = {"witnesses": [], "model_witnesses": [], "method_witnesses": [], "extras": {},
+                 "rejected": [], "hypotheses_rejected": []}
+        policy_screens = []
+        for field in ("witnesses", "model_witnesses"):
+            for witness in original.get(field, []):
+                public_witness_bank.validate_witness(witness, requirements)
+                hypothesis = field == "model_witnesses" and witness["id"].startswith("model-hypothesis-")
+                if field == "model_witnesses" and not (hypothesis or witness["id"].startswith("model-contract-")):
                     continue
-                witness, labels = proposal
-                key = feedback_run.fingerprint([witness, sorted(labels)])
-                verdict = _cached_receipt(stage_folder / f"{key}.json",
-                                          [reference_binding, witness, sorted(labels)], lambda: _screen_extra(
-                    stage_folder / key, witness, labels, requirements, context, reference))
-                stage["extras"][component] = {"status": verdict["status"], "witness": witness,
-                                               "required_labels": sorted(labels),
-                                               "calibration": verdict,
-                                               "reason": None if verdict["status"] == "accepted"
-                                               else verdict.get("reason") or "calibration " + verdict["status"]}
+                key = feedback_run.fingerprint([field, witness])
+                binding = [reference_binding, field, witness]
+                def screen():
+                    return [_cached_receipt(stage_folder / key / f"attempt-{number}.json",
+                                            [binding, number], lambda:
+                                            public_witness.evaluate(reference, context, [witness],
+                                                                    required_labels=set())[0])
+                            for number in (1, 2)]
+                attempts = _cached_receipt(stage_folder / f"{key}.json", binding, screen)
+                if all(a["status"] == "ok" for a in attempts):
+                    stage[field].append(witness)
+                else:
+                    rejected = "hypotheses_rejected" if hypothesis else "rejected"
+                    rejection = {"id": witness["id"], "reason": "reference rejected"}
+                    if (task_id, checkpoint) in portfolio:
+                        prefix = "model:" if field == "model_witnesses" else "witness:"
+                        rejection["component"] = prefix + witness["id"]
+                    stage[rejected].append(rejection)
+        for witness in original.get("method_witnesses", []):
+            witness_methods_bank.validate_frozen(witness, requirements, stages, screened=True)
+            bare = {k: v for k, v in witness.items() if k != "reference_checks"}
+            key = feedback_run.fingerprint(bare)
+            binding = [reference_binding, bare]
+
+            def method_attempt(attempt_number):
+                return _cached_receipt(stage_folder / key / f"attempt-{attempt_number}.json",
+                                       [binding, attempt_number],
+                                       lambda: witness_methods_execution.execute_once(reference, context, bare))
+
+            registration = {"status": "ready", "method": bare["id"], "witness": bare, "prompt_sha256": key}
+            checked = _cached_receipt(stage_folder / key / "screen.json", binding, lambda:
+                witness_methods_execution.screen_reference(stage_folder / key, registration, reference, context,
+                                                           run_attempt=method_attempt))
+            if checked["status"] == "ready":
+                stage["method_witnesses"].append(checked["witness"])
+            else:
+                stage["rejected"].append({"id": bare["id"], "reason": "reference rejected"})
+            policy = portfolio.get((task_id, checkpoint), {}).get("policies", {}).get(bare["id"])
+            if policy is not None:
+                policy_checked = _cached_receipt(stage_folder / key / "policy-screen.json", [binding, policy], lambda:
+                    witness_methods_execution.screen_reference(stage_folder / key, registration, reference, context,
+                                                               run_attempt=method_attempt, comparison_policy=policy))
+                ready = policy_checked["status"] == "ready"
+                policy_screens.append({"check": bare["id"] + "-policy", "policy": policy,
+                                       "witness": policy_checked["witness"],
+                                       "status": "accepted" if ready else "inconclusive",
+                                       "comparison": policy_checked["comparison"],
+                                       "required_labels": gate_portfolio.method_labels(policy_checked["witness"]),
+                                       "public_input": gate_portfolio.migration_digest_input(),
+                                       "reason": None if ready else policy_checked.get("reason"),
+                                       "strict_screen": checked["status"]})
+        if (task_id, checkpoint) in portfolio:
+            prepared = portfolio[task_id, checkpoint]
+            stage["contract"] = prepared["contract"]
+            stage["registry"] = prepared["registry"]
+            stage["control_lineage"] = prepared["control_lineage"]
+            stage["extras"] = _screen_portfolio(prepared["proposals"], stage_folder, requirements, context,
+                                                reference, reference_binding, stages=stages)
+            stage["extras"]["G1.reproducibility"] = policy_screens or [
+                {"check": "G1.reproducibility", "status": "not_applicable", "reason": "no registered method policy"}]
+            return task_id, checkpoint, stage
+        for component, (family, propose) in EXTRAS.items():
+            proposal = propose(number, requirements) if task_id == family else "different task family"
+            if isinstance(proposal, str):
+                stage["extras"][component] = {"status": "not_applicable", "reason": proposal}
+                continue
+            witness, labels = proposal
+            key = feedback_run.fingerprint([witness, sorted(labels)])
+            verdict = _cached_receipt(stage_folder / f"{key}.json",
+                                      [reference_binding, witness, sorted(labels)], lambda: _screen_extra(
+                stage_folder / key, witness, labels, requirements, context, reference))
+            stage["extras"][component] = {"status": verdict["status"], "witness": witness,
+                                           "required_labels": sorted(labels),
+                                           "calibration": verdict,
+                                           "reason": None if verdict["status"] == "accepted"
+                                           else verdict.get("reason") or "calibration " + verdict["status"]}
+        return task_id, checkpoint, stage
+
+    entries = [(task_id, checkpoint, original) for task_id, stages in sorted(inputs.items())
+               for checkpoint, original in sorted(stages.items(), key=lambda entry: int(entry[0]))]
+    result = {task_id: {} for task_id in inputs}
+    jobs = descriptor.get("calibration_jobs", 1) if portfolio else 1
+    if not 1 <= jobs <= 32:
+        raise ValueError("Invalid calibration parallelism")
+    if jobs == 1:
+        for task_id, checkpoint, stage in map(screen_stage, entries):
             result[task_id][checkpoint] = stage
+    else:
+        with ThreadPoolExecutor(max_workers=jobs) as pool:
+            for task_id, checkpoint, stage in pool.map(screen_stage, entries):
+                result[task_id][checkpoint] = stage
     return result
+
+
+def _screen_portfolio(proposals, folder, requirements, context, reference, reference_binding, *, stages=None):
+    result = {}
+    for component, entries in proposals.items():
+        screened = []
+        for entry in entries:
+            if entry["status"] != "proposed":
+                screened.append(entry)
+                continue
+            witness, labels = entry["witness"], entry["required_labels"]
+            if entry.get("kind") == "method":
+                screened.append(_screen_carried_method(entry, folder, requirements, context,
+                                                       reference, reference_binding, stages))
+                continue
+            case = entry.get("calibration")
+            if component.startswith("G") and (not case or not case.get("transfer")):
+                screened.append({**entry, "status": "inconclusive", "reason": "missing independent calibration or transfer"})
+                continue
+            key = feedback_run.fingerprint([witness, labels, case])
+            verdict = _cached_receipt(folder / f"portfolio-{key}.json",
+                                      [reference_binding, witness, labels, case], lambda:
+                                      _screen_extra(folder / key, witness, labels, requirements, context,
+                                                    reference, case=case))
+            screened.append({**entry, "status": verdict["status"], "screening": verdict,
+                             "reason": None if verdict["status"] == "accepted" else
+                             verdict.get("reason") or "calibration " + verdict["status"]})
+        result[component] = screened
+    return result
+
+
+def _screen_carried_method(entry, folder, requirements, context, reference, reference_binding, stages):
+    witness = entry["witness"]
+    try:
+        witness_methods_bank.validate_frozen(witness, requirements, stages, screened=True)
+    except ValueError as error:
+        return {**entry, "status": "inconclusive", "reason": str(error)}
+    bare = {key: value for key, value in witness.items() if key != "reference_checks"}
+    key = feedback_run.fingerprint(["carry", bare])
+    binding = [reference_binding, bare]
+
+    def attempt(number):
+        return _cached_receipt(folder / key / f"attempt-{number}.json", [binding, number], lambda:
+                               witness_methods_execution.execute_once(reference, context, bare))
+
+    registered = {"status": "ready", "method": bare["id"], "witness": bare, "prompt_sha256": key}
+    checked = _cached_receipt(folder / key / "screen.json", binding, lambda:
+        witness_methods_execution.screen_reference(folder / key, registered, reference, context, run_attempt=attempt))
+    ready = checked["status"] == "ready" and all(
+        gate_portfolio.method_comparison(receipt, label) is not None
+        for receipt in checked["references"] for label in entry["required_labels"])
+    return {**entry, "status": "accepted" if ready else "inconclusive", "screening": checked,
+            "reason": entry["reason"] if ready else checked.get("reason", "Earlier comparison was not reached on the reference")}
+
+
+def _scenario_calibration(entry):
+    row = {"check": entry["check"], "status": entry["status"], "reason": entry.get("reason")}
+    for field in ("comparison", "strict_screen"):
+        if field in entry:
+            row[field] = entry[field]
+    screening = entry.get("screening")
+    if screening is None:
+        return row
+    variants = [screening.get(name) for name in ("clean", "alternative", "official", "transfer")]
+    variants += screening.get("mutations", [])
+    attempts = [attempt for variant in variants if variant for attempt in variant.get("attempts", [])]
+    attempts.extend(screening.get("references", []))
+    row["executions"] = len(attempts)
+    row["attempt_seconds"] = [attempt.get("seconds", 0) for attempt in attempts]
+    row["seconds"] = sum(row["attempt_seconds"])
+    if screening.get("conflict"):
+        row["conflict"] = screening["conflict"]
+    if "mutations" in screening:
+        row["mutations"] = {item["id"]: item["status"] for item in screening["mutations"]}
+    return row
 
 
 def _calibration_summary(bank):
@@ -652,7 +911,9 @@ def _calibration_summary(bank):
                              for field in ("witnesses", "model_witnesses", "method_witnesses")},
                 "rejected": stage.get("rejected", []),
                 "hypotheses_rejected": stage.get("hypotheses_rejected", []),
-                "extras": {key: {"status": extra["status"], "reason": extra.get("reason")}
+                "extras": {key: ([_scenario_calibration(item) for item in extra]
+                                 if isinstance(extra, list) else
+                                 {"status": extra["status"], "reason": extra.get("reason")})
                            for key, extra in stage["extras"].items()},
             }
     return result
@@ -663,7 +924,7 @@ def _screened_bank(descriptor, folder, screen_bank):
                            lambda: screen_bank(descriptor, folder / "calibration"))
 
 
-def run(plan, output, *, verdicts=None, preflight=_preflight, screen_bank=_screen_bank):
+def run(plan, output, *, verdicts=None, attribution=None, preflight=_preflight, screen_bank=_screen_bank):
     """An incomplete run can be continued; a complete run only reads receipts."""
     output = diagnostic.private_output(output)
     with diagnostic.acquire_output_lock(output):
@@ -675,14 +936,18 @@ def run(plan, output, *, verdicts=None, preflight=_preflight, screen_bank=_scree
             bundle = _cached_receipt(frozen, registration, lambda: None)
             _save(output / "blind-packets.json", _blind_packets(bundle["observations"]))
             report = _summary(output, bundle["planned"], bundle["observations"], bundle["grades"], verdicts or {},
-                              plan=plan, bundle=bundle)
-            return {"status": report["status"], "report": report, "blocked": bundle["blocked"],
+                              plan=plan, bundle=bundle, attribution=attribution)
+            return {"status": report["status"], "report": report, "blocked": report["blocked"],
                     "auxiliary": bundle["auxiliary"]}
         planned, observations, grades, blocked, calibration = [], [], [], {}, {}
         retryable = False
         datasets = plan["datasets"]
         if len({d["id"] for d in datasets}) != len(datasets):
             raise ValueError("Duplicate dataset ID")
+        coverage = [d for d in datasets if d.get("coverage_version") == gate_portfolio.VERSION]
+        if coverage and (len(coverage) != len(datasets) or
+                         plan.get("coverage_registration") != gate_portfolio.registration(datasets)):
+            raise ValueError("Missing or inconsistent coverage registration")
         auxiliary = {}
         for field in ("autonomous", "transitions", "test_pairs"):
             if field in plan:
@@ -710,20 +975,40 @@ def run(plan, output, *, verdicts=None, preflight=_preflight, screen_bank=_scree
             blocked["stand"] = f"stand unavailable: {type(error).__name__}"
             retryable = True
         ready_datasets = [] if "stand" in blocked else datasets
+        screened = {}
+        if coverage:
+            # Fix all public scenarios and admissions before opening any D in any dataset.
+            for descriptor in ready_datasets:
+                folder = output / feedback_run.fingerprint(descriptor["id"])
+                with _conditions(descriptor.get("clarifications")):
+                    try:
+                        if screen_bank is _screen_bank:
+                            gate_inputs.load_bank(descriptor)
+                        screened[descriptor["id"]] = _screened_bank(descriptor, folder, screen_bank)
+                        calibration[descriptor["id"]] = _calibration_summary(screened[descriptor["id"]])
+                    except (FileNotFoundError, RuntimeError, subprocess.SubprocessError) as error:
+                        blocked[descriptor["id"]] = f"unavailable calibration: {type(error).__name__}"
+                        retryable = True
+            if len(screened) != len(ready_datasets):
+                blocked["portfolio"] = "all registered calibration must complete before any draft is opened"
+                ready_datasets = []
         for descriptor in sorted(ready_datasets, key=lambda row: row["kind"] == "historical"):
             folder = output / feedback_run.fingerprint(descriptor["id"])
             with _conditions(descriptor.get("clarifications")):
                 try:
-                    if screen_bank is _screen_bank:
-                        gate_inputs.load_bank(descriptor)
-                    bank = _screened_bank(descriptor, folder, screen_bank)
+                    if coverage:
+                        bank = screened[descriptor["id"]]
+                    else:
+                        if screen_bank is _screen_bank:
+                            gate_inputs.load_bank(descriptor)
+                        bank = _screened_bank(descriptor, folder, screen_bank)
                     calibration[descriptor["id"]] = _calibration_summary(bank)
                     gaps = []
                     if any(stage.get("rejected") for stages in bank.values() for stage in stages.values()):
                         gaps.append("registered baseline checks rejected during calibration")
-                    if any(extra["status"] not in {"accepted", "not_applicable"}
+                    if any(extra["status"] not in {"accepted", "not_applicable", "hypothesis"}
                            for stages in bank.values() for stage in stages.values()
-                           for extra in stage["extras"].values()):
+                           for _, extra in gate_portfolio.registered_rows(stage["extras"])):
                         gaps.append("applicable additions not admitted during calibration")
                     pairs = gate_inputs.load_pairs(descriptor)
                     expected, rows = capture_population(folder, pairs, bank, jobs=plan.get("jobs", 1))
@@ -753,8 +1038,8 @@ def run(plan, output, *, verdicts=None, preflight=_preflight, screen_bank=_scree
             digest = feedback_run.fingerprint(bundle)
             _save(output / "partial" / (digest + ".json"), bundle)
             _save(output / "partial" / (digest + "-blind-packets.json"), packets)
-        report = _summary(output, planned, observations, grades, verdicts or {}, plan=plan, bundle=bundle)
-        return {"status": "BLOCKED" if blocked else "complete", "blocked": blocked,
+        report = _summary(output, planned, observations, grades, verdicts or {}, plan=plan, bundle=bundle, attribution=attribution)
+        return {"status": report["status"], "blocked": report["blocked"],
                 "report": report, "auxiliary": auxiliary}
 
 
@@ -763,6 +1048,8 @@ def main(argv=None):
     parser.add_argument("--plan", type=Path)
     parser.add_argument("--output", type=Path)
     parser.add_argument("--verdicts", type=Path)
+    parser.add_argument("--attribution", type=Path)
+    parser.add_argument("--coverage", action="store_true", help="register the G0–G9 coverage mode")
     parser.add_argument("--register-historical", type=Path, metavar="R2")
     parser.add_argument("--r1", type=Path, help="original author archive root")
     parser.add_argument("--r3", type=Path, help="independent method archive root")
@@ -808,12 +1095,19 @@ def main(argv=None):
             gate_inputs.load_bank(descriptor)
         else:
             parser.error("Registration needs both --r1 and --r3, or the original --bank")
-        _save(args.plan, {"run_id": feedback_run.fingerprint(descriptor), "datasets": [descriptor], "jobs": args.jobs})
+        if args.coverage:
+            descriptor["coverage_version"] = gate_portfolio.VERSION
+            descriptor["calibration_jobs"] = args.jobs
+        plan = {"run_id": feedback_run.fingerprint(descriptor), "datasets": [descriptor], "jobs": args.jobs}
+        if args.coverage:
+            plan["coverage_registration"] = gate_portfolio.registration(plan["datasets"])
+        _save(args.plan, plan)
         return 0
     if not args.plan or not args.output or args.r1 or args.r3 or args.bank:
         parser.error("Replay needs --plan and --output")
     result = run(diagnostic.read(args.plan), args.output,
-                 verdicts=diagnostic.read(args.verdicts) if args.verdicts else None)
+                 verdicts=diagnostic.read(args.verdicts) if args.verdicts else None,
+                 attribution=diagnostic.read(args.attribution) if args.attribution else None)
     print(json.dumps({"status": result["status"], "reason": result.get("reason"),
                       "blocked": result.get("blocked", {})}, ensure_ascii=False))
     return int(result["status"] == "BLOCKED")

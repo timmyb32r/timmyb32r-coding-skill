@@ -5,6 +5,7 @@ import tempfile
 from pathlib import Path
 
 import gate_metrics
+import gate_calibration_cases
 import gate_file_query
 import gate_resume
 import oracle_evidence
@@ -246,7 +247,7 @@ def _mutation_result(mutation, context, witness, required_labels, evaluate, run_
 
 
 def screen(witness, required_labels, requirements, context, *, case=None,
-           reference_files=None, reference_context=None, evaluate=None, run_attempt=None):
+           reference_files=None, reference_context=None, evaluate=None, run_attempt=None, require_transfer=False):
     """Admit only repeatable, contract-justified checks detecting both mutations.
 
     The optional official reference observations are retained beside independent
@@ -259,6 +260,7 @@ def screen(witness, required_labels, requirements, context, *, case=None,
     if not labels:
         raise ValueError("Calibration needs mandatory semantic labels")
     case = calibration_cases()[witness["id"]] if case is None else case
+    transfer = gate_calibration_cases.validate(case, labels) if require_transfer else None
     ids = [mutation["id"] for mutation in case["mutations"]]
     if len(set(ids)) != len(ids):
         raise ValueError("Repeated mutation ID")
@@ -269,13 +271,26 @@ def screen(witness, required_labels, requirements, context, *, case=None,
                                  variant=("alternative",), run_attempt=run_attempt)
     mutations = [_mutation_result(mutation, synthetic_context, witness, labels, evaluate, run_attempt)
                  for mutation in case["mutations"]]
+    transfer_result = None
+    if transfer is not None:
+        transfer_witness = transfer.get("witness")
+        if not transfer_witness or transfer_witness["code"] == witness["code"]:
+            raise ValueError("Transfer must exercise a separate public example")
+        transfer_labels = set(transfer.get("required_labels", labels))
+        public_witness_bank.validate_witness(transfer_witness, requirements)
+        if not transfer_labels:
+            raise ValueError("Transfer comparison needs mandatory labels")
+        transfer_result = _check_variant(transfer["files"], synthetic_context, transfer_witness,
+                                         transfer_labels, evaluate, variant=("transfer",),
+                                         run_attempt=run_attempt, twice=True)
     official = None
     if reference_files is not None:
         official = _check_variant(reference_files, context if reference_context is None else reference_context,
                                   witness, labels, evaluate, variant=("official",), run_attempt=run_attempt,
                                   twice=True)
 
-    independent_ok = clean["status"] == alternative["status"] == "ok"
+    independent_ok = (clean["status"] == alternative["status"] == "ok"
+                      and (transfer_result is None or transfer_result["status"] == "ok"))
     proof = oracle_evidence.IndependentEvidence(
         source="Fixed synthetic public inputs and separate valid implementations",
         requirement=witness["requirement"],
@@ -292,22 +307,33 @@ def screen(witness, required_labels, requirements, context, *, case=None,
     elif (official is not None and official["status"] != "ok") or any(
         record["status"] in {"disputed", "not_run", "unstable", "timeout",
                              "inconclusive", "infrastructure_error"}
-        for record in [clean, alternative, *assigned]
+        for record in [clean, alternative, *assigned, *([transfer_result] if transfer_result else [])]
     ):
         status = "inconclusive"
     else:
         status = "rejected"
-    return {"status": status, "witness_id": witness["id"], "required_labels": sorted(labels),
+    result = {"status": status, "witness_id": witness["id"], "required_labels": sorted(labels),
             "fingerprint": fingerprint(witness, labels), "case_fingerprint": digest(case),
             "clean": clean, "alternative": alternative, "mutations": mutations,
             "official": official, "adjudication": adjudication}
+    if transfer_result is not None:
+        result["transfer"] = transfer_result
+        result["transfer_explanation"] = transfer["explanation"]
+        if official is not None and official["status"] != "ok":
+            result["conflict"] = {"requirement": witness["requirement"], "labels": sorted(labels),
+                                  "status": "unresolved", "official": official["status"],
+                                  "independent": clean["status"]}
+    return result
 
 
-def _public_fact(witness, fact):
+def _public_fact(witness, fact, public_input=None):
     label = fact["label"]
     step = 0
+    supplied_input = public_input
     public_input = {"script": witness["code"]}
-    if (witness["id"] == "json-null-count" and label == "count"
+    if supplied_input is not None:
+        public_input = {"operation": witness["description"], "data": supplied_input}
+    elif (witness["id"] == "json-null-count" and label == "count"
             and isinstance(fact["expected"], dict) and fact["expected"].get("values")):
         values = fact["expected"]["values"]
         public_input = {"values": values, "sql": "SELECT COUNT(value) AS available FROM stock"}
@@ -341,7 +367,7 @@ def observe(identity, files, context, witness, required_labels, *, run_attempt=N
         fact = _complete_fact(attempt["verdict"])
         if fact is None:
             continue
-        public = _public_fact(witness, fact)
+        public = _public_fact(witness, fact, identity.get("public_input"))
         signal_id = gate_metrics.evidence_id(public, fact["phase"])
         signals[signal_id] = {"id": signal_id, "phase": fact["phase"],
                               "stable": result["stable"], "public": public}

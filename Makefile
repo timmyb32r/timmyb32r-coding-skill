@@ -66,6 +66,7 @@ check-diagnostic: check-python
 		test_witness_methods_statistics test_witness_compare test_witness_pipeline \
 		test_gate_history test_gate_metrics test_gate_inputs test_gate_archive test_gate_replay \
 		test_gate_file_query test_gate_resume test_gate_calibration test_audit_assertions \
+		test_gate_portfolio test_gate_carry test_gate_calibration_cases test_gate_state test_gate_formats test_gate_transform test_gate_sql \
 		test_slop_clarifications test_slop.SlopReportTest test_slop.NativePilotTest test_slop.SlopWriteFilesTest \
 		test_slop.SlopInputTest.test_pinned_fixture_tree_rejects_unarchived_files \
 		test_slop.SlopInputTest.test_replay_submission_paths_do_not_escape_or_overwrite \
