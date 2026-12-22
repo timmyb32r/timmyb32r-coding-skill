@@ -1,5 +1,6 @@
 """Replay local Codex events without loading hooks or calling any model."""
 
+import hashlib
 import json
 import os
 import re
@@ -173,6 +174,157 @@ class HookTests(unittest.TestCase):
                 if phase == "[review]":
                     self.assert_blocked()
             self.assertEqual(self.send("Stop"), {})
+
+    def test_two_review_rounds_allow_stop_in_all_response_orders(self):
+        for initial_reverse in (False, True):
+            for final_reverse in (False, True):
+                with self.subTest(initial_reverse=initial_reverse, final_reverse=final_reverse):
+                    self.send("UserPromptSubmit", prompt="change a fixture")
+                    self.send("PostToolUse", tool_name="apply_patch")
+                    for phase, reverse in (("[review]", initial_reverse), ("[final-review]", final_reverse)):
+                        self.assertIn(f"Текущий этап — {phase}.", self.send("Stop")["reason"])
+                        pair = self.launch_pair(phase)
+                        first, second = pair[::-1] if reverse else pair
+                        self.finish(**first)
+                        self.assert_blocked()
+                        self.send("PostToolUse", **second, tool_name="collaborationsend_message")
+                        self.finish(**second)
+                    self.assertEqual(self.send("Stop"), {})
+
+    def test_lost_start_duplicate_stop_and_marked_recovery_across_rounds(self):
+        for missing_phase in ("[review]", "[final-review]"):
+            for role in ROLES:
+                with self.subTest(phase=missing_phase, role=role):
+                    self.root["session_id"] = f"lost-{missing_phase}-{role}"
+                    self.send("UserPromptSubmit", prompt="change a fixture")
+                    self.send("PostToolUse", tool_name="apply_patch")
+                    for phase in ("[review]", "[final-review]"):
+                        if phase != missing_phase:
+                            if missing_phase == "[review]":
+                                # An ambiguous launch requires identity markers for
+                                # the same role throughout this session.
+                                marker = self.retry(role, phase)
+                                current = self.new_agent(role)
+                                self.send("SubagentStart", **current)
+                                other = self.new_agent(ROLES[1 - ROLES.index(role)])
+                                self.launch(other, phase)
+                                self.finish("PASS\n" + marker, **current)
+                                self.finish(**other)
+                            else:
+                                self.complete_pair(phase)
+                            continue
+                        stale = self.new_agent(role)
+                        self.assertEqual(self.spawn(agent_type=role, message=phase, fork_turns="none"), {})
+                        other = self.new_agent(ROLES[1 - ROLES.index(role)])
+                        self.launch(other, phase)
+                        self.finish(**other)
+                        marker = self.retry(role, phase)
+                        current = self.new_agent(role)
+                        self.send("SubagentStart", **current)
+                        self.finish(**stale)
+                        self.finish(**stale)
+                        self.assert_blocked()
+                        self.send("PostToolUse", **current, tool_name="collaborationsend_message")
+                        self.finish("PASS\n" + marker, **current)
+                    self.assertEqual(self.send("Stop"), {})
+
+    def test_edit_between_final_verdicts_rejects_late_pass_and_tracks_tree(self):
+        project = self.directory / "project"
+        project.mkdir()
+        source = project / "main.py"
+
+        def fingerprint():
+            contents = {
+                path.relative_to(project).as_posix(): path.read_bytes().hex()
+                for path in project.rglob("*") if path.is_file()
+            }
+            return hashlib.sha256(json.dumps(contents, sort_keys=True).encode()).hexdigest()
+
+        source.write_text("value = 1\n")
+        self.send("PostToolUse", tool_name="apply_patch")
+        initial = fingerprint()
+        self.complete_pair("[review]")
+        for role in ROLES:
+            with self.subTest(first=role):
+                self.send("UserPromptSubmit", prompt="adjust fixture")
+                self.send("PostToolUse", tool_name="apply_patch")
+                self.complete_pair("[review]")
+                pair = self.launch_pair("[final-review]")
+                first, other = pair[ROLES.index(role)], pair[1 - ROLES.index(role)]
+                reviewed = fingerprint()
+                self.finish(**first)
+                self.send("PreToolUse", tool_name="apply_patch")
+                source.write_text(f"value = {2 + ROLES.index(role)}\n")
+                self.send("PostToolUse", tool_name="apply_patch")
+                self.finish(**other)
+                self.finish(**first)
+                blocked = self.send("Stop")
+                self.assertEqual(blocked.get("decision"), "block")
+                self.assertIn("Текущий этап — [final-review].", blocked["reason"])
+                self.assertNotEqual(reviewed, fingerprint())
+                submitted = fingerprint()
+                self.complete_pair("[final-review]")
+                self.assertEqual(self.send("Stop"), {})
+                self.assertEqual(fingerprint(), submitted)
+        self.assertNotEqual(fingerprint(), initial)
+
+        # A file changed by an external editor does not produce a hook event.
+        reviewed = fingerprint()
+        source.write_text("value = 99\n")
+        self.assertEqual(self.send("Stop"), {})
+        self.assertNotEqual(fingerprint(), reviewed)
+
+    def test_interrupt_during_recovery_rejects_old_marker_then_allows_new_pairs(self):
+        for role in ROLES:
+            with self.subTest(role=role):
+                self.root["session_id"] = f"recovery-{role}"
+                self.send("UserPromptSubmit", prompt="first change")
+                self.complete_pair("[review]")
+                self.assertEqual(self.spawn(agent_type=role, message="[final-review]", fork_turns="none"), {})
+                old_marker = self.retry(role, "[final-review]")
+                old_agent = self.new_agent(role)
+                self.send("SubagentStart", **old_agent)
+                self.send("Interrupt")
+                self.root["turn_id"] = f"next-{role}"
+                warning = self.send("Stop")
+                self.assertIn("Ревью не подтверждено", warning.get("systemMessage", ""))
+                self.assertNotIn("decision", warning)
+                self.send("UserPromptSubmit", prompt="new change")
+                self.send("PostToolUse", tool_name="apply_patch")
+
+                marker = self.retry(role, "[review]")
+                self.assertNotEqual(marker, old_marker)
+                current = self.new_agent(role)
+                self.send("SubagentStart", **current)
+                other = self.new_agent(ROLES[1 - ROLES.index(role)])
+                self.launch(other)
+                self.finish(**other)
+                self.finish("PASS\n" + old_marker, **old_agent)
+                self.finish("PASS\n" + old_marker, **old_agent)
+                self.assert_blocked()
+                self.assert_blocked()
+                warning = self.send("Stop")
+                self.assertIn("Ревью не подтверждено", warning.get("systemMessage", ""))
+                self.assertNotIn("decision", warning)
+                self.finish("PASS\n" + marker, **current)
+                self.assert_blocked()
+
+                marker = self.retry(role, "[final-review]")
+                current = self.new_agent(role)
+                self.send("SubagentStart", **current)
+                other = self.new_agent(ROLES[1 - ROLES.index(role)])
+                self.launch(other, "[final-review]")
+                self.finish("PASS\n" + marker, **current)
+                self.finish(**other)
+                self.assertEqual(self.send("Stop"), {})
+
+                with sqlite3.connect(self.directory / "turns.sqlite3") as db:
+                    rows = db.execute("SELECT key, data FROM reviews").fetchall()
+                private_values = (old_marker.split()[1], marker.split()[1], old_agent["agent_id"],
+                                  current["agent_id"], "new change", "first change", self.root["session_id"])
+                for raw in (value for row in rows for value in row):
+                    for value in private_values:
+                        self.assertNotIn(value, raw)
 
     def test_no_final_review_before_both_pass(self):
         self.launch(AGENT)

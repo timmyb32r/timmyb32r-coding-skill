@@ -153,6 +153,27 @@ observe("second", 7, int(second.stdout), operation=2)
 
 
 class ReplayTests(unittest.TestCase):
+    def test_reference_resume_reuses_first_attempt(self):
+        accepted = {"method": "M01", "status": "ready", "prompt_sha256": "hash",
+                    "witness": {"method_data": {"roles": {"result": [1]}}}}
+        first = self.verdict("passed", 7)
+        first["observations"].insert(0, {"kind": "operation", "input": "1", "step": 1})
+        second = {**first, "seconds": 2.0}
+        with (tempfile.TemporaryDirectory() as folder,
+              patch.object(execution, "execute_once", side_effect=[first, RuntimeError("Docker"), second]) as execute):
+            path = Path(folder)
+            with self.assertRaisesRegex(RuntimeError, "Docker"):
+                execution.screen_reference(path, accepted, {}, {})
+            self.assertFalse((path / "reference.json").exists())
+            with self.assertRaises(ValueError):
+                execution.screen_reference(path, {**accepted, "prompt_sha256": "different"}, {}, {})
+            self.assertEqual(2, execute.call_count)
+            result = execution.screen_reference(path, accepted, {}, {})
+            self.assertEqual("ready", result["status"])
+            self.assertEqual([first, second], result["references"])
+            self.assertEqual(result, execution.screen_reference(path, accepted, {}, {}))
+            self.assertEqual(3, execute.call_count)
+
     def test_numeric_spellings_in_repeated_failure_and_reference(self):
         first = self.verdict("semantic", 9)
         second = self.verdict("semantic", 9.0)

@@ -64,6 +64,8 @@ check-diagnostic: check-python
 		test_clarified_bank test_clarified_run test_clarified_model_repair test_dynamic_v5 test_dynamic_v5_report test_profile_ablation test_dynamic_ablation \
 		test_witness_methods_bank test_witness_methods_execution test_witness_methods_calibration \
 		test_witness_methods_statistics test_witness_compare test_witness_pipeline \
+		test_gate_history test_gate_metrics test_gate_inputs test_gate_archive test_gate_replay \
+		test_gate_file_query test_gate_resume test_gate_calibration test_audit_assertions \
 		test_slop_clarifications test_slop.SlopReportTest test_slop.NativePilotTest test_slop.SlopWriteFilesTest \
 		test_slop.SlopInputTest.test_pinned_fixture_tree_rejects_unarchived_files \
 		test_slop.SlopInputTest.test_replay_submission_paths_do_not_escape_or_overwrite \

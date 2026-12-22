@@ -69,9 +69,9 @@ def comparison_steps(result):
     return [[item["step"], item["label"]] for item in result["observations"] if item["kind"] == "comparison"]
 
 
-def screen_reference(folder, result, files, context):
+def screen_reference(folder, result, files, context, *, run_attempt=None):
     """Admit only repeatable checks that exercise the claimed comparison."""
-    entry = _reference_receipt(folder, result, files, context)
+    entry = _reference_receipt(folder, result, files, context, run_attempt=run_attempt)
     if entry["status"] != "ready":
         return entry
     # Keep only step IDs and labels with the executable witness. Reference
@@ -80,18 +80,30 @@ def screen_reference(folder, result, files, context):
     return {**entry, "witness": {**entry["witness"], "reference_checks": checks}}
 
 
-def _reference_receipt(folder, result, files, context):
+def _reference_receipt(folder, result, files, context, *, run_attempt=None):
     path = folder / "reference.json"
-    if path.exists():
+    if run_attempt is None and path.exists():
         cached = read(path)
         if (cached["prompt_sha256"] != result["prompt_sha256"]
                 or cached.get("witness") != result.get("witness")):
             raise ValueError("Reference check differs from saved generation")
         return cached
+    input_path = folder / "reference-input.json"
+    if run_attempt is None and (input_path.exists() or result["status"] == "ready"):
+        record(input_path, {"prompt_sha256": result["prompt_sha256"], "witness": result.get("witness"),
+                            "status": result["status"], "method": result.get("method")})
     if result["status"] != "ready":
-        return record(path, result)
+        return record(path, result) if run_attempt is None else result
     witness = result["witness"]
-    attempts = [execute_once(files, context, witness) for _ in range(2)]
+    attempts = []
+    for number in (1, 2):
+        if run_attempt is not None:
+            attempt = run_attempt(number)
+        else:
+            attempt_path = folder / f"reference-attempt-{number}.json"
+            attempt = read(attempt_path) if attempt_path.exists() else record(
+                attempt_path, execute_once(files, context, witness))
+        attempts.append(attempt)
     try:
         for attempt in attempts:
             bank.validate_trace(result["method"], witness, attempt)
@@ -99,7 +111,8 @@ def _reference_receipt(folder, result, files, context):
             raise ValueError("Reference observations differed")
     except ValueError as error:
         result = {**result, "status": "rejected", "reason": str(error)}
-    return record(path, {**result, "references": attempts})
+    result = {**result, "references": attempts}
+    return record(path, result) if run_attempt is None else result
 
 
 def _failure_signature(result):
@@ -108,13 +121,18 @@ def _failure_signature(result):
     return [result["status"], operations, failures]
 
 
-def evaluate(files, context, witness):
-    """Repeat failures in clean containers; never treat unstable evidence as feedback."""
-    first = execute_once(files, context, witness)
+def evaluate(files, context, witness, *, run_attempt=None):
+    """Repeat failures in clean containers; never treat unstable evidence as feedback.
+
+    run_attempt(number) may recover an existing execution receipt or execute a missing one.
+    """
+    if run_attempt is None:
+        run_attempt = lambda _: execute_once(files, context, witness)
+    first = run_attempt(1)
     attempts = [first]
     verdict = first
     if first["status"] in {"semantic", "execution"}:
-        second = execute_once(files, context, witness)
+        second = run_attempt(2)
         attempts.append(second)
         if not bank.same_json_value(_failure_signature(first), _failure_signature(second)):
             verdict = {**first, "status": "unstable", "evidence": "Failure did not reproduce"}
@@ -122,12 +140,12 @@ def evaluate(files, context, witness):
             "attempts": attempts}
 
 
-def run_cell(files, context, entry):
+def run_cell(files, context, entry, *, run_attempt=None):
     """Keep the full trace private. Only reproduced failures can reach the author."""
     if entry["status"] != "ready":
         return {"status": entry["status"], "signals": [], "stable": False, "seconds": 0}
     witness = entry["witness"]
-    result = evaluate(files, context, witness)
+    result = evaluate(files, context, witness, run_attempt=run_attempt)
     if result["status"] == "passed":
         try:
             bank.validate_trace(witness["id"], witness, result)

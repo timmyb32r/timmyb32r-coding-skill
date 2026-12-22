@@ -229,6 +229,58 @@ The original historical candidates have also been replayed in the pinned offline
 
 The detailed grader reproduces all four scores, with 352 distinct checkpoint-scoped test identities in total. It uses the xunit1 JUnit format to retain module paths even when pytest emits an empty classname and repeated names across modules. The reconstructed stand check also passes, including the 37/37 healthy reference. Raw candidates and logs are private. Regrade the original comparison under the final grader before starting a new model series as required by the specification.
 
+### Replay the Quality Gate once
+
+The [implementation plan](quality_gate_plan.md) separates local verification, the
+registered diagnostic replay, and any later paid repair experiment. The replay
+uses the saved first submissions and a frozen public bank. It stores one receipt
+per check, then calculates standalone and marginal coverage from those receipts.
+It counts the officially green drafts as well as the red drafts.
+
+Without an archive or Docker, run `python3 -B gate_replay.py --local-calibration`
+from this directory. This measures the new JSON-count and resume checks on the
+bundled independent implementations, valid alternatives and explicit mutations.
+It reports detection and clean-run counts without claiming coverage of the
+historical population.
+
+With the original R1 author archive, R2 archive and R3 method archive extracted
+to private directories, use a new registered plan:
+
+```sh
+python3 -B gate_replay.py --register-historical "$R2" --r1 "$R1" --r3 "$R3" --plan "$plan"
+python3 -B gate_replay.py --plan "$plan" --output "$run_dir"
+```
+
+The registration pins the original plans and the supplied public bank, and
+resolves old archive paths against the supplied archive roots without editing
+the original receipts. The replay
+requires the original archived sources, the pinned SCB release and local images.
+It screens the public bank before running the candidates. A completed replay
+saves `observations.json`, `blind-packets.json` and versioned reports under
+`reports/`. For a blinded assessment, record verdicts by packet ID with
+`verdict` (confirmed, false_positive or inconclusive) and reviewed `phase`
+(semantic, execution or unknown). Load those verdicts using
+`--verdicts "$verdicts"` with the same plan and output. Completed observations
+are reused. Keep every input, receipt and verdict file outside Git.
+
+New populations use a dataset descriptor with `kind: new`, a unique `id`,
+`tasks` (task ID to checkpoint count), `profiles`, `repeats`, optional
+`clarifications`, and pinned `pairs`, `bank` and `grades` descriptors
+(each with `path` and SHA-256). Pair rows follow the public
+`feedback_inputs.load_pairs` shape and add `input_sha256` for their material.
+For chains that inherit an accepted repair or a restored tree, include
+`carry_files` and `carry_sha256` in the previous pair row. Without this
+field, a valid draft carries forward its own files and an invalid draft
+carries its input tree.
+Each grade row has the corresponding task/checkpoint/profile/repeat key,
+`input_sha256` and official `grade`. The bank is an `inputs` mapping from
+task IDs to checkpoint entries with the saved public witnesses. The optional
+`transitions` and `test_pairs` pinned inputs supply recorded Q8 transitions
+and Q11 test-tree pairs for the separate comparisons. A pinned `autonomous`
+object maps Q1–Q12 to previously measured autonomous results and their scopes.
+Use separate datasets
+for differing public contracts.
+
 ### Freeze a run
 
 Complete the prerequisites in the specification and [pilot plan](pilot12.md). Prepare the pinned corpus and images as above. Use the same client, model, effort and tool versions for all drafts and refinements. Run Codex and DeepSeek as separate experiments. For DeepSeek, set `TIMMY_CLIENT=dsh` and configure the provider as described above before emitting the manifest. The default effort is medium (mapped to high by the DeepSeek adapter).

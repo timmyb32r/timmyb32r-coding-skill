@@ -1,10 +1,11 @@
 import json
+from hashlib import sha256
 from pathlib import Path
 from collections import Counter
 from itertools import combinations
 from heapq import heappush, heappop
 from copy import deepcopy
-from build import expect_error
+from build import expect_error, generate_tasks_bytes
 
 class SeatInventory:
     def __init__(self, capacities):
@@ -178,8 +179,20 @@ def settle_atomic(groups,balances=None,limits=None):
 def settle(transfers,balances=None,limits=None):
     return settle_atomic([(t[0],[t]) for t in transfers],balances,limits)
 
+def load_frozen_tasks():
+    directory = Path(__file__).resolve().parent
+    manifest = json.loads((directory.parent / 'frozen_inputs.json').read_text())
+    expected_digest = manifest['fixtures_sha256']['confirmation']
+    frozen_data = (directory / 'tasks.json').read_bytes()
+    if sha256(frozen_data).hexdigest() != expected_digest:
+        raise ValueError('confirmation tasks.json does not match frozen SHA-256')
+    if generate_tasks_bytes() != frozen_data:
+        raise ValueError('generated confirmation tasks differ from tasks.json')
+    return json.loads(frozen_data)
+
+
 if __name__=='__main__':
-    tasks=json.loads(Path(__file__).with_name('tasks.json').read_text())
+    tasks=load_frozen_tasks()
     for task in tasks:
         env=globals().copy()
         for i,stage in enumerate(task['stages']):
