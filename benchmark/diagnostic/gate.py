@@ -564,6 +564,58 @@ def _build_commands(files: dict[str, str]) -> list[tuple[tuple[str, ...], list[s
     return commands
 
 
+def _literal_invocation_paths(node: ast.AST):
+    """Only a literal argument is evidence of direct invocation of a raw path."""
+    if isinstance(node, ast.Constant) and isinstance(node.value, str):
+        yield node.value
+    elif isinstance(node, (ast.List, ast.Tuple)):
+        for item in node.elts:
+            yield from _literal_invocation_paths(item)
+    elif isinstance(node, ast.Call) and isinstance(node.func, ast.Name) and node.func.id in {"str", "Path"}:
+        for item in node.args:
+            yield from _literal_invocation_paths(item)
+
+
+def _unexpanded_templates(files: dict[str, str]) -> set[str]:
+    """Find text templates with explicit substitutions, excluding known runtime consumers."""
+    templates, _ = _source_templates(files)
+    expanded = set()
+    runtime_literals = set()
+    for name, source in files.items():
+        if not name.endswith(".py"):
+            if name not in templates:
+                runtime_literals.update(path for path in templates
+                                        if Path(path).name in source)
+            continue
+        try:
+            tree = ast.parse(source)
+        except (SyntaxError, ValueError, RecursionError):
+            continue
+        replacements = set()
+        for node in ast.walk(tree):
+            if not isinstance(node, ast.Call) or not isinstance(node.func, ast.Attribute):
+                continue
+            if node.func.attr == "replace" and node.args:
+                marker = node.args[0]
+                if isinstance(marker, ast.Constant) and isinstance(marker.value, str):
+                    if re.fullmatch(r"@[\w.-]+@|\{\{[^{}]+\}\}|\$\{[^{}]+\}", marker.value):
+                        replacements.add(marker.value)
+            elif node.func.attr in {"run", "Popen", "call", "check_call", "check_output",
+                                    "spec_from_file_location", "run_path"}:
+                invocation_args = [*node.args, *(keyword.value for keyword in node.keywords
+                                                  if keyword.arg in {"args", "location", "path_name"})]
+                for arg in invocation_args:
+                    runtime_literals.update(_literal_invocation_paths(arg))
+        literals = {node.value for node in ast.walk(tree)
+                    if isinstance(node, ast.Constant) and isinstance(node.value, str)}
+        expanded.update(path for path in templates
+                        if (path in literals or Path(path).name in literals)
+                        and any(marker in files[path] for marker in replacements))
+    return {path for path in expanded
+            if not any(literal == path or literal == Path(path).name
+                        or literal.endswith("/" + path) for literal in runtime_literals)}
+
+
 def _build_verdict(name: str, argv: list[str], run: dict) -> dict:
     observation = command_verdict(run, argv, 0)
     evidence = run.get("evidence", "")
@@ -600,10 +652,11 @@ def gate(files: dict[str, str], current_spec: str, prior_specs: list[str] | None
         return _failed_gate(verdict, "inconclusive", "Could not stage the public workspace")
 
     python = [slop.ENTRY_INTERPRETER, "-I", "-B"]
-    modules = sorted(name for name in files if name.endswith(".py"))
-    compile_command = [*python, "-c",
-        "import pathlib,sys; [compile(pathlib.Path(f).read_bytes(), f, 'exec') for f in sys.argv[1:]]",
-        *modules]
+    templates = _unexpanded_templates(files)
+    modules = {name for name in files if name.endswith(".py")}
+    compile_prefix = [*python, "-c",
+        "import pathlib,sys; [compile(pathlib.Path(f).read_bytes(), f, 'exec') for f in sys.argv[1:]]"]
+    compile_command = [*compile_prefix, *sorted(modules - templates)]
     import_command = [*python, "-c",
         "import sys\nfrom pathlib import Path\n"
         "assert Path('main.py').is_file(), 'Entry file missing'\n"
@@ -611,6 +664,8 @@ def gate(files: dict[str, str], current_spec: str, prior_specs: list[str] | None
     with directory:
         verdict["static"] = static_checks(files)
         build_commands = _build_commands(files)
+        build_commands.extend(((name,), [*compile_prefix, name])
+                              for name in sorted(modules & templates))
         # Separate resource budgets: a slow compiler must not suppress the Python
         # import and the existing documented public invocations.
         checks = _execute(payload, resolved_image, env or {}, [compile_command, import_command])
@@ -618,8 +673,13 @@ def gate(files: dict[str, str], current_spec: str, prior_specs: list[str] | None
         builds = (_execute(payload, resolved_image, env or {},
                            [argv for _, argv in build_commands], independent=True)
                   if build_commands else [])
-        verdict["build"] = [_build_verdict(", ".join(sources), argv, run)
-                            for (sources, argv), run in zip(build_commands, builds, strict=True)]
+        verdict["build"] = []
+        for (sources, argv), run in zip(build_commands, builds, strict=True):
+            observation = _build_verdict(", ".join(sources), argv, run)
+            if set(sources) <= templates:
+                observation["status"] = "inconclusive"
+                observation["evidence"] += "\nCheck the emitted source after the generator substitutes its template values."
+            verdict["build"].append(observation)
         planned_sources = {name for sources, _ in build_commands for name in sources}
         for name in sorted(files):
             if (Path(name).suffix in {".c", ".cc", ".cpp", ".cxx", ".rs", ".go", ".java", ".ts", ".mts", ".cts"}

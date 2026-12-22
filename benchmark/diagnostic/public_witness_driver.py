@@ -50,8 +50,16 @@ def execute(code):
              {"__name__": "__main__", "run_cli": run_cli, "check": check})
     except AssertionError as error:
         return {"status": "caught", "evidence": str(error) or "Public assertion failed"}
-    except subprocess.TimeoutExpired:
-        return {"status": "timeout", "evidence": "Public operation timed out"}
+    except subprocess.TimeoutExpired as error:
+        argv = error.cmd if isinstance(error.cmd, (list, tuple)) else []
+        tool = Path(str(argv[0])).name if argv else "unknown"
+        if tool in {"cc", "c++", "gcc", "g++", "clang", "clang++", "rustc", "cargo", "javac", "go", "tsc"}:
+            phase = "build or compiler invocation"
+        elif any(str(arg) == "main.py" for arg in argv[1:]):
+            phase = "public entrypoint invocation"
+        else:
+            phase = "other public subprocess"
+        return {"status": "timeout", "evidence": f"Public operation timed out during {phase}; subprocess budget {error.timeout}s"}
     except (Exception, SystemExit) as error:
         return {"status": "inconclusive", "evidence": f"{type(error).__name__}: {error}"}
     if not _checks:

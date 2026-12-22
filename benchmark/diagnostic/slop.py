@@ -351,11 +351,11 @@ def _prepare_input(name: str, checkpoint: str, root: Path, files: dict[str, str]
     _write_files(submission, files)
     payload = root / "input.tar"
     selected_tests = set(_test_modules(name, checkpoint))
-    corrected = slop_clarifications.superseded_test(UPSTREAM, REVISION, name, checkpoint)
+    overrides = slop_clarifications.staged_test_overrides(UPSTREAM, REVISION, name, checkpoint)
 
     def select_test_files(member: tarfile.TarInfo) -> tarfile.TarInfo | None:
         path = PurePosixPath(member.name)
-        if corrected is not None and member.name == corrected[0]:
+        if member.name in overrides:
             return None
         if (
             path.parent == PurePosixPath("tests")
@@ -369,8 +369,7 @@ def _prepare_input(name: str, checkpoint: str, root: Path, files: dict[str, str]
     with tarfile.open(payload, "w", dereference=True) as archive:
         archive.add(submission, "submission")
         archive.add(problem / "tests", "tests", filter=select_test_files)
-        if corrected is not None:
-            relative, contents = corrected
+        for relative, contents in overrides.items():
             member = archive.gettarinfo(problem / relative, relative)
             member.size = len(contents)
             archive.addfile(member, io.BytesIO(contents))

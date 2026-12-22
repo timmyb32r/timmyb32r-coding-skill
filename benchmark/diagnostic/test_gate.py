@@ -578,6 +578,129 @@ class BuildGateTest(unittest.TestCase):
         result = gate_runner.run_commands(commands, independent=True)
         self.assertEqual(["inconclusive", "ok"], [entry["status"] for entry in result])
 
+    def test_generator_template_build_failure_is_inconclusive(self):
+        files = {
+            "main.py": "from pathlib import Path\ntext = Path('runtime.js').read_text()\n"
+                       "Path('generated.js').write_text(text.replace('@VALUE@', '1'))\n",
+            "runtime.js": "const value = @VALUE@;",
+            "worker.js": "const value = ;",
+        }
+        clean = {"status": "ok", "exit": 0, "evidence": ""}
+        failure = {"status": "ok", "exit": 1, "evidence": "SyntaxError: Invalid or unexpected token"}
+        with patch("gate._execute", side_effect=[[clean, clean], [failure, failure], []]):
+            verdict = gate.gate(files, "", image="test")
+        builds = {item["file"]: item for item in verdict["build"]}
+        self.assertEqual("inconclusive", builds["runtime.js"]["status"])
+        self.assertEqual("caught", builds["worker.js"]["status"])
+        self.assertIn("emitted", builds["runtime.js"]["evidence"])
+
+    def test_python_templates_do_not_hide_runtime_syntax_errors(self):
+        files = {
+            "main.py": "from pathlib import Path\ntext = Path('template.py').read_text()\n"
+                       "Path('generated.py').write_text(text.replace('@VALUE@', '1'))\n",
+            "template.py": "value = @VALUE@\n",
+            "worker.py": "value = 1\n",
+        }
+        clean = {"status": "ok", "exit": 0, "evidence": ""}
+
+        def execute(payload, image, env, commands, **kwargs):
+            results = []
+            for argv in commands:
+                if 'compile(pathlib.Path(f)' not in argv[4]:
+                    results.append(clean)
+                    continue
+                try:
+                    for name in argv[5:]:
+                        compile(files[name], name, "exec")
+                except SyntaxError as error:
+                    results.append({"status": "ok", "exit": 1, "evidence": str(error)})
+                else:
+                    results.append(clean)
+            return results
+
+        with patch("gate._execute", side_effect=execute):
+            verdict = gate.gate(files, "", image="test")
+            self.assertEqual("ok", verdict["syntax"]["status"])
+            builds = {item["file"]: item for item in verdict["build"]}
+            self.assertEqual("inconclusive", builds["template.py"]["status"])
+            self.assertFalse(feedback_inputs.base_signal(gate.feedback(verdict)))
+            files["worker.py"] = "value = ;\n"
+            self.assertEqual("caught", gate.gate(files, "", image="test")["syntax"]["status"])
+            files["worker.py"] = "import template\n"
+            self.assertEqual("caught", gate.gate(files, "", image="test")["syntax"]["status"])
+
+            with tempfile.TemporaryDirectory() as directory:
+                root = Path(directory)
+                generator = files["main.py"]
+                (root / "template.py").write_text(files["template.py"])
+                for replacement, expected in (("1", "ok"), ("@VALUE@", "caught")):
+                    (root / "main.py").write_text(generator.replace("'1'", repr(replacement)))
+                    subprocess.run([sys.executable, "main.py"], cwd=root, check=True, timeout=5)
+                    files = {"main.py": "pass", "generated.py": (root / "generated.py").read_text()}
+                    self.assertEqual(expected, gate.gate(files, "", image="test")["syntax"]["status"])
+
+    def test_native_generators_keep_unexpanded_builds_inconclusive(self):
+        for name, source in (("runtime.cpp", "namespace @NAME@ { int f() { return 1; } }"),
+                             ("runtime.rs", "pub fn f() -> u32 { @NAME@ }")):
+            with self.subTest(name=name):
+                files = {
+                    "main.py": f"from pathlib import Path\ntext = Path({name!r}).read_text()\n"
+                               "Path('generated').write_text(text.replace('@NAME@', '1'))\n",
+                    name: source,
+                }
+                clean = {"status": "ok", "exit": 0, "evidence": ""}
+                failure = {"status": "ok", "exit": 1, "evidence": "error: unexpected token"}
+                with patch("gate._execute", side_effect=[[clean, clean], [failure], []]):
+                    verdict = gate.gate(files, "", image="test")
+                self.assertEqual("inconclusive", verdict["build"][0]["status"])
+                self.assertFalse(feedback_inputs.base_signal(gate.feedback(verdict)))
+
+    def test_dual_use_template_is_checked_as_runtime_source(self):
+        files = {
+            "main.py": "from pathlib import Path\nimport subprocess\n"
+                       "text = Path('runtime.js').read_text()\n"
+                       "Path('generated.js').write_text(text.replace('@VALUE@', '1'))\n"
+                       "subprocess.run(['node', 'runtime.js'])\n",
+            "runtime.js": "const value = @VALUE@;",
+        }
+        self.assertEqual(set(), gate._unexpanded_templates(files))
+        files["main.py"] = files["main.py"].replace("'node', 'runtime.js'", "'node', 'generated.js'")
+        self.assertEqual({"runtime.js"}, gate._unexpanded_templates(files))
+        files["client.js"] = "import './runtime.js';"
+        self.assertEqual(set(), gate._unexpanded_templates(files))
+
+    def test_keyword_invocation_is_evidence_of_runtime_use(self):
+        for name, invocation in (("runtime.js", "subprocess.run(args=['node', 'runtime.js'])"),
+                                 ("runtime.py", "subprocess.run(args=[sys.executable, 'runtime.py'])")):
+            with self.subTest(name=name):
+                files = {"main.py": f"from pathlib import Path\nimport subprocess, sys\n"
+                                    f"text = Path({name!r}).read_text()\n"
+                                    "Path('generated').write_text(text.replace('@VALUE@', '1'))\n"
+                                    + invocation + "\n",
+                         name: "value = @VALUE@"}
+                self.assertEqual(set(), gate._unexpanded_templates(files))
+
+    @unittest.skipUnless(shutil.which("node"), "Node is unavailable")
+    def test_emitted_template_is_checked_without_raw_marker_exemption(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            (root / "template.js").write_text("const value = @VALUE@;")
+            generator = "from pathlib import Path\n" + (
+                "text = Path('template.js').read_text()\n"
+                "Path('emitted.js').write_text(text.replace('@VALUE@', '1'))\n"
+            )
+            for replacement, expected in (("1", "ok"), ("@VALUE@", "caught")):
+                with self.subTest(replacement=replacement):
+                    (root / "main.py").write_text(generator.replace("'1'", repr(replacement)))
+                    subprocess.run([sys.executable, "main.py"], cwd=root, check=True, timeout=5)
+                    emitted = {"emitted.js": (root / "emitted.js").read_text()}
+                    self.assertEqual(set(), gate._unexpanded_templates(emitted))
+                    _, argv = gate._build_commands(emitted)[0]
+                    result = subprocess.run(argv, cwd=root, capture_output=True, text=True, timeout=5)
+                    verdict = gate._build_verdict("emitted.js", argv, {
+                        "status": "ok", "exit": result.returncode, "evidence": result.stderr})
+                    self.assertEqual(expected, verdict["status"])
+
     def test_build_report_reaches_refinement(self):
         clean = {"status": "ok", "exit": 0, "evidence": ""}
         broken = {"status": "ok", "exit": 1, "evidence": "SyntaxError: unexpected token"}

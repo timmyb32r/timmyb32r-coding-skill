@@ -1,6 +1,6 @@
 # Full diagnostic regression benchmark
 
-For new comparisons on the four audited SlopCodeBench families, the [clarification variant v2](slop_clarifications.md) makes the ambiguous contracts explicit for every participant. Run it as a separate benchmark with `TIMMY_SCB_CLARIFICATIONS=v2`. Keep original historical runs and independent holdouts on their original contracts.
+For new comparisons on the four audited SlopCodeBench families, the [clarification variant v4](slop_clarifications.md) makes the ambiguous contracts explicit for every participant. Run it as a separate benchmark with `TIMMY_SCB_CLARIFICATIONS=v4`. Keep original historical runs and independent holdouts on their original contracts.
 
 The same 306 tasks and 466 stages as the diagnostic run are available. Exercism uses the pinned official test suites, with the fixed exclusion of the Go Paasio hardware-dependent runtime test `TestMultiThreaded` for both reference and candidate runs. SlopCodeBench uses all 36 sequential tasks. A stage receives its own arm's previous candidate, never the official answers, judge notes or earlier candidate's test log. Model sessions are separate and tool-free. The judge receives a masked packet with the requirement, before and after source and test results. Judge findings require verification against an actual contract before becoming regressions.
 
@@ -161,7 +161,10 @@ function or a sibling module. Ruff receives source on stdin with isolated
 configuration and caching disabled; candidate code is never executed on the
 host. Its version is part of the pilot manifest. Explicit dynamic bindings and
 source templates read and rewritten by a generator produce inconclusive
-static findings when the name cannot be resolved without execution.
+static findings when the name cannot be resolved without execution. The same
+rule applies to compiler failures on confirmed, unexpanded source templates.
+Compile the emitted artifact through the public generator interface; direct
+runtime sources retain their normal checks.
 
 The same gate invokes supported compilers inside the offline container:
 Node syntax checks, shell syntax checks, standalone C/C++, Go, Rust and Java
@@ -340,3 +343,167 @@ python3 -B public_feedback_metrics.py "$run_dir/feedback"
 ```
 
 Each witness runs with its own disposable workspace and bounded execution. The metrics include the fraction of officially red drafts with concrete public evidence, signals on officially green drafts, and A/B changes among drafts with and without a signal. Investigate disagreements independently. Do not select or rewrite witnesses using hidden results. Keep the results of the [full study](witness_methods_spec.md) separate from the new diagnostic profile.
+
+## Independent model-based checks
+
+See [model-based witnesses](model_based.md). The evaluator distinguishes unconditional public-contract checks from bounded-grammar hypotheses. `oracle_evidence.py` records reference disagreements independently of candidate results. `self_test_feedback.py` executes submitted Python tests in the public offline sandbox.
+
+The v4 comparison uses an independent multi-stage code-generation pilot
+([codegen_pilot.py](../diagnostic_hard_holdout/codegen_pilot.py)) to choose a
+diagnostic policy before any official candidate generation. Its own public
+fixtures exercise emitted programs, distinguishing observations and behavior
+retained from earlier stages. Earlier v3 experiments used the
+[single-stage pilot](../diagnostic_hard_holdout/model_based_pilot.py) and
+[known-fault stress pilot](../diagnostic_hard_holdout/model_based_stress.py).
+Keep those results separate from the new multi-stage pilot.
+
+From this directory, set the prepared source directory as above. Create a
+private output directory outside the repository. The optional prior bank
+must be the root of a compatible earlier diagnostic run; its public witnesses
+are re-screened against the v4 contract.
+
+```sh
+export TIMMY_SCB_CLARIFICATIONS=v4
+private_dir=$(mktemp -d)
+chmod 700 "$private_dir"
+python3 -B ../diagnostic_hard_holdout/codegen_pilot.py \
+  --output "$private_dir/pilot-v4" --jobs 12 --container-jobs 4 --max-weekly-used 88
+python3 -B clarified_bank.py --output "$private_dir" \
+  --prior-bank /path/to/previous-v2-run
+python3 -B ../diagnostic_hard_holdout/codegen_stress.py \
+  --output "$private_dir/codegen-stress" --jobs 4
+python3 -B clarified_run.py --output "$private_dir" \
+  --jobs 24 --container-jobs 4 --max-weekly-used 88
+```
+
+Bank preparation requires no new model calls by default. The runner reads the
+completed pilot summary before registering the selected policy and uses that
+same policy for vanilla, baseline and current throughout the 189-stage matched
+comparison. It freezes the public requirements, witness bank and execution
+configuration; an interrupted run resumes from the immutable receipts. Official
+grades enter after candidate fixation and never enter author-visible feedback.
+The original grader inventory is preserved across v2–v4. Report raw passed /
+total checks, equal-family macro scores, completed green stages and independent
+pilot results, keeping any official-grade comparison separate from evidence
+about public diagnostic correctness.
+
+When the v4 clean multi-stage pilot ties on held-out checks, run the independent
+known-fault sensitivity calibration before selecting a policy. It requires no
+model calls, and compares the gate plus smoke checks against the additional
+model witnesses on 12 non-equivalent mutations and two clean controls.
+
+
+The full runner uses the calibrated winner only on a tied clean pilot. A larger
+diagnostic sensitivity does not establish a larger repair gain; the full run
+measures that separately. The calibration omits LLM review and author self-tests.
+
+
+## V5 Dynamic Buffer comparison
+
+V5 measures only Dynamic Buffer (three profiles, three repetitions, four
+checkpoints). The baseline profile is the frozen V2 guidance, so V2 and
+current receive identical V5 public task inputs and diagnostic policies. The
+third profile has no skill. Earlier accepted public witnesses are cumulative,
+except for explicit supersession; the verified reviewer witnesses also follow
+the chain. A correction cannot be retained when it breaks a confirmed passing
+check. Unresolved earlier failures are reported before the next stage.
+
+From the repository root, using private directories and the pinned SCB cache:
+
+```sh
+export TIMMY_SCB_CLARIFICATIONS=v5
+private_dir=$(mktemp -d)
+python3 -B benchmark/diagnostic_hard_holdout/v5_pilot.py \
+  --output "$private_dir/pilot-v5" --v2-profile /path/to/v2/profiles/current.json \
+  --jobs 12 --container-jobs 4 --max-weekly-used 88
+# If the clean pilot ties, compare actual repairs of independent known faults.
+python3 -B benchmark/diagnostic_hard_holdout/v5_stress_repair.py \
+  --output "$private_dir/pilot-v5-stress" --v2-profile /path/to/v2/profiles/current.json \
+  --jobs 8 --container-jobs 4 --max-weekly-used 88
+python3 -B benchmark/diagnostic/clarified_bank.py --output "$private_dir" \
+  --prior-bank /path/to/v4-run --jobs 4
+python3 -B benchmark/diagnostic/dynamic_v5.py --output "$private_dir" \
+  --v2-profile /path/to/v2/profiles/current.json --jobs 24 --container-jobs 4 --max-weekly-used 88
+TIMMY_SCB_CLARIFICATIONS=v4 python3 -B benchmark/diagnostic/dynamic_v5_report.py \
+  --output "$private_dir" --v2 /path/to/v2-run --v3 /path/to/v3-run --v4 /path/to/v4-run \
+  --original-training --jobs 4
+```
+
+The pilot selects one or two repair attempts on independent evolving grammars
+using held-out behavior. On a clean-pilot tie, the independent stress-repair
+pilot compares actual repairs of four known faults; its held-out score and then
+token cost select one or two attempts. The main cohort freezes that choice before sampling. The separate offline replay grades final frozen
+candidates using original training observations, without feeding any result
+back to the author or propagating the replay to subsequent checkpoints. It
+reports both versions of the training contract to avoid conflating the effect
+of the amended training sample with the effect of engineering guidance.
+
+## V6 profile ablation and Dynamic confirmation
+
+Eight profiles keep the complete value and rule index available but vary the
+instructions delivered upfront. A/B reproduce the frozen V2/V5 controls.
+A separate pilot ranks all eight profiles on independent evolving tasks with
+two repetitions. Each author receives at most one continuation with up to
+three explicitly requested canonical rules. The held-out grades stay on the
+evaluator side. The selected profile is frozen before the Dynamic confirmation.
+
+```sh
+export TIMMY_SCB_CLARIFICATIONS=v5
+export TIMMY_MODEL=gpt-6.2-sol
+export TIMMY_HARD_IMAGE=python:3.12.13 # use the pinned local image
+pilot_dir=$(mktemp -d "$HOME/timmy-pilot.XXXXXX")
+confirm_dir=$(mktemp -d "$HOME/timmy-confirm.XXXXXX")
+python3 -B benchmark/diagnostic_hard_holdout/profile_ablation_run.py \
+  --output "$pilot_dir" --v2-profile /path/to/v5/profiles/baseline.json \
+  --v5-profile /path/to/v5/profiles/current.json --jobs 24 --container-jobs 4
+python3 -B benchmark/diagnostic/dynamic_ablation.py \
+  --output "$confirm_dir" --pilot-output "$pilot_dir" --v5-output /path/to/v5 \
+  --jobs 24 --container-jobs 4
+```
+
+When all leading profiles attain the same functional result, use an additional
+blind architecture assessment of the already frozen independent-pilot candidates.
+This supplemental experiment was introduced after observing the V6 pilot ceiling;
+it does not resample candidates or change their functional scores. Architecture
+may break a tie in final behavior, and the selection is verified independently
+from its durable judge receipts before Dynamic starts.
+
+```sh
+python3 -B benchmark/diagnostic_hard_holdout/profile_design.py \
+  --output "$pilot_dir" --jobs 16 --max-weekly-used 92
+# In place of the previous confirmation command (before any Dynamic author call):
+python3 -B benchmark/diagnostic/dynamic_ablation.py \
+  --output "$confirm_dir" --pilot-output "$pilot_dir" --design-output "$pilot_dir" \
+  --v5-output /path/to/v5 --jobs 24 --container-jobs 4
+```
+
+Confirmation keeps three repetitions, the amended V5 requirements, frozen
+public bank, model, and repair policy A from the V5 manifest. Its three arms
+are vanilla, frozen V2 and the independent winner (even when it is A).
+Skill arms may request details, so this measures the delivery protocol as well
+as the guidance. `comparison.json` and `comparison.md` compare first and final
+scores and checkpoint results against the completed V5 cohort. No grading
+results are used when selecting the profile. All receipts, exact profiles,
+case digests and the catalog are kept in private output directories.
+
+## Strict repair acceptance
+
+New runs of `clarified_run.py`, `dynamic_v5.py` and `dynamic_ablation.py`
+require at least one confirmed public failure to become passing and preserve
+all previously passing applicable checks on the same bank. Missing, timed-out
+and inconclusive checks trigger a paired recheck of both snapshots; a repair
+with an unverified guarantee remains unaccepted. The repair prompt localizes
+changes by root cause and affected contracts. The `--legacy-repair` switch
+selects the historical promotion policy for comparisons with older runs.
+Source manifests still require a matching source snapshot for resume.
+
+The offline audit of 38 accepted V5/V6 repairs found 31 immediately eligible,
+five requiring rechecks, and two without a confirmed target fix. This audit
+measures the promotion decision on recorded public evidence; it does not
+establish hidden correctness. Independent checks and explicit hypothesis
+coverage remain necessary.
+
+See the [eight-mechanism disclosure pilot](../diagnostic_hard_holdout/disclosure-methodology.md)
+for the common Index, active rule routing, equal-call planning control and
+bounded comparison on independent tasks. The production skill keeps its full
+values and rule index available.

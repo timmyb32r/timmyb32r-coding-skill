@@ -144,7 +144,18 @@ with subprocess.Popen([sys.executable, 'main.py'], stdout=subprocess.PIPE,
             with self.assertRaises(RuntimeError):
                 self.run_script("", "pass")
 
-    def test_timeout_and_child_process_cleanup(self):
+    def test_timeout_distinguishes_entrypoint_compiler_and_witness_budget(self):
+        result = self.run_script("import time; time.sleep(2)", "run_cli(timeout=0.1)")
+        self.assertEqual("timeout", result["status"])
+        self.assertIn("public entrypoint invocation", result["evidence"])
+        self.assertIn("0.1s", result["evidence"])
+        result = self.run_script("", "import subprocess; raise subprocess.TimeoutExpired(['cargo', 'build'], 8)")
+        self.assertEqual("timeout", result["status"])
+        self.assertIn("build or compiler invocation", result["evidence"])
+        result = self.run_script("", "import time; time.sleep(2)", timeout=0.1)
+        self.assertEqual("timeout", result["status"])
+        self.assertIn("witness exceeded", result["evidence"])
+
         verdict = self.run_script("", "import time; time.sleep(20)", timeout=0.1)
         self.assertEqual(verdict["status"], "timeout")
 

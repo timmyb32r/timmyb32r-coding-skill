@@ -30,3 +30,31 @@ All three scored 25/25 correctness and passed every executable check, including 
 python3 -B -m unittest discover -s benchmark/diagnostic_hard_holdout -p 'test_*.py'
 python3 -B -m unittest discover -s benchmark -p 'test_holdout_integrity.py'
 ```
+
+## Active disclosure and native tool-capable smoke
+
+The [disclosure pilot](disclosure-methodology.md) compares eight ways to deliver
+canonical rules, then confirms the selected mechanism on a separate task.
+The native smoke uses that separate task to compare actual workspace editing
+with the same model, public tests and two fresh independent review calls for
+vanilla, frozen V2 and the current guidance. Reviews see public evidence only;
+repairs must demonstrate public improvement before promotion. Held-out tests
+run after the candidate is frozen. The author records a shell command event
+and the evaluator independently verifies the public tests.
+
+On macOS, the native runner uses a clean Codex configuration and a named
+permissions profile denying tool access to the account home and credentials.
+Author workspaces are sequential to prevent one arm from reading another arm's
+scratch tree. The evaluator's private directory must be under a denied data
+tree. The separate tool-free reviewer calls use the same model and budget for
+all arms. This small smoke does not implement a production session's complete
+hook-driven multi-round review cycle.
+
+```sh
+export TIMMY_HARD_IMAGE=python:3.12.13 # or another already pinned local Python image
+export TIMMY_MODEL=gpt-6.2-sol
+export TIMMY_CLIENT=codex
+python3 -B benchmark/diagnostic_hard_holdout/native_pilot.py \
+  --output "$HOME/native-smoke" --v2-profile "$V2_RECEIPT" \
+  --jobs 1 --max-weekly-used 88
+```
