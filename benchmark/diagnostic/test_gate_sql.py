@@ -4,6 +4,8 @@ from pathlib import Path
 
 import gate_calibration
 import gate_sql
+import gate_sql_next
+import public_witness_bank
 import public_witness_driver
 
 
@@ -53,6 +55,54 @@ class SqlScenariosTest(unittest.TestCase):
                                                  case=proposal["calibration"], evaluate=evaluate,
                                                  require_transfer=True)
                 self.assertEqual(result["status"], "accepted", result)
+
+
+class DistinguishingSqlTest(unittest.TestCase):
+    def test_strict_and_hypothetical_public_contracts(self):
+        original = [*_QUOTES, gate_sql_next._STDOUT]
+        proposals = gate_sql.propose_next(5, original)
+        strict = {entry["witness"]["id"] for entry in proposals if entry.get("status") != "hypothesis"}
+        hypothetical = {entry["witness"]["id"] for entry in proposals if entry.get("status") == "hypothesis"}
+        self.assertEqual(strict, {"sql-next-clients", "sql-next-csv-roots", "sql-next-ascending-defined"})
+        self.assertEqual(hypothetical, {"sql-next-ascending-null", "sql-next-membership", "sql-next-join-chain"})
+        amended = [*original, gate_sql_next._NULLS_LAST, gate_sql_next._MEMBERSHIP, gate_sql_next._DECIMAL]
+        strict = gate_sql.propose_next(5, amended)
+        self.assertTrue(all(entry.get("status") != "hypothesis" for entry in strict))
+        self.assertEqual(len(strict), 7)
+        for entry in strict:
+            public_witness_bank.validate_witness(entry["witness"], amended)
+
+    def test_distinguishing_cases_pass_calibration(self):
+        requirements = [*_QUOTES, gate_sql_next._STDOUT, gate_sql_next._NULLS_LAST,
+                        gate_sql_next._MEMBERSHIP, gate_sql_next._DECIMAL, gate_sql_next._PARQUET]
+        for proposal in gate_sql.propose_next(5, requirements):
+            witness = proposal.get("witness")
+            if witness is None:
+                self.assertEqual(proposal["check"], "sql-next-parquet")
+                self.assertEqual(proposal["status"], "inconclusive")
+                continue
+            with self.subTest(witness=witness["id"]):
+                public_witness_bank.validate_witness(witness, requirements)
+                result = gate_calibration.screen(witness, proposal["required_labels"], requirements, {},
+                                                 case=proposal["calibration"], evaluate=evaluate,
+                                                 require_transfer=True)
+                self.assertEqual(result["status"], "accepted", result)
+
+    def test_legacy_probes_miss_new_distinctions(self):
+        comparisons = [(gate_sql._order(), gate_sql_next._null_order(gate_sql_next._NULLS_LAST), 0),
+                       (gate_sql._order(), gate_sql_next._defined_order(), 0),
+                       (gate_sql._predicate(), gate_sql_next._membership(gate_sql_next._MEMBERSHIP), 0),
+                       (gate_sql._join(), gate_sql_next._join_chain(gate_sql_next._MEMBERSHIP), 0),
+                       (gate_sql._projection(), gate_sql_next._clients(), 0),
+                       (gate_sql._roots(), gate_sql_next._csv_root(), 0),
+                       (gate_sql._aggregate(), gate_sql_next._decimal(), 0)]
+        for old, new, index in comparisons:
+            with self.subTest(new=new["witness"]["id"]):
+                files = new["calibration"]["mutations"][index]["files"]
+                verdict, = evaluate(files, {}, [old["witness"]], required_labels=old["required_labels"])
+                self.assertEqual(verdict["status"], "ok", verdict)
+                verdict, = evaluate(files, {}, [new["witness"]], required_labels=new["required_labels"])
+                self.assertEqual(verdict["status"], "caught", verdict)
 
 
 if __name__ == "__main__":

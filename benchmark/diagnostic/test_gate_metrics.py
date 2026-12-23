@@ -32,6 +32,53 @@ def report(pairs, *, green=(), unknown=(), overrides=None):
 
 
 class GateMetricsTest(unittest.TestCase):
+    def test_third_round_keeps_both_controls_on_same_population(self):
+        hits = {"B": {"D1"}, "G": {"D2"}, "H": {"D3"}, "I": {"D4"}}
+        pairs = [rows(name, component, *([signal(name)] if name in found else []))
+                 for component, found in hits.items() for name in ("D1", "D2", "D3", "D4")]
+        planned, observations = zip(*pairs)
+        grades = [dict(draft(name), grade=dict(status="tested", passed=0, total=1))
+                  for name in ("D1", "D2", "D3", "D4")]
+        result = metrics.summarize(planned, observations, grades, {},
+                                   additions=("I",), earlier_additions=("H",))["datasets"]["pilot"]
+        self.assertEqual(2, result["earlier_comparison"]["baseline"]["groups"]["red"]["observed"]["count"])
+        self.assertEqual(3, result["next_comparison"]["baseline"]["groups"]["red"]["observed"]["count"])
+        self.assertEqual(1, result["next_comparison"]["delta"]["groups"]["red"]["observed"]["delta"])
+        self.assertEqual(2, result["earlier_comparison"]["delta"]["groups"]["red"]["observed"]["delta"])
+
+    def test_followup_compares_against_previous_full_gate(self):
+        pairs = [rows(name, component, *([signal(name)] if name in hits else []))
+                 for component, hits in {"B": {"D1"}, "old": {"D2"},
+                                         "new": {"D2", "D3"}, "other": {"D3", "D4"}}.items()
+                 for name in ("D1", "D2", "D3", "D4")]
+        planned, observations = zip(*pairs)
+        grades = [dict(draft(name), grade=dict(status="tested", passed=0, total=1))
+                  for name in ("D1", "D2", "D3", "D4")]
+        result = metrics.summarize(planned, observations, grades, {},
+                                   additions=("new", "other"))["datasets"]["pilot"]["next_comparison"]
+        self.assertEqual(2, result["baseline"]["groups"]["red"]["observed"]["count"])
+        self.assertEqual(2, result["delta"]["groups"]["red"]["observed"]["delta"])
+        self.assertEqual(1, result["components"]["new"]["standalone"]["groups"]["red"]["observed"]["delta"])
+        self.assertEqual(0, result["components"]["new"]["marginal"]["groups"]["red"]["observed"]["delta"])
+
+    def test_newly_admitted_carry_replaces_only_the_previous_unadmitted_row(self):
+        baseline = bound_rows("D1", "B")
+        previous = bound_rows("D1", "G2", admitted=False, carried=True)
+        previous[1].update(status="not_run", executions=0)
+        replacement = bound_rows("D1", "H11", carried=True, supersedes=["extra", "G2", "one"])
+        plans, observations = zip(baseline, previous, replacement)
+        grades = [dict(draft("D1"), grade=dict(status="tested", passed=0, total=1))]
+        result = metrics.summarize(plans, observations, grades, {}, additions=("H11",))["datasets"]["pilot"]
+        self.assertEqual([], result["full"]["not_admitted"])
+        self.assertFalse(result["next_comparison"]["delta"]["complete"])
+        self.assertEqual(1, len(result["components"]["H11"]["without"]["not_admitted"]))
+        third = metrics.summarize(plans, observations, grades, {},
+                                  additions=("I6",), earlier_additions=("H11",))
+        value = third["datasets"]["pilot"]
+        self.assertTrue(value["next_comparison"]["delta"]["complete"])
+        self.assertFalse(value["earlier_comparison"]["delta"]["complete"])
+        self.assertEqual("BLOCKED", third["status"])
+
     def test_complement_and_overlap(self):
         hits = {"B": {"D1"}, "A": {"D2", "D3"}, "C": {"D3", "D4"}}
         pairs = [rows(name, method, *([signal(name)] if name in hits[method] else []))

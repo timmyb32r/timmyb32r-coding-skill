@@ -33,6 +33,21 @@ def _index(rows, key):
     return result
 
 
+def effective_rows(selected, registered):
+    """Keep earlier receipts for controls, but replace an unadmitted obligation
+    in compositions selecting its admitted, independently registered replacement.
+    """
+    replaced = set()
+    for key, row in selected.items():
+        if "supersedes" in row and row.get("admitted", True):
+            previous = (*key[:len(D_FIELDS)], *row["supersedes"])
+            if previous not in registered or registered[previous].get("admitted", True):
+                raise ValueError("A replacement must name an unadmitted obligation")
+            if previous in selected:
+                replaced.add(previous)
+    return {key: row for key, row in selected.items() if key not in replaced}
+
+
 def _group(grade):
     status = grade.get("status")
     if status in KNOWN_FAILURES:
@@ -44,6 +59,26 @@ def _group(grade):
 
 def _ratio(count, total):
     return {"count": count, "total": total, "fraction": count / total if total else None}
+
+
+def describe_hypotheses(planned, observed, grades):
+    """Count optional diagnostic observations without adding them to coverage."""
+    grade_rows = _index(grades, draft_key)
+    planned_groups = defaultdict(list)
+    observed_groups = defaultdict(list)
+    for row in planned:
+        planned_groups[row["dataset"], row["component"]].append(row)
+    for row in observed:
+        observed_groups[row["dataset"], row["component"]].append(row)
+    result = {}
+    for key, registered in planned_groups.items():
+        actual = observed_groups[key]
+        signaled = {draft_key(row) for row in actual if row["observed"]}
+        counts = Counter(_group(grade_rows.get(draft, {}).get("grade") or {}) for draft in signaled)
+        result[key] = {"planned": len(registered), "observed_rows": len(actual),
+                       "executions": sum(row["executions"] for row in actual),
+                       "signals": {name: counts[name] for name in ("red", "green", "unknown")}}
+    return result
 
 
 def _ordered(keys):
@@ -249,6 +284,20 @@ def _delta(before, after):
     return {"groups": groups, "complete": before["complete"] and after["complete"]}
 
 
+def comparisons_complete(report):
+    """All registered controls and portfolio comparisons must be complete."""
+    earlier = report.get("earlier_comparison")
+    intermediate = report.get("intermediate_comparison")
+    preparation = report.get("preparation_comparison")
+    return (report["delta"]["complete"]
+            and report.get("next_comparison", {}).get("delta", {"complete": True})["complete"]
+            and (earlier is None or
+                 (earlier["delta"]["complete"] and earlier["preceding_delta"]["complete"]))
+            and (intermediate is None or
+                 (intermediate["delta"]["complete"] and intermediate["preceding_delta"]["complete"]))
+            and (preparation is None or preparation["delta"]["complete"]))
+
+
 def _validate_contracts(plan, data, verdicts):
     contracts = {}
     facts = {}
@@ -285,7 +334,8 @@ def _validate_contracts(plan, data, verdicts):
             raise ValueError("Blind verdict phase mismatch")
 
 
-def summarize(planned, observations, grades, verdicts, *, attribution=None):
+def summarize(planned, observations, grades, verdicts, *, attribution=None, additions=(),
+              earlier_additions=(), intermediate_additions=(), shared_preparation=()):
     """Summarize JSON-ready records with the same D population in every composition.
 
     Plan rows use ROW_FIELDS and applicable (bool); observation rows use the
@@ -300,6 +350,8 @@ def summarize(planned, observations, grades, verdicts, *, attribution=None):
     Observations can contain `properties` mapping label IDs to comparison
     status. `attribution` is a sequence of evaluator-only judgements with
     D_FIELDS, id and relation, independent from the blind verdicts.
+    If additions are registered, also compare against the complete preceding
+    gate with only those additions disabled.
     """
     plan = _index(planned, row_key)
     data = _index(observations, row_key)
@@ -343,6 +395,7 @@ def summarize(planned, observations, grades, verdicts, *, attribution=None):
                 selected = {key: row for key, row in registered.items()
                             if (key[-3] == "base" or switches[key] in enabled)
                             and (include_carried or not row.get("carried", False))}
+                selected = effective_rows(selected, registered)
                 cache[identity] = _coverage(selected, data, groups, verdicts, attribution,
                                             include_unadmitted=include_unadmitted)
             return cache[identity]
@@ -405,6 +458,46 @@ def summarize(planned, observations, grades, verdicts, *, attribution=None):
             base_components[component] = _coverage(selected, data, groups, verdicts, attribution)
         datasets[dataset] = {"base": base, "full": full, "delta": _delta(base, full),
                              "components": components, "base_components": base_components, "overlaps": overlaps}
+        if additions:
+            added = extras.intersection(additions)
+            previous = extras - added
+            previous_full = composition(previous)
+            datasets[dataset]["next_comparison"] = {
+                "baseline": previous_full,
+                "delta": _delta(previous_full, full),
+                "components": {
+                    name: {"standalone": _delta(previous_full, composition(previous | {name})),
+                           "marginal": components[name]["marginal"] if name in components else _delta(full, full),
+                           "status": components[name]["status"] if name in components else "N/A"}
+                    for name in sorted(set(additions))
+                },
+            }
+            if earlier_additions:
+                earlier = extras.intersection(earlier_additions)
+                preparation = extras.intersection(shared_preparation)
+                initial = previous - earlier - preparation
+                initial_full = composition(initial)
+                datasets[dataset]["earlier_comparison"] = {
+                    "baseline": initial_full,
+                    "preceding": previous_full,
+                    "preceding_delta": _delta(initial_full, previous_full),
+                    "delta": _delta(initial_full, full),
+                }
+                if intermediate_additions:
+                    raw_previous = composition(previous - preparation)
+                    intermediate = composition(previous - preparation - extras.intersection(intermediate_additions))
+                    datasets[dataset]["intermediate_comparison"] = {
+                        "baseline": intermediate,
+                        "initial_delta": _delta(initial_full, intermediate),
+                        "preceding_delta": _delta(intermediate, raw_previous),
+                        "delta": _delta(intermediate, full),
+                    }
+                    if shared_preparation:
+                        datasets[dataset]["preparation_comparison"] = {
+                            "baseline": raw_previous, "prepared": previous_full,
+                            "delta": _delta(raw_previous, previous_full),
+                            "marginal": _delta(composition(extras - preparation), full),
+                        }
         if contract_bound:
             def causes(coverage):
                 return {(tuple(row["draft"]), identity) for row in coverage["confirmed_causes"]
@@ -434,6 +527,6 @@ def summarize(planned, observations, grades, verdicts, *, attribution=None):
             )
     result = {"datasets": datasets}
     if contract_bound:
-        result["status"] = ("complete" if all(value["delta"]["complete"] for value in datasets.values())
+        result["status"] = ("complete" if all(comparisons_complete(value) for value in datasets.values())
                             else "BLOCKED")
     return result

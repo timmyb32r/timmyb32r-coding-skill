@@ -275,3 +275,178 @@ def propose(checkpoint, requirements):
         {"check": "formats-yaml-structured", "status": "hypothesis",
          "reason": "No independent YAML decoder is provided by the witness standard-library environment."},
     ]
+
+
+_SPARSE = "For JSONL and NDJSON list-of-record inputs preserve each record’s own keys; never fill absent keys with null just to match a shared column schema."
+_YAML = "`.json`, `.yaml`, `.yml`"
+_BLOCK = "For structured YAML files, emit block-style YAML for nonempty mappings and sequences, including when compressed."
+
+
+def _sparse_next(required, strict, compression):
+    rows = [{"sku": "pear", "quantity": 0}, {"sku": "melon", "quantity": None},
+            {"sku": "berry"}, {"sku": "lime", "quantity": False}]
+    mutations = [
+        _mutation("fill-omitted", "fill-missing", rows,
+                  [*rows[:2], {"sku": "berry", "quantity": None}, rows[-1]],
+                  "Absent record members become explicit null values."),
+        _mutation("lose-record", "drop-record", rows, rows[:-1],
+                  "A complete input record is discarded."),
+    ]
+    transfer = [{"code": 3, "visible": True}, {"code": 8}, {"code": 11, "visible": None}]
+    suffix = "ndjson.gz" if compression else "ndjson"
+    proposal = _scenario("next-formats-sparse-keys", _SPARSE if strict else _ROWS,
+                         "items.jsonl", rows, rows, None, required, mutations,
+                         ("other." + suffix, transfer, transfer, None))
+    if not strict:
+        proposal.update(status="hypothesis",
+                        reason="Absent members and explicit null are distinct, but the original common-column row contract does not state how to normalize a sparse record.")
+    return proposal
+
+
+_YAML_COMPARE = '''
+    from yaml import compose, safe_load
+    from yaml.nodes import MappingNode, SequenceNode
+    observed = safe_load(text)
+    check(json.dumps(observed, sort_keys=True) == json.dumps(expected, sort_keys=True),
+          expected, observed, label="records")
+    if block_style:
+        def flow_paths(node, path):
+            found = []
+            if isinstance(node, (MappingNode, SequenceNode)) and node.value and node.flow_style:
+                found.append(path)
+            if isinstance(node, MappingNode):
+                for key, child in node.value:
+                    found.extend(flow_paths(child, path + "." + key.value))
+            elif isinstance(node, SequenceNode):
+                for index, child in enumerate(node.value):
+                    found.extend(flow_paths(child, path + f"[{index}]"))
+            return found
+        observed_flow = sorted(flow_paths(compose(text), "$"))
+        check(observed_flow == [], [], observed_flow, label="flow-paths")
+'''
+_YAML_CLIENT = _CLIENT[:_CLIENT.index("    if delimiter is None:")] + _YAML_COMPARE + _CLIENT[_CLIENT.index("finally:\n    server.terminate()"):]
+_YAML_SERIALIZER = '''
+    if filename.removesuffix(".gz").removesuffix(".bz2").endswith((".yaml", ".yml")):
+        import yaml
+        if defect == "lose-member":
+            value = {key: member for key, member in value.items() if key != "enabled"}
+        elif defect == "change-value":
+            value = {**value, "enabled": False}
+        if defect == "flow-root" or (alternate and not block_style):
+            data = json.dumps(value).encode("utf-8")
+        elif defect == "flow-child":
+            # Use a normal YAML block mapping with one nested flow sequence.
+            data = ("enabled: true\\nitems: " + json.dumps(value["items"]) + "\\n").encode()
+        elif alternate:
+            data = yaml.safe_dump(value, sort_keys=False, explicit_start=True, indent=4).encode()
+        else:
+            data = yaml.safe_dump(value, sort_keys=True, default_flow_style=False).encode()
+        if filename.endswith(".gz"):
+            return gzip.compress(data)
+        if filename.endswith(".bz2"):
+            return bz2.compress(data)
+        return data
+'''
+
+
+def _yaml_files(block, *, alternate=False, defect=None):
+    original = _server_files(alternate=alternate, defect=defect)["main.py"]
+    return {"main.py": f"block_style = {block!r}\n" + original.replace(
+        "def serialize(filename, value):\n", "def serialize(filename, value):\n" + _YAML_SERIALIZER)}
+
+
+def _yaml_witness(identifier, quote, filename, value, required, block):
+    assignments = {"filename": filename, "value": value, "expected": value,
+                   "environment_required": required, "block_style": block}
+    code = "\n".join(f"{key} = {item!r}" for key, item in assignments.items()) + "\n" + _YAML_CLIENT
+    return {"id": identifier, "requirement": quote,
+            "description": "Parse actual YAML bytes using the isolated environment's independent YAML decoder and inspect collection styles where required.",
+            "code": code}
+
+
+def _yaml_scenario(required, block, compression):
+    identifier = "next-formats-yaml-" + ("block-style" if block else "values")
+    quote = _BLOCK if block else _YAML
+    filename = "settings.yaml"
+    value = {"enabled": True, "items": ["pear", "lime"]}
+    labels = ["records", "flow-paths"] if block else ["records"]
+
+    def mutation(defect, label, expected, observed, explanation):
+        return {"id": defect, "files": _yaml_files(block, defect=defect), "explanation": explanation,
+                "fact": {"phase": "semantic", "label": label, "complete": True,
+                         "expected": expected, "observed": observed}}
+
+    if block:
+        mutations = [
+            mutation("flow-root", "flow-paths", [], ["$", "$.items"],
+                     "The same structured values are emitted with a flow mapping and sequence."),
+            mutation("flow-child", "flow-paths", [], ["$.items"],
+                     "Only the nested sequence is emitted in flow style."),
+        ]
+    else:
+        mutations = [
+            mutation("lose-member", "records", value, {"items": value["items"]},
+                     "The bool-valued member is lost."),
+            mutation("change-value", "records", value, {**value, "enabled": False},
+                     "The bool value is inverted."),
+        ]
+    transfer_value = {"amount": 9, "notes": ["bird", "boat"]}
+    transfer_filename = "other.yml.bz2" if compression else "other.yml"
+    witness = _yaml_witness(identifier, quote, filename, value, required, block)
+    transfer = _yaml_witness(identifier + "-transfer", quote, transfer_filename, transfer_value, required, block)
+    return {
+        "witness": witness, "required_labels": labels, "origin_stage": 3,
+        "public_input": {"filename": filename, "value": value},
+        "reason": "Decode actual YAML values; check flow style only when explicitly required.",
+        "calibration": {
+            "reference": _yaml_files(block), "alternative": _yaml_files(block, alternate=True),
+            "mutations": mutations, "transfer": {"files": _yaml_files(block, alternate=True),
+                      "witness": transfer, "required_labels": labels,
+                      "explanation": "A different vocabulary and extension exercise the same serialization guarantee."},
+        },
+    }
+
+
+def propose_next(checkpoint, requirements):
+    """Add version-aware serialization comparisons to the historical bank."""
+    if checkpoint < 3 or not any(_ROWS in spec for spec in requirements):
+        return []
+    required = any(_ENVIRONMENT in spec for spec in requirements)
+    compression = any(_COMPRESSION in spec for spec in requirements)
+    sparse = _sparse_next(required, any(_SPARSE in spec for spec in requirements), compression)
+    scenarios = [sparse]
+    if any(_YAML in spec for spec in requirements):
+        scenarios.append(_yaml_scenario(required, False, compression))
+        if any(_BLOCK in spec for spec in requirements):
+            scenarios.append(_yaml_scenario(required, True, compression))
+    return [{**row, "improvement": "H7.formats"} for row in scenarios]
+
+
+def _sparse_typed_records(format_name, compression, required):
+    rows = [{"event": "start", "active": False}, {"event": "wait"},
+            {"event": "poll", "active": None}, {"event": "end", "active": 0}]
+    mutations = [
+        _mutation("fill-omitted", "fill-missing", rows,
+                  [rows[0], {"event": "wait", "active": None}, *rows[2:]],
+                  "A sparse record has acquired a key that was never present."),
+        _mutation("false-as-zero", "false-as-zero", rows,
+                  [{"event": "start", "active": 0}, *rows[1:]],
+                  "A boolean was replaced with a number even though JSON distinguishes them."),
+    ]
+    other_format = "ndjson" if format_name == "jsonl" else "jsonl"
+    transfer = [{"code": 7, "quantity": None}, {"code": 8, "quantity": 0},
+                {"code": 9, "quantity": False}, {"code": 10}]
+    suffix = format_name + compression
+    return _scenario("third-formats-" + suffix.replace(".", "-") + "-sparse-types", _SPARSE,
+                     "activity." + suffix, rows, rows, None, required, mutations,
+                     ("inventory." + other_format + compression, transfer, transfer, None))
+
+
+def propose_third(checkpoint, requirements):
+    """Check sparse member and JSON type preservation only under the explicit promise."""
+    if checkpoint < 3 or not all(any(quote in spec for spec in requirements) for quote in (_ROWS, _SPARSE)):
+        return []
+    required = any(_ENVIRONMENT in spec for spec in requirements)
+    compressions = ("", ".gz", ".bz2") if any(_COMPRESSION in spec for spec in requirements) else ("",)
+    return [{**_sparse_typed_records(format_name, compression, required), "improvement": "I3.formats"}
+            for format_name in ("jsonl", "ndjson") for compression in compressions]

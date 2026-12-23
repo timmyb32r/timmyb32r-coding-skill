@@ -221,6 +221,16 @@ def _check_variant(files, context, witness, required_labels, evaluate, *, varian
     return _attempts(witness, required_labels, attempt, twice=twice)
 
 
+def compare_mutation(clean_files, mutation_files, context, witness, labels, *, evaluate=None):
+    """Compare an earlier client twice on the same clean and mutated fixture."""
+    clean = _check_variant(clean_files, context, witness, labels, evaluate,
+                           variant=("control-clean",), run_attempt=None, twice=True)
+    mutation = (_check_variant(mutation_files, context, witness, labels, evaluate,
+                               variant=("control-mutation",), run_attempt=None, twice=True)
+                if clean["status"] == "ok" else None)
+    return {"clean": clean, "mutation": mutation}
+
+
 def _mutation_result(mutation, context, witness, required_labels, evaluate, run_attempt):
     explanation = mutation["explanation"]
     if not explanation:

@@ -370,9 +370,9 @@ def _detail_calibration():
     }
 
 
-def _proposal(identifier, requirement, description, code, labels, calibration, public_input):
+def _proposal(identifier, requirement, description, code, labels, calibration, public_input, *, fixture=_FIXTURE):
     witness = {"id": identifier, "requirement": requirement, "description": description,
-               "code": _FIXTURE + code}
+               "code": fixture + code}
     # Transfer to a new catalog, different lexical ordering, and different
     # source content. The alternate implementation may also name its files
     # differently from the primary synthetic implementation.
@@ -445,3 +445,559 @@ def propose(checkpoint, requirements):
         proposals.append({"check": "state-alternate-filename-agreement", "status": "hypothesis",
                           "reason": "Detail lookup explicitly accepts filenames containing the ID; sync only says corresponding media file. Equivalence of the two rules for ambiguous substring matches is not explicit."})
     return proposals
+
+
+_IDENTITY = "Use the same media-file identity rule when choosing download candidates and displaying downloaded status: an existing complete media filename containing the full entry ID counts as already downloaded, even if it includes other name components."
+_METADATA_ERROR = "Include the literal label Source metadata fetch failure in stderr for malformed or unavailable source metadata, with further details if useful."
+
+_RENAME_READY = '''
+(media / "cedar.mp4").rename(media / "clip-cedar-ready.mp4")
+'''
+_EXACT_STEM = '[entry for entry in entries if not any(entry["id"] == p.stem and p.suffix == ".mp4" for p in media.iterdir())][:limit]'
+
+
+def _named_media_selection(quote):
+    calibration = _selection_calibration()
+    calibration["mutations"][0] = _mutation(
+        "exact-stem", _files(filter_expression=_EXACT_STEM),
+        "Comparing only the stem accepts the canonical fixture but downloads the saved prefixed file again.",
+        "first-requests", ["birch"], ["cedar"])
+    labels = ["first-requests", "first-bytes", "next-requests", "next-bytes",
+              "repeat-requests", "repeat-bytes"]
+    code = _RENAME_READY + _SELECTION.replace("ARGS", '["--skip-metadata"]')
+    return _proposal("next-state-named-media-selection", quote,
+                     "Use a completed media file whose name includes an ID and other components. Verify limit consumption, requests and bytes on repeated sync.",
+                     code, labels, calibration,
+                     {"ready": ["clip-cedar-ready.mp4"], "limit": 1, "runs": 3,
+                      "mode": "skip-metadata", "expected_media_requests": [["birch"], ["ash"], []]})
+
+
+def _named_media_detail():
+    return _media_detail("next-state-named-media-detail", "clip-cedar-ready.mp4")
+
+
+def _metadata_error():
+    code = '''
+try:
+    # The source returns a successful HTTP response with non-JSON content.
+    data = json.loads(catalog.read_bytes())
+    data["source"] = data["source"] + "/invalid"
+    catalog.write_text(json.dumps(data))
+    result = run_cli("sync", str(root))
+    matches("metadata-status", True, result.returncode != 0)
+    matches("metadata-label", True, "Source metadata fetch failure" in result.stderr)
+    matches("metadata-no-downloads", [], media_requests())
+finally:
+    server.shutdown()
+    server.server_close()
+'''
+    program = '''
+import sys, json
+from pathlib import Path
+from urllib.request import urlopen
+state = json.loads(Path(sys.argv[2], "catalog.json").read_text())
+try:
+    with urlopen(state["source"]) as response:
+        json.load(response)
+except ValueError:
+    print(MESSAGE, file=sys.stderr)
+    sys.exit(STATUS)
+'''
+
+    def files(message, status):
+        return {"main.py": program.replace("MESSAGE", repr(message)).replace("STATUS", str(status))}
+
+    calibration = {
+        "reference": files("Source metadata fetch failure", 1),
+        "alternative": files("Source metadata fetch failure: invalid JSON", 2),
+        "mutations": [
+            _mutation("wrong-label", files("Invalid source document", 1),
+                      "Nonzero status alone lacks the specified diagnostic label.", "metadata-label", True, False),
+            _mutation("successful-error", files("Source metadata fetch failure", 0),
+                      "An unusable source is incorrectly considered a successful sync.", "metadata-status", True, False),
+        ],
+    }
+    proposal = _proposal("next-state-metadata-error", _METADATA_ERROR,
+                         "Check the clarified error label and failure status on a malformed metadata source.",
+                         code, ["metadata-status", "metadata-label", "metadata-no-downloads"], calibration,
+                         {"source_response": "synthetic-image", "mode": "sync"})
+    return {**proposal, "origin_stage": 1}
+
+
+def propose_next(checkpoint, requirements):
+    """Propose extra checks without altering the G0–G9 control bank."""
+    proposals = []
+    if checkpoint >= 3 and _contains(requirements, _CANDIDATES, _LIMIT, _SKIP):
+        strict = _contains(requirements, _IDENTITY)
+        selection = _named_media_selection(_IDENTITY if strict else _CANDIDATES)
+        if not strict:
+            selection.update(status="hypothesis",
+                             reason="The original sync rule says corresponding media. The clarified version explicitly includes noncanonical filenames.")
+        proposals.append({**selection, "improvement": "H5.media-identity"})
+    if _contains(requirements, _METADATA_ERROR):
+        proposals.append({**_metadata_error(), "improvement": "H6.state-other"})
+    if checkpoint >= 4 and _contains(requirements, _LIST_ITEM):
+        proposals.append({**_named_media_listing(), "improvement": "H5.media-identity"})
+    if checkpoint >= 5 and _contains(requirements, _DETAIL):
+        proposals.append({**_named_media_detail(), "improvement": "H5.media-identity"})
+    return proposals
+
+
+_LIST_ITEM = "The list item must make downloaded status and, for v3, removed status distinguishable independently of the entry title"
+_LIST_PROGRAM = '''
+import json
+from http.server import BaseHTTPRequestHandler, HTTPServer
+from pathlib import Path
+import sys
+
+port = next(int(arg.split("=")[1]) for arg in sys.argv if arg.startswith("--port="))
+
+class Viewer(BaseHTTPRequestHandler):
+    def do_GET(self):
+        if self.path.startswith("/catalog/"):
+            _, _, vault, category = self.path.split("/")
+            root = Path(vault)
+            state = json.loads((root / "catalog.json").read_text())
+            items = []
+            for entry in state[category]:
+                name = entry["id"]
+                ready = READY
+                link = "/catalog/" + vault + "/" + category + "/" + name
+                if DROP:
+                    continue
+                items.append(ITEM)
+            result = ("<ul>" + "".join(items) + "</ul>").encode()
+        else:
+            result = b"<html>Landing</html>"
+        self.send_response(200)
+        self.send_header("Content-Length", str(len(result)))
+        self.end_headers()
+        self.wfile.write(result)
+
+HTTPServer(("localhost", port), Viewer).serve_forever()
+'''
+
+
+def _list_files(*, readiness=None, drop="False", alternative=False, href=None):
+    if readiness is None:
+        readiness = 'any(name in path.name for path in (root / "media").iterdir())'
+    if alternative:
+        if href is None:
+            href = 'category + "/" + name'
+        item = """f'<li><a href="{LINK}">{name}</a><span>{"Saved" if ready else "Missing"}</span></li>'"""
+    else:
+        item = """f'<li class="{int(ready)}"><a href="{LINK}">{name}</a></li>'"""
+    item = item.replace("LINK", href or "link")
+    return {"main.py": (_LIST_PROGRAM.replace("READY", readiness).replace("DROP", drop).replace("ITEM", item))}
+
+
+def _named_media_listing():
+    # Preserve the H5 scenario identity while limiting the mandatory check to
+    # navigation and the clarified list structure. Visual status is a hypothesis.
+    return _third_media_listing(_LIST_ITEM, strict_list=True, identifier="next-state-named-media-listing",
+                                ready_name="clip-cedar-ready.mp4")
+
+
+_PARTIAL_IDENTITY = "Temporary partial-download artifacts do not count as complete media."
+_LIST_IDENTITY = "Entry counts as downloaded when a media filename in `<vault>/media/` contains entry `id`"
+_LIST_VISUAL = "Downloaded and undownloaded states must be distinguishable"
+_LIST_NAVIGATION = "Each listed entry includes a link to `/catalog/<name>/<category>/<id>`"
+
+
+def _third_media_selection(kind, mode, quote):
+    ready_name = "clip-cedar-ready.mp4" if kind == "named" else "cedar.mp4"
+    seed = f'''
+ready_name = {ready_name!r}
+(media / "cedar.mp4").write_bytes(b"locally-saved-cedar")
+if ready_name != "cedar.mp4":
+    (media / "cedar.mp4").rename(media / ready_name)
+'''
+    if kind == "partial":
+        seed += '(media / "birch.mp4.part").write_bytes(b"unfinished")\n'
+    script = seed + _SELECTION.replace("ARGS", repr(mode)).replace(
+        'asset_bytes[x].hex()', '(b"locally-saved-cedar" if x == "cedar" else asset_bytes[x]).hex()')
+    # Keep one requested download per invocation. Detect an incorrect write
+    # separately from treating a ready or unfinished artifact as a candidate.
+    original = _files()
+    wrong_bytes = {"main.py": original["main.py"].replace("write_bytes(content)", "write_bytes(b'')")}
+    wrong_selection = _EXACT_STEM if kind == "named" else "entries[:limit]"
+    observed_request = ["cedar"]
+    if kind == "partial":
+        wrong_selection = '[entry for entry in entries if not any(entry["id"] in p.name for p in media.iterdir())][:limit]'
+        observed_request = ["ash"]
+    calibration = {
+        "reference": original,
+        "alternative": _files(filter_expression=
+                              '[entry for entry in entries if not any(path.is_file() for path in media.glob("*" + entry["id"] + "*.mp4"))][:limit]'),
+        "mutations": [
+            _mutation("wrong-selection", _files(filter_expression=wrong_selection),
+                      "The first remote request violates the candidate predicate or catalog order.",
+                      "first-requests", ["birch"], observed_request),
+            _mutation("empty-content", wrong_bytes,
+                      "A selected entry received a request, but the complete source bytes were lost.",
+                      "first-bytes", [[b"locally-saved-cedar".hex()], [b"local-fixture-birch".hex()], []],
+                      [[b"locally-saved-cedar".hex()], [""], []]),
+            _mutation("limit-before-filter", _files(filter_expression=
+                      '[entry for entry in entries[:limit] if not any(entry["id"] in p.name and p.suffix == ".mp4" for p in media.iterdir())]'),
+                      "The limit was consumed by an already saved entry.",
+                      "first-requests", ["birch"], []),
+        ],
+    }
+    labels = ["first-requests", "first-bytes", "next-requests", "next-bytes", "repeat-requests", "repeat-bytes"]
+    proposal = _proposal("third-state-media-" + kind, quote,
+                         "Verify first candidate, limit, saved bytes and repeated requests with " + kind + " media.",
+                         script, labels, calibration,
+                         {"ready": [ready_name], "unfinished": ["birch.mp4.part"] if kind == "partial" else [],
+                          "ready_bytes": "locally-saved-cedar", "limit": 1, "mode": mode,
+                          "expected_media_requests": [["birch"], ["ash"], []]})
+    return proposal
+
+
+def _media_detail(identifier, ready_name):
+    # Require an actual public link or embedded-media URL. Merely printing
+    # the expected URL as text does not fulfill the detail-page contract.
+    check_link = '''        from html.parser import HTMLParser
+        from urllib.parse import urljoin, urlsplit
+
+        class MediaLinks(HTMLParser):
+            def __init__(self):
+                super().__init__()
+                self.urls = []
+                self.base_href = None
+                self.dynamic_playback = False
+                self.template_depth = 0
+
+            def handle_starttag(self, tag, attrs):
+                if tag == "template":
+                    self.template_depth += 1
+                if self.template_depth:
+                    return
+                values = dict(attrs)
+                script_type = (values.get("type") or "").lower()
+                if (tag == "script" and script_type not in {"application/json", "application/ld+json", "importmap", "speculationrules"}
+                        or any(key.startswith("on") for key in values)
+                        or (values.get("href") or "").lower().startswith("javascript:")):
+                    self.dynamic_playback = True
+                if tag == "base":
+                    if self.base_href is None:
+                        self.base_href = values.get("href")
+                elif tag in ("a", "video", "audio", "source", "iframe", "embed", "object"):
+                    key = {"a": "href", "object": "data"}.get(tag, "src")
+                    value = values.get(key)
+                    if value:
+                        self.urls.append(value)
+
+            def handle_endtag(self, tag):
+                if tag == "template" and self.template_depth:
+                    self.template_depth -= 1
+
+        links = MediaLinks()
+        links.feed(detail)
+        link_base = urljoin(document_url, links.base_href or "")
+        origin = urlsplit(base)
+        matched_url = None
+        for link in links.urls:
+            target = urlsplit(urljoin(link_base, link))
+            if (target.scheme, target.hostname, target.port, target.path) == (
+                origin.scheme, origin.hostname, origin.port, expected
+            ):
+                matched_url = target.geturl()
+                break
+        unresolved = matched_url is None and links.dynamic_playback
+        if not unresolved:
+            matches("detail-reference", True, matched_url is not None)'''
+    # Isolate the viewer from the earlier ambiguous sync candidate rule.
+    code = _RENAME_READY + _DETAIL_VIEW.replace(
+        '    # The canonical name unambiguously identifies an already saved file.\n'
+        '    run_cli("sync", str(root), "--skip-metadata", "--episodes=1", expected_returncode=0)\n'
+        '    matches("canonical-ready", ["birch"], media_requests())\n', ""
+    ).replace("/vault/orchard/media/cedar.mp4", "/vault/orchard/media/clip-cedar-ready.mp4")
+    code = code.replace("clip-cedar-ready.mp4", ready_name).replace(
+        '        matches("detail-reference", True, expected in detail)', check_link
+    ).replace('detail = html.unescape(response.read().decode())',
+              'document_url = response.geturl()\n            detail = response.read().decode()').replace(
+        'urlopen(base + expected, timeout=2)', 'urlopen(matched_url or base + expected, timeout=2)'
+    ).replace('matches("served-saved-bytes", asset_bytes["cedar"].hex(), response.read().hex())',
+              'matches("served-saved-bytes", asset_bytes["cedar"].hex(), response.read().hex())\n'
+              '        if unresolved:\n'
+              '            raise RuntimeError("Playback URL may be generated by browser JavaScript")')
+    calibration = _detail_calibration()
+    calibration["mutations"][0] = _mutation(
+        "canonical-path", _viewer_files(link='''f'<video src="/vault/{vault}/media/{entry}.mp4"></video>'.encode()'''),
+        "The viewer emits a canonical filename instead of the actual completed file.", "detail-reference", True, False)
+    calibration["alternative"] = _viewer_files(link='''f'<base href="/vault/{vault}/media/"><object data="{name}"></object>'.encode()''')
+    proposal = _proposal(identifier, _DETAIL,
+                         "Resolve an actual public media link to the saved noncanonical file and compare its bytes.",
+                         code, ["detail-reference", "served-saved-bytes"], calibration,
+                         {"ready": [ready_name], "detail_entry": "cedar"})
+    return {**proposal, "origin_stage": 5}
+
+
+def _third_media_detail():
+    return _media_detail("third-state-named-media-detail", "saved-cedar-archive.mp4")
+
+
+def _third_list_files(*, readiness=None, alternate=False, strict_list=False):
+    files = _list_files(readiness=readiness, alternative=True, href="link" if alternate else None)
+    program = files["main.py"].replace('"Saved" if ready else "Missing"', '"Downloaded" if ready else "Not downloaded"')
+    if alternate:
+        # A rendering may carry unrelated per-request identifiers and times.
+        program = "import os\n" + program.replace(
+            "<li>", '<li data-render-id="{os.urandom(8).hex()}"><input type="hidden" name="csrf" value="{os.urandom(8).hex()}">'
+                     '<time>{os.urandom(8).hex()}</time>')
+        if not strict_list:
+            program = program.replace("<ul>", "<table>").replace("</ul>", "</table>").replace(
+                "<li ", "<tr ").replace("><input", "><td><input").replace("</li>", "</td></tr>")
+    return {"main.py": program}
+
+
+_LIST_FIXTURE = '''
+import json
+from pathlib import Path
+
+root = Path("orchard")
+media = root / "media"
+media.mkdir(parents=True)
+(root / "previews").mkdir()
+entries = []
+for index, name in enumerate(("cedar", "birch", "ash")):
+    entry = dict(id=name, published=f"2024-01-0{3-index}T00:00:00", width=2, height=3, annotations=[])
+    for key, value in dict(title=name, description="source", views=3, likes=None, preview="preview-" + name, removed=False).items():
+        entry[key] = {"2024-02-01T10:00:00": value}
+    entries.append(entry)
+(root / "catalog.json").write_text(json.dumps(dict(version=3, source="http://localhost:1/feed",
+                                                episodes=entries, streams=[], clips=[])))
+(media / "cedar.mp4").write_bytes(b"local-fixture-cedar")
+
+
+def matches(label, expected, observed):
+    check(expected == observed, expected, observed, label=label)
+'''
+
+
+def _third_media_listing(quote, *, strict_list, status_hypothesis=False,
+                         identifier="third-state-named-media-listing", ready_name="local-recording-cedar-ready.mp4"):
+    # Separate server lifetimes allow a viewer to read its local catalog at
+    # startup. The saved file is the only change between the two views.
+    code = '''
+from html.parser import HTMLParser
+import re
+import socket
+import subprocess
+import sys
+import time
+from urllib.parse import urljoin, urlsplit
+from urllib.request import urlopen
+
+
+class Entries(HTMLParser):
+    void_tags = {"area", "base", "br", "col", "embed", "hr", "img", "input", "link", "meta", "param", "source", "track", "wbr"}
+    ignored_tags = {"script", "style", "footer", "time", "template"}
+
+    def __init__(self):
+        super().__init__()
+        self.stack = []
+        self.links = []
+        self.base_href = None
+        self.dynamic_navigation = False
+
+    def handle_starttag(self, tag, attrs):
+        values = dict(attrs)
+        script_type = (values.get("type") or "").lower()
+        if (tag == "script" and script_type not in {"application/json", "application/ld+json", "importmap", "speculationrules"}
+                or any(key.startswith("on") for key in values)
+                or (values.get("href") or "").lower().startswith("javascript:")):
+            self.dynamic_navigation = True
+        if tag == "base" and self.base_href is None:
+            self.base_href = values.get("href")
+        if tag == "li":
+            for index in range(len(self.stack) - 1, -1, -1):
+                if self.stack[index][0] in {"ul", "ol"}:
+                    break
+                if self.stack[index][0] == "li":
+                    del self.stack[index:]
+                    break
+        style = re.sub(r"\\s+", "", values.get("style") or "").lower()
+        hidden = (tag in self.ignored_tags or "hidden" in values or values.get("aria-hidden") == "true"
+                  or "display:none" in style or "visibility:hidden" in style
+                  or any(parent[2] for parent in self.stack))
+        if tag not in self.void_tags:
+            self.stack.append((tag, [], hidden))
+        if tag == "a" and values.get("href") and not any(parent[0] in {"script", "style", "template"} for parent in self.stack):
+            self.links.append((values["href"], list(self.stack)))
+
+    def handle_startendtag(self, tag, attrs):
+        self.handle_starttag(tag, attrs)
+        self.handle_endtag(tag)
+
+    def handle_endtag(self, tag):
+        for index in range(len(self.stack) - 1, -1, -1):
+            if self.stack[index][0] == tag:
+                del self.stack[index:]
+                break
+
+    def handle_data(self, data):
+        if data.strip() and not any(parent[2] for parent in self.stack):
+            for _, texts, _ in self.stack:
+                texts.append(data.strip())
+
+
+def status(texts):
+    # Only an unambiguous explicit downloaded-state label is conclusive.
+    # Generic DOM variations and CSS-only indicators have unknown semantics.
+    words = " ".join(texts).casefold()
+    labels = re.findall(r"\\b(?:not\\s+downloaded|undownloaded|downloaded)\\b", words)
+    states = {label == "downloaded" for label in labels}
+    return states.pop() if len(states) == 1 else None
+
+
+def entry_item(base, name):
+    with urlopen(base + "/catalog/orchard/episodes", timeout=2) as response:
+        document = response.read().decode()
+        document_url = response.geturl()
+    entries = Entries()
+    entries.feed(document)
+    link_base = urljoin(document_url, entries.base_href or "")
+    origin = urlsplit(base)
+    prefix = "/catalog/orchard/episodes/"
+    target = prefix + name
+    entry_links = []
+    for link, ancestors in entries.links:
+        resolved = urlsplit(urljoin(link_base, link))
+        if (resolved.scheme, resolved.hostname, resolved.port) == (origin.scheme, origin.hostname, origin.port) and resolved.path.startswith(prefix):
+            entry_links.append((resolved.path, ancestors))
+    for link, ancestors in entry_links:
+        if link != target:
+            continue
+        if not inspect_status:
+            if not strict_list or any(tag == "li" for tag, _, _ in ancestors):
+                return (None,)
+            continue
+        # Prefer an entry's semantic container; a standalone anchor or a
+        # generic block containing only this entry can also show its state.
+        local = [(tag, texts) for tag, texts, _ in ancestors
+                 if not any(other != target and any(parent[1] is texts for parent in stack)
+                            for other, stack in entry_links)]
+        for tag, texts in reversed(local):
+            if tag in ({"li"} if strict_list else {"li", "tr", "article"}):
+                return (status(texts),)
+        if not strict_list:
+            for tag, texts in local:
+                if tag in {"div", "p", "section", "dd", "dt", "span", "a"}:
+                    return (status(texts),)
+            return (None,)
+    if entries.dynamic_navigation:
+        raise RuntimeError("Navigation link may be generated by browser JavaScript")
+    return None
+
+
+def snapshot():
+    with socket.socket() as sock:
+        sock.bind(("localhost", 0))
+        port = sock.getsockname()[1]
+    process = subprocess.Popen([sys.executable, "main.py", "serve", str(root),
+                                "--host=localhost", f"--port={port}"],
+                               stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+    try:
+        base = f"http://localhost:{port}"
+        deadline = time.monotonic() + 5
+        while time.monotonic() < deadline:
+            try:
+                with urlopen(base + "/", timeout=.3):
+                    break
+            except OSError:
+                if process.poll() is not None:
+                    raise RuntimeError("Viewer stopped")
+                time.sleep(.05)
+        else:
+            raise RuntimeError("Viewer never became ready")
+        return entry_item(base, "cedar")
+    finally:
+        process.terminate()
+        try:
+            process.wait(timeout=2)
+        except subprocess.TimeoutExpired:
+            process.kill()
+            process.wait(timeout=2)
+
+ready_file = media / "local-recording-cedar-ready.mp4"
+(media / "cedar.mp4").rename(ready_file)
+before = snapshot()
+matches("entry-link-ready", True, before is not None)
+repeat_ready = snapshot()
+ready_file.rename(root / ready_file.name)
+after = snapshot()
+matches("entry-link-missing", True, after is not None)
+repeat_missing = snapshot()
+(root / ready_file.name).rename(ready_file)
+restored = snapshot()
+if any(item is None or item[0] is None for item in (before, repeat_ready, after, repeat_missing, restored)):
+    raise RuntimeError("No unambiguous explicit visible downloaded-state label")
+if repeat_ready != before or repeat_missing != after:
+    raise RuntimeError("Downloaded-state labels are unstable within the same local state")
+matches("state-distinction", True, before != after)
+matches("ready-state", True, before[0])
+matches("missing-state", False, after[0])
+matches("ready-restored", True, restored[0])
+'''
+    code = f"strict_list = {strict_list!r}\ninspect_status = {status_hypothesis!r}\n" + code.replace("local-recording-cedar-ready.mp4", ready_name)
+    state_input = {"ready": [ready_name], "entry": "cedar", "source": "local catalog only"}
+    hide_ready = _mutation("hide-ready", _list_files(drop="ready"),
+                           "Completed entries still require their navigation link.", "entry-link-ready", True, False)
+    if status_hypothesis:
+        constant_status = _third_list_files(readiness="False")["main.py"].replace(
+            'self.send_response(200)', 'result += f"<footer>{port}</footer>".encode()\n        self.send_response(200)')
+        calibration = {
+            "reference": _third_list_files(),
+            "alternative": _third_list_files(alternate=True, strict_list=strict_list),
+            "mutations": [hide_ready, _mutation(
+                "constant-status-noisy-page", {"main.py": constant_status},
+                "Only an unrelated page footer changes, while an explicit downloaded-state label stays constant.",
+                "state-distinction", True, False)],
+        }
+        proposal = _proposal("third-state-named-media-status", quote,
+                             "Compare explicit visible downloaded-state labels only where their meaning is unambiguous.",
+                             code, ["entry-link-ready", "entry-link-missing", "state-distinction", "ready-state",
+                                    "missing-state", "ready-restored"], calibration, state_input, fixture=_LIST_FIXTURE)
+        return {**proposal, "origin_stage": 4, "status": "hypothesis",
+                "reason": "A standard-library HTML parser cannot establish CSS or JavaScript visual state; only explicit downloaded-state labels can be compared."}
+
+    code = code[:code.index("repeat_missing = snapshot()")].replace("repeat_ready = snapshot()\n", "")
+    alternative = _list_files()["main.py"]
+    if not strict_list:
+        alternative = alternative.replace("<ul>", "<table>").replace("</ul>", "</table>").replace(
+            "<li ", "<tr ").replace("><a", "><td><a").replace("</li>", "</td></tr>")
+    alternative = alternative.replace("<a href=", "<footer><a href=").replace("</a>", "</a></footer>")
+    calibration = {
+        "reference": _third_list_files(),
+        "alternative": {"main.py": alternative},
+        "mutations": [hide_ready, _mutation("hide-missing", _list_files(drop="not ready"),
+                                           "An undownloaded entry is hidden from navigation.",
+                                           "entry-link-missing", True, False)],
+    }
+    proposal = _proposal(identifier, quote,
+                         "Verify the entry's promised navigation link in both local media states.",
+                         code, ["entry-link-ready", "entry-link-missing"], calibration, state_input, fixture=_LIST_FIXTURE)
+    return {**proposal, "origin_stage": 4}
+
+
+def propose_third(checkpoint, requirements):
+    """Keep direct viewer promises independent of the clarified sync identity."""
+    proposals = []
+    if checkpoint >= 3 and _contains(requirements, _CANDIDATES, _LIMIT):
+        mode = ["--skip-metadata"] if _contains(requirements, _SKIP) else []
+        proposals.append(_third_media_selection("canonical", mode, _CANDIDATES))
+        if _contains(requirements, _IDENTITY):
+            proposals.append(_third_media_selection("named", mode, _IDENTITY))
+            if _contains(requirements, _PARTIAL_IDENTITY):
+                proposals.append(_third_media_selection("partial", mode, _PARTIAL_IDENTITY))
+    if checkpoint >= 4:
+        strict_list = _contains(requirements, _LIST_ITEM)
+        if _contains(requirements, _LIST_IDENTITY, _LIST_VISUAL, _LIST_NAVIGATION):
+            proposals.append(_third_media_listing(_LIST_ITEM if strict_list else _LIST_NAVIGATION, strict_list=strict_list))
+            proposals.append(_third_media_listing(_LIST_IDENTITY, strict_list=strict_list, status_hypothesis=True))
+        elif strict_list:
+            proposals.append(_third_media_listing(_LIST_ITEM, strict_list=True))
+    if checkpoint >= 5 and _contains(requirements, _DETAIL):
+        proposals.append(_third_media_detail())
+    return [{**proposal, "improvement": "I2.media"} for proposal in proposals]

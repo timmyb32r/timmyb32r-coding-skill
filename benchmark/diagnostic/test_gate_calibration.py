@@ -63,6 +63,35 @@ def transfer_case(expected, mutations):
 
 
 class GateCalibrationTest(unittest.TestCase):
+    def test_control_contrast_retains_semantic_and_execution_phases(self):
+        clean = output_files(["c", "d"])
+        variants = (("semantic", output_files(["a"])),
+                    ("execution", {"main.py": "raise SystemExit(4)"}))
+        for phase, mutant in variants:
+            with self.subTest(phase=phase):
+                result = calibration.compare_mutation(clean, mutant, {}, WITNESS, LABELS,
+                                                      evaluate=synthetic_evaluate)
+                self.assertEqual("ok", result["clean"]["status"])
+                self.assertEqual(2, len(result["clean"]["attempts"]))
+                self.assertEqual("caught", result["mutation"]["status"])
+                self.assertEqual(2, len(result["mutation"]["attempts"]))
+                self.assertTrue(result["mutation"]["stable"])
+                self.assertEqual(phase, result["mutation"]["fact"]["phase"])
+
+    def test_control_contrast_reports_unstable_mutation_without_fact(self):
+        clean, mutant = {"variant": "clean"}, {"variant": "mutant"}
+        outcomes = iter([verdict("ok"), verdict("ok"),
+                         verdict("caught", fact(["a"])), verdict("caught", fact(["b"]))])
+
+        def evaluate(files, context, witnesses, *, required_labels):
+            return [next(outcomes)]
+
+        result = calibration.compare_mutation(clean, mutant, {}, WITNESS, LABELS, evaluate=evaluate)
+        self.assertEqual("unstable", result["mutation"]["status"])
+        self.assertFalse(result["mutation"]["stable"])
+        self.assertIsNone(result["mutation"]["fact"])
+        self.assertEqual(4, sum(len(item["attempts"]) for item in result.values()))
+
     def test_bundled_synthetic_contracts_and_two_independent_mutations_each(self):
         report = calibration.local_calibration_report()
         self.assertEqual("bundled synthetic fixtures only", report["scope"])

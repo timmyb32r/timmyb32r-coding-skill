@@ -282,6 +282,24 @@ class ObservationPolicyTests(unittest.TestCase):
             execution.compare_receipts(first, second, policy=policy))
         self.assertEqual(original, [first, second])
 
+    def test_literal_observation_preserves_structure_and_rejects_truncation(self):
+        policy = self.policy()
+        shape = policy["trace"][1]["observed"]
+        policy["trace"][1]["observed"] = {"$literal": [shape]}
+        first = self.receipt("2001-01-01T10:00:01")
+        second = self.receipt("2001-01-01T10:00:02")
+        for receipt in (first, second):
+            entry = receipt["observations"][1]
+            entry["observed"] = repr([entry["observed"]])
+        registered = execution.policy_for(self.witness, [self.quote], policy=policy)
+        self.assertEqual("equal", execution.compare_receipts(first, second, policy=registered)["contract"])
+        for value in (second["observations"][1]["observed"][:-1],
+                      second["observations"][1]["observed"].replace("False", "True"),
+                      "x" * 1000):
+            changed = deepcopy(second)
+            changed["observations"][1]["observed"] = value
+            self.assertNotEqual("equal", execution.compare_receipts(first, changed, policy=registered)["contract"])
+
     def test_changes_that_must_not_be_normalized(self):
         created = "2001-01-01T10:00:02"
         first = self.receipt("2001-01-01T10:00:01")

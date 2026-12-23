@@ -2,6 +2,7 @@ import copy
 from pathlib import Path
 import tempfile
 import unittest
+from unittest.mock import patch
 
 import gate_metrics
 import gate_portfolio
@@ -29,6 +30,87 @@ def accepted(name="example"):
 
 
 class PortfolioTest(unittest.TestCase):
+    def test_third_registration_retains_earlier_comparison(self):
+        descriptor = {"id": "pilot", "kind": "historical", "coverage_next": True,
+                      "coverage_third": True}
+        registration = gate_portfolio.registration([descriptor])
+        self.assertEqual("H1–H12", registration["comparison"]["baseline"])
+        self.assertEqual("G0–G9", registration["comparison"]["earlier_baseline"])
+        self.assertEqual(gate_portfolio.third_improvements(), registration["comparison"]["additions"])
+        self.assertEqual(gate_portfolio.next_improvements(), registration["comparison"]["earlier_additions"])
+
+    def test_third_proposals_leave_prior_groups_intact(self):
+        import gate_sql
+        import gate_sql_third
+        first = {**proposal("previous"), "improvement": "H1.sql-order"}
+        new = {**proposal("additional"), "improvement": "I1.sql-order"}
+        with patch.object(gate_sql, "propose", return_value=[proposal("old")]), \
+                patch.object(gate_sql, "propose_next", return_value=[first]), \
+                patch.object(gate_sql_third, "propose", return_value=[new]):
+            preceding = gate_portfolio.propose("scb-file-query-tool", 1, ["public"], next_round=True)
+            full = gate_portfolio.propose("scb-file-query-tool", 1, ["public"], third_round=True)
+        self.assertEqual(preceding, {key: full[key] for key in preceding})
+        self.assertEqual("additional", full["I1.sql-order"][0]["check"])
+
+    def test_third_carry_registers_one_distinct_reviewed_obligation(self):
+        import gate_third_carry
+        import witness_methods_bank
+
+        old = witness("old")
+        task = "scb-mvvault"
+        stages = [
+            {"contract": gate_portfolio.contract(task, 1, ["public"]),
+             "control": {"witnesses": [old]}},
+            {"contract": gate_portfolio.contract(task, 2, ["public", "extension"]),
+             "control": {"witnesses": []}},
+        ]
+        reviewed = {(task, 1, old["id"], witness_methods_bank.digest(old["code"])): ([2], "compatible")}
+        with patch.object(gate_third_carry, "THIRD_CONTROL_CARRY", reviewed):
+            preceding = gate_portfolio.control_carry(task, stages, next_round=True)[1]
+            full = gate_portfolio.control_carry(task, stages, next_round=True, third_round=True)[1]
+        self.assertEqual(preceding, {field: full[field] for field in preceding})
+        replacement, = full["third_additions"]
+        self.assertEqual("proposed", replacement["status"])
+        self.assertEqual(["extra", "G2.carry-control", full["rows"][0]["check"]], replacement["supersedes"])
+        self.assertEqual(full["rows"][0]["history_id"], replacement["history_id"])
+
+    def test_followup_carry_keeps_history_of_the_original_obligation(self):
+        from test_gate_metrics import bound_rows
+        initial = bound_rows("D1", "B", properties=["result"], origin_stage=1, carried=False, admitted=True,
+                             scenario_fingerprint="same", history_id="obligation")
+        previous = bound_rows("D1", "G2.carry-control", checkpoint=2,
+                              properties=["result"], origin_stage=1, scenario_fingerprint="same",
+                              history_id="obligation", carried=True, admitted=False)
+        replacement = bound_rows("D1", "H11.carry", checkpoint=2,
+                                 properties=["result"], origin_stage=1, scenario_fingerprint="same",
+                                 history_id="obligation", carried=True, admitted=True,
+                                 supersedes=["extra", "G2.carry-control", "one"])
+        initial[1]["properties"] = {"result": "compared"}
+        previous[1].update(status="not_run", properties={"result": "missing"})
+        replacement[1].update(status="caught", properties={"result": "compared"},
+                              attempts=[{"verdict": {"fact": {"label": "result"}}}])
+        plans, observations = zip(initial, previous, replacement)
+        result, = gate_portfolio.history(plans, observations)
+        self.assertEqual(["initial_success", "new_loss"], [r["transition"] for r in result["observations"]])
+        replacement[0]["admitted"] = replacement[1]["admitted"] = False
+        replacement[1].update(status="not_run", properties={"result": "missing"})
+        result, = gate_portfolio.history(plans, observations)
+        self.assertEqual(["initial_success", "uncompared"], [r["transition"] for r in result["observations"]])
+
+    def test_followup_keeps_previous_bank_and_independently_groups_checks(self):
+        import gate_sql
+        first = {**proposal("ordered"), "improvement": "H1.sql-order"}
+        next_check = {**proposal("joined"), "improvement": "H2.sql-membership"}
+        with patch.object(gate_sql, "propose", return_value=[proposal("old")]), \
+                patch.object(gate_sql, "propose_next", return_value=[first, next_check]):
+            control = gate_portfolio.propose("scb-file-query-tool", 1, ["public"])
+            full = gate_portfolio.propose("scb-file-query-tool", 1, ["public"], next_round=True)
+        self.assertEqual(control["G6.sql"], full["G6.sql"])
+        self.assertEqual("ordered", full["H1.sql-order"][0]["check"])
+        self.assertEqual("joined", full["H2.sql-membership"][0]["check"])
+        self.assertEqual("not_applicable", full["H3.sql-client"][0]["status"])
+        self.assertNotIn("H1.sql-order", control)
+
     def test_multiple_scenarios_share_only_identical_execution(self):
         bank = {"task": {"1": stage({"G3": [accepted(), accepted("other")], "G4": [accepted()]})}}
         calls = []

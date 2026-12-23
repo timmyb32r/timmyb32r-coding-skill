@@ -320,12 +320,16 @@ def _work(pair, bank):
                                            admitted=admitted, carried=entry.get("carried", False))
         if "public_input" in entry:
             identity["public_input"] = entry["public_input"]
+        if "supersedes" in entry:
+            identity["supersedes"] = entry["supersedes"]
         if "origin_contract_sha256" in entry:
             identity.update(origin_stage=entry["origin_stage"], scenario_fingerprint=entry["fingerprint"],
                             origin_contract_sha256=entry["origin_contract_sha256"])
             if "history_id" in entry:
                 identity["history_id"] = entry["history_id"]
-        if admitted and "policy" in entry:
+        if admitted and entry.get("kind") == "legacy_witness":
+            yield identity, "witness", (entry["witness"], [])
+        elif admitted and "policy" in entry:
             yield identity, "method_policy", (entry["witness"], entry["policy"])
         elif admitted and entry.get("kind") == "method":
             yield identity, "method", entry["witness"]
@@ -438,9 +442,22 @@ def _summary(output, planned, observations, grades, verdicts, *, plan=None, bund
         raise ValueError("Verdict outside observed evidence")
     controls = [row for row in planned if row["source"] != "hypothesis"]
     measured = [row for row in observations if row["source"] != "hypothesis"]
-    value = (gate_metrics.summarize(controls, measured, grades, verdicts)
-             if attribution is None else gate_metrics.summarize(controls, measured, grades, verdicts,
-                                                               attribution=attribution))
+    third_round = bool(plan and any(dataset.get("coverage_third") for dataset in plan["datasets"]))
+    fourth_round = bool(plan and any(dataset.get("coverage_fourth") for dataset in plan["datasets"]))
+    previous_additions = (gate_portfolio.next_improvements()
+                          if plan and any(dataset.get("coverage_next") for dataset in plan["datasets"]) else ())
+    additions = gate_portfolio.third_improvements() if third_round else previous_additions
+    earlier_additions = previous_additions if third_round else ()
+    intermediate_additions = ()
+    if fourth_round:
+        intermediate_additions = additions
+        earlier_additions = [*earlier_additions, *additions]
+        additions = gate_portfolio.fourth_improvements()
+    value = gate_metrics.summarize(controls, measured, grades, verdicts,
+                                   attribution=attribution, additions=additions,
+                                   earlier_additions=earlier_additions,
+                                   intermediate_additions=intermediate_additions,
+                                   shared_preparation=(gate_portfolio.FOURTH_PREPARATION,) if fourth_round else ())
     hypotheses = [row for row in planned if row["source"] == "hypothesis"]
     clues = [row for row in observations if row["source"] == "hypothesis"]
     planned_keys = {gate_metrics.row_key(row) for row in hypotheses}
@@ -452,11 +469,21 @@ def _summary(output, planned, observations, grades, verdicts, *, plan=None, bund
         "planned": len(hypotheses), "observations": clues,
         "missing": [list(key) for key in sorted(planned_keys - observed_keys)],
     }
+    if additions:
+        diagnostics = gate_metrics.describe_hypotheses(hypotheses, clues, grades)
+        for dataset, report in value["datasets"].items():
+            comparison = report["next_comparison"]
+            for component, result in comparison["components"].items():
+                diagnostic = diagnostics.get((dataset, component))
+                if diagnostic:
+                    result["hypotheses"] = diagnostic
+                if result["status"] == "N/A" and diagnostic:
+                    result["status"] = "hypothesis only"
     if plan is not None:
         blocked = dict(bundle["blocked"])
         if value.get("status") == "BLOCKED":
             for dataset, report in value["datasets"].items():
-                if not report["delta"]["complete"]:
+                if not gate_metrics.comparisons_complete(report):
                     blocked.setdefault(dataset + ".assessment", "unknown, incomplete or unresolved observations")
         value.update(run_id=plan["run_id"], status="BLOCKED" if blocked else "complete",
                      scope="registered replay of saved drafts", blocked=blocked,
@@ -471,6 +498,35 @@ def _summary(output, planned, observations, grades, verdicts, *, plan=None, bund
         value["failure_strata"] = gate_portfolio.failure_strata(value["datasets"], grades)
         if plan is not None:
             value["coverage_registration"] = plan.get("coverage_registration")
+    if third_round:
+        import gate_third_report
+        descriptors = {row["id"]: row for row in plan["datasets"]}
+        for dataset, report in value["datasets"].items():
+            comparison = report["next_comparison"]
+            report["third_round_admission"] = gate_third_report.admission_gaps(
+                [row for row in planned if row["dataset"] == dataset],
+                [row for row in observations if row["dataset"] == dataset], report["full"], verdicts)
+            report["family_estimate"] = gate_third_report.family_estimate(
+                descriptors[dataset], grades, report["earlier_comparison"], report["full"])
+            report["fourth_round_family_estimate" if fourth_round else "third_round_family_estimate"] = (
+                gate_third_report.family_estimate(descriptors[dataset], grades, comparison, report["full"]))
+            earlier = report["earlier_comparison"]
+            report["preceding_family_estimate"] = gate_third_report.family_estimate(
+                descriptors[dataset], grades, {"delta": earlier["preceding_delta"]}, earlier["preceding"])
+            if fourth_round:
+                intermediate = report["intermediate_comparison"]
+                report["third_round_family_estimate"] = gate_third_report.family_estimate(
+                    descriptors[dataset], grades, {"delta": intermediate["preceding_delta"]},
+                    report["preparation_comparison"]["baseline"])
+                report["preceding_family_estimate"] = gate_third_report.family_estimate(
+                    descriptors[dataset], grades,
+                    {"delta": intermediate["initial_delta"]},
+                    intermediate["baseline"])
+                import gate_j_report
+                report["fourth_round"] = gate_j_report.describe(
+                    [row for row in planned if row["dataset"] == dataset],
+                    [row for row in observations if row["dataset"] == dataset],
+                    bundle["calibration"].get(dataset, {}), comparison)
     report_material = [planned, observations, grades, verdicts, value]
     if attribution is not None:
         report_material.append(attribution)
@@ -664,6 +720,94 @@ def _screen_extra(folder, witness, labels, requirements, context, reference, *, 
                                    require_transfer=case is not None)
 
 
+def _fourth_controls(stage):
+    controls, unassessed = [], [{"component": "public", "check": "ordinary", "fingerprint": None}]
+
+    def add(component, check, witness, labels, executable):
+        identity = {"component": component, "check": check,
+                    "fingerprint": feedback_run.fingerprint([witness, labels])}
+        if executable:
+            controls.append((identity, witness, labels))
+        else:
+            unassessed.append(identity)
+
+    for witness in stage["witnesses"]:
+        add("witness:" + witness["id"], witness["id"], witness, [], True)
+    for witness in stage["model_witnesses"]:
+        if witness["id"].startswith("model-contract-"):
+            add("model:" + witness["id"], witness["id"], witness, [], True)
+    for witness in stage["method_witnesses"]:
+        add(witness["id"], witness["id"], witness, [], False)
+    for component, entries in stage["extras"].items():
+        if component.startswith("J") and component != "J0.baseline":
+            continue
+        for entry in entries:
+            if entry["status"] != "accepted" or "witness" not in entry:
+                continue
+            labels = [] if entry.get("kind") == "legacy_witness" else entry["required_labels"]
+            add(component, entry["check"], entry["witness"], labels,
+                entry.get("kind") != "method" and not entry.get("policy"))
+    return controls, unassessed
+
+
+def _fourth_contrasts(stage_folder, stage, context, reference_binding):
+    """Measure which earlier witnesses can actually compare the synthetic mutation.
+
+    A narrowly scoped fixture may not implement an earlier witness's interface.
+    Record that distinction instead of calling an unsupported earlier check a pass.
+    """
+    controls, unassessed = _fourth_controls(stage)
+    synthetic = {key: context[key] for key in ("image", "env") if key in context}
+    for component, entries in stage["extras"].items():
+        if not component.startswith("J") or component == "J0.baseline":
+            continue
+        for entry in entries:
+            if entry["status"] != "accepted" or entry.get("carried"):
+                continue
+            case = entry["calibration"]
+            mutants = {mutation["id"]: mutation for mutation in case["mutations"]
+                       if mutation.get("files") is not None}
+            detected = [item["id"] for item in entry["screening"]["mutations"]
+                        if item["status"] == "detected"]
+            relevant = [(control, witness, labels) for control, witness, labels in controls
+                        if witness["requirement"] == entry["witness"]["requirement"]]
+            remaining = [*unassessed, *[control for control, witness, _ in controls
+                                       if witness["requirement"] != entry["witness"]["requirement"]]]
+            membership = {"task_id": stage["contract"]["task_id"], "checkpoint": stage["contract"]["checkpoint"],
+                          "component": component, "check": entry["check"], "fingerprint": entry["fingerprint"]}
+            contrasts = []
+            for identity in detected:
+                mutation = mutants[identity]
+                for control, witness, labels in relevant:
+                    binding = [reference_binding, witness, labels, case["reference"], mutation["files"]]
+                    receipt_path = stage_folder / "fourth-contrasts" / (
+                        feedback_run.fingerprint(binding) + ".json")
+                    def observe():
+                        return gate_calibration.compare_mutation(
+                            case["reference"], mutation["files"], synthetic, witness, set(labels))
+                    receipt = _cached_receipt(receipt_path, binding, observe)
+                    attempts = [attempt for item in receipt.values() if item is not None
+                                for attempt in item["attempts"]]
+                    broken = receipt["mutation"]
+                    contrasts.append({**membership, "mutation": identity, "control": control,
+                                      "clean": receipt["clean"]["status"],
+                                      "mutant": broken["status"] if broken else "not_run",
+                                      "stable": broken["stable"] if broken else False,
+                                      "fact": broken["fact"] if broken else None,
+                                      "seconds": sum(attempt["seconds"] for attempt in attempts),
+                                      "executions": len(attempts)})
+                if not relevant:
+                    contrasts.append({**membership, "mutation": identity, "control": None,
+                                      "clean": "not_run", "mutant": "not_run", "seconds": 0, "executions": 0,
+                                      "reason": "No admitted earlier witness quotes the same public clause"})
+                if remaining:
+                    contrasts.append({**membership, "mutation": identity, "control": None,
+                                      "unassessed_controls": remaining, "clean": "not_run", "mutant": "not_run",
+                                      "seconds": 0, "executions": 0,
+                                      "reason": "Full control behavior is unestablished on the bounded fixture"})
+            entry["contrasts"] = contrasts
+
+
 def _screen_bank(descriptor, output):
     """Calibrate against public reference files before opening any candidate."""
     bank = gate_inputs.load_bank(descriptor)
@@ -700,17 +844,30 @@ def _screen_bank(descriptor, output):
                 requirements, _ = public[task_id, checkpoint]
                 material = gate_inputs.contract_material(task_id, number, requirements,
                                                          descriptor.get("clarifications"))
-                proposals = gate_portfolio.propose(task_id, number, requirements)
+                proposals = gate_portfolio.propose(task_id, number, requirements,
+                                                   next_round=descriptor.get("coverage_next", False),
+                                                   third_round=descriptor.get("coverage_third", False),
+                                                   fourth_round=descriptor.get("coverage_fourth", False))
                 for component, (family, proposer) in EXTRAS.items():
                     raw = proposer(number, requirements) if task_id == family else "different task family"
                     proposals[component] = gate_portfolio.proposal_list(raw, component, requirements)
                 policies = {witness["id"]: policy for witness in entries[checkpoint].get("method_witnesses", [])
-                            if (policy := gate_portfolio.method_policy(task_id, number, witness, requirements)) is not None}
+                            if (policy := gate_portfolio.method_policy(task_id, number, witness, requirements,
+                                next_round=descriptor.get("coverage_next", False))) is not None}
                 prepared.append({"contract": material, "proposals": proposals, "policies": policies,
                                  "control": entries[checkpoint]})
             for stage, control in zip(gate_portfolio.carry_portfolio(prepared),
-                                      gate_portfolio.control_carry(task_id, prepared), strict=True):
+                                      gate_portfolio.control_carry(task_id, prepared,
+                                          next_round=descriptor.get("coverage_next", False),
+                                          third_round=descriptor.get("coverage_third", False)), strict=True):
                 stage["proposals"]["G2.carry-control"] = control["rows"]
+                if descriptor.get("coverage_next"):
+                    stage["proposals"][gate_portfolio.NEXT_CARRY] = control["additions"]
+                if descriptor.get("coverage_third"):
+                    stage["proposals"][gate_portfolio.THIRD_CARRY] = control["third_additions"]
+                if descriptor.get("coverage_fourth"):
+                    import gate_j_report
+                    stage["fourth_inventory"] = gate_j_report.public_inventory(stage)
                 stage["control_lineage"] = control["lineage"]
                 portfolio[task_id, str(stage["contract"]["checkpoint"])] = stage
         _save(output / "portfolio.json", [portfolio[key] for key in sorted(portfolio)])
@@ -780,7 +937,9 @@ def _screen_bank(descriptor, output):
                                        "status": "accepted" if ready else "inconclusive",
                                        "comparison": policy_checked["comparison"],
                                        "required_labels": gate_portfolio.method_labels(policy_checked["witness"]),
-                                       "public_input": gate_portfolio.migration_digest_input(),
+                                       **({"public_input": gate_portfolio.migration_digest_input()} if number == 4 else {}),
+                                       **({"supersedes": ["base", bare["id"], bare["id"]]}
+                                          if number == 5 and checked["status"] != "ready" else {}),
                                        "reason": None if ready else policy_checked.get("reason"),
                                        "strict_screen": checked["status"]})
         if (task_id, checkpoint) in portfolio:
@@ -788,10 +947,19 @@ def _screen_bank(descriptor, output):
             stage["contract"] = prepared["contract"]
             stage["registry"] = prepared["registry"]
             stage["control_lineage"] = prepared["control_lineage"]
+            if "fourth_inventory" in prepared:
+                stage["fourth_inventory"] = prepared["fourth_inventory"]
             stage["extras"] = _screen_portfolio(prepared["proposals"], stage_folder, requirements, context,
                                                 reference, reference_binding, stages=stages)
-            stage["extras"]["G1.reproducibility"] = policy_screens or [
+            next_policy = descriptor.get("coverage_next") and number == 5 and task_id == "scb-mvvault"
+            stage["extras"]["G1.reproducibility"] = ([] if next_policy else policy_screens) or [
                 {"check": "G1.reproducibility", "status": "not_applicable", "reason": "no registered method policy"}]
+            if descriptor.get("coverage_next"):
+                stage["extras"][gate_portfolio.NEXT_POLICY] = (policy_screens if next_policy else []) or [
+                    {"check": gate_portfolio.NEXT_POLICY, "status": "not_applicable",
+                     "reason": "No additional registered comparison policy"}]
+            if descriptor.get("coverage_fourth"):
+                _fourth_contrasts(stage_folder, stage, context, reference_binding)
             return task_id, checkpoint, stage
         for component, (family, propose) in EXTRAS.items():
             proposal = propose(number, requirements) if task_id == family else "different task family"
@@ -839,8 +1007,12 @@ def _screen_portfolio(proposals, folder, requirements, context, reference, refer
                 screened.append(_screen_carried_method(entry, folder, requirements, context,
                                                        reference, reference_binding, stages))
                 continue
+            if entry.get("kind") == "legacy_witness":
+                screened.append(_screen_carried_witness(entry, folder, requirements, context,
+                                                        reference, reference_binding))
+                continue
             case = entry.get("calibration")
-            if component.startswith("G") and (not case or not case.get("transfer")):
+            if component.startswith(("G", "H", "I", "J")) and (not case or not case.get("transfer")):
                 screened.append({**entry, "status": "inconclusive", "reason": "missing independent calibration or transfer"})
                 continue
             key = feedback_run.fingerprint([witness, labels, case])
@@ -853,6 +1025,19 @@ def _screen_portfolio(proposals, folder, requirements, context, reference, refer
                              verdict.get("reason") or "calibration " + verdict["status"]})
         result[component] = screened
     return result
+
+
+def _screen_carried_witness(entry, folder, requirements, context, reference, reference_binding):
+    witness = entry["witness"]
+    public_witness_bank.validate_witness(witness, requirements)
+    key = feedback_run.fingerprint(["carry-public", witness])
+    binding = [reference_binding, witness]
+    attempts = [_cached_receipt(folder / key / f"attempt-{number}.json", [binding, number], lambda:
+        gate_calibration.execute_attempt(reference, context, witness, set())) for number in (1, 2)]
+    ready = all(attempt["verdict"]["status"] == "ok" for attempt in attempts)
+    return {**entry, "status": "accepted" if ready else "inconclusive",
+            "screening": {"official": {"attempts": attempts}},
+            "reason": entry["reason"] if ready else "Earlier public comparison did not pass on the reference"}
 
 
 def _screen_carried_method(entry, folder, requirements, context, reference, reference_binding, stages):
@@ -881,7 +1066,7 @@ def _screen_carried_method(entry, folder, requirements, context, reference, refe
 
 def _scenario_calibration(entry):
     row = {"check": entry["check"], "status": entry["status"], "reason": entry.get("reason")}
-    for field in ("comparison", "strict_screen"):
+    for field in ("comparison", "strict_screen", "contrasts"):
         if field in entry:
             row[field] = entry[field]
     screening = entry.get("screening")
@@ -916,6 +1101,8 @@ def _calibration_summary(bank):
                                  {"status": extra["status"], "reason": extra.get("reason")})
                            for key, extra in stage["extras"].items()},
             }
+            if "fourth_inventory" in stage:
+                result[task][checkpoint]["fourth_inventory"] = stage["fourth_inventory"]
     return result
 
 
@@ -930,6 +1117,9 @@ def run(plan, output, *, verdicts=None, attribution=None, preflight=_preflight, 
     with diagnostic.acquire_output_lock(output):
         if not isinstance(plan["run_id"], str) or not plan["run_id"]:
             raise ValueError("A registered run ID is required")
+        if any((row.get("coverage_next") or row.get("coverage_third") or row.get("coverage_fourth"))
+               and row.get("coverage_version") != gate_portfolio.VERSION for row in plan["datasets"]):
+            raise ValueError("Follow-up portfolios require the registered coverage schema")
         registration = _save(output / "registration.json", _registration(plan))
         frozen = output / "observations.json"
         if frozen.exists():
@@ -1004,16 +1194,24 @@ def run(plan, output, *, verdicts=None, attribution=None, preflight=_preflight, 
                         bank = _screened_bank(descriptor, folder, screen_bank)
                     calibration[descriptor["id"]] = _calibration_summary(bank)
                     gaps = []
-                    if any(stage.get("rejected") for stages in bank.values() for stage in stages.values()):
-                        gaps.append("registered baseline checks rejected during calibration")
-                    if any(extra["status"] not in {"accepted", "not_applicable", "hypothesis"}
-                           for stages in bank.values() for stage in stages.values()
-                           for _, extra in gate_portfolio.registered_rows(stage["extras"])):
-                        gaps.append("applicable additions not admitted during calibration")
                     pairs = gate_inputs.load_pairs(descriptor)
                     expected, rows = capture_population(folder, pairs, bank, jobs=plan.get("jobs", 1))
                     planned.extend(expected)
                     observations.extend(rows)
+                    registered = {gate_metrics.row_key(row): row for row in expected}
+                    effective = gate_metrics.effective_rows(registered, registered)
+                    baseline_gaps = (any(row["source"] == "base" and row["applicable"] and not row.get("admitted", True)
+                                         for row in effective.values()) if coverage else
+                                     any(stage.get("rejected") for stages in bank.values() for stage in stages.values()))
+                    extra_gaps = (any(row["source"] == "extra" and row["applicable"] and not row.get("admitted", True)
+                                      for row in effective.values()) if coverage else
+                                  any(extra["status"] not in {"accepted", "not_applicable", "hypothesis"}
+                                      for stages in bank.values() for stage in stages.values()
+                                      for _, extra in gate_portfolio.registered_rows(stage["extras"])))
+                    if baseline_gaps:
+                        gaps.append("registered baseline checks rejected during calibration")
+                    if extra_gaps:
+                        gaps.append("applicable additions not admitted during calibration")
                     if len(rows) != len(expected):
                         gaps.append("missing observations")
                         retryable = True
@@ -1050,6 +1248,12 @@ def main(argv=None):
     parser.add_argument("--verdicts", type=Path)
     parser.add_argument("--attribution", type=Path)
     parser.add_argument("--coverage", action="store_true", help="register the G0–G9 coverage mode")
+    parser.add_argument("--coverage-next", action="store_true",
+                        help="register G0–G9 and independently toggle the follow-up scenarios")
+    parser.add_argument("--coverage-third", action="store_true",
+                        help="register G, H and independently toggle the third-round scenarios")
+    parser.add_argument("--coverage-fourth", action="store_true",
+                        help="register G, H, I and independently toggle the fourth-round scenarios")
     parser.add_argument("--register-historical", type=Path, metavar="R2")
     parser.add_argument("--r1", type=Path, help="original author archive root")
     parser.add_argument("--r3", type=Path, help="independent method archive root")
@@ -1095,11 +1299,17 @@ def main(argv=None):
             gate_inputs.load_bank(descriptor)
         else:
             parser.error("Registration needs both --r1 and --r3, or the original --bank")
-        if args.coverage:
+        if args.coverage or args.coverage_next or args.coverage_third or args.coverage_fourth:
             descriptor["coverage_version"] = gate_portfolio.VERSION
             descriptor["calibration_jobs"] = args.jobs
+        if args.coverage_next or args.coverage_third or args.coverage_fourth:
+            descriptor["coverage_next"] = True
+        if args.coverage_third or args.coverage_fourth:
+            descriptor["coverage_third"] = True
+        if args.coverage_fourth:
+            descriptor["coverage_fourth"] = True
         plan = {"run_id": feedback_run.fingerprint(descriptor), "datasets": [descriptor], "jobs": args.jobs}
-        if args.coverage:
+        if args.coverage or args.coverage_next or args.coverage_third or args.coverage_fourth:
             plan["coverage_registration"] = gate_portfolio.registration(plan["datasets"])
         _save(args.plan, plan)
         return 0

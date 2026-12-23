@@ -431,3 +431,10 @@ def propose(checkpoint, requirements):
             result.append({"check": witness["id"], "status": "hypothesis",
                            "reason": "The public history does not explicitly distinguish the JSON null value from the text NULL."})
     return result or "No applicable published SQL operations in this checkpoint."
+
+
+def propose_next(checkpoint, requirements):
+    """Register additional checks independently of the original G6 portfolio."""
+    import gate_sql_next
+
+    return gate_sql_next.propose(checkpoint, requirements)

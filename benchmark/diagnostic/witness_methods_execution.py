@@ -2,6 +2,7 @@
 
 from collections import Counter
 from datetime import datetime
+import ast
 import json
 import math
 from pathlib import Path
@@ -73,7 +74,11 @@ def _validate_policy(policy):
 
     def schema(value):
         if isinstance(value, dict):
-            if set(value) == {"$history"}:
+            if set(value) == {"$literal"}:
+                if not isinstance(value["$literal"], list):
+                    raise ValueError("Invalid literal observation schema")
+                schema(value["$literal"])
+            elif set(value) == {"$history"}:
                 history = value["$history"]
                 if not isinstance(history, list) or not history:
                     raise ValueError("Empty history schema")
@@ -157,6 +162,14 @@ def _project_receipt(receipt, policy):
         return value if "existing" in definition else "$time:" + role
 
     def project(value, schema, *, failed=False, terminal=False):
+        if isinstance(schema, dict) and set(schema) == {"$literal"}:
+            if not isinstance(value, str) or len(value) >= 1000:
+                raise ObservationMismatch("Incomplete literal observation")
+            try:
+                decoded = ast.literal_eval(value)
+            except (ValueError, SyntaxError, RecursionError) as error:
+                raise ObservationMismatch("Invalid literal observation") from error
+            return project(decoded, schema["$literal"], failed=failed)
         if isinstance(schema, dict) and set(schema) == {"$history"}:
             if not isinstance(value, dict):
                 raise ObservationMismatch("History is not an object")

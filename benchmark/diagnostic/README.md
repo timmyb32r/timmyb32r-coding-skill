@@ -306,6 +306,104 @@ strata, and cost. Incomplete evidence or missing cause links blocks a definitive
 comparison. Historical coverage is descriptive; independent fresh families and
 versioned clarified drafts need their own registered populations.
 
+For the follow-up experiment, use `--coverage-next` in place of
+`--coverage` when registering a new plan. The same replay records the
+preceding complete G0–G9 portfolio and additions H1–H12. The
+`next_comparison` entry in each dataset reports the preceding portfolio as
+the baseline, the full delta, each addition alone on top of that baseline,
+and its marginal contribution to the full portfolio. The existing
+`components` report continues to include G0–G9. Historical ambiguities
+remain hypotheses until the registered public requirements resolve them.
+
+| Addition | Public behavior compared |
+|---|---|
+| H1 | Ordinary SQL ordering, including rows with absent values |
+| H2 | Membership and chained joins |
+| H3 | Markdown and exported table results |
+| H4 | CSV hierarchy roots, Parquet, and decimal presentation |
+| H5 | Media identity, selection and viewer agreement |
+| H6 | Clarified state and error behavior |
+| H7 | Sparse records and YAML decoding/presentation |
+| H8 | Row count with independent IDs |
+| H9 | Inference on shorter and longer CSV/JSONL examples |
+| H10 | Clarified generated-module client interface |
+| H11 | Additional explicitly reviewed unchanged public clients |
+| H12 | Structured comparison of a second legacy migration trace |
+
+Hypotheses do not enter blocking coverage. Review the separate hypothesis
+observations and keep their contract ambiguity visible. The historical
+experiment does not establish performance on revised contracts or independent
+families.
+
+The third-round registration flag is `--coverage-third`. It keeps both the
+G0–G9 and H1–H12 compositions and registers these separately switchable
+additions:
+
+| Addition | Public behavior compared |
+|---|---|
+| I1 | Numeric/text SQL ordering and independent stdout/file comparisons; stable CSV sorting |
+| I2 | Media selection, independent viewer identity, and skipped migration persistence |
+| I3 | Sparse record preservation under the explicit key-preservation contract; public format guarantees in transfer families |
+| I4 | Independent count training dimensions, buffer and resume consistency; explicit ETL transformations |
+| I5 | SQL membership/join results and generated JavaScript interface and rows |
+| I6 | Additional reviewed compatibility of a prior public client |
+
+The third-round report compares all additions together with G and H in
+`next_comparison`, including standalone and marginal gains. The
+`earlier_comparison` compares the preceding and complete portfolios against G.
+It also lists effective unadmitted obligations grouped by task, checkpoint,
+component and reason, unresolved evidence and missing property comparisons.
+An execution-only diagnostic remains outside the semantic coverage numerator.
+The H10 dual-interface witness now classifies missing or failing invocation
+forms as execution failures. Its semantic calibration compares wrong returned
+rows through available interfaces. This correction preserves the historical
+exclusion of the original-contract dual-form hypotheses and prevents an
+interface failure from entering the clarified semantic numerator.
+The H5 viewer comparisons use the same public navigation and media URL
+semantics as I2. The former raw HTML distinction is a diagnostic hypothesis
+because styling and client-side rendering can change visible status.
+H5's scenario identities are retained; their execution fingerprints change.
+The third-round H control therefore includes these correctness corrections.
+
+For new independent populations the third-round descriptor supports
+`independent_families` as a mapping from family identifiers to disjoint lists
+of registered task IDs. A registered `power_registration` records the design,
+including whether it has adequate power. An adequate-power registration
+requires the calculation and minimum counts of red drafts and red-bearing
+independent families. The report uses 10,000 paired
+whole-family bootstrap draws (fixed seed 82431), reports leave-one-family-out
+estimates and distinguishes exploratory results from a complete,
+adequately powered target assessment. All populations in a third-round plan
+use the same portfolio flags. Clarified populations are evaluated on their
+own public contracts and scored independently of the unclarified populations.
+
+The fourth-round registration flag is `--coverage-fourth`. It retains the
+G, H and I compositions and uses I with the common J0 preparation as the
+control for the independently switchable J2–J6 scenarios. The effect of the
+preparation alone is reported in `preparation_comparison`. The G and H controls remain available through
+`earlier_comparison` and `intermediate_comparison`.
+
+| Addition | Public behavior compared |
+|---|---|
+| J0 | Prepared public successful-path clients on new task families |
+| J2 | Reuse a successfully persisted result and compare the observable effect of repeating an operation |
+| J3 | Preservation of typed values across schema inference, grouping and data transformations |
+| J4 | Structured error results, including the location of invalid input when the contract specifies it |
+| J5 | Persisted state before failure, rollback and successful recovery |
+| J6 | Replay of inferred transformations and consistency under compatible input or buffering changes |
+
+The fourth-round report includes a public stage inventory with paragraphs
+from the current requirements and their recorded scenario links, stages without a
+new admitted check, control command gaps, calibration and component costs.
+Each newly admitted scenario also records a calibration contrast with earlier
+admitted witnesses quoting the same public clause, where available. A fixture
+that does not support a control witness cannot demonstrate a missed mutant.
+The report explicitly lists controls whose behavior on the fixture was
+unassessed. A dataset marked `evaluation_role: development`
+has been used for scenario development and is excluded from independent
+family target assessment. Fresh exploratory populations still require the
+registered power design before the target can be accepted.
+
 New populations use a dataset descriptor with `kind: new`, a unique `id`,
 `tasks` (task ID to checkpoint count), `profiles`, `repeats`, optional
 `clarifications`, and pinned `pairs`, `bank` and `grades` descriptors
