@@ -127,6 +127,9 @@ def _families(plan):
 
 
 def _preflight(families):
+    import gate_l_stand
+
+    static = gate_l_stand.static_tool_receipt()
     with _conditions(None):
         source = slop.verify_source()
         images = slop.pin_images(True, families=families)
@@ -134,7 +137,7 @@ def _preflight(families):
                                 cwd=ROOT, capture_output=True, text=True, timeout=600)
         if result.returncode:
             raise RuntimeError("Stand check failed")
-    return {"source": source, "images": images, "stand": "passed"}
+    return {"source": source, "images": images, "stand": "passed", "static": static}
 
 
 def _row(pair, source, component, check, applicable=True, reason=None):
@@ -448,6 +451,9 @@ def _summary(output, planned, observations, grades, verdicts, *, plan=None, bund
     third_round = bool(plan and any(dataset.get("coverage_third") for dataset in plan["datasets"]))
     fourth_round = bool(plan and any(dataset.get("coverage_fourth") for dataset in plan["datasets"]))
     fifth_round = bool(plan and any(dataset.get("coverage_fifth") for dataset in plan["datasets"]))
+    sixth_round = bool(plan and any(dataset.get("coverage_sixth") for dataset in plan["datasets"]))
+    if sixth_round:
+        import gate_l_portfolio
     fifth_additions = ()
     if fifth_round:
         import gate_k_portfolio
@@ -467,7 +473,9 @@ def _summary(output, planned, observations, grades, verdicts, *, plan=None, bund
                                    intermediate_additions=intermediate_additions,
                                    shared_preparation=(gate_portfolio.FOURTH_PREPARATION,) if fourth_round else (),
                                    fifth_additions=fifth_additions,
-                                   fifth_preparation=gate_k_portfolio.PREPARATIONS if fifth_round else ())
+                                   fifth_preparation=gate_k_portfolio.PREPARATIONS if fifth_round else (),
+                                   sixth_additions=gate_l_portfolio.COMPONENTS if sixth_round else (),
+                                   sixth_preparation=gate_l_portfolio.PREPARATIONS if sixth_round else ())
     hypotheses = [row for row in planned if row["source"] == "hypothesis"]
     clues = [row for row in observations if row["source"] == "hypothesis"]
     planned_keys = {gate_metrics.row_key(row) for row in hypotheses}
@@ -501,6 +509,8 @@ def _summary(output, planned, observations, grades, verdicts, *, plan=None, bund
                                            "clarifications": dataset.get("clarifications")}
                                           for dataset in plan["datasets"]],
                      cards=_cards(value["datasets"], bundle))
+        if sixth_round:
+            value["sixth_round_readiness"] = bundle.get("readiness")
     if any("contract_fingerprint" in row for row in planned):
         value["coverage_cards"] = gate_portfolio.coverage_cards(value["datasets"], planned, observations,
                                                                  (bundle or {}).get("calibration", {}))
@@ -539,14 +549,36 @@ def _summary(output, planned, observations, grades, verdicts, *, plan=None, bund
                     [row for row in observations if row["dataset"] == dataset],
                     bundle["calibration"].get(dataset, {}), comparison)
             if fifth_round:
+                fifth_full = report["sixth_comparison"]["preceding"] if sixth_round else report["full"]
                 report["fifth_round_family_estimate"] = gate_third_report.family_estimate(
-                    descriptors[dataset], grades, report["fifth_comparison"], report["full"])
+                    descriptors[dataset], grades, report["fifth_comparison"], fifth_full)
                 report["fifth_round"] = gate_k_portfolio.describe(
                     [row for row in planned if row["dataset"] == dataset],
                     [row for row in observations if row["dataset"] == dataset],
                     bundle["calibration"].get(dataset, {}))
+            if sixth_round:
+                report["sixth_round_family_estimate"] = gate_third_report.family_estimate(
+                    descriptors[dataset], grades, report["sixth_comparison"], report["full"])
+                report["sixth_round"] = gate_l_portfolio.describe(
+                    [row for row in planned if row["dataset"] == dataset],
+                    [row for row in observations if row["dataset"] == dataset],
+                    bundle["calibration"].get(dataset, {}), grades, report["sixth_comparison"], descriptors[dataset])
         if fifth_round:
+            fifth_datasets = value["datasets"]
+            fifth_complete = value["status"] == "complete"
+            if sixth_round:
+                fifth_datasets = {name: {**report, "full": report["sixth_comparison"]["preceding"],
+                                          "delta": gate_metrics._delta(report["base"],
+                                                                       report["sixth_comparison"]["preceding"])}
+                                  for name, report in value["datasets"].items()}
+                for report in fifth_datasets.values():
+                    report.pop("sixth_comparison")
+                fifth_complete = (len(fifth_datasets) == len(plan["datasets"]) and
+                                  all(gate_metrics.comparisons_complete(report) for report in fifth_datasets.values()))
             value["fifth_round_acceptance"] = gate_k_portfolio.acceptance(
+                fifth_datasets, plan["datasets"], complete=fifth_complete)
+        if sixth_round:
+            value["sixth_round_acceptance"] = gate_l_portfolio.acceptance(
                 value["datasets"], plan["datasets"], complete=value["status"] == "complete")
     report_material = [planned, observations, grades, verdicts, value]
     if attribution is not None:
@@ -741,7 +773,7 @@ def _screen_extra(folder, witness, labels, requirements, context, reference, *, 
                                    require_transfer=case is not None)
 
 
-def _fourth_controls(stage, *, fifth=False):
+def _fourth_controls(stage, *, fifth=False, sixth=False):
     controls, unassessed = [], []
     if not fifth:
         unassessed.append({"component": "public", "check": "ordinary", "fingerprint": None})
@@ -764,7 +796,9 @@ def _fourth_controls(stage, *, fifth=False):
     from gate_k_portfolio import PREPARATIONS
     selected = {}
     for component, entries in stage["extras"].items():
-        if component.startswith("K") and (not fifth or component not in PREPARATIONS):
+        if component.startswith("L") and (not sixth or component != "L1.commands"):
+            continue
+        if not sixth and component.startswith("K") and (not fifth or component not in PREPARATIONS):
             continue
         if not fifth and component.startswith("J") and component != "J0.baseline":
             continue
@@ -791,24 +825,35 @@ def _fourth_controls(stage, *, fifth=False):
     return controls, unassessed
 
 
-def _ordinary_contrast(clean_files, mutant_files, context):
+def _ordinary_contrast(clean_files, mutant_files, context, *, preparations=()):
     """Run the actual ordinary public control in both fresh fixture variants."""
     def observe(files):
         attempts = []
         for _ in range(2):
             started = time.monotonic()
             result = gate.gate_from_context(files, context)
+            resolved = set()
+            prepared = []
+            for binding, witness, labels in preparations:
+                attempt = gate_calibration.execute_attempt(files, context, witness, set(labels))
+                prepared.append(attempt)
+                if attempt["verdict"]["status"] == "ok":
+                    resolved.add((tuple(binding["argv"]), binding["origin"], binding["expect"]))
             for command in result["commands"]:
                 if command["status"] == "ok" and command.get("expect") is None:
                     command["status"] = "inconclusive"
             public = gate.feedback(result)
             status = "caught" if feedback_inputs.base_signal(public) else "ok"
             checks = [public.get("syntax", {}), public.get("import", {}),
-                      *public.get("static", []), *public.get("build", []), *public.get("commands", [])]
+                      *public.get("static", []), *public.get("build", []),
+                      *(command for command in public.get("commands", [])
+                        if not (command["status"] in {"unrunnable", "inconclusive"}
+                                and (tuple(command["argv"]), command["origin"], command["expect"]) in resolved))]
             if status == "ok" and any(check.get("status") in {"timeout", "inconclusive", "unrunnable"}
                                       for check in checks):
                 status = "inconclusive"
-            attempts.append({"status": status, "public": public, "seconds": time.monotonic() - started})
+            attempts.append({"status": status, "public": public, "prepared": prepared,
+                             "seconds": time.monotonic() - started})
         statuses = {attempt["status"] for attempt in attempts}
         return {"status": next(iter(statuses)) if len(statuses) == 1 else "unstable",
                 "attempts": attempts}
@@ -817,16 +862,25 @@ def _ordinary_contrast(clean_files, mutant_files, context):
     return {"clean": clean, "mutation": mutant}
 
 
-def _portfolio_contrasts(stage_folder, stage, context, reference_binding, *, fifth=False):
+def _contrast_preparations(stage):
+    return [(entry["command_binding"], entry["witness"], entry["required_labels"])
+            for component in ("K2.baseline", "L1.commands") for entry in stage["extras"].get(component, [])
+            if entry["status"] == "accepted" and "command_binding" in entry]
+
+
+def _portfolio_contrasts(stage_folder, stage, context, reference_binding, *, fifth=False, sixth=False):
     """Measure which earlier witnesses can actually compare the synthetic mutation.
 
     A narrowly scoped fixture may not implement an earlier witness's interface.
     Record that distinction instead of calling an unsupported earlier check a pass.
     """
-    controls, unassessed = _fourth_controls(stage, fifth=fifth)
+    controls, unassessed = _fourth_controls(stage, fifth=fifth or sixth, sixth=sixth)
     synthetic = {key: context[key] for key in ("image", "env") if key in context}
     for component, entries in stage["extras"].items():
-        if fifth:
+        if sixth:
+            if not component.startswith(("L4", "L5", "L6", "L7")):
+                continue
+        elif fifth:
             if not component.startswith(("K4", "K5")):
                 continue
         elif not component.startswith("J") or component == "J0.baseline":
@@ -840,6 +894,8 @@ def _portfolio_contrasts(stage_folder, stage, context, reference_binding, *, fif
             detected = [item["id"] for item in entry["screening"]["mutations"]
                         if item["status"] == "detected"]
             def matches(control, witness):
+                if sixth:
+                    return True
                 if fifth:
                     return control["check"] in entry.get("control_checks", [])
                 return witness["requirement"] == entry["witness"]["requirement"]
@@ -848,19 +904,20 @@ def _portfolio_contrasts(stage_folder, stage, context, reference_binding, *, fif
             remaining = [*unassessed, *[control for control, witness, _ in controls
                                        if not matches(control, witness)]]
             selected_ids = {control["check"] for control, _, _ in relevant}
-            missing_controls = sorted(set(entry.get("control_checks", [])) - selected_ids) if fifth else []
+            missing_controls = sorted(set(entry.get("control_checks", [])) - selected_ids) if fifth or sixth else []
             membership = {"task_id": stage["contract"]["task_id"], "checkpoint": stage["contract"]["checkpoint"],
                           "component": component, "check": entry["check"], "fingerprint": entry["fingerprint"]}
             contrasts = []
             for identity in detected:
                 mutation = mutants[identity]
-                if fifth:
+                if fifth or sixth:
                     control = {"component": "public", "check": "ordinary", "fingerprint": None}
-                    binding = [reference_binding, control, case["reference"], mutation["files"]]
-                    receipt_path = stage_folder / "fifth-contrasts" / (
+                    preparations = _contrast_preparations(stage) if sixth else []
+                    binding = [reference_binding, control, case["reference"], mutation["files"], preparations]
+                    receipt_path = stage_folder / ("sixth-contrasts" if sixth else "fifth-contrasts") / (
                         feedback_run.fingerprint(binding) + ".json")
                     receipt = _cached_receipt(receipt_path, binding, lambda:
-                        _ordinary_contrast(case["reference"], mutation["files"], context))
+                        _ordinary_contrast(case["reference"], mutation["files"], context, preparations=preparations))
                     attempts = [attempt for item in receipt.values() if item is not None
                                 for attempt in item["attempts"]]
                     contrasts.append({**membership, "mutation": identity, "control": control,
@@ -868,10 +925,22 @@ def _portfolio_contrasts(stage_folder, stage, context, reference_binding, *, fif
                                       "mutant": receipt["mutation"]["status"] if receipt["mutation"] else "not_run",
                                       "stable": False, "fact": None,
                                       "seconds": sum(attempt["seconds"] for attempt in attempts),
-                                      "executions": len(attempts)})
-                for control, witness, labels in relevant:
+                                      "executions": len(attempts) + sum(len(attempt.get("prepared", [])) for attempt in attempts)})
+                # The ordinary control and unresolved required clients already disprove
+                # complete readiness. Measure compatible clients where a full comparison
+                # remains possible; record every skipped client explicitly.
+                active = relevant
+                skipped = []
+                if sixth and (remaining or receipt["clean"]["status"] != "ok"
+                              or not receipt["mutation"] or receipt["mutation"]["status"] != "ok"):
+                    active = [(control, witness, labels) for control, witness, labels in relevant
+                              if control["check"] in entry.get("control_checks", [])]
+                    skipped = [control for control, _, _ in relevant if control["check"] not in
+                               entry.get("control_checks", [])]
+                for control, witness, labels in active:
                     binding = [reference_binding, witness, labels, case["reference"], mutation["files"]]
-                    receipt_path = stage_folder / ("fifth-contrasts" if fifth else "fourth-contrasts") / (
+                    receipt_path = stage_folder / ("sixth-contrasts" if sixth else
+                                                   "fifth-contrasts" if fifth else "fourth-contrasts") / (
                         feedback_run.fingerprint(binding) + ".json")
                     def observe():
                         return gate_calibration.compare_mutation(
@@ -892,9 +961,9 @@ def _portfolio_contrasts(stage_folder, stage, context, reference_binding, *, fif
                                       "clean": "not_run", "mutant": "not_run", "seconds": 0, "executions": 0,
                                       "reason": ("No explicitly selected compatible earlier witness" if fifth else
                                                  "No admitted earlier witness quotes the same public clause")})
-                if remaining:
+                if remaining or skipped:
                     contrasts.append({**membership, "mutation": identity, "control": None,
-                                      "unassessed_controls": remaining, "clean": "not_run", "mutant": "not_run",
+                                      "unassessed_controls": remaining + skipped, "clean": "not_run", "mutant": "not_run",
                                       "seconds": 0, "executions": 0,
                                       "reason": "Full control behavior is unestablished on the bounded fixture"})
                 if missing_controls:
@@ -903,6 +972,78 @@ def _portfolio_contrasts(stage_folder, stage, context, reference_binding, *, fif
                                       "mutant": "not_run", "seconds": 0, "executions": 0,
                                       "reason": "Declared earlier clients were not admitted or available"})
             entry["contrasts"] = contrasts
+
+
+def _independent_contrasts(stage_folder, stage, context, reference_binding, cases):
+    """Evaluate independently authored synthetic defects after the clients are fixed."""
+    from gate_l_portfolio import COMPONENTS
+
+    controls, unassessed = _fourth_controls(stage, fifth=True, sixth=True)
+    synthetic = {key: context[key] for key in ("image", "env") if key in context}
+    fingerprints = set()
+    for case in cases:
+        component = case["component"]
+        if component not in COMPONENTS or not case["explanation"] or not case["id"]:
+            raise ValueError("Invalid independent calibration case")
+        for field in ("clean", "mutant"):
+            if not isinstance(case[field], dict) or not case[field] or not all(
+                    isinstance(name, str) and isinstance(source, str) for name, source in case[field].items()):
+                raise ValueError("Invalid independent fixture files")
+        fixture_identity = (component, feedback_run.fingerprint(case["clean"]), feedback_run.fingerprint(case["mutant"]))
+        if fixture_identity in fingerprints or fixture_identity[1] == fixture_identity[2]:
+            raise ValueError("Duplicate or unchanged independent calibration fixture")
+        fingerprints.add(fixture_identity)
+        entries = stage["extras"].get(component, [])
+        for entry in entries:
+            if entry["status"] != "accepted":
+                continue
+            witness, labels = entry["witness"], entry["required_labels"]
+            material = [reference_binding, case, witness, labels]
+            folder = stage_folder / "independent-contrasts"
+            receipt = _cached_receipt(folder / (feedback_run.fingerprint(material) + ".json"), material, lambda:
+                gate_calibration.compare_mutation(case["clean"], case["mutant"], synthetic, witness, set(labels)))
+            broken = receipt["mutation"]
+            detected = bool(broken and broken["status"] == "caught" and broken["stable"]
+                            and broken["fact"]["phase"] == "semantic"
+                            and broken["fact"]["label"] in labels)
+            prediction = case.get("predictions", {}).get(witness["id"])
+            own_fixture = feedback_run.fingerprint(entry["calibration"]["reference"]) == fixture_identity[1]
+            own_mutant = any(feedback_run.fingerprint(mutation["files"]) == fixture_identity[2]
+                             for mutation in entry["calibration"]["mutations"] if mutation.get("files"))
+            verified = bool(detected and prediction and not own_fixture and not own_mutant
+                            and gate_calibration.digest(prediction) == gate_calibration.digest(broken["fact"]))
+            # To claim additional value, the complete ordinary and witness
+            # controls must also compare this independent fixture.
+            preparations = _contrast_preparations(stage)
+            ordinary_material = [reference_binding, case, "ordinary", preparations]
+            ordinary = _cached_receipt(folder / (feedback_run.fingerprint(ordinary_material) + ".json"),
+                                       ordinary_material, lambda:
+                                       _ordinary_contrast(case["clean"], case["mutant"], context,
+                                                          preparations=preparations))
+            missed = (verified and ordinary["clean"]["status"] == "ok" and ordinary["mutation"]
+                      and ordinary["mutation"]["status"] == "ok" and not unassessed)
+            assessed = []
+            if missed:
+                for control_identity, client, client_labels in controls:
+                    binding = [reference_binding, case, client, client_labels]
+                    result = _cached_receipt(folder / (feedback_run.fingerprint(binding) + ".json"), binding, lambda:
+                        gate_calibration.compare_mutation(case["clean"], case["mutant"], synthetic,
+                                                          client, set(client_labels)))
+                    assessed.append({"control": control_identity, "clean": result["clean"]["status"],
+                                     "mutant": result["mutation"]["status"] if result["mutation"] else "not_run"})
+                missed = all(row["clean"] == row["mutant"] == "ok" for row in assessed)
+            entry.setdefault("independent_contrasts", []).append({
+                "id": case["id"], "fixture_fingerprint": list(fixture_identity[1:]),
+                "explanation": case["explanation"], "clean": receipt["clean"]["status"],
+                "mutant": broken["status"] if broken else "not_run", "detected": detected,
+                "prediction": prediction, "fact": broken["fact"] if broken else None,
+                "independently_predicted": verified,
+                "ordinary": {"clean": ordinary["clean"]["status"],
+                             "mutant": ordinary["mutation"]["status"] if ordinary["mutation"] else "not_run"},
+                "controls": assessed, "unassessed_controls": [*unassessed, *[
+                    identity for identity, _, _ in controls
+                    if identity not in [row["control"] for row in assessed]]],
+                "complete_control_missed": bool(missed)})
 
 
 def _screen_bank(descriptor, output):
@@ -934,6 +1075,8 @@ def _screen_bank(descriptor, output):
             public[task_id, checkpoint] = (requirements, stages)
     portfolio = {}
     authored = None
+    sixth_authored = None
+    holdouts = {}
     if descriptor.get("coverage_fifth"):
         import gate_k_portfolio
         if "fifth_bank" in descriptor:
@@ -941,10 +1084,23 @@ def _screen_bank(descriptor, output):
             if set(authored) != set(history) or any(set(authored[task]) != set(stages)
                                                    for task, stages in history.items()):
                 raise ValueError("Fifth-round public bank lacks registered stages")
+    if descriptor.get("coverage_sixth"):
+        import gate_l_portfolio
+        if "sixth_holdouts" in descriptor:
+            holdouts = gate_inputs.load_registered(descriptor["sixth_holdouts"])
+            if set(holdouts) - set(history) or any(set(stages) - set(history[task])
+                                                  for task, stages in holdouts.items()):
+                raise ValueError("Independent calibration case outside registered stages")
+        if "sixth_bank" in descriptor:
+            sixth_authored = gate_inputs.load_registered(descriptor["sixth_bank"])
+            if set(sixth_authored) != set(history) or any(set(sixth_authored[task]) != set(stages)
+                                                         for task, stages in history.items()):
+                raise ValueError("Sixth-round public bank lacks registered stages")
     if descriptor.get("coverage_version") == gate_portfolio.VERSION:
         for task_id, entries in sorted(inputs.items()):
             prepared = []
             prepared_commands = {}
+            sixth_commands = {}
             for checkpoint in sorted(entries, key=int):
                 number = int(checkpoint)
                 requirements, active_stages = public[task_id, checkpoint]
@@ -962,6 +1118,15 @@ def _screen_bank(descriptor, output):
                     proposals.update(gate_k_portfolio.proposals(
                         task_id, number, requirements,
                         authored[task_id][checkpoint] if authored is not None else None,
+                        command_preparation=command_preparation))
+                if descriptor.get("coverage_sixth"):
+                    import gate_l_commands
+                    command_preparation = gate_l_commands.prepare(
+                        task_id, number, requirements, stages=active_stages)
+                    sixth_commands[number] = command_preparation["commands"]
+                    proposals.update(gate_l_portfolio.proposals(
+                        task_id, number, requirements,
+                        sixth_authored[task_id][checkpoint] if sixth_authored is not None else None,
                         command_preparation=command_preparation))
                 for component, (family, proposer) in EXTRAS.items():
                     raw = proposer(number, requirements) if task_id == family else "different task family"
@@ -989,6 +1154,9 @@ def _screen_bank(descriptor, output):
                     stage["carry_dispositions"] = gate_k_carry.dispositions(task_id, stage, control)
                     stage["documented_commands"] = prepared_commands[stage["contract"]["checkpoint"]]
                     stage["fifth_inventory"] = gate_k_portfolio.inventory(stage)
+                if descriptor.get("coverage_sixth"):
+                    stage["sixth_inventory"] = gate_l_portfolio.inventory(stage)
+                    stage["sixth_commands"] = sixth_commands[stage["contract"]["checkpoint"]]
                 stage["control_lineage"] = control["lineage"]
                 portfolio[task_id, str(stage["contract"]["checkpoint"])] = stage
         _save(output / "portfolio.json", [portfolio[key] for key in sorted(portfolio)])
@@ -1074,6 +1242,9 @@ def _screen_bank(descriptor, output):
                 stage["fifth_inventory"] = prepared["fifth_inventory"]
                 stage["carry_dispositions"] = prepared["carry_dispositions"]
                 stage["documented_commands"] = prepared["documented_commands"]
+            if "sixth_inventory" in prepared:
+                stage["sixth_inventory"] = prepared["sixth_inventory"]
+                stage["sixth_commands"] = prepared["sixth_commands"]
             stage["extras"] = _screen_portfolio(prepared["proposals"], stage_folder, requirements, context,
                                                 reference, reference_binding, stages=stages)
             next_policy = descriptor.get("coverage_next") and number == 5 and task_id == "scb-mvvault"
@@ -1087,6 +1258,10 @@ def _screen_bank(descriptor, output):
                 _portfolio_contrasts(stage_folder, stage, context, reference_binding)
             if descriptor.get("coverage_fifth"):
                 _portfolio_contrasts(stage_folder, stage, context, reference_binding, fifth=True)
+            if descriptor.get("coverage_sixth"):
+                _portfolio_contrasts(stage_folder, stage, context, reference_binding, sixth=True)
+                _independent_contrasts(stage_folder, stage, context, reference_binding,
+                                       holdouts.get(task_id, {}).get(checkpoint, []))
             return task_id, checkpoint, stage
         for component, (family, propose) in EXTRAS.items():
             proposal = propose(number, requirements) if task_id == family else "different task family"
@@ -1139,7 +1314,7 @@ def _screen_portfolio(proposals, folder, requirements, context, reference, refer
                                                         reference, reference_binding))
                 continue
             case = entry.get("calibration")
-            if component.startswith(("G", "H", "I", "J", "K")) and (not case or not case.get("transfer")):
+            if component.startswith(("G", "H", "I", "J", "K", "L")) and (not case or not case.get("transfer")):
                 screened.append({**entry, "status": "inconclusive", "reason": "missing independent calibration or transfer"})
                 continue
             key = feedback_run.fingerprint([witness, labels, case])
@@ -1193,7 +1368,7 @@ def _screen_carried_method(entry, folder, requirements, context, reference, refe
 
 def _scenario_calibration(entry):
     row = {"check": entry["check"], "status": entry["status"], "reason": entry.get("reason")}
-    for field in ("comparison", "strict_screen", "contrasts"):
+    for field in ("comparison", "strict_screen", "contrasts", "independent_contrasts"):
         if field in entry:
             row[field] = entry[field]
     screening = entry.get("screening")
@@ -1234,6 +1409,9 @@ def _calibration_summary(bank):
                 result[task][checkpoint]["fifth_inventory"] = stage["fifth_inventory"]
                 result[task][checkpoint]["carry_dispositions"] = stage["carry_dispositions"]
                 result[task][checkpoint]["documented_commands"] = stage["documented_commands"]
+            if "sixth_inventory" in stage:
+                result[task][checkpoint]["sixth_inventory"] = stage["sixth_inventory"]
+                result[task][checkpoint]["sixth_commands"] = stage["sixth_commands"]
     return result
 
 
@@ -1242,18 +1420,28 @@ def _screened_bank(descriptor, folder, screen_bank):
                            lambda: screen_bank(descriptor, folder / "calibration"))
 
 
-def run(plan, output, *, verdicts=None, attribution=None, preflight=_preflight, screen_bank=_screen_bank):
+def run(plan, output, *, verdicts=None, attribution=None, preflight=_preflight, screen_bank=_screen_bank,
+        prepare_only=False):
     """An incomplete run can be continued; a complete run only reads receipts."""
     output = diagnostic.private_output(output)
     with diagnostic.acquire_output_lock(output):
         if not isinstance(plan["run_id"], str) or not plan["run_id"]:
             raise ValueError("A registered run ID is required")
-        if any((row.get("coverage_next") or row.get("coverage_third") or row.get("coverage_fourth") or row.get("coverage_fifth"))
+        if any((row.get("coverage_next") or row.get("coverage_third") or row.get("coverage_fourth")
+                or row.get("coverage_fifth") or row.get("coverage_sixth"))
                and row.get("coverage_version") != gate_portfolio.VERSION for row in plan["datasets"]):
             raise ValueError("Follow-up portfolios require the registered coverage schema")
         registration = _save(output / "registration.json", _registration(plan))
         frozen = output / "observations.json"
+        sixth_round = any(row.get("coverage_sixth") for row in plan["datasets"])
+        if prepare_only and not sixth_round:
+            raise ValueError("Preparation-only mode requires sixth-round registration")
         if frozen.exists():
+            if prepare_only:
+                readiness = diagnostic.read(output / "readiness.json")
+                ready = readiness["admissions_ready"] and all(readiness["comparative_ready"].values())
+                return {"status": "complete" if ready else "BLOCKED", "blocked": {},
+                        "reason": "Registered public preparation", "readiness": readiness}
             bundle = _cached_receipt(frozen, registration, lambda: None)
             _save(output / "blind-packets.json", _blind_packets(bundle["observations"]))
             report = _summary(output, bundle["planned"], bundle["observations"], bundle["grades"], verdicts or {},
@@ -1270,23 +1458,18 @@ def run(plan, output, *, verdicts=None, attribution=None, preflight=_preflight, 
                          plan.get("coverage_registration") != gate_portfolio.registration(datasets)):
             raise ValueError("Missing or inconsistent coverage registration")
         auxiliary = {}
-        for field in ("autonomous", "transitions", "test_pairs"):
-            if field in plan:
-                try:
-                    auxiliary.update(_auxiliary({field: plan[field]}, output))
-                except FileNotFoundError:
-                    blocked[field] = "registered auxiliary input unavailable"
-                    retryable = True
         try:
             is_resume = (output / "preflight.json").exists()
             stand = _cached_receipt(output / "preflight.json", registration,
                                     lambda: preflight(_families(plan)) if preflight is _preflight else preflight(),
                                     bind_stand=False)
             if is_resume and preflight is _preflight:
+                import gate_l_stand
                 with _conditions(None):
                     source = slop.verify_source()
                     images = slop.pin_images(True, families=_families(plan))
-                if {"source": source, "images": images} != {key: stand[key] for key in ("source", "images")}:
+                if ({"source": source, "images": images, "static": gate_l_stand.static_tool_receipt()}
+                        != {key: stand[key] for key in ("source", "images", "static")}):
                     raise ValueError("Registered stand changed")
             # Use pinned image identities from the initial stand verification
             # even after a process restart.
@@ -1294,6 +1477,8 @@ def run(plan, output, *, verdicts=None, attribution=None, preflight=_preflight, 
                 slop.IMAGES.update(stand["images"])
         except (OSError, RuntimeError, subprocess.SubprocessError) as error:
             blocked["stand"] = f"stand unavailable: {type(error).__name__}"
+            if sixth_round and isinstance(error, RuntimeError):
+                blocked["stand"] += f": {error}"
             retryable = True
         ready_datasets = [] if "stand" in blocked else datasets
         screened = {}
@@ -1313,6 +1498,30 @@ def run(plan, output, *, verdicts=None, attribution=None, preflight=_preflight, 
             if len(screened) != len(ready_datasets):
                 blocked["portfolio"] = "all registered calibration must complete before any draft is opened"
                 ready_datasets = []
+        readiness = None
+        if sixth_round:
+            import gate_l_portfolio
+            if len(screened) == len(datasets):
+                readiness = gate_l_portfolio.bank_readiness(screened)
+                readiness["bank_fingerprints"] = {name: feedback_run.fingerprint(bank)
+                                                   for name, bank in screened.items()}
+                _save(output / "readiness.json", readiness)
+                complete_portfolio = readiness["admissions_ready"] and all(readiness["comparative_ready"].values())
+                if not complete_portfolio and any(row.get("evaluation_role") != "development" for row in datasets):
+                    blocked["readiness"] = "mandatory comparisons or comparative calibration incomplete"
+                    ready_datasets = []
+                    retryable = True
+            if prepare_only:
+                return {"status": "complete" if readiness and not blocked and complete_portfolio else "BLOCKED",
+                        "reason": "Public preparation only", "blocked": blocked, "readiness": readiness}
+        if ready_datasets:
+            for field in ("autonomous", "transitions", "test_pairs"):
+                if field in plan:
+                    try:
+                        auxiliary.update(_auxiliary({field: plan[field]}, output))
+                    except FileNotFoundError:
+                        blocked[field] = "registered auxiliary input unavailable"
+                        retryable = True
         for descriptor in sorted(ready_datasets, key=lambda row: row["kind"] == "historical"):
             folder = output / feedback_run.fingerprint(descriptor["id"])
             with _conditions(descriptor.get("clarifications")):
@@ -1359,6 +1568,8 @@ def run(plan, output, *, verdicts=None, attribution=None, preflight=_preflight, 
                     retryable = True
         bundle = {"planned": planned, "observations": observations, "grades": grades,
                   "blocked": blocked, "auxiliary": auxiliary, "calibration": calibration}
+        if sixth_round:
+            bundle["readiness"] = readiness
         packets = _blind_packets(observations)
         if not retryable:
             _cached_receipt(frozen, registration, lambda: bundle)
@@ -1386,6 +1597,8 @@ def main(argv=None):
     parser.add_argument("--coverage-fourth", action="store_true",
                         help="register G, H, I and independently toggle the fourth-round scenarios")
     parser.add_argument("--coverage-fifth", action="store_true", help="register G–J and fifth-round scenarios")
+    parser.add_argument("--coverage-sixth", action="store_true", help="register G–K and sixth-round scenarios")
+    parser.add_argument("--prepare-only", action="store_true", help="screen registered public bank without opening drafts")
     parser.add_argument("--register-historical", type=Path, metavar="R2")
     parser.add_argument("--r1", type=Path, help="original author archive root")
     parser.add_argument("--r3", type=Path, help="independent method archive root")
@@ -1393,6 +1606,10 @@ def main(argv=None):
     parser.add_argument("--jobs", type=int, default=4)
     parser.add_argument("--local-calibration", action="store_true", help="run only bundled synthetic fixtures")
     args = parser.parse_args(argv)
+    if args.coverage_sixth:
+        args.coverage_fifth = True
+    if args.prepare_only and (args.verdicts or args.attribution or args.register_historical or args.local_calibration):
+        parser.error("Preparation-only mode requires a replay plan without assessments")
     if args.local_calibration:
         if args.plan or args.output or args.bank or args.register_historical or args.verdicts or args.r1 or args.r3:
             parser.error("Local calibration accepts no external inputs")
@@ -1442,6 +1659,8 @@ def main(argv=None):
             descriptor["coverage_fourth"] = True
         if args.coverage_fifth:
             descriptor["coverage_fifth"] = True
+        if args.coverage_sixth:
+            descriptor["coverage_sixth"] = True
         plan = {"run_id": feedback_run.fingerprint(descriptor), "datasets": [descriptor], "jobs": args.jobs}
         if args.coverage or args.coverage_next or args.coverage_third or args.coverage_fourth or args.coverage_fifth:
             plan["coverage_registration"] = gate_portfolio.registration(plan["datasets"])
@@ -1451,7 +1670,8 @@ def main(argv=None):
         parser.error("Replay needs --plan and --output")
     result = run(diagnostic.read(args.plan), args.output,
                  verdicts=diagnostic.read(args.verdicts) if args.verdicts else None,
-                 attribution=diagnostic.read(args.attribution) if args.attribution else None)
+                 attribution=diagnostic.read(args.attribution) if args.attribution else None,
+                 prepare_only=args.prepare_only)
     print(json.dumps({"status": result["status"], "reason": result.get("reason"),
                       "blocked": result.get("blocked", {})}, ensure_ascii=False))
     return int(result["status"] == "BLOCKED")

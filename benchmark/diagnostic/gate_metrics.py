@@ -196,7 +196,7 @@ def _coverage(plan, data, groups, verdicts, attribution=None, *, include_unadmit
         compared = row["status"] == "ok" or (
             row["status"] == "caught" and any(signal["stable"] and signal["phase"] == "semantic"
                                                for signal in row["signals"]))
-        if (row["component"] == "K2.baseline" and row.get("admitted", True) and binding
+        if (row["component"] in {"K2.baseline", "L1.commands"} and row.get("admitted", True) and binding
                 and compared and not row.get("uncertain") and row.get("properties")
                 and all(state == "compared" for state in row["properties"].values())):
             prepared[draft_key(row)].add((tuple(binding["argv"]), binding["origin"], binding["expect"]))
@@ -329,7 +329,16 @@ def comparisons_complete(report):
     earlier = report.get("earlier_comparison")
     intermediate = report.get("intermediate_comparison")
     preparation = report.get("preparation_comparison")
+    if "sixth_comparison" in report:
+        for name in ("next_comparison", "fifth_comparison", "sixth_comparison"):
+            comparison = report.get(name, {})
+            for key in ("components", "preparation_components"):
+                if any(not entry["standalone"]["complete"] or not entry["marginal"]["complete"]
+                       for entry in comparison.get(key, {}).values()):
+                    return False
     return (report["delta"]["complete"]
+            and report.get("sixth_comparison", {}).get("delta", {"complete": True})["complete"]
+            and report.get("sixth_comparison", {}).get("preparation_delta", {"complete": True})["complete"]
             and report.get("fifth_comparison", {}).get("delta", {"complete": True})["complete"]
             and report.get("fifth_comparison", {}).get("preparation_delta", {"complete": True})["complete"]
             and report.get("next_comparison", {}).get("delta", {"complete": True})["complete"]
@@ -378,7 +387,7 @@ def _validate_contracts(plan, data, verdicts):
 
 def summarize(planned, observations, grades, verdicts, *, attribution=None, additions=(),
               earlier_additions=(), intermediate_additions=(), shared_preparation=(),
-              fifth_additions=(), fifth_preparation=()):
+              fifth_additions=(), fifth_preparation=(), sixth_additions=(), sixth_preparation=()):
     """Summarize JSON-ready records with the same D population in every composition.
 
     Plan rows use ROW_FIELDS and applicable (bool); observation rows use the
@@ -502,9 +511,31 @@ def summarize(planned, observations, grades, verdicts, *, attribution=None, addi
         datasets[dataset] = {"base": base, "full": full, "delta": _delta(base, full),
                              "components": components, "base_components": base_components, "overlaps": overlaps}
         if additions:
+            previous_enabled = extras
+            if sixth_additions:
+                sixth = extras.intersection(sixth_additions)
+                preparation_sixth = extras.intersection(sixth_preparation)
+                previous_enabled = extras - sixth - preparation_sixth
+                previous_full = composition(previous_enabled)
+                prepared = previous_enabled | preparation_sixth
+                prepared_full = composition(prepared)
+                datasets[dataset]["sixth_comparison"] = {
+                    "preceding": previous_full, "baseline": prepared_full,
+                    "preparation_delta": _delta(previous_full, prepared_full),
+                    "preparation_components": {
+                        name: {"standalone": _delta(previous_full, composition(previous_enabled | {name})),
+                               "marginal": _delta(composition(prepared - {name}), prepared_full),
+                               "status": components[name]["status"] if name in components else "N/A"}
+                        for name in sorted(set(sixth_preparation))},
+                    "delta": _delta(prepared_full, full),
+                    "components": {
+                        name: {"standalone": _delta(prepared_full, composition(prepared | {name})),
+                               "marginal": _delta(composition(extras - {name}), full),
+                               "status": components[name]["status"] if name in components else "N/A"}
+                        for name in sorted(set(sixth_additions))}}
             fifth = extras.intersection(fifth_additions)
             preparation_fifth = extras.intersection(fifth_preparation)
-            preceding = extras - fifth - preparation_fifth
+            preceding = previous_enabled - fifth - preparation_fifth
             preceding_full = composition(preceding)
             if fifth_additions:
                 prepared = preceding | preparation_fifth
@@ -519,10 +550,10 @@ def summarize(planned, observations, grades, verdicts, *, attribution=None, addi
                                "status": components[name]["status"] if name in components else "N/A"}
                         for name in sorted(set(fifth_preparation))
                     },
-                    "delta": _delta(prepared_full, full),
+                    "delta": _delta(prepared_full, composition(previous_enabled)),
                     "components": {
                         name: {"standalone": _delta(prepared_full, composition(prepared | {name})),
-                               "marginal": _delta(composition(extras - {name}), full),
+                               "marginal": _delta(composition(previous_enabled - {name}), composition(previous_enabled)),
                                "status": components[name]["status"] if name in components else "N/A"}
                         for name in sorted(set(fifth_additions))
                     },

@@ -94,6 +94,14 @@ def validate_family_design(descriptor):
         if descriptor.get("coverage_fifth") and (
                 type(power.get("minimum_green_drafts")) is not int or power["minimum_green_drafts"] < 1):
             raise ValueError("Fifth-round power registration needs a green control minimum")
+        if descriptor.get("coverage_sixth") and (
+                type(power.get("minimum_green_per_component")) is not int
+                or power["minimum_green_per_component"] < 1):
+            raise ValueError("Sixth-round power registration needs a green minimum per component")
+        if descriptor.get("coverage_sixth") and descriptor.get("evaluation_role") != "development":
+            import gate_l_power
+            from gate_l_portfolio import COMPONENTS
+            gate_l_power.validate(descriptor, COMPONENTS)
 
 
 def family_estimate(descriptor, grades, comparison, full):

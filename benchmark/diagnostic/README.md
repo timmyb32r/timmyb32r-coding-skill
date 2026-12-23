@@ -237,10 +237,12 @@ uses the saved first submissions and a frozen public bank. It stores one receipt
 per check, then calculates standalone and marginal coverage from those receipts.
 It counts the officially green drafts as well as the red drafts.
 
-The [analysis of 111 missed drafts](quality_gate_coverage_plan.md) separates
-repeated failures, public contract gaps and ambiguous expectations. The
-[next experiment](quality_gate_coverage_tasks.md) specifies parallel work
-and a single measurement of each addition's contribution.
+The [coverage analysis](quality_gate_coverage_plan.md) explains the results
+through round L. The [G0–G9 tasks](quality_gate_coverage_tasks.md) describe
+the earlier protocol. The [M0–M9 specification](quality_gate_coverage_spec.md)
+defines the next experiment, including property-level comparisons, independent
+calibration and a single paired replay. M is planned work. The registration
+flags below describe the implemented rounds through L.
 
 Without an archive or Docker, run `python3 -B gate_replay.py --local-calibration`
 from this directory. This measures the new JSON-count and resume checks on the
@@ -430,6 +432,27 @@ when its confirmed coverage increases. The fifth-round report includes
 selected public properties, calibration and comparative mutation receipts,
 and per-component execution cost. A missing compatible control on a synthetic
 fixture leaves the corresponding comparative claim unassessed.
+
+The sixth-round flag `--coverage-sixth` retains G–K and registers four
+independently switchable groups for recurrent schedules, learned transforms,
+observable rollback state, and values across input formats. The
+`sixth_comparison` compares prepared K with the full sixth-round portfolio,
+separates the command preparation delta, and reports standalone and marginal
+contributions on the same saved observations. Earlier comparisons exclude the
+sixth-round groups. Optional pinned `sixth_bank` and `sixth_holdouts` descriptors
+register public scenario proposals and independently authored synthetic
+calibration cases by family and checkpoint.
+
+`--prepare-only` screens the registered sixth-round bank without loading draft
+pairs or official grades. The readiness receipt records its fingerprint,
+admission gaps and comparative calibration. Incomplete readiness blocks a
+non-development sixth-round replay. A registered development replay may
+continue with the recorded gaps and a descriptive result. The ordinary and
+specialized controls retain unresolved checks. The stand receipt also binds
+the actual Ruff binary, version and clean/defective static probes; a changed
+tool cannot silently resume an unfinished replay. Sixth-round target
+assessment additionally requires independently calibrated gains and the
+registered minimum compared green drafts per component.
 
 New populations use a dataset descriptor with `kind: new`, a unique `id`,
 `tasks` (task ID to checkpoint count), `profiles`, `repeats`, optional

@@ -56,10 +56,10 @@ def proposals(task_id, checkpoint, requirements, authored=None, *, command_prepa
         for name, entries in groups.items()}
 
 
-def inventory(stage):
+def inventory(stage, *, components=(*COMPONENTS, *PREPARATIONS)):
     """Record actual selected properties and client labels on the active contract."""
     result = []
-    for group in (*COMPONENTS, *PREPARATIONS):
+    for group in components:
         for entry in stage["proposals"][group]:
             witness = entry.get("witness")
             result.append({
@@ -111,10 +111,11 @@ def acceptance(datasets, descriptors, *, complete):
             "fresh_populations": fresh}
 
 
-def describe(planned, observations, calibration):
+def describe(planned, observations, calibration, *, additions=COMPONENTS, preparations=PREPARATIONS,
+             inventory_key="fifth_inventory"):
     stages = defaultdict(lambda: {"current": [], "carried": [], "unadmitted": []})
     for row in planned:
-        if row["component"] not in COMPONENTS:
+        if row["component"] not in additions:
             continue
         stage = stages[row["task_id"], row["checkpoint"]]
         if not row["applicable"]:
@@ -126,7 +127,7 @@ def describe(planned, observations, calibration):
                **{key: sorted(set(values)) for key, values in fields.items()}}
               for (task, cp), fields in sorted(stages.items())]
     components = {}
-    for component in (*COMPONENTS, *PREPARATIONS):
+    for component in (*additions, *preparations):
         rows = [row for row in observations if row["component"] == component and row["applicable"]]
         screens = [entry for checkpoints in calibration.values() for stage in checkpoints.values()
                    for entry in stage["extras"].get(component, [])]
@@ -147,10 +148,10 @@ def describe(planned, observations, calibration):
             "contrast_readiness": contrast_readiness(contrasts),
             "contrast_executions": sum(item["executions"] for item in contrasts),
         }
-    public_inventory = [{"task_id": task, "checkpoint": int(cp), "properties": stage["fifth_inventory"],
+    public_inventory = [{"task_id": task, "checkpoint": int(cp), "properties": stage[inventory_key],
                          "carry_dispositions": stage.get("carry_dispositions", []),
                          "documented_commands": stage.get("documented_commands", [])}
                         for task, checkpoints in calibration.items() for cp, stage in checkpoints.items()
-                        if "fifth_inventory" in stage]
+                        if inventory_key in stage]
     return {"stages": stages, "stages_without_current_check": sum(not stage["current"] for stage in stages),
             "public_inventory": public_inventory, "components": components}

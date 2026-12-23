@@ -489,6 +489,17 @@ def registration(datasets):
             "shared_preparation": list(gate_k_portfolio.PREPARATIONS),
             "fifth_banks": {row["id"]: row.get("fifth_bank") for row in datasets},
         }
+    if any(row.get("coverage_sixth") for row in datasets):
+        if not all(row.get("coverage_sixth") and row.get("coverage_fifth") for row in datasets):
+            raise ValueError("Sixth-round comparisons require the same preceding portfolios")
+        import gate_l_portfolio
+        result["sixth_comparison"] = {
+            "baseline": "K0–K9 with common technical preparation",
+            "additions": list(gate_l_portfolio.COMPONENTS),
+            "shared_preparation": list(gate_l_portfolio.PREPARATIONS),
+            "sixth_banks": {row["id"]: row.get("sixth_bank") for row in datasets},
+            "independent_calibration": {row["id"]: row.get("sixth_holdouts") for row in datasets},
+        }
     return result
 
 
