@@ -105,6 +105,17 @@ class FourthRoundTest(unittest.TestCase):
         self.assertEqual("previous", controls[1][0]["check"])
         self.assertEqual("ordinary", unassessed[0]["check"])
 
+    def test_fifth_contrast_includes_both_preparations_but_no_fifth_additions(self):
+        witness = {"id": "public-probe", "requirement": "A rule.", "description": "Check result.",
+                   "code": "check(True, 1, 1)"}
+        extras = {name: [{"check": name, "status": "accepted", "witness": witness,
+                          "required_labels": ["result"]}]
+                  for name in ("J0.baseline", "J2.state", "K2.baseline", "K7.carry", "K4a.boundaries")}
+        stage = {"witnesses": [], "model_witnesses": [], "method_witnesses": [], "extras": extras}
+        controls, _ = gate_replay._fourth_controls(stage, fifth=True)
+        self.assertEqual(["J0.baseline", "J2.state", "K2.baseline", "K7.carry"],
+                         [identity["check"] for identity, _, _ in controls])
+
 
 if __name__ == "__main__":
     unittest.main()

@@ -5,6 +5,25 @@ from test_gate_metrics import draft
 
 
 class ThirdReportTest(unittest.TestCase):
+    def test_fifth_round_requires_green_control_for_target(self):
+        descriptor = {"id": "pilot", "kind": "new", "coverage_fifth": True,
+                      "tasks": {"D1": 1, "D2": 1},
+                      "independent_families": {"A": ["D1"], "B": ["D2"]},
+                      "power_registration": {"adequate": True, "calculation": "synthetic example",
+                                             "minimum_red_families": 2, "minimum_red_drafts": 2}}
+        with self.assertRaisesRegex(ValueError, "green control"):
+            gate_third_report.validate_family_design(descriptor)
+        descriptor["power_registration"]["minimum_green_drafts"] = 1
+        grades = [dict(draft(name), grade={"status": "tested", "passed": 0, "total": 1})
+                  for name in ("D1", "D2")]
+        comparison = {"delta": {"complete": True, "groups": {"red": {
+            "attributed": {"gained": [list(draft(name).values()) for name in ("D1", "D2")],
+                           "lost": []}}}}}
+        full = {"groups": {"green": {"false_blocking": {"count": 0, "total": 0}}}}
+        result = gate_third_report.family_estimate(descriptor, grades, comparison, full)
+        self.assertFalse(result["target_met"])
+        self.assertFalse(result["power_registered_as_adequate"])
+
     def test_whole_family_pairs_and_exploratory_status(self):
         descriptor = {"id": "pilot", "kind": "new", "tasks": {"D1": 1, "D2": 1},
                       "independent_families": {"A": ["D1"], "B": ["D2"]},

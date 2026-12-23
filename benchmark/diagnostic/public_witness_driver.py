@@ -18,12 +18,14 @@ _STATUSES = ("ok", "caught", "inconclusive", "timeout")
 _SCRIPT = r'''
 import json
 from pathlib import Path
+import re
 import subprocess
 import sys
 
 
 required_labels = json.loads(sys.argv[3])
 _reached = set()
+_invocations = 0
 
 
 def json_value(value):
@@ -65,17 +67,36 @@ def check_failure(message, phase, label, expected, observed):
     return error
 
 
-def run_cli(*argv, input=None, timeout=10, expected_returncode=None):
+def run_cli(*argv, input=None, timeout=10, expected_returncode=None, report_invocation=False,
+            fixture_root=None):
+    global _invocations
     if expected_returncode is not None and type(expected_returncode) is not int:
         raise ValueError("Expected returncode must be an integer")
+    if fixture_root is not None:
+        root = Path(fixture_root)
+        if not report_invocation or not root.is_absolute() or root == root.parent:
+            raise ValueError("Fixture root requires invocation reporting and an absolute directory path")
+        # Replace this declared path only, retaining the relative suffix and other diagnostics.
+        fixture_path = re.compile(r"(?<![\w./-])" + re.escape(str(root)) + r"(?![\w.-])")
+    _invocations += 1
     result = subprocess.run([sys.executable, "-B", "main.py", *argv], input=input,
                             capture_output=True, text=True, timeout=timeout)
     if expected_returncode is not None and result.returncode != expected_returncode:
+        expected = {"returncode": expected_returncode}
+        observed = {"returncode": result.returncode, "stderr": result.stderr}
+        if report_invocation:
+            invocation = {"number": _invocations, "argv": list(argv), "input": input}
+            if fixture_root is not None:
+                invocation["argv"] = [fixture_path.sub("${workdir}", arg) for arg in argv]
+                if input is not None:
+                    invocation["input"] = fixture_path.sub("${workdir}", input)
+                observed["stderr"] = fixture_path.sub("${workdir}", result.stderr)
+            expected["invocation"] = invocation
+            observed["invocation"] = invocation
         raise check_failure(
             f"Expected exit {expected_returncode}; observed {result.returncode}: "
             f"{result.stderr[-500:]}",
-            "execution", None, {"returncode": expected_returncode},
-            {"returncode": result.returncode, "stderr": result.stderr},
+            "execution", None, expected, observed,
         )
     return result
 

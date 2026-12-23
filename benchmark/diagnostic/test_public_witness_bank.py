@@ -2,6 +2,8 @@
 
 import tempfile
 from pathlib import Path
+import subprocess
+import sys
 import unittest
 from unittest.mock import patch
 
@@ -166,8 +168,49 @@ class WitnessBankTest(unittest.TestCase):
                   patch.object(bank.slop, "_metadata", return_value={"sample": {"entry_file": "entry"}})):
                 files = bank.reference_files(TASK, 2)
             self.assertEqual({"entry.py", "main.py"}, set(files))
-            self.assertIn("runpy.run_module('entry'", files["main.py"])
             self.assertNotIn("SECRET", str(files))
+
+    def test_reference_launcher_executes_configured_file_even_with_colliding_package(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            upstream = Path(tmp)
+            solution = upstream / "sample/solutions/checkpoint_2"
+            package = solution / "entry"
+            package.mkdir(parents=True)
+            (package / "__init__.py").write_text("from .nested import MESSAGE\n")
+            (package / "nested.py").write_text("MESSAGE = 'from package'\n")
+            (package / "__main__.py").write_text("print('wrong entry point')\n")
+            (solution / "entry.py").write_text(
+                "from entry import MESSAGE\nimport sys\nprint(MESSAGE, sys.argv[1])\n")
+            with (patch.object(bank.slop, "UPSTREAM", upstream),
+                  patch.object(bank.slop, "_metadata", return_value={"sample": {"entry_file": "entry"}})):
+                files = bank.reference_files(TASK, 2)
+            workspace = upstream / "staged"
+            workspace.mkdir()
+            for name, source in files.items():
+                path = workspace / name
+                path.parent.mkdir(parents=True, exist_ok=True)
+                path.write_text(source)
+            for cwd in (workspace, upstream):
+                result = subprocess.run([sys.executable, str(workspace / "main.py"), "argument"], cwd=cwd,
+                                        capture_output=True, text=True, check=True)
+                self.assertEqual("from package argument\n", result.stdout)
+
+    def test_reference_launcher_preserves_existing_main_and_rejects_missing_or_conflicting_entry(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            upstream = Path(tmp)
+            solution = upstream / "sample/solutions/checkpoint_2"
+            solution.mkdir(parents=True)
+            (solution / "main.py").write_text("print('configured main')\n")
+            with (patch.object(bank.slop, "UPSTREAM", upstream),
+                  patch.object(bank.slop, "_metadata", return_value={"sample": {"entry_file": "main"}})):
+                self.assertEqual({"main.py": "print('configured main')\n"}, bank.reference_files(TASK, 2))
+            with (patch.object(bank.slop, "UPSTREAM", upstream),
+                  patch.object(bank.slop, "_metadata", return_value={"sample": {"entry_file": "entry"}})):
+                with self.assertRaisesRegex(ValueError, "unavailable"):
+                    bank.reference_files(TASK, 2)
+                (solution / "entry.py").write_text("print('configured entry')\n")
+                with self.assertRaisesRegex(ValueError, "conflicts"):
+                    bank.reference_files(TASK, 2)
 
     def test_reference_failure_is_excluded_without_evidence_leak(self):
         first, second = witness(), witness("other")

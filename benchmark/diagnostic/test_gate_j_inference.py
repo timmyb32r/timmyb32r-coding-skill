@@ -2,9 +2,10 @@ import tempfile
 import unittest
 from pathlib import Path
 
+import gate_calibration
 import gate_calibration_cases
 import gate_j_inference as inference
-from public_witness_bank import validate_witness
+from public_witness_bank import digest, validate_witness
 from public_witness_driver import run_witness
 
 
@@ -41,3 +42,28 @@ class InferenceTests(unittest.TestCase):
                 self.assertEqual(verdict["status"], "ok", verdict)
         self.assertIn("known-row-consistency", inference.propose(task, 1, [inference._ROWWISE])[0]["required_labels"])
         self.assertNotIn("known-row-consistency", inference.propose(task, 4, [inference._STATEFUL])[0]["required_labels"])
+
+    def test_screening_accepts_exact_predicted_facts(self):
+        def evaluate(files, context, witnesses, *, required_labels):
+            witness, = witnesses
+            return [{"id": witness["id"], **self.run_variant(witness, required_labels, files)}]
+
+        for stage, requirement in ((1, inference._ROWWISE), (2, inference._STATEFUL)):
+            with self.subTest(stage=stage):
+                proposal, = inference.propose("scb-dynamic-buffer", stage, [requirement])
+                receipt = gate_calibration.screen(
+                    proposal["witness"], proposal["required_labels"], [requirement], {},
+                    case=proposal["calibration"], evaluate=evaluate, require_transfer=True)
+                self.assertEqual(["detected"] * len(proposal["calibration"]["mutations"]),
+                                 [row["status"] for row in receipt["mutations"]])
+                self.assertEqual(receipt["status"], "accepted", receipt)
+
+    def test_numeric_fields_keep_distinct_fact_fingerprints(self):
+        values = ("7", "7.0", "True", "1", "'7'")
+        fingerprints = set()
+        for value in values:
+            witness = {"code": f"check(False, 0, {value}, label='value')"}
+            verdict = self.run_variant(witness, {"value"}, {})
+            self.assertTrue(verdict["fact"]["complete"])
+            fingerprints.add(digest(verdict["fact"]))
+        self.assertEqual(len(values), len(fingerprints))

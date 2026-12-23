@@ -404,6 +404,33 @@ has been used for scenario development and is excluded from independent
 family target assessment. Fresh exploratory populations still require the
 registered power design before the target can be accepted.
 
+The fifth-round flag `--coverage-fifth` registers G–J and four separately
+switchable additions for boundary/multiplicity, value preservation, operation
+modes, and state transitions. The `fifth_comparison` compares the prepared
+J portfolio against the full K portfolio and includes each addition's standalone
+and marginal contribution. It also reports a preparation delta for the
+documented command replacements and reviewed carry adaptations. The preceding
+comparisons are calculated using the same frozen observations with the fifth
+round disabled. Common runner corrections are part of the current registered
+version. Historical reports retain their original code fingerprints.
+
+An optional pinned `fifth_bank` on a dataset provides a mapping from every
+registered task ID and stage to a list of public proposals. Proposals are
+screened under the active contract, including independent implementation,
+alternative, mutation, transfer and official reference checks. The bank
+cannot override the admission decision or replace the control. A prepared
+command resolves its specific previously unrunnable or inconclusive invocation
+after the replacement has been admitted and all its comparisons have measured
+an outcome, including a stable semantic violation.
+The original command receipts remain in the observations.
+
+The report keeps the status of registered comparisons distinct from the
+independent-family target. A development-only replay is descriptive even
+when its confirmed coverage increases. The fifth-round report includes
+selected public properties, calibration and comparative mutation receipts,
+and per-component execution cost. A missing compatible control on a synthetic
+fixture leaves the corresponding comparative claim unassessed.
+
 New populations use a dataset descriptor with `kind: new`, a unique `id`,
 `tasks` (task ID to checkpoint count), `profiles`, `repeats`, optional
 `clarifications`, and pinned `pairs`, `bank` and `grades` descriptors

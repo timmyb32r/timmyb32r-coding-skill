@@ -91,6 +91,9 @@ def validate_family_design(descriptor):
                 or type(power.get("minimum_red_drafts")) is not int
                 or power["minimum_red_drafts"] < power["minimum_red_families"]):
             raise ValueError("An adequate-power claim needs a registered calculation and minimum sample sizes")
+        if descriptor.get("coverage_fifth") and (
+                type(power.get("minimum_green_drafts")) is not int or power["minimum_green_drafts"] < 1):
+            raise ValueError("Fifth-round power registration needs a green control minimum")
 
 
 def family_estimate(descriptor, grades, comparison, full):
@@ -131,6 +134,8 @@ def family_estimate(descriptor, grades, comparison, full):
     sufficient = (isinstance(power, dict) and power.get("adequate") is True
                   and sum(row["red"] > 0 for row in counts) >= power["minimum_red_families"]
                   and total >= power["minimum_red_drafts"])
+    if sufficient and descriptor.get("coverage_fifth"):
+        sufficient = full["groups"]["green"]["false_blocking"]["total"] >= power["minimum_green_drafts"]
     complete = comparison["delta"]["complete"]
     false_blocking = full["groups"]["green"]["false_blocking"]["count"]
     passes = bool(sufficient and complete and interval and interval[0] > 0

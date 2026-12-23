@@ -479,6 +479,16 @@ def registration(datasets):
                                 "earlier_additions": next_improvements() + third_improvements()}
         result["evaluation_roles"] = {row["id"]: row.get("evaluation_role", "unspecified")
                                       for row in datasets}
+    if any(row.get("coverage_fifth") for row in datasets):
+        if not all(row.get("coverage_fifth") and row.get("coverage_fourth") for row in datasets):
+            raise ValueError("Fifth-round comparisons require the same preceding portfolios")
+        import gate_k_portfolio
+        result["fifth_comparison"] = {
+            "baseline": "J0–J8 with common technical preparation",
+            "additions": list(gate_k_portfolio.COMPONENTS),
+            "shared_preparation": list(gate_k_portfolio.PREPARATIONS),
+            "fifth_banks": {row["id"]: row.get("fifth_bank") for row in datasets},
+        }
     return result
 
 

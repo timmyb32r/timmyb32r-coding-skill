@@ -148,13 +148,20 @@ def _proposal(checkpoint):
     labels = ["sample-fidelity", "buffer-independent"]
     if checkpoint == 1:
         labels.append("known-row-consistency")
-    deviations = [("stale-sample", "sample-fidelity", data["outputs"][1], data["outputs"][0],
+    # The fixture fits coefficients using true division, so its derived column is a float
+    # even when the mathematically equivalent public training and probe values are integers.
+    result_field = next(key for key in data["outputs"][0][0] if key not in data["training"][0])
+    def fixture_rows(rows):
+        return [{**row, result_field: float(row[result_field])} for row in rows]
+    stale = fixture_rows(data["outputs"][0])
+    probe = fixture_rows(data["predictions"][0])
+    deviations = [("stale-sample", "sample-fidelity", data["outputs"][1], stale,
                    "The second generated module ignores its own output example."),
-                  ("buffer-defect", "buffer-independent", data["predictions"][0], data["predictions"][0][1:],
+                  ("buffer-defect", "buffer-independent", probe, probe[1:],
                    "Choosing a different buffer loses the first output row.")]
     if checkpoint == 1:
         deviations.append(("truncate-probe", "known-row-consistency", data["predictions"][0],
-                           data["predictions"][0][:1], "The module emits only the first row of the new input."))
+                           probe[:1], "The module emits only the first row of the new input."))
     return {"check": "j6-inference", "witness": _witness(data, checkpoint, False),
             "required_labels": labels, "public_input": data,
             "origin_stage": min(checkpoint, 2), "improvement": "J6.inference",

@@ -97,6 +97,51 @@ check(observed == [9], [9], observed, label='total')
                 self.assertEqual(result["missing_labels"], ["total"])
                 self.assertIsNone(result["fact"])
 
+    def test_execution_fact_can_identify_failed_public_invocation(self):
+        candidate = """
+import sys
+if sys.argv[1] == 'second':
+    print('failure', file=sys.stderr)
+    raise SystemExit(2)
+"""
+        witness = """
+run_cli('first', expected_returncode=0, report_invocation=True)
+run_cli('second', input='public data', expected_returncode=0, report_invocation=True)
+check(True, 0, 0, label='result')
+"""
+        result = self.run_script(candidate, witness, required_labels={'result'})
+        invocation = {"number": 2, "argv": ["second"], "input": "public data"}
+        self.assertEqual(result["fact"], {
+            "phase": "execution", "label": None,
+            "expected": {"returncode": 0, "invocation": invocation},
+            "observed": {"returncode": 2, "stderr": "failure\n", "invocation": invocation},
+            "complete": True,
+        })
+        self.assertEqual(result["missing_labels"], ["result"])
+        self.assertEqual(self.run_script(candidate, witness), self.run_script(
+            candidate, witness.replace(", report_invocation=True", "")))
+
+    def test_execution_fact_normalizes_only_declared_fixture_path(self):
+        candidate = """
+import sys
+print(sys.argv[1] + ': missing; ' + sys.argv[2] + ': present', file=sys.stderr)
+raise SystemExit(2)
+"""
+        witness = """
+from pathlib import Path
+root = Path('fixtures').absolute()
+root.mkdir()
+run_cli(str(root / 'missing.txt'), str(root) + '-other/present.txt',
+        expected_returncode=0, report_invocation=True, fixture_root=root)
+"""
+        result = self.run_script(candidate, witness, required_labels=set())
+        observed = result["fact"]["observed"]
+        path, sibling = observed["invocation"]["argv"]
+        self.assertEqual("${workdir}/missing.txt", path)
+        self.assertTrue(sibling.endswith("/fixtures-other/present.txt"))
+        self.assertNotIn("${workdir}", sibling)
+        self.assertEqual(f"{path}: missing; {sibling}: present\n", observed["stderr"])
+
     def test_oversize_or_lossy_fact_is_incomplete(self):
         for script in ("check(False, 9, 'a' * 3000)", "check(False, [1], {1})",
                        "check(False, 9, float('nan'))"):

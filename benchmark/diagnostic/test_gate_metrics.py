@@ -32,6 +32,25 @@ def report(pairs, *, green=(), unknown=(), overrides=None):
 
 
 class GateMetricsTest(unittest.TestCase):
+    def test_fifth_round_keeps_fourth_comparison_and_independent_contributions(self):
+        hits = {"B": {"D1"}, "old": {"D2"}, "J": {"D3"},
+                "K4": {"D4", "D5"}, "K5": {"D5"}}
+        pairs = [rows(name, component, *([signal(name)] if name in found else []))
+                 for component, found in hits.items()
+                 for name in ("D1", "D2", "D3", "D4", "D5")]
+        plans, observations = zip(*pairs)
+        grades = [dict(draft(name), grade=dict(status="tested", passed=0, total=1))
+                  for name in ("D1", "D2", "D3", "D4", "D5")]
+        result = metrics.summarize(plans, observations, grades, {},
+                                   additions=("J",), earlier_additions=("old",),
+                                   fifth_additions=("K4", "K5"))["datasets"]["pilot"]
+        self.assertEqual(1, result["next_comparison"]["delta"]["groups"]["red"]["observed"]["delta"])
+        latest = result["fifth_comparison"]
+        self.assertEqual(3, latest["baseline"]["groups"]["red"]["observed"]["count"])
+        self.assertEqual(2, latest["delta"]["groups"]["red"]["observed"]["delta"])
+        self.assertEqual(1, latest["components"]["K4"]["marginal"]["groups"]["red"]["observed"]["delta"])
+        self.assertEqual(0, latest["components"]["K5"]["marginal"]["groups"]["red"]["observed"]["delta"])
+
     def test_third_round_keeps_both_controls_on_same_population(self):
         hits = {"B": {"D1"}, "G": {"D2"}, "H": {"D3"}, "I": {"D4"}}
         pairs = [rows(name, component, *([signal(name)] if name in found else []))
