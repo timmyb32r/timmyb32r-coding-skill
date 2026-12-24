@@ -32,6 +32,17 @@ def report(pairs, *, green=(), unknown=(), overrides=None):
 
 
 class GateMetricsTest(unittest.TestCase):
+    def test_contributions_distinguish_overlapping_and_unique_signals(self):
+        pairs = [rows("one", "B", signal("base")), rows("one", "A", signal("same")),
+                 rows("two", "A", signal("shared")), rows("two", "C", signal("shared")),
+                 rows("three", "C", signal("unique")), rows("clean", "A", signal("warning"))]
+        counts = metrics.contribution_counts(report(pairs, green=["clean"]))
+        self.assertEqual(counts["B"]["observed"], {"red": 1, "green": 0})
+        self.assertEqual(counts["A"]["observed"], {"red": 2, "green": 1})
+        self.assertEqual(counts["A"]["standalone"], {"red": 1, "green": 1})
+        self.assertEqual(counts["A"]["marginal"], {"red": 0, "green": 1})
+        self.assertEqual(counts["C"]["marginal"], {"red": 1, "green": 0})
+
     def test_fifth_round_keeps_fourth_comparison_and_independent_contributions(self):
         hits = {"B": {"D1"}, "old": {"D2"}, "J": {"D3"},
                 "K4": {"D4", "D5"}, "K5": {"D5"}}

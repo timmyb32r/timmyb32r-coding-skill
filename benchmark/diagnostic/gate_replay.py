@@ -451,8 +451,6 @@ def _summary(output, planned, observations, grades, verdicts, *, plan=None, bund
     packets = _blind_packets(observations)
     if set(verdicts) - {packet["id"] for packet in packets}:
         raise ValueError("Verdict outside observed evidence")
-    controls = [row for row in planned if row["source"] != "hypothesis"]
-    measured = [row for row in observations if row["source"] != "hypothesis"]
     third_round = bool(plan and any(dataset.get("coverage_third") for dataset in plan["datasets"]))
     fourth_round = bool(plan and any(dataset.get("coverage_fourth") for dataset in plan["datasets"]))
     fifth_round = bool(plan and any(dataset.get("coverage_fifth") for dataset in plan["datasets"]))
@@ -475,7 +473,7 @@ def _summary(output, planned, observations, grades, verdicts, *, plan=None, bund
         intermediate_additions = additions
         earlier_additions = [*earlier_additions, *additions]
         additions = gate_portfolio.fourth_improvements()
-    value = gate_metrics.summarize(controls, measured, grades, verdicts,
+    value = gate_metrics.summarize_controls(planned, observations, grades, verdicts,
                                    attribution=attribution, additions=additions,
                                    earlier_additions=earlier_additions,
                                    intermediate_additions=intermediate_additions,
@@ -1831,6 +1829,9 @@ def main(argv=None):
     parser.add_argument("--output", type=Path)
     parser.add_argument("--verdicts", type=Path)
     parser.add_argument("--attribution", type=Path)
+    parser.add_argument("--legacy", action="store_true", help="register only the original gate and Q4/Q5")
+    parser.add_argument("--contributions", action="store_true",
+                        help="include per-component counts in the assessment report")
     parser.add_argument("--coverage", action="store_true", help="register the G0–G9 coverage mode")
     parser.add_argument("--coverage-next", action="store_true",
                         help="register G0–G9 and independently toggle the follow-up scenarios")
@@ -1840,7 +1841,7 @@ def main(argv=None):
                         help="register G, H, I and independently toggle the fourth-round scenarios")
     parser.add_argument("--coverage-fifth", action="store_true", help="register G–J and fifth-round scenarios")
     parser.add_argument("--coverage-sixth", action="store_true", help="register G–K and sixth-round scenarios")
-    parser.add_argument("--coverage-seventh", action="store_true", help="register G–L and seventh-round scenarios")
+    parser.add_argument("--coverage-seventh", action="store_true", help="register G–M (default)")
     parser.add_argument("--prepare-only", action="store_true", help="screen registered public bank without opening drafts")
     parser.add_argument("--capture-only", action="store_true", help="freeze observations and blind packets before assessment")
     registration = parser.add_mutually_exclusive_group()
@@ -1853,6 +1854,16 @@ def main(argv=None):
     parser.add_argument("--local-calibration", action="store_true", help="run only bundled synthetic fixtures")
     args = parser.parse_args(argv)
     registering = args.register_public or args.register_historical
+    modes = (args.coverage, args.coverage_next, args.coverage_third, args.coverage_fourth,
+             args.coverage_fifth, args.coverage_sixth, args.coverage_seventh)
+    if (args.legacy or any(modes)) and not registering:
+        parser.error("Choose the gate only during registration")
+    if args.legacy and any(modes):
+        parser.error("--legacy cannot be combined with a coverage mode")
+    if args.contributions and (registering or args.capture_only or args.prepare_only or args.local_calibration):
+        parser.error("--contributions is an assessment report option")
+    if registering and not args.legacy and not any(modes):
+        args.coverage_seventh = True
     if args.coverage_seventh:
         args.coverage_sixth = True
     if args.coverage_sixth:
@@ -1920,6 +1931,7 @@ def main(argv=None):
             descriptor["coverage_sixth"] = True
         if args.coverage_seventh:
             descriptor["coverage_seventh"] = True
+            descriptor["evaluation_role"] = "development"
         plan = {"run_id": feedback_run.fingerprint(descriptor), "datasets": [descriptor], "jobs": args.jobs}
         if args.coverage or args.coverage_next or args.coverage_third or args.coverage_fourth or args.coverage_fifth:
             plan["coverage_registration"] = gate_portfolio.registration(plan["datasets"])
@@ -1931,9 +1943,13 @@ def main(argv=None):
                  verdicts=diagnostic.read(args.verdicts) if args.verdicts else None,
                  attribution=diagnostic.read(args.attribution) if args.attribution else None,
                  prepare_only=args.prepare_only, capture_only=args.capture_only)
-    print(json.dumps({"status": result["status"], "reason": result.get("reason"),
-                      "blocked": result.get("blocked", {}), **({key: result[key] for key in ("drafts", "observations")}
-                          if args.capture_only else {})}, ensure_ascii=False))
+    summary = {"status": result["status"], "reason": result.get("reason"), "blocked": result.get("blocked", {})}
+    if args.capture_only:
+        summary.update(drafts=result["drafts"], observations=result["observations"])
+    if args.contributions and "report" in result:
+        summary["contributions"] = {name: gate_metrics.contribution_counts(dataset)
+                                    for name, dataset in result["report"]["datasets"].items()}
+    print(json.dumps(summary, ensure_ascii=False))
     return int(result["status"] == "BLOCKED")
 
 

@@ -240,7 +240,27 @@ private archive or API key is required.
 sh benchmark/diagnostic/public189.sh
 ```
 
-The script prints the private temporary directory, runs the public gate and writes
+By default the public and historical registrations run the full G–M gate.
+Use `--legacy` to reproduce the original gate with Q4/Q5. The explicit
+`--coverage-seventh` registration remains equivalent to the default. Older
+coverage flags still select their respective experiments. Changing the mode
+requires a new plan and output directory.
+
+Pass `--contributions` to the script for a per-component report. To inspect an
+existing capture without rerunning anything, add it to the summary command:
+
+```sh
+python3 -B public189.py --summarize "$work/results" --contributions
+```
+
+The report counts distinct drafts with signals for each component. For an
+addition, `standalone` is the change from the base gate when adding it alone.
+`marginal` is the difference between the full gate and the same gate without
+that addition. Counts can overlap. A zero for an inadmissible check is not
+evidence of effectiveness. The assessment command in `gate_replay.py` also
+accepts `--contributions` for the same signal breakdown.
+
+The script prints the private temporary directory, runs the selected gate and writes
 observations and blind packets under `results/`. It separately reruns all 189 official
 grades. The gate uses the frozen grades to keep the comparison population fixed. On an interruption, keep the same checkout, tool versions, images
 and directory. Activate the environment and repeat the capture and summary:
@@ -279,9 +299,9 @@ provides the task texts, tests, reference implementations and license separately
 
 For a new experiment with the same historical population, use a fresh plan and output
 outside the checkout. The registration supports the same coverage switches as the
-archive reader. For example, to run through M, append `--coverage-seventh` to the first
-command. The published population is historical development data. It cannot replace
-the independent families, later pilots or private judgments in the combined report.
+archive reader. Both registrations default to G–M. The published population is
+historical development data. It cannot replace the independent families, later
+pilots or private judgments in the combined report.
 
 ```sh
 python3 -B gate_replay.py --register-public --plan "$work/plan.json" --jobs 4
@@ -295,6 +315,10 @@ registered diagnostic replay, and any later paid repair experiment. The replay
 uses the saved first submissions and a frozen public bank. It stores one receipt
 per check, then calculates standalone and marginal coverage from those receipts.
 It counts the officially green drafts as well as the red drafts.
+Full historical registrations mark the data as `development`. This lets the
+replay record available signals and calibration gaps even when the portfolio
+is incomplete. These results are descriptive. For the original Q4/Q5
+experiment, register with `--legacy`.
 
 The [coverage analysis](quality_gate_coverage_plan.md) explains the results
 through round M. The [G0–G9 tasks](quality_gate_coverage_tasks.md) describe
@@ -514,7 +538,7 @@ tool cannot silently resume an unfinished replay. Sixth-round target
 assessment additionally requires independently calibrated gains and the
 registered minimum compared green drafts per component.
 
-The seventh-round flag `--coverage-seventh` registers G–L together with
+The default registration (also `--coverage-seventh`) registers G–L together with
 M4 state transitions, M5 migration data and events, M6 schema modes and
 M7 join, schedule multiplicity and ETL mode checks. `seventh_comparison` compares the prepared L control,
 optional M1 additions, and full M portfolio on a single receipt matrix.

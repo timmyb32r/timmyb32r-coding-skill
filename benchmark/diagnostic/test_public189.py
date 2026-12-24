@@ -61,12 +61,19 @@ class PublicReplayTest(unittest.TestCase):
             plan = Path(temp) / "plan.json"
             self.assertEqual(gate_replay.main(["--register-public", "--plan", str(plan)]), 0)
             descriptor, = json.loads(plan.read_text())["datasets"]
-            self.assertEqual(descriptor, public189.descriptor())
+            self.assertEqual(descriptor["public_bundle"], public189.MANIFEST_SHA256)
+            self.assertTrue(descriptor["coverage_seventh"])
             self.assertNotIn("source", descriptor)
             self.assertEqual(descriptor["evaluation_role"], "development")
             full = Path(temp) / "full.json"
             self.assertEqual(gate_replay.main(["--register-public", "--coverage-seventh", "--plan", str(full)]), 0)
-            self.assertTrue(json.loads(full.read_text())["datasets"][0]["coverage_seventh"])
+            self.assertEqual(plan.read_bytes(), full.read_bytes())
+            legacy = Path(temp) / "legacy.json"
+            self.assertEqual(gate_replay.main(["--register-public", "--legacy", "--plan", str(legacy)]), 0)
+            self.assertEqual(json.loads(legacy.read_text())["datasets"], [public189.descriptor()])
+            older = Path(temp) / "older.json"
+            self.assertEqual(gate_replay.main(["--register-public", "--coverage", "--plan", str(older)]), 0)
+            self.assertNotIn("coverage_seventh", json.loads(older.read_text())["datasets"][0])
             with self.assertRaisesRegex(ValueError, "registration differs"):
                 gate_inputs.load_bank(dict(descriptor, public_bundle="wrong"))
             with self.assertRaisesRegex(ValueError, "original conditions"):
@@ -90,6 +97,12 @@ class PublicReplayTest(unittest.TestCase):
             public189.summarize_capture(path.parent)
             counts = json.loads(output.call_args.args[0])["observed_signals_on_drafts"]
             self.assertEqual(counts["full"], {"red": 120, "green": 0})
+            self.assertNotIn("contributions", json.loads(output.call_args.args[0]))
+            with patch.object(public189.slop, "grade", side_effect=AssertionError):
+                public189.summarize_capture(path.parent, contributions=True)
+            detailed = json.loads(output.call_args.args[0])
+            self.assertEqual(detailed["observed_signals_on_drafts"], counts)
+            self.assertEqual(detailed["contributions"]["public"]["observed"], counts["full"])
             payload["observations"] = rows[:-1]
             path.write_text(json.dumps(receipt))
             with self.assertRaisesRegex(ValueError, "Changed capture"):

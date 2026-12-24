@@ -324,6 +324,24 @@ def _delta(before, after):
     return {"groups": groups, "complete": before["complete"] and after["complete"]}
 
 
+def contribution_counts(dataset):
+    """Count signalled drafts per component. Extra deltas use the same frozen matrix."""
+    counts = {}
+    for kind in ("base_components", "components"):
+        for name, component in dataset[kind].items():
+            isolated = component if kind == "base_components" else component["isolated"]
+            item = {"observed": {group: isolated["groups"][group]["observed"]["count"]
+                                 for group in ("red", "green")}}
+            if kind == "components":
+                item["status"] = component["status"]
+                for comparison in ("standalone", "marginal"):
+                    groups = component[comparison]["groups"]
+                    item[comparison] = {group: groups[group]["observed"]["delta"]
+                                        for group in ("red", "green")}
+            counts[name] = item
+    return counts
+
+
 def comparisons_complete(report):
     """All registered controls and portfolio comparisons must be complete."""
     earlier = report.get("earlier_comparison")
@@ -397,6 +415,13 @@ def _gained_overlaps(components, metrics):
             for first, second in combinations(sorted(gains), 2)
         ]
     return overlaps
+
+
+def summarize_controls(planned, observations, grades, verdicts, **options):
+    """Keep exploratory hypotheses outside the gate in both reports."""
+    controls = [row for row in planned if row["source"] != "hypothesis"]
+    measured = [row for row in observations if row["source"] != "hypothesis"]
+    return summarize(controls, measured, grades, verdicts, **options)
 
 
 def summarize(planned, observations, grades, verdicts, *, attribution=None, additions=(),

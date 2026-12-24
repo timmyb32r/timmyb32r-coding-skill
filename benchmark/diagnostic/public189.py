@@ -86,7 +86,7 @@ def load_grades():
     return _read(ROOT / "grades.json", manifest()["grades_sha256"])
 
 
-def summarize_capture(output):
+def summarize_capture(output, *, contributions=False):
     """Report observations only. A signal is not a confirmed cause of failure."""
     import gate_metrics
 
@@ -97,14 +97,19 @@ def summarize_capture(output):
     plan, rows, grades = payload["planned"], payload["observations"], payload["grades"]
     if len(grades) != 189 or len(rows) != len(plan) or not rows:
         raise ValueError("Incomplete public replay")
-    report = gate_metrics.summarize(plan, rows, grades, {})
+    if {gate_metrics.row_key(row) for row in rows} != {gate_metrics.row_key(row) for row in plan}:
+        raise ValueError("Incomplete public replay matrix")
+    report = gate_metrics.summarize_controls(plan, rows, grades, {})
     dataset = report["datasets"]["historical"]
     counts = {}
     for mode in ("base", "full"):
         groups = dataset[mode]["groups"]
         counts[mode] = {name: groups[name]["observed"]["count"] for name in ("red", "green")}
-    print(json.dumps({"drafts": len(grades), "rows": len(rows), "observed_signals_on_drafts": counts,
-                      "blocked": payload["blocked"]}))
+    summary = {"drafts": len(grades), "rows": len(rows), "observed_signals_on_drafts": counts,
+               "blocked": payload["blocked"]}
+    if contributions:
+        summary["contributions"] = gate_metrics.contribution_counts(dataset)
+    print(json.dumps(summary))
 
 
 def regrade(jobs, *, compare_groups=False):
@@ -148,11 +153,14 @@ if __name__ == "__main__":
     parser.add_argument("--jobs", type=int, default=4)
     parser.add_argument("--compare-groups", action="store_true",
                         help="report all score changes and require the same red/green groups and test counts")
-    parser.add_argument("--summarize", type=Path, help="report signals from a completed default gate capture")
+    parser.add_argument("--summarize", type=Path, help="report signals from a frozen gate capture")
+    parser.add_argument("--contributions", action="store_true", help="include per-component counts")
     args = parser.parse_args()
     if not 1 <= args.jobs <= 32:
         parser.error("--jobs must be in 1..32")
+    if args.contributions and not args.summarize:
+        parser.error("--contributions requires --summarize")
     if args.summarize:
-        summarize_capture(args.summarize)
+        summarize_capture(args.summarize, contributions=args.contributions)
     else:
         raise SystemExit(regrade(args.jobs, compare_groups=args.compare_groups))

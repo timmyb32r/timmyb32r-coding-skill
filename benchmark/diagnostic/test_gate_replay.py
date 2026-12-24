@@ -228,6 +228,17 @@ class GateReplayTest(unittest.TestCase):
             self.assertEqual(result, gate_replay.run(plan, output, preflight=unavailable, screen_bank=unavailable))
             self.assertTrue((output / "blind-packets.json").exists())
             frozen = output / "observations.json"
+            original = frozen.read_bytes()
+            plan_path = output / "plan.json"
+            plan_path.write_text(gate_replay.json.dumps(plan))
+            with patch.object(gate_replay, "_preflight", side_effect=AssertionError), \
+                    patch.object(gate_replay, "capture_population", side_effect=AssertionError), \
+                    patch("builtins.print") as printed:
+                self.assertEqual(gate_replay.main(["--plan", str(plan_path), "--output", str(output),
+                                                  "--contributions"]), 0)
+                summary = gate_replay.json.loads(printed.call_args.args[0])
+                self.assertIn("public", summary["contributions"]["new"])
+                self.assertEqual(original, frozen.read_bytes())
             receipt = gate_replay.diagnostic.read(frozen)
             receipt["payload"]["grades"] = []
             frozen.write_text(gate_replay.json.dumps(receipt))
@@ -256,6 +267,32 @@ class GateReplayTest(unittest.TestCase):
             self.assertEqual(frozen, (output / "observations.json").read_bytes())
             pairs.assert_called_once()
             capture.assert_called_once()
+
+    def test_historical_registration_marks_full_gate_as_development(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            (root / "feedback").mkdir()
+            (root / "feedback" / "plan.json").write_text("{}")
+            (root / "feedback-plan.json").write_text("{}")
+            archive = dict(id="historical", kind="historical", source=str(root))
+            for options in (["--bank", str(root / "feedback-plan.json")],
+                            ["--r1", directory, "--r3", directory]):
+                with self.subTest(options=options), \
+                        patch("gate_archive.descriptor", side_effect=lambda *_: archive.copy()), \
+                        patch.object(gate_replay.gate_inputs, "load_bank"):
+                    path = root / "plan.json"
+                    args = ["--register-historical", directory, "--plan", str(path), *options]
+                    self.assertEqual(gate_replay.main(args), 0)
+                    plan = gate_replay.diagnostic.read(path)
+                    descriptor, = plan["datasets"]
+                    self.assertEqual(descriptor["evaluation_role"], "development")
+                    self.assertEqual(plan["run_id"], gate_replay.feedback_run.fingerprint(descriptor))
+                    path.unlink()
+                    self.assertEqual(gate_replay.main([*args, "--legacy"]), 0)
+                    legacy, = gate_replay.diagnostic.read(path)["datasets"]
+                    self.assertNotIn("evaluation_role", legacy)
+                    self.assertNotIn("coverage_seventh", legacy)
+                    path.unlink()
 
     def test_seventh_round_waits_for_freeze_and_reports_unresolved_commands(self):
         datasets = [
@@ -306,6 +343,14 @@ class GateReplayTest(unittest.TestCase):
             interrupted = gate_replay.run(plan, output, **public_checks)
             self.assertEqual("BLOCKED", interrupted["status"])
             self.assertEqual(1, interrupted["drafts"])
+            plan_path = output / "plan.json"
+            plan_path.write_text(gate_replay.json.dumps(plan))
+            args = ["--plan", str(plan_path), "--output", str(output), "--contributions"]
+            with patch.object(gate_replay, "run", return_value=interrupted), patch("builtins.print") as printed:
+                self.assertEqual(gate_replay.main(args), 1)
+                summary = gate_replay.json.loads(printed.call_args.args[0])
+                self.assertEqual(summary["blocked"], interrupted["blocked"])
+                self.assertNotIn("contributions", summary)
             partial, = (output / "partial").glob("*.json")
             self.assertEqual(1, len(gate_replay.diagnostic.read(partial)["grades"]))
             self.assertFalse((output / "reports").exists())
@@ -321,6 +366,10 @@ class GateReplayTest(unittest.TestCase):
             self.assertEqual(4, load_pairs.call_count)
             assessed = gate_replay.run(plan, output, verdicts={}, attribution=[])
             self.assertEqual("BLOCKED", assessed["status"])
+            with patch("builtins.print") as printed:
+                self.assertEqual(gate_replay.main(args), 1)
+                summary = gate_replay.json.loads(printed.call_args.args[0])
+                self.assertEqual(set(summary["contributions"]), {"first", "second"})
             for name in ("first", "second"):
                 self.assertIn("unresolved required commands (1)", assessed["blocked"][name + ".readiness"])
             self.assertEqual(receipt, frozen.read_bytes())
