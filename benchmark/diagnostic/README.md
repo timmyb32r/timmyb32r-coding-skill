@@ -229,6 +229,65 @@ The original historical candidates have also been replayed in the pinned offline
 
 The detailed grader reproduces all four scores, with 352 distinct checkpoint-scoped test identities in total. It uses the xunit1 JUnit format to retain module paths even when pytest emits an empty classname and repeated names across modules. The reconstructed stand check also passes, including the 37/37 healthy reference. Raw candidates and logs are private. Regrade the original comparison under the final grader before starting a new model series as required by the specification.
 
+### Public replay of the original 189 first submissions
+
+From a clean clone, run this from the repository root with Python 3.12+ (venv and pip),
+curl, tar and Docker. Use a disposable machine. The setup downloads dependencies and
+the pinned upstream revision. The candidate containers run offline. No model account,
+private archive or API key is required.
+
+```sh
+sh benchmark/diagnostic/public189.sh
+```
+
+The script prints the private temporary directory, runs the public gate and writes
+observations and blind packets under `results/`. It separately reruns all 189 official
+grades. The gate uses the frozen grades to keep the comparison population fixed. On an interruption, keep the same checkout, tool versions, images
+and directory. Activate the environment and repeat the capture and summary:
+
+```sh
+cd benchmark/diagnostic
+export TIMMY_SCB_SOURCE="$work/scb"
+. "$TIMMY_SCB_SOURCE/.venv/bin/activate"
+python3 -B gate_replay.py --plan "$work/plan.json" --output "$work/results" --capture-only
+python3 -B public189.py --summarize "$work/results"
+```
+
+Set `work` to the printed directory first. If interrupted before registration, use the
+registration command below first. For a different gate version use a new directory.
+The original official counts are 15,254/16,569 with 69 green and 120 red drafts.
+The script checks that each draft keeps its red/green group, total and skipped counts
+and prints both scores for every difference. For exact score equality run
+`python3 -B public189.py --jobs 4` in the same environment. That command exits nonzero
+on any difference. File Query Tool has [known variability](feedback_results.md).
+Repeated tests on unchanged submissions have changed individual ordering and Parquet
+outcomes. Keep the original grades for the historical comparison.
+The gate capture is a new measurement. Its summary reports the number of drafts
+with at least one signal, separately for red and green, for the base and full gate. It needs independent review of its own packets
+before claiming confirmed detections. Use the same `--verdicts` and `--attribution`
+steps as for the historical archives. A blocked calibration is visible in the output.
+
+[public189](public189/) contains the first file trees from four SlopCodeBench families
+(21 checkpoints × three profiles × three repeats), the screened public bank of 50
+witnesses and 35 method checks and the official counts. The manifest binds the file
+trees and full inputs. The loader reconstructs the latter from the pinned public
+specifications and preceding submissions. The original R1/R2/R3 reader validated
+the input chains, bank and grade identities before export. The sorted public pairs
+have canonical SHA-256 `702c6e0f165a1ef04ad5c97487d10e5b9937fc262894b3a04c3570b407136af0`.
+The original [SlopCodeBench repository](https://github.com/gabeorlanski/scb-problems)
+provides the task texts, tests, reference implementations and license separately.
+
+For a new experiment with the same historical population, use a fresh plan and output
+outside the checkout. The registration supports the same coverage switches as the
+archive reader. For example, to run through M, append `--coverage-seventh` to the first
+command. The published population is historical development data. It cannot replace
+the independent families, later pilots or private judgments in the combined report.
+
+```sh
+python3 -B gate_replay.py --register-public --plan "$work/plan.json" --jobs 4
+python3 -B gate_replay.py --plan "$work/plan.json" --output "$work/results" --capture-only
+```
+
 ### Replay the Quality Gate once
 
 The [implementation plan](quality_gate_plan.md) separates local verification, the

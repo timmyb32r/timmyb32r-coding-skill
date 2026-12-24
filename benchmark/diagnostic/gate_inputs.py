@@ -10,6 +10,7 @@ import diagnostic
 import feedback_inputs
 import feedback_run
 import gate_metrics
+import public189
 import slop
 import witness_compare
 
@@ -112,7 +113,21 @@ def load_historical(descriptor):
     return [_public_pair(pair, descriptor["id"]) for pair in pairs]
 
 
+def _is_public(descriptor):
+    if "public_bundle" not in descriptor:
+        return False
+    if any(descriptor.get(k) != v for k, v in public189.descriptor().items()):
+        raise ValueError("Public replay registration differs")
+    if descriptor.get("clarifications"):
+        raise ValueError("Public replay only supports the original conditions")
+    return True
+
+
 def load_pairs(descriptor):
+    if _is_public(descriptor):
+        pairs = [_public_pair(row, descriptor["id"]) for row in public189.load_pairs()]
+        validate_public_contexts(pairs, public_history(descriptor))
+        return pairs
     if descriptor["kind"] == "historical":
         if "archive_roots" in descriptor:
             import gate_archive
@@ -130,7 +145,10 @@ def load_pairs(descriptor):
 
 def load_grades(descriptor, pairs):
     """Load evaluator-only rows once observations have been frozen."""
-    if descriptor["kind"] == "historical":
+    public = _is_public(descriptor)
+    if public:
+        rows = public189.load_grades()
+    elif descriptor["kind"] == "historical":
         if "archive_roots" in descriptor:
             import gate_archive
             return gate_archive.load_grades(descriptor, pairs)
@@ -144,11 +162,13 @@ def load_grades(descriptor, pairs):
         if key not in expected or key in by_key:
             raise ValueError("Duplicate or foreign grade")
         by_key[key] = row
+    if public and (len(expected) != 189 or set(by_key) != expected):
+        raise ValueError("Incomplete public grade population")
     result = []
     for pair in pairs:
         row = by_key.get(_key(pair))
         grade = row["grade"] if row else None
-        if descriptor["kind"] == "new" and row is not None:
+        if (public or descriptor["kind"] == "new") and row is not None:
             if row["input_sha256"] != feedback_run.fingerprint(pair["input"]):
                 raise ValueError("Grade belongs to another draft")
         result.append({**{field: pair[field] for field in gate_metrics.D_FIELDS},
@@ -188,6 +208,8 @@ def _historical_grades(output, pairs):
 
 def load_bank(descriptor):
     """A pinned bank contains public scenarios, independent of grade receipts."""
+    if _is_public(descriptor):
+        return public189.load_bank()
     if descriptor["kind"] == "historical" and "archive_roots" in descriptor:
         import gate_archive
         return gate_archive.load_bank(descriptor)
@@ -215,6 +237,8 @@ def load_registered(descriptor):
 
 def public_history(descriptor):
     """Active past checkpoints, registered before reading any draft."""
+    if _is_public(descriptor):
+        return feedback_inputs.default_prior_checkpoints()
     if descriptor["kind"] == "historical":
         plan = diagnostic.read(Path(descriptor["source"]) / "feedback-plan.json")
         if feedback_run.fingerprint(plan) != descriptor["plan_sha256"]:

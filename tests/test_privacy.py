@@ -1,6 +1,7 @@
 """Synthetic fixtures only. No user Git settings, scanners or external services needed."""
 
 import gzip
+import ipaddress
 import os
 import shutil
 import subprocess
@@ -81,6 +82,19 @@ class PrivacyTests(unittest.TestCase):
         self.doc.write_text("ok\nblue-lake\n", encoding="utf-8")
         output = self.check("--deny", deny, failure="private-term")
         self.assertIn("item=1 line=2", output)
+
+    def test_replay_exceptions_are_bound_to_approved_bytes(self):
+        source = SCRIPT.parents[1] / "benchmark/diagnostic/public189"
+        subset = self.root / "benchmark/diagnostic/public189"
+        subset.mkdir(parents=True)
+        for name in ("manifest.json", "bank.json"):
+            shutil.copyfile(source / name, subset / name)
+        self.check()
+        (subset / "bank.json").write_bytes((source / "bank.json").read_bytes() + b" ")
+        self.check(failure="local-path")
+        (subset / "bank.json").unlink()
+        self.doc.write_text(str(ipaddress.IPv4Address(0x7F000001)))
+        self.check(failure="network")
 
     def test_dictionary_after_json_decoding(self):
         self.doc.with_suffix(".json").write_text(

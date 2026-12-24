@@ -64,7 +64,7 @@ check-diagnostic: check-python
 		test_clarified_bank test_clarified_run test_clarified_model_repair test_dynamic_v5 test_dynamic_v5_report test_profile_ablation test_dynamic_ablation \
 		test_witness_methods_bank test_witness_methods_execution test_witness_methods_calibration \
 		test_witness_methods_statistics test_witness_compare test_witness_pipeline \
-		test_gate_history test_gate_metrics test_gate_inputs test_gate_archive test_gate_replay \
+		test_public189 test_gate_history test_gate_metrics test_gate_inputs test_gate_archive test_gate_replay \
 		test_gate_file_query test_gate_resume test_gate_calibration test_audit_assertions \
 		test_gate_portfolio test_gate_carry test_gate_calibration_cases test_gate_state test_gate_formats test_gate_transform test_gate_sql \
 		test_gate_sql_third test_gate_third_report test_gate_migration_transfer test_gate_merger_transfer test_gate_etl_transfer \

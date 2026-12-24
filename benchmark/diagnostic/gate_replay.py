@@ -1843,23 +1843,26 @@ def main(argv=None):
     parser.add_argument("--coverage-seventh", action="store_true", help="register G–L and seventh-round scenarios")
     parser.add_argument("--prepare-only", action="store_true", help="screen registered public bank without opening drafts")
     parser.add_argument("--capture-only", action="store_true", help="freeze observations and blind packets before assessment")
-    parser.add_argument("--register-historical", type=Path, metavar="R2")
+    registration = parser.add_mutually_exclusive_group()
+    registration.add_argument("--register-historical", type=Path, metavar="R2")
+    registration.add_argument("--register-public", action="store_true", help="register the 189 bundled historical drafts")
     parser.add_argument("--r1", type=Path, help="original author archive root")
     parser.add_argument("--r3", type=Path, help="independent method archive root")
     parser.add_argument("--bank", type=Path, help="frozen public bank including active methods")
     parser.add_argument("--jobs", type=int, default=4)
     parser.add_argument("--local-calibration", action="store_true", help="run only bundled synthetic fixtures")
     args = parser.parse_args(argv)
+    registering = args.register_public or args.register_historical
     if args.coverage_seventh:
         args.coverage_sixth = True
     if args.coverage_sixth:
         args.coverage_fifth = True
-    if args.capture_only and (args.prepare_only or args.verdicts or args.attribution or args.register_historical or args.local_calibration):
+    if args.capture_only and (args.prepare_only or args.verdicts or args.attribution or registering or args.local_calibration):
         parser.error("Capture-only mode requires a replay plan without assessments")
-    if args.prepare_only and (args.verdicts or args.attribution or args.register_historical or args.local_calibration):
+    if args.prepare_only and (args.verdicts or args.attribution or registering or args.local_calibration):
         parser.error("Preparation-only mode requires a replay plan without assessments")
     if args.local_calibration:
-        if args.plan or args.output or args.bank or args.register_historical or args.verdicts or args.r1 or args.r3:
+        if args.plan or args.output or args.bank or registering or args.verdicts or args.r1 or args.r3:
             parser.error("Local calibration accepts no external inputs")
         calibration = gate_calibration.local_calibration_report()
         checks = {}
@@ -1876,18 +1879,24 @@ def main(argv=None):
             }
         print(json.dumps({"scope": calibration["scope"], "checks": checks}, indent=2))
         return int(any(row["status"] != "accepted" for row in checks.values()))
-    if args.register_historical:
+    if registering:
         if not args.plan or args.plan.exists() or args.output or args.verdicts:
             parser.error("Registration needs a new --plan")
-        source = args.register_historical.resolve()
         if not 1 <= args.jobs <= 32:
             parser.error("--jobs must be in 1..32")
         if not args.plan.parent.resolve().is_dir() or args.plan.resolve().is_relative_to(diagnostic.REPO.resolve()):
             parser.error("Register in an existing directory outside the repository")
-        if args.r1 and args.r3 and not args.bank:
+        if args.register_public:
+            if args.r1 or args.r3 or args.bank:
+                parser.error("Public replay uses only its bundled inputs")
+            import public189
+            descriptor = public189.descriptor()
+        elif args.r1 and args.r3 and not args.bank:
+            source = args.register_historical.resolve()
             import gate_archive
             descriptor = gate_archive.descriptor(args.r1, source, args.r3)
         elif args.bank and not args.r1 and not args.r3:
+            source = args.register_historical.resolve()
             bank = args.bank.resolve()
             descriptor = {"id": "historical", "kind": "historical", "source": str(source),
                           "bank": {"path": str(bank), "sha256": _sha(bank)},
