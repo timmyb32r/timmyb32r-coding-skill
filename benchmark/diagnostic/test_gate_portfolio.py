@@ -196,6 +196,22 @@ class PortfolioTest(unittest.TestCase):
         result = gate_portfolio.failure_strata({"pilot": summary}, grades)["pilot"]
         self.assertEqual(result["unknown count"]["total"], 0)
 
+    def test_failure_strata_includes_seventh_round_controls(self):
+        from test_gate_metrics import draft
+
+        grade = {**draft("D1"), "grade": {"status": "tested", "passed": 9, "total": 10}}
+        key = list(gate_metrics.draft_key(grade))
+        empty = {"groups": {"red": {metric: {"drafts": []} for metric in ("observed", "attributed")}}}
+        credited = {"groups": {"red": {metric: {"drafts": [key]} for metric in ("observed", "attributed")}}}
+        summary = {"base": empty, "full": credited, "components": {},
+                   "seventh_comparison": {"preceding": empty, "baseline": credited}}
+        close = gate_portfolio.failure_strata({"pilot": summary}, [grade])["pilot"]["1–3 failures"]
+        counts = close["compositions"]
+        self.assertEqual(0, counts["base"]["attributed"])
+        self.assertEqual(0, counts["L_prime"]["attributed"])
+        self.assertEqual(1, counts["B"]["attributed"])
+        self.assertEqual(1, counts["full"]["attributed"])
+
     def test_carry_requires_explicit_review_when_proposal_disappears(self):
         first = gate_portfolio.contract("task", 1, ["public"])
         second = gate_portfolio.contract("task", 2, ["public", "extra"])

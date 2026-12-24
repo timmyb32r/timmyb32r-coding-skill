@@ -193,7 +193,7 @@ def relation(pair, state):
             "id": observation["signals"][0]["id"], "relation": state}
 
 
-def bound_report(pairs, *, relations=(), green=(), verdicts=None):
+def bound_report(pairs, *, relations=(), green=(), verdicts=None, **comparison):
     planned, observations = zip(*pairs)
     drafts = {metrics.draft_key(row) for row in planned}
     grades = [dict(zip(metrics.D_FIELDS, key), grade=dict(status="tested", passed=int(key[1] in green), total=1))
@@ -202,10 +202,27 @@ def bound_report(pairs, *, relations=(), green=(), verdicts=None):
         verdicts = {s["id"]: dict(verdict="confirmed", phase=s["phase"],
                                   contract_fingerprint=s["contract_fingerprint"])
                     for row in observations for s in row["signals"]}
-    return metrics.summarize(planned, observations, grades, verdicts, attribution=relations)["datasets"]["pilot"]
+    return metrics.summarize(planned, observations, grades, verdicts, attribution=relations,
+                             **comparison)["datasets"]["pilot"]
 
 
 class ContractBoundMetricsTest(unittest.TestCase):
+    def test_seventh_overlap_counts_only_gains_against_prepared_baseline(self):
+        previous = bound_rows("already credited", "L4.schedule", signal("earlier"))
+        additions = ("M4.transform", "M5.state")
+        pairs = [previous, *(bound_rows(name, component, signal(component))
+                             for name in ("already credited", "newly credited") for component in additions)]
+        result = bound_report(pairs, relations=[relation(pair, "matched") for pair in pairs],
+                              additions=("L4.schedule",), seventh_additions=additions)
+
+        legacy_pair = next(overlap for overlap in result["overlaps"]["attributed"]
+                           if overlap["components"] == list(additions))
+        self.assertEqual(["already credited", "newly credited"],
+                         [draft[1] for draft in legacy_pair["additional_drafts"]])
+        seventh_pair, = result["seventh_comparison"]["overlaps"]["attributed"]
+        self.assertEqual(list(additions), seventh_pair["components"])
+        self.assertEqual(["newly credited"], [draft[1] for draft in seventh_pair["additional_drafts"]])
+
     def test_contract_and_per_d_attribution(self):
         reordered = signal("elements", observed=[2, 1])
         first = bound_rows("D1", "B", reordered)

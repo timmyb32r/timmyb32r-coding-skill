@@ -41,7 +41,11 @@ def estimate(families, size, minimums, components, *, draws=1000, seed=82431):
                 and sum(family["red"] for family in selected) >= minimums["minimum_red_drafts"]
                 and sum(family["green"] for family in selected) >= minimums["minimum_green_drafts"]
                 and all(sum(family["green_by_component"][component] for family in selected)
-                        >= minimums["minimum_green_per_component"] for component in components)
+                        >= minimums.get("minimum_green_by_key", {}).get(component, minimums["minimum_green_per_component"])
+                        for component in components)
+                and all(sum(family["green_by_component"][component] > 0 for family in selected)
+                        >= minimums.get("minimum_green_families_by_key", {}).get(component,
+                            minimums.get("minimum_green_families_per_component", 0)) for component in components)
                 and all(family["complete"] and not family["false_blocking"] for family in selected)):
             passing += 1
     return {"draws": draws, "seed": seed, "numeric_probability": numeric / draws,

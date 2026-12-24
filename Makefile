@@ -71,6 +71,7 @@ check-diagnostic: check-python
 		test_gate_j_baseline test_gate_j_state test_gate_j_data test_gate_j_errors test_gate_j_transitions test_gate_j_inference test_gate_j_report \
 		test_gate_k_commands test_gate_k_data test_gate_k_state test_gate_k_portfolio test_gate_k_carry \
 		test_gate_l_commands test_gate_l_schedule test_gate_l_transform test_gate_l_state test_gate_l_values test_gate_l_portfolio \
+		test_gate_m_commands test_gate_m_control test_gate_m_transform test_gate_m_state test_gate_m_values test_gate_m_modes test_gate_m_transfer test_gate_m_portfolio \
 		test_slop_clarifications test_slop.SlopReportTest test_slop.NativePilotTest test_slop.SlopWriteFilesTest \
 		test_slop.SlopInputTest.test_pinned_fixture_tree_rejects_unarchived_files \
 		test_slop.SlopInputTest.test_replay_submission_paths_do_not_escape_or_overwrite \

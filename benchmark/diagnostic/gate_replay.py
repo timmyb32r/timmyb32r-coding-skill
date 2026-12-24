@@ -98,6 +98,8 @@ def _registration(plan):
     if any(dataset.get("coverage_version") == gate_portfolio.VERSION for dataset in plan["datasets"]):
         result["coverage_documents"] = {name: _sha(ROOT / name) for name in
                                         ("quality_gate_coverage_plan.md", "quality_gate_coverage_tasks.md")}
+        if any(dataset.get("coverage_seventh") for dataset in plan["datasets"]):
+            result["coverage_documents"]["quality_gate_coverage_spec.md"] = _sha(ROOT / "quality_gate_coverage_spec.md")
     return result
 
 
@@ -315,7 +317,7 @@ def _work(pair, bank):
         yield {**gate_portfolio.bind_row(identity, material, admitted=False), **lineage}, "none", None
     for component, entry in gate_portfolio.registered_rows(bank["extras"]):
         status = entry["status"]
-        source = "hypothesis" if status == "hypothesis" else "extra"
+        source = "hypothesis" if status == "hypothesis" else "base" if component == "M0.commands" else "extra"
         admitted = status == "accepted"
         applicable = status != "not_applicable"
         labels = entry.get("required_labels", [])
@@ -324,6 +326,9 @@ def _work(pair, bank):
                                            admitted=admitted, carried=entry.get("carried", False))
         if "public_input" in entry:
             identity["public_input"] = entry["public_input"]
+        for field in ("precondition_labels", "answer_labels"):
+            if field in entry:
+                identity[field] = entry[field]
         if "command_binding" in entry:
             identity["command_binding"] = entry["command_binding"]
         if "supersedes" in entry:
@@ -452,6 +457,9 @@ def _summary(output, planned, observations, grades, verdicts, *, plan=None, bund
     fourth_round = bool(plan and any(dataset.get("coverage_fourth") for dataset in plan["datasets"]))
     fifth_round = bool(plan and any(dataset.get("coverage_fifth") for dataset in plan["datasets"]))
     sixth_round = bool(plan and any(dataset.get("coverage_sixth") for dataset in plan["datasets"]))
+    seventh_round = bool(plan and any(dataset.get("coverage_seventh") for dataset in plan["datasets"]))
+    if seventh_round:
+        import gate_m_portfolio
     if sixth_round:
         import gate_l_portfolio
     fifth_additions = ()
@@ -475,7 +483,9 @@ def _summary(output, planned, observations, grades, verdicts, *, plan=None, bund
                                    fifth_additions=fifth_additions,
                                    fifth_preparation=gate_k_portfolio.PREPARATIONS if fifth_round else (),
                                    sixth_additions=gate_l_portfolio.COMPONENTS if sixth_round else (),
-                                   sixth_preparation=gate_l_portfolio.PREPARATIONS if sixth_round else ())
+                                   sixth_preparation=gate_l_portfolio.PREPARATIONS if sixth_round else (),
+                                   seventh_additions=gate_m_portfolio.COMPONENTS if seventh_round else (),
+                                   seventh_preparation=gate_m_portfolio.PREPARATIONS if seventh_round else ())
     hypotheses = [row for row in planned if row["source"] == "hypothesis"]
     clues = [row for row in observations if row["source"] == "hypothesis"]
     planned_keys = {gate_metrics.row_key(row) for row in hypotheses}
@@ -499,6 +509,13 @@ def _summary(output, planned, observations, grades, verdicts, *, plan=None, bund
                     result["status"] = "hypothesis only"
     if plan is not None:
         blocked = dict(bundle["blocked"])
+        if seventh_round:
+            for dataset, readiness in bundle["readiness"]["datasets"].items():
+                unresolved = len(readiness["unresolved_commands"])
+                not_admitted = len(readiness["admission_gaps"])
+                if unresolved or not_admitted:
+                    blocked[dataset + ".readiness"] = (
+                        f"unresolved required commands ({unresolved}), public admission gaps ({not_admitted})")
         if value.get("status") == "BLOCKED":
             for dataset, report in value["datasets"].items():
                 if not gate_metrics.comparisons_complete(report):
@@ -557,12 +574,27 @@ def _summary(output, planned, observations, grades, verdicts, *, plan=None, bund
                     [row for row in observations if row["dataset"] == dataset],
                     bundle["calibration"].get(dataset, {}))
             if sixth_round:
+                sixth_full = report["seventh_comparison"]["preceding"] if seventh_round else report["full"]
                 report["sixth_round_family_estimate"] = gate_third_report.family_estimate(
-                    descriptors[dataset], grades, report["sixth_comparison"], report["full"])
+                    descriptors[dataset], grades, report["sixth_comparison"], sixth_full)
                 report["sixth_round"] = gate_l_portfolio.describe(
                     [row for row in planned if row["dataset"] == dataset],
                     [row for row in observations if row["dataset"] == dataset],
                     bundle["calibration"].get(dataset, {}), grades, report["sixth_comparison"], descriptors[dataset])
+            if seventh_round:
+                def subset(rows):
+                    return [row for row in rows if row["dataset"] == dataset]
+
+                comparison = report["seventh_comparison"]
+                report["seventh_round_family_estimate"] = gate_third_report.family_estimate(
+                    descriptors[dataset], grades, comparison, report["full"])
+                report["seventh_round"] = gate_m_portfolio.describe_properties(
+                    subset(planned), subset(observations), subset(grades), verdicts, attribution, descriptors[dataset])
+                red_delta = comparison["delta"]["groups"]["red"]["attributed"]
+                report["seventh_opportunity"] = gate_m_portfolio.opportunity(
+                    [item for item in report["seventh_round"] if item["component"] in gate_m_portfolio.COMPONENTS],
+                    subset(grades), comparison["baseline"]["groups"]["red"]["attributed"]["drafts"],
+                    red_delta["lost"], descriptors[dataset], gains=red_delta["gained"])
         if fifth_round:
             fifth_datasets = value["datasets"]
             fifth_complete = value["status"] == "complete"
@@ -573,13 +605,26 @@ def _summary(output, planned, observations, grades, verdicts, *, plan=None, bund
                                   for name, report in value["datasets"].items()}
                 for report in fifth_datasets.values():
                     report.pop("sixth_comparison")
+                    report.pop("seventh_comparison", None)
                 fifth_complete = (len(fifth_datasets) == len(plan["datasets"]) and
                                   all(gate_metrics.comparisons_complete(report) for report in fifth_datasets.values()))
             value["fifth_round_acceptance"] = gate_k_portfolio.acceptance(
                 fifth_datasets, plan["datasets"], complete=fifth_complete)
         if sixth_round:
+            sixth_datasets = value["datasets"]
+            if seventh_round:
+                sixth_datasets = {name: {**report, "full": report["seventh_comparison"]["preceding"],
+                                         "delta": gate_metrics._delta(report["base"], report["seventh_comparison"]["preceding"])}
+                                  for name, report in value["datasets"].items()}
+                for report in sixth_datasets.values():
+                    report.pop("seventh_comparison")
             value["sixth_round_acceptance"] = gate_l_portfolio.acceptance(
-                value["datasets"], plan["datasets"], complete=value["status"] == "complete")
+                sixth_datasets, plan["datasets"], complete=(value["status"] == "complete" if not seventh_round else
+                    len(sixth_datasets) == len(plan["datasets"]) and all(
+                        gate_metrics.comparisons_complete(report) for report in sixth_datasets.values())))
+        if seventh_round:
+            value["seventh_round_acceptance"] = gate_m_portfolio.acceptance(
+                value["datasets"], plan["datasets"], bundle.get("readiness"), complete=value["status"] == "complete")
     report_material = [planned, observations, grades, verdicts, value]
     if attribution is not None:
         report_material.append(attribution)
@@ -773,7 +818,7 @@ def _screen_extra(folder, witness, labels, requirements, context, reference, *, 
                                    require_transfer=case is not None)
 
 
-def _fourth_controls(stage, *, fifth=False, sixth=False):
+def _fourth_controls(stage, *, fifth=False, sixth=False, seventh=False):
     controls, unassessed = [], []
     if not fifth:
         unassessed.append({"component": "public", "check": "ordinary", "fingerprint": None})
@@ -796,7 +841,9 @@ def _fourth_controls(stage, *, fifth=False, sixth=False):
     from gate_k_portfolio import PREPARATIONS
     selected = {}
     for component, entries in stage["extras"].items():
-        if component.startswith("L") and (not sixth or component != "L1.commands"):
+        if component.startswith("M") and component != "M0.commands" and (not seventh or component != "M1.control"):
+            continue
+        if component.startswith("L") and (not seventh and (not sixth or component != "L1.commands")):
             continue
         if not sixth and component.startswith("K") and (not fifth or component not in PREPARATIONS):
             continue
@@ -864,20 +911,43 @@ def _ordinary_contrast(clean_files, mutant_files, context, *, preparations=()):
 
 def _contrast_preparations(stage):
     return [(entry["command_binding"], entry["witness"], entry["required_labels"])
-            for component in ("K2.baseline", "L1.commands") for entry in stage["extras"].get(component, [])
+            for component in ("K2.baseline", "L1.commands", "M0.commands") for entry in stage["extras"].get(component, [])
             if entry["status"] == "accepted" and "command_binding" in entry]
 
 
-def _portfolio_contrasts(stage_folder, stage, context, reference_binding, *, fifth=False, sixth=False):
+def _compare_addition_siblings(folder, reference_binding, entries, focus, clean, alternative, context):
+    """Compare the other applicable clients in the same switchable addition."""
+    results = []
+    for sibling in entries:
+        if sibling is focus or sibling["status"] in {"not_applicable", "hypothesis"}:
+            continue
+        row = {"check": sibling["check"], "clean": "not_run", "alternative": "not_run"}
+        if sibling["status"] == "accepted":
+            witness, labels = sibling["witness"], sibling["required_labels"]
+            binding = [reference_binding, "addition-sibling", witness, labels, clean, alternative]
+            receipt = _cached_receipt(folder / (feedback_run.fingerprint(binding) + ".json"), binding, lambda:
+                gate_calibration.compare_mutation(clean, alternative, context, witness, set(labels)))
+            row["clean"] = receipt["clean"]["status"]
+            if receipt["mutation"] is not None:
+                row["alternative"] = receipt["mutation"]["status"]
+        results.append(row)
+    return results
+
+
+def _portfolio_contrasts(stage_folder, stage, context, reference_binding, *, fifth=False, sixth=False, seventh=False):
     """Measure which earlier witnesses can actually compare the synthetic mutation.
 
     A narrowly scoped fixture may not implement an earlier witness's interface.
     Record that distinction instead of calling an unsupported earlier check a pass.
     """
-    controls, unassessed = _fourth_controls(stage, fifth=fifth or sixth, sixth=sixth)
+    controls, unassessed = _fourth_controls(stage, fifth=fifth or sixth or seventh,
+                                          sixth=sixth or seventh, seventh=seventh)
     synthetic = {key: context[key] for key in ("image", "env") if key in context}
     for component, entries in stage["extras"].items():
-        if sixth:
+        if seventh:
+            if not component.startswith(("M4", "M5", "M6", "M7")):
+                continue
+        elif sixth:
             if not component.startswith(("L4", "L5", "L6", "L7")):
                 continue
         elif fifth:
@@ -886,15 +956,17 @@ def _portfolio_contrasts(stage_folder, stage, context, reference_binding, *, fif
         elif not component.startswith("J") or component == "J0.baseline":
             continue
         for entry in entries:
-            if entry["status"] != "accepted" or entry.get("carried"):
+            if entry["status"] != "accepted" or (entry.get("carried") and not seventh):
                 continue
             case = entry["calibration"]
             mutants = {mutation["id"]: mutation for mutation in case["mutations"]
                        if mutation.get("files") is not None}
-            detected = [item["id"] for item in entry["screening"]["mutations"]
-                        if item["status"] == "detected"]
+            if seventh:
+                from gate_m_portfolio import own_control_misses, target_comparison
+            detected = {item["id"]: item for item in entry["screening"]["mutations"]
+                        if item["status"] == "detected" and (not seventh or target_comparison(entry, item))}
             def matches(control, witness):
-                if sixth:
+                if sixth or seventh:
                     return True
                 if fifth:
                     return control["check"] in entry.get("control_checks", [])
@@ -904,25 +976,36 @@ def _portfolio_contrasts(stage_folder, stage, context, reference_binding, *, fif
             remaining = [*unassessed, *[control for control, witness, _ in controls
                                        if not matches(control, witness)]]
             selected_ids = {control["check"] for control, _, _ in relevant}
-            missing_controls = sorted(set(entry.get("control_checks", [])) - selected_ids) if fifth or sixth else []
+            missing_controls = sorted(set(entry.get("control_checks", [])) - selected_ids) if fifth or sixth or seventh else []
+            round_folder = "seventh-contrasts" if seventh else "sixth-contrasts" if sixth else "fifth-contrasts"
             membership = {"task_id": stage["contract"]["task_id"], "checkpoint": stage["contract"]["checkpoint"],
                           "component": component, "check": entry["check"], "fingerprint": entry["fingerprint"]}
             contrasts = []
             for identity in detected:
                 mutation = mutants[identity]
-                if fifth or sixth:
+                if fifth or sixth or seventh:
                     control = {"component": "public", "check": "ordinary", "fingerprint": None}
-                    preparations = _contrast_preparations(stage) if sixth else []
+                    preparations = _contrast_preparations(stage) if sixth or seventh else []
                     binding = [reference_binding, control, case["reference"], mutation["files"], preparations]
-                    receipt_path = stage_folder / ("sixth-contrasts" if sixth else "fifth-contrasts") / (
+                    receipt_path = stage_folder / round_folder / (
                         feedback_run.fingerprint(binding) + ".json")
                     receipt = _cached_receipt(receipt_path, binding, lambda:
                         _ordinary_contrast(case["reference"], mutation["files"], context, preparations=preparations))
                     attempts = [attempt for item in receipt.values() if item is not None
                                 for attempt in item["attempts"]]
+                    alternative = None
+                    if seventh and receipt["clean"]["status"] == "ok" and receipt["mutation"] and receipt["mutation"]["status"] == "ok":
+                        binding = [reference_binding, control, case["alternative"], mutation["files"], preparations, "alternative"]
+                        alt_receipt = _cached_receipt(stage_folder / round_folder /
+                            (feedback_run.fingerprint(binding) + ".json"), binding, lambda:
+                            _ordinary_contrast(case["alternative"], mutation["files"], context, preparations=preparations))
+                        alternative = alt_receipt["clean"]["status"]
+                        attempts.extend(attempt for item in alt_receipt.values() if item is not None
+                                        for attempt in item["attempts"])
                     contrasts.append({**membership, "mutation": identity, "control": control,
                                       "clean": receipt["clean"]["status"],
                                       "mutant": receipt["mutation"]["status"] if receipt["mutation"] else "not_run",
+                                      **({"alternative": alternative or "not_run"} if seventh else {}),
                                       "stable": False, "fact": None,
                                       "seconds": sum(attempt["seconds"] for attempt in attempts),
                                       "executions": len(attempts) + sum(len(attempt.get("prepared", [])) for attempt in attempts)})
@@ -931,7 +1014,7 @@ def _portfolio_contrasts(stage_folder, stage, context, reference_binding, *, fif
                 # remains possible; record every skipped client explicitly.
                 active = relevant
                 skipped = []
-                if sixth and (remaining or receipt["clean"]["status"] != "ok"
+                if (sixth or seventh) and (remaining or receipt["clean"]["status"] != "ok"
                               or not receipt["mutation"] or receipt["mutation"]["status"] != "ok"):
                     active = [(control, witness, labels) for control, witness, labels in relevant
                               if control["check"] in entry.get("control_checks", [])]
@@ -939,8 +1022,7 @@ def _portfolio_contrasts(stage_folder, stage, context, reference_binding, *, fif
                                entry.get("control_checks", [])]
                 for control, witness, labels in active:
                     binding = [reference_binding, witness, labels, case["reference"], mutation["files"]]
-                    receipt_path = stage_folder / ("sixth-contrasts" if sixth else
-                                                   "fifth-contrasts" if fifth else "fourth-contrasts") / (
+                    receipt_path = stage_folder / (round_folder if fifth or sixth or seventh else "fourth-contrasts") / (
                         feedback_run.fingerprint(binding) + ".json")
                     def observe():
                         return gate_calibration.compare_mutation(
@@ -949,7 +1031,18 @@ def _portfolio_contrasts(stage_folder, stage, context, reference_binding, *, fif
                     attempts = [attempt for item in receipt.values() if item is not None
                                 for attempt in item["attempts"]]
                     broken = receipt["mutation"]
+                    alternative = None
+                    if seventh and receipt["clean"]["status"] == "ok" and broken and broken["status"] == "ok":
+                        binding = [reference_binding, witness, labels, case["alternative"], mutation["files"], "alternative"]
+                        alt_receipt = _cached_receipt(stage_folder / round_folder /
+                            (feedback_run.fingerprint(binding) + ".json"), binding, lambda:
+                            gate_calibration.compare_mutation(case["alternative"], mutation["files"], synthetic,
+                                                              witness, set(labels)))
+                        alternative = alt_receipt["clean"]["status"]
+                        attempts.extend(attempt for item in alt_receipt.values() if item is not None
+                                        for attempt in item["attempts"])
                     contrasts.append({**membership, "mutation": identity, "control": control,
+                                      **({"alternative": alternative or "not_run"} if seventh else {}),
                                       "clean": receipt["clean"]["status"],
                                       "mutant": broken["status"] if broken else "not_run",
                                       "stable": broken["stable"] if broken else False,
@@ -972,13 +1065,43 @@ def _portfolio_contrasts(stage_folder, stage, context, reference_binding, *, fif
                                       "mutant": "not_run", "seconds": 0, "executions": 0,
                                       "reason": "Declared earlier clients were not admitted or available"})
             entry["contrasts"] = contrasts
+            if seventh:
+                entry["addition_comparisons"] = [
+                    {"mutation": identity, "target_label": detected[identity]["fact"]["label"],
+                     "contract": gate_portfolio.fingerprint(stage["contract"]), "siblings": _compare_addition_siblings(
+                        stage_folder / round_folder, reference_binding, entries, entry,
+                        case["reference"], case["alternative"], synthetic)}
+                    for identity in sorted(own_control_misses(contrasts))]
 
 
-def _independent_contrasts(stage_folder, stage, context, reference_binding, cases):
+def _holdout_mechanism_review(case, entry):
+    """Return a pinned review of how the held defect differs from a specific own mutation."""
+    reviews = case.get("mechanism_reviews", {})
+    if not isinstance(reviews, dict):
+        raise ValueError("Invalid holdout mechanism reviews")
+    review = reviews.get(entry["witness"]["id"])
+    if review is None:
+        return None
+    fields = {"reviewer", "own_mutation", "own_mutant_sha256", "own_mechanism", "holdout_mechanism", "reason"}
+    if not isinstance(review, dict) or set(review) != fields or any(
+            not isinstance(value, str) or not value.strip() for value in review.values()):
+        raise ValueError("Invalid holdout mechanism review")
+    if review["own_mechanism"].strip() == review["holdout_mechanism"].strip():
+        return None
+    return review if any(
+        mutation["id"] == review["own_mutation"] and mutation.get("files") is not None
+        and feedback_run.fingerprint(mutation["files"]) == review["own_mutant_sha256"]
+        for mutation in entry["calibration"]["mutations"]) else None
+
+
+def _independent_contrasts(stage_folder, stage, context, reference_binding, cases, *, seventh=False):
     """Evaluate independently authored synthetic defects after the clients are fixed."""
-    from gate_l_portfolio import COMPONENTS
+    if seventh:
+        from gate_m_portfolio import COMPONENTS
+    else:
+        from gate_l_portfolio import COMPONENTS
 
-    controls, unassessed = _fourth_controls(stage, fifth=True, sixth=True)
+    controls, unassessed = _fourth_controls(stage, fifth=True, sixth=True, seventh=seventh)
     synthetic = {key: context[key] for key in ("image", "env") if key in context}
     fingerprints = set()
     for case in cases:
@@ -997,6 +1120,7 @@ def _independent_contrasts(stage_folder, stage, context, reference_binding, case
         for entry in entries:
             if entry["status"] != "accepted":
                 continue
+            mechanism_review = _holdout_mechanism_review(case, entry) if seventh else None
             witness, labels = entry["witness"], entry["required_labels"]
             material = [reference_binding, case, witness, labels]
             folder = stage_folder / "independent-contrasts"
@@ -1010,7 +1134,12 @@ def _independent_contrasts(stage_folder, stage, context, reference_binding, case
             own_fixture = feedback_run.fingerprint(entry["calibration"]["reference"]) == fixture_identity[1]
             own_mutant = any(feedback_run.fingerprint(mutation["files"]) == fixture_identity[2]
                              for mutation in entry["calibration"]["mutations"] if mutation.get("files"))
-            verified = bool(detected and prediction and not own_fixture and not own_mutant
+            target_detected = detected
+            if seventh:
+                from gate_m_portfolio import target_comparison
+                target_detected = detected and target_comparison(entry, broken)
+            verified = bool(target_detected and prediction and not own_fixture and not own_mutant
+                            and (not seventh or not case.get("development_calibration", False))
                             and gate_calibration.digest(prediction) == gate_calibration.digest(broken["fact"]))
             # To claim additional value, the complete ordinary and witness
             # controls must also compare this independent fixture.
@@ -1020,18 +1149,54 @@ def _independent_contrasts(stage_folder, stage, context, reference_binding, case
                                        ordinary_material, lambda:
                                        _ordinary_contrast(case["clean"], case["mutant"], context,
                                                           preparations=preparations))
+            alternative = None
+            alternative_ordinary = None
+            if seventh and "alternative" in case:
+                files = case["alternative"]
+                if (not isinstance(files, dict) or not files or not all(isinstance(name, str) and isinstance(source, str)
+                        for name, source in files.items())):
+                    raise ValueError("Invalid independent alternative files")
+                if feedback_run.fingerprint(files) in fixture_identity[1:]:
+                    raise ValueError("Independent alternative must be distinct from clean and mutant")
+                binding = [reference_binding, case, witness, labels, "alternative"]
+                alt = _cached_receipt(folder / (feedback_run.fingerprint(binding) + ".json"), binding, lambda:
+                    gate_calibration.compare_mutation(files, case["mutant"], synthetic, witness, set(labels)))
+                alternative = alt["clean"]["status"]
+                binding = [reference_binding, case, "ordinary-alternative", preparations]
+                alt_ordinary = _cached_receipt(folder / (feedback_run.fingerprint(binding) + ".json"), binding, lambda:
+                    _ordinary_contrast(files, case["mutant"], context, preparations=preparations))
+                alternative_ordinary = alt_ordinary["clean"]["status"]
             missed = (verified and ordinary["clean"]["status"] == "ok" and ordinary["mutation"]
-                      and ordinary["mutation"]["status"] == "ok" and not unassessed)
+                      and ordinary["mutation"]["status"] == "ok" and not unassessed
+                      and (not seventh or mechanism_review and alternative == alternative_ordinary == "ok"))
             assessed = []
-            if missed:
-                for control_identity, client, client_labels in controls:
+            diagnostic_controls = controls if missed else []
+            if seventh and detected and not missed:
+                # In development calibration, still measure the specifically
+                # relevant admitted controls, preserving all omissions.
+                diagnostic_controls = [item for item in controls if item[0]["check"] in entry.get("control_checks", [])]
+            if diagnostic_controls:
+                for control_identity, client, client_labels in diagnostic_controls:
                     binding = [reference_binding, case, client, client_labels]
                     result = _cached_receipt(folder / (feedback_run.fingerprint(binding) + ".json"), binding, lambda:
                         gate_calibration.compare_mutation(case["clean"], case["mutant"], synthetic,
                                                           client, set(client_labels)))
-                    assessed.append({"control": control_identity, "clean": result["clean"]["status"],
-                                     "mutant": result["mutation"]["status"] if result["mutation"] else "not_run"})
-                missed = all(row["clean"] == row["mutant"] == "ok" for row in assessed)
+                    control_row = {"control": control_identity, "clean": result["clean"]["status"],
+                                   "mutant": result["mutation"]["status"] if result["mutation"] else "not_run"}
+                    if seventh and "alternative" in case:
+                        binding = [reference_binding, case, client, client_labels, "alternative"]
+                        alt = _cached_receipt(folder / (feedback_run.fingerprint(binding) + ".json"), binding, lambda:
+                            gate_calibration.compare_mutation(case["alternative"], case["mutant"], synthetic,
+                                                              client, set(client_labels)))
+                        control_row["alternative"] = alt["clean"]["status"]
+                    assessed.append(control_row)
+                missed = bool(missed and all(row["clean"] == row["mutant"] == "ok"
+                             and (not seventh or row.get("alternative") == "ok") for row in assessed))
+            siblings = None
+            if seventh and missed:
+                siblings = _compare_addition_siblings(folder, reference_binding, entries, entry,
+                                                      case["clean"], case["alternative"], synthetic)
+                missed = all(row["clean"] == row["alternative"] == "ok" for row in siblings)
             entry.setdefault("independent_contrasts", []).append({
                 "id": case["id"], "fixture_fingerprint": list(fixture_identity[1:]),
                 "explanation": case["explanation"], "clean": receipt["clean"]["status"],
@@ -1040,6 +1205,12 @@ def _independent_contrasts(stage_folder, stage, context, reference_binding, case
                 "independently_predicted": verified,
                 "ordinary": {"clean": ordinary["clean"]["status"],
                              "mutant": ordinary["mutation"]["status"] if ordinary["mutation"] else "not_run"},
+                **({"alternative": alternative, "alternative_ordinary": alternative_ordinary,
+                    "addition_comparison": siblings,
+                    "contract": gate_portfolio.fingerprint(stage["contract"]),
+                    "target_label": broken["fact"]["label"] if target_detected else None,
+                    "mechanism_review": mechanism_review,
+                    "prediction_registered": prediction is not None, "target_detected": target_detected} if seventh else {}),
                 "controls": assessed, "unassessed_controls": [*unassessed, *[
                     identity for identity, _, _ in controls
                     if identity not in [row["control"] for row in assessed]]],
@@ -1096,11 +1267,20 @@ def _screen_bank(descriptor, output):
             if set(sixth_authored) != set(history) or any(set(sixth_authored[task]) != set(stages)
                                                          for task, stages in history.items()):
                 raise ValueError("Sixth-round public bank lacks registered stages")
+    seventh = descriptor.get("coverage_seventh")
+    if seventh:
+        import gate_m_portfolio
+        seventh_authored = gate_m_portfolio.load_stage_bank(descriptor, "seventh_bank", history)
+        seventh_controls = gate_m_portfolio.load_stage_bank(descriptor, "seventh_controls", history, partial=True) or {}
+        seventh_holdouts = gate_m_portfolio.load_stage_bank(descriptor, "seventh_holdouts", history, partial=True) or {}
+        seventh_reviews = gate_m_portfolio.load_stage_bank(descriptor, "seventh_clause_reviews", history, partial=True) or {}
     if descriptor.get("coverage_version") == gate_portfolio.VERSION:
         for task_id, entries in sorted(inputs.items()):
             prepared = []
             prepared_commands = {}
             sixth_commands = {}
+            seventh_commands = {}
+            seventh_command_clients = {}
             for checkpoint in sorted(entries, key=int):
                 number = int(checkpoint)
                 requirements, active_stages = public[task_id, checkpoint]
@@ -1128,6 +1308,27 @@ def _screen_bank(descriptor, output):
                         task_id, number, requirements,
                         sixth_authored[task_id][checkpoint] if sixth_authored is not None else None,
                         command_preparation=command_preparation))
+                if seventh:
+                    import gate_m_control
+                    import gate_m_commands
+                    shared_clients = seventh_controls.get(task_id, {}).get(checkpoint, [])
+                    if any(not isinstance(entry, dict) for entry in shared_clients):
+                        raise ValueError("Invalid seventh_controls client")
+                    command_clients = [entry for entry in shared_clients if entry.get("improvement") == "M0.commands"]
+                    carried_clients = [entry for stage in active_stages[:-1]
+                                       for entry in seventh_command_clients[stage]]
+                    command_preparation = gate_m_commands.prepare(
+                        task_id, number, requirements, stages=active_stages, registered=command_clients,
+                        carried=carried_clients)
+                    seventh_commands[number] = command_preparation["commands"]
+                    seventh_command_clients[number] = [entry for entry in command_preparation["proposals"]
+                                                       if entry.get("pinned_command")]
+                    proposals["M0.commands"] = gate_m_commands.proposal_rows(command_preparation, requirements)
+                    common = gate_m_control.propose(task_id, number, requirements)
+                    common += [entry for entry in shared_clients if entry.get("improvement") != "M0.commands"]
+                    proposals = gate_m_portfolio.stage_registration(proposals, common, requirements)
+                    proposals.update(gate_m_portfolio.proposals(task_id, number, requirements,
+                        seventh_authored[task_id][checkpoint] if seventh_authored is not None else None))
                 for component, (family, proposer) in EXTRAS.items():
                     raw = proposer(number, requirements) if task_id == family else "different task family"
                     proposals[component] = gate_portfolio.proposal_list(raw, component, requirements)
@@ -1157,6 +1358,11 @@ def _screen_bank(descriptor, output):
                 if descriptor.get("coverage_sixth"):
                     stage["sixth_inventory"] = gate_l_portfolio.inventory(stage)
                     stage["sixth_commands"] = sixth_commands[stage["contract"]["checkpoint"]]
+                if seventh:
+                    stage["seventh_commands"] = seventh_commands[stage["contract"]["checkpoint"]]
+                    current = str(stage["contract"]["checkpoint"])
+                    reviews = seventh_reviews.get(task_id, {}).get(current, [])
+                    stage["seventh_inventory"] = gate_m_portfolio.property_inventory(stage, reviews, entries[current])
                 stage["control_lineage"] = control["lineage"]
                 portfolio[task_id, str(stage["contract"]["checkpoint"])] = stage
         _save(output / "portfolio.json", [portfolio[key] for key in sorted(portfolio)])
@@ -1245,6 +1451,9 @@ def _screen_bank(descriptor, output):
             if "sixth_inventory" in prepared:
                 stage["sixth_inventory"] = prepared["sixth_inventory"]
                 stage["sixth_commands"] = prepared["sixth_commands"]
+            if seventh:
+                stage["seventh_inventory"] = prepared["seventh_inventory"]
+                stage["seventh_commands"] = prepared["seventh_commands"]
             stage["extras"] = _screen_portfolio(prepared["proposals"], stage_folder, requirements, context,
                                                 reference, reference_binding, stages=stages)
             next_policy = descriptor.get("coverage_next") and number == 5 and task_id == "scb-mvvault"
@@ -1262,6 +1471,10 @@ def _screen_bank(descriptor, output):
                 _portfolio_contrasts(stage_folder, stage, context, reference_binding, sixth=True)
                 _independent_contrasts(stage_folder, stage, context, reference_binding,
                                        holdouts.get(task_id, {}).get(checkpoint, []))
+            if seventh:
+                _portfolio_contrasts(stage_folder, stage, context, reference_binding, seventh=True)
+                _independent_contrasts(stage_folder, stage, context, reference_binding,
+                                       seventh_holdouts.get(task_id, {}).get(checkpoint, []), seventh=True)
             return task_id, checkpoint, stage
         for component, (family, propose) in EXTRAS.items():
             proposal = propose(number, requirements) if task_id == family else "different task family"
@@ -1314,7 +1527,7 @@ def _screen_portfolio(proposals, folder, requirements, context, reference, refer
                                                         reference, reference_binding))
                 continue
             case = entry.get("calibration")
-            if component.startswith(("G", "H", "I", "J", "K", "L")) and (not case or not case.get("transfer")):
+            if component.startswith(("G", "H", "I", "J", "K", "L", "M")) and (not case or not case.get("transfer")):
                 screened.append({**entry, "status": "inconclusive", "reason": "missing independent calibration or transfer"})
                 continue
             key = feedback_run.fingerprint([witness, labels, case])
@@ -1368,7 +1581,8 @@ def _screen_carried_method(entry, folder, requirements, context, reference, refe
 
 def _scenario_calibration(entry):
     row = {"check": entry["check"], "status": entry["status"], "reason": entry.get("reason")}
-    for field in ("comparison", "strict_screen", "contrasts", "independent_contrasts"):
+    for field in ("comparison", "strict_screen", "contrasts", "independent_contrasts", "addition_comparisons",
+                  "seventh_shared", "seventh_stage_gap"):
         if field in entry:
             row[field] = entry[field]
     screening = entry.get("screening")
@@ -1412,6 +1626,9 @@ def _calibration_summary(bank):
             if "sixth_inventory" in stage:
                 result[task][checkpoint]["sixth_inventory"] = stage["sixth_inventory"]
                 result[task][checkpoint]["sixth_commands"] = stage["sixth_commands"]
+            if "seventh_inventory" in stage:
+                result[task][checkpoint]["seventh_inventory"] = stage["seventh_inventory"]
+                result[task][checkpoint]["seventh_commands"] = stage["seventh_commands"]
     return result
 
 
@@ -1420,34 +1637,54 @@ def _screened_bank(descriptor, folder, screen_bank):
                            lambda: screen_bank(descriptor, folder / "calibration"))
 
 
+def _portfolio_ready(readiness, datasets):
+    ready = readiness["admissions_ready"] and all(readiness["comparative_ready"].values())
+    if any(row.get("coverage_seventh") for row in datasets):
+        ready &= all(readiness["seventh_comparative_ready"].values())
+        if any(row.get("evaluation_role") != "development" and row["kind"] == "new"
+               and not row.get("clarifications") for row in datasets):
+            ready &= readiness["seventh_design_ready"]
+    return ready
+
+
 def run(plan, output, *, verdicts=None, attribution=None, preflight=_preflight, screen_bank=_screen_bank,
-        prepare_only=False):
+        prepare_only=False, capture_only=False):
     """An incomplete run can be continued; a complete run only reads receipts."""
+    if capture_only and (prepare_only or verdicts is not None or attribution is not None):
+        raise ValueError("Capture-only mode cannot include preparation-only or assessments")
     output = diagnostic.private_output(output)
     with diagnostic.acquire_output_lock(output):
         if not isinstance(plan["run_id"], str) or not plan["run_id"]:
             raise ValueError("A registered run ID is required")
         if any((row.get("coverage_next") or row.get("coverage_third") or row.get("coverage_fourth")
-                or row.get("coverage_fifth") or row.get("coverage_sixth"))
+                or row.get("coverage_fifth") or row.get("coverage_sixth") or row.get("coverage_seventh"))
                and row.get("coverage_version") != gate_portfolio.VERSION for row in plan["datasets"]):
             raise ValueError("Follow-up portfolios require the registered coverage schema")
         registration = _save(output / "registration.json", _registration(plan))
         frozen = output / "observations.json"
         sixth_round = any(row.get("coverage_sixth") for row in plan["datasets"])
+        seventh_round = any(row.get("coverage_seventh") for row in plan["datasets"])
+        if seventh_round:
+            import gate_m_portfolio
         if prepare_only and not sixth_round:
             raise ValueError("Preparation-only mode requires sixth-round registration")
         if frozen.exists():
             if prepare_only:
                 readiness = diagnostic.read(output / "readiness.json")
-                ready = readiness["admissions_ready"] and all(readiness["comparative_ready"].values())
+                ready = _portfolio_ready(readiness, plan["datasets"])
                 return {"status": "complete" if ready else "BLOCKED", "blocked": {},
                         "reason": "Registered public preparation", "readiness": readiness}
             bundle = _cached_receipt(frozen, registration, lambda: None)
             _save(output / "blind-packets.json", _blind_packets(bundle["observations"]))
+            if capture_only:
+                return {"status": "awaiting_assessment", "blocked": bundle["blocked"],
+                        "drafts": len(bundle["grades"]), "observations": len(bundle["observations"])}
             report = _summary(output, bundle["planned"], bundle["observations"], bundle["grades"], verdicts or {},
                               plan=plan, bundle=bundle, attribution=attribution)
             return {"status": report["status"], "report": report, "blocked": report["blocked"],
                     "auxiliary": bundle["auxiliary"]}
+        if seventh_round and (verdicts is not None or attribution is not None):
+            raise ValueError("Seventh-round assessment requires frozen observations")
         planned, observations, grades, blocked, calibration = [], [], [], {}, {}
         retryable = False
         datasets = plan["datasets"]
@@ -1502,11 +1739,12 @@ def run(plan, output, *, verdicts=None, attribution=None, preflight=_preflight, 
         if sixth_round:
             import gate_l_portfolio
             if len(screened) == len(datasets):
-                readiness = gate_l_portfolio.bank_readiness(screened)
+                readiness = (gate_m_portfolio.bank_readiness(screened, datasets) if seventh_round
+                             else gate_l_portfolio.bank_readiness(screened))
                 readiness["bank_fingerprints"] = {name: feedback_run.fingerprint(bank)
                                                    for name, bank in screened.items()}
                 _save(output / "readiness.json", readiness)
-                complete_portfolio = readiness["admissions_ready"] and all(readiness["comparative_ready"].values())
+                complete_portfolio = _portfolio_ready(readiness, datasets)
                 if not complete_portfolio and any(row.get("evaluation_role") != "development" for row in datasets):
                     blocked["readiness"] = "mandatory comparisons or comparative calibration incomplete"
                     ready_datasets = []
@@ -1570,14 +1808,18 @@ def run(plan, output, *, verdicts=None, attribution=None, preflight=_preflight, 
                   "blocked": blocked, "auxiliary": auxiliary, "calibration": calibration}
         if sixth_round:
             bundle["readiness"] = readiness
-        packets = _blind_packets(observations)
+        packets = None if seventh_round and retryable else _blind_packets(observations)
         if not retryable:
             _cached_receipt(frozen, registration, lambda: bundle)
             _save(output / "blind-packets.json", packets)
         else:
             digest = feedback_run.fingerprint(bundle)
             _save(output / "partial" / (digest + ".json"), bundle)
-            _save(output / "partial" / (digest + "-blind-packets.json"), packets)
+            if packets is not None:
+                _save(output / "partial" / (digest + "-blind-packets.json"), packets)
+        if capture_only or (seventh_round and retryable):
+            return {"status": "BLOCKED" if retryable else "awaiting_assessment", "blocked": blocked,
+                    "drafts": len(grades), "observations": len(observations)}
         report = _summary(output, planned, observations, grades, verdicts or {}, plan=plan, bundle=bundle, attribution=attribution)
         return {"status": report["status"], "blocked": report["blocked"],
                 "report": report, "auxiliary": auxiliary}
@@ -1598,7 +1840,9 @@ def main(argv=None):
                         help="register G, H, I and independently toggle the fourth-round scenarios")
     parser.add_argument("--coverage-fifth", action="store_true", help="register G–J and fifth-round scenarios")
     parser.add_argument("--coverage-sixth", action="store_true", help="register G–K and sixth-round scenarios")
+    parser.add_argument("--coverage-seventh", action="store_true", help="register G–L and seventh-round scenarios")
     parser.add_argument("--prepare-only", action="store_true", help="screen registered public bank without opening drafts")
+    parser.add_argument("--capture-only", action="store_true", help="freeze observations and blind packets before assessment")
     parser.add_argument("--register-historical", type=Path, metavar="R2")
     parser.add_argument("--r1", type=Path, help="original author archive root")
     parser.add_argument("--r3", type=Path, help="independent method archive root")
@@ -1606,8 +1850,12 @@ def main(argv=None):
     parser.add_argument("--jobs", type=int, default=4)
     parser.add_argument("--local-calibration", action="store_true", help="run only bundled synthetic fixtures")
     args = parser.parse_args(argv)
+    if args.coverage_seventh:
+        args.coverage_sixth = True
     if args.coverage_sixth:
         args.coverage_fifth = True
+    if args.capture_only and (args.prepare_only or args.verdicts or args.attribution or args.register_historical or args.local_calibration):
+        parser.error("Capture-only mode requires a replay plan without assessments")
     if args.prepare_only and (args.verdicts or args.attribution or args.register_historical or args.local_calibration):
         parser.error("Preparation-only mode requires a replay plan without assessments")
     if args.local_calibration:
@@ -1661,6 +1909,8 @@ def main(argv=None):
             descriptor["coverage_fifth"] = True
         if args.coverage_sixth:
             descriptor["coverage_sixth"] = True
+        if args.coverage_seventh:
+            descriptor["coverage_seventh"] = True
         plan = {"run_id": feedback_run.fingerprint(descriptor), "datasets": [descriptor], "jobs": args.jobs}
         if args.coverage or args.coverage_next or args.coverage_third or args.coverage_fourth or args.coverage_fifth:
             plan["coverage_registration"] = gate_portfolio.registration(plan["datasets"])
@@ -1671,9 +1921,10 @@ def main(argv=None):
     result = run(diagnostic.read(args.plan), args.output,
                  verdicts=diagnostic.read(args.verdicts) if args.verdicts else None,
                  attribution=diagnostic.read(args.attribution) if args.attribution else None,
-                 prepare_only=args.prepare_only)
+                 prepare_only=args.prepare_only, capture_only=args.capture_only)
     print(json.dumps({"status": result["status"], "reason": result.get("reason"),
-                      "blocked": result.get("blocked", {})}, ensure_ascii=False))
+                      "blocked": result.get("blocked", {}), **({key: result[key] for key in ("drafts", "observations")}
+                          if args.capture_only else {})}, ensure_ascii=False))
     return int(result["status"] == "BLOCKED")
 
 

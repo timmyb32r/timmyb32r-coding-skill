@@ -442,6 +442,8 @@ def registration(datasets):
               "power_registration": row.get("power_registration")}
              for row in datasets if row["kind"] == "new" and not row.get("clarifications")
              and row.get("evaluation_role") != "development"]
+    if len(fresh) > 1 and any(row.get("coverage_seventh") for row in datasets):
+        raise ValueError("Seventh-round registration supports one confirmatory comparison per plan")
     clarified = [{"id": row["id"], "clarifications": row["clarifications"]}
                  for row in datasets if row["kind"] == "new" and row.get("clarifications")]
     result = {"version": VERSION, "population": [{"id": row["id"], "kind": row["kind"],
@@ -500,6 +502,22 @@ def registration(datasets):
             "sixth_banks": {row["id"]: row.get("sixth_bank") for row in datasets},
             "independent_calibration": {row["id"]: row.get("sixth_holdouts") for row in datasets},
         }
+    if any(row.get("coverage_seventh") for row in datasets):
+        if not all(row.get("coverage_seventh") and row.get("coverage_sixth") for row in datasets):
+            raise ValueError("Seventh-round comparisons require the same preceding portfolios")
+        import gate_m_portfolio
+        result["seventh_comparison"] = {
+            "baseline": "L with common public control preparation",
+            "additions": list(gate_m_portfolio.COMPONENTS),
+            "preparations": list(gate_m_portfolio.PREPARATIONS),
+            "banks": {row["id"]: row.get("seventh_bank") for row in datasets},
+            "shared_controls": {row["id"]: row.get("seventh_controls") for row in datasets},
+            "clause_reviews": {row["id"]: row.get("seventh_clause_reviews") for row in datasets},
+            "independent_calibration": {row["id"]: row.get("seventh_holdouts") for row in datasets},
+            "designs": {row["id"]: row.get("seventh_design") for row in datasets},
+        }
+        for row in datasets:
+            gate_m_portfolio.validate_design(row)
     return result
 
 
@@ -526,10 +544,13 @@ def failure_strata(metrics, grades):
                 groups["1–3 failures"].add(key)
             ratio = failed / total
             groups["up to 5%" if ratio <= .05 else "over 5% up to 20%" if ratio <= .20 else "over 20%"].add(key)
+        compositions = {"base": value["base"], "full": value["full"]}
+        compositions.update({component: entry["only"] for component, entry in value["components"].items()})
+        if "seventh_comparison" in value:
+            seventh = value["seventh_comparison"]
+            compositions.update(L_prime=seventh["preceding"], B=seventh["baseline"])
         result[dataset] = {}
         for group, members in groups.items():
-            compositions = {"base": value["base"], "full": value["full"]}
-            compositions.update({component: entry["only"] for component, entry in value["components"].items()})
             result[dataset][group] = {"total": len(members), "compositions": {
                 name: {metric: len(members & {tuple(row) for row in data["groups"]["red"][metric]["drafts"]})
                        for metric in ("observed", "attributed")}

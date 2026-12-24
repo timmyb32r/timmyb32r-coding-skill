@@ -238,11 +238,12 @@ per check, then calculates standalone and marginal coverage from those receipts.
 It counts the officially green drafts as well as the red drafts.
 
 The [coverage analysis](quality_gate_coverage_plan.md) explains the results
-through round L. The [G0–G9 tasks](quality_gate_coverage_tasks.md) describe
-the earlier protocol. The [M0–M9 specification](quality_gate_coverage_spec.md)
-defines the next experiment, including property-level comparisons, independent
-calibration and a single paired replay. M is planned work. The registration
-flags below describe the implemented rounds through L.
+through round M. The [G0–G9 tasks](quality_gate_coverage_tasks.md) describe
+the earlier protocol. The [N0–N9 specification](quality_gate_coverage_spec.md)
+defines a proposed experiment. It requires evidence of additional detections
+on separate calibration families before a single paired evaluation on new
+families. The registration flags below cover implemented modes through M.
+Readiness receipts identify unfinished obligations.
 
 Without an archive or Docker, run `python3 -B gate_replay.py --local-calibration`
 from this directory. This measures the new JSON-count and resume checks on the
@@ -453,6 +454,44 @@ the actual Ruff binary, version and clean/defective static probes; a changed
 tool cannot silently resume an unfinished replay. Sixth-round target
 assessment additionally requires independently calibrated gains and the
 registered minimum compared green drafts per component.
+
+The seventh-round flag `--coverage-seventh` registers G–L together with
+M4 state transitions, M5 migration data and events, M6 schema modes and
+M7 join, schedule multiplicity and ETL mode checks. `seventh_comparison` compares the prepared L control,
+optional M1 additions, and full M portfolio on a single receipt matrix.
+The ordinary J-stage controls registered during M0/M1 enter their original
+layer. The common M0 command replacements likewise enter the base of every
+composition. Their acceptance and expense appear in the readiness receipt.
+
+Optional pinned `seventh_bank` proposals, `seventh_controls` shared J-stage
+proposals and `seventh_holdouts` calibration cases use task/checkpoint mappings. A pinned
+`seventh_clause_reviews` mapping supplies reviewed dispositions for the
+public inventory's clause IDs. Confirmatory readiness requires the dispositions
+and admission of every claimed covering check.
+The same `seventh_controls` file can propose a prepared `M0.commands` client.
+Its `command_binding` identifies the public obligation by `argv`, `origin`,
+`expect` and `origin_stage`. It also records `replacement_argv`,
+`expected_returncode` and the reason for `equivalence`. The client needs the
+same public calibration as other prepared commands, which checks the actual
+arguments and exit code observed through `run_cli`.
+A holdout records its fixture files, distinct mutation, alternative and
+preregistered exact prediction. In `mechanism_reviews`, the entry keyed by
+witness ID binds `reviewer`, `own_mutation`, `own_mutant_sha256`, `own_mechanism`,
+`holdout_mechanism`, and the `reason` the mechanisms differ. Pin this review
+before revealing the holdout observation. Both detections must reach the same
+target label under the same guarantee. Comparative calibration requires the
+prediction, the review and complete controls. On the clean and alternative
+fixtures, all applicable checks in the candidate addition must pass.
+Transfer evidence binds a mechanism to different public inputs and clients
+in independent families. An independent experiment
+also requires a pinned `seventh_design` with source provenance, prospective
+family calibration and property-level green minimums. A plan supports one
+confirmatory comparison. Development populations may share the same plan.
+A development replay can record the open obligations. Its `seventh_round` reports separate property
+funnels and `seventh_opportunity` reports diagnostic family concentration. A replay with
+`--capture-only` freezes the observation matrix and blind packets without
+materializing a provisional aggregate report. After independent assessment,
+use the same plan and output directory with the verdict and attribution files.
 
 New populations use a dataset descriptor with `kind: new`, a unique `id`,
 `tasks` (task ID to checkpoint count), `profiles`, `repeats`, optional

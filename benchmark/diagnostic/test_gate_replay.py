@@ -5,6 +5,7 @@ import unittest
 from unittest.mock import patch
 
 import gate_metrics
+import gate_m_portfolio
 import gate_replay
 
 
@@ -232,6 +233,154 @@ class GateReplayTest(unittest.TestCase):
             frozen.write_text(gate_replay.json.dumps(receipt))
             with self.assertRaisesRegex(ValueError, "Result receipt mismatch"):
                 gate_replay.run(plan, output, preflight=unavailable, screen_bank=unavailable)
+
+    def test_capture_only_freezes_once_without_materializing_preliminary_report(self):
+        plan = {"run_id": "capture", "datasets": [{"id": "new", "kind": "new"}]}
+        source = pair()
+        grades = [{**{field: source[field] for field in gate_metrics.D_FIELDS},
+                   "grade": dict(status="tested", passed=1, total=1)}]
+        with tempfile.TemporaryDirectory() as directory, \
+                patch.object(gate_replay.gate_inputs, "load_pairs", return_value=[source]) as pairs, \
+                patch.object(gate_replay.gate_inputs, "load_grades", return_value=grades), \
+                patch.object(gate_replay, "capture_population", wraps=lambda output, pairs, suite, jobs:
+                             self._fake_capture(output, pairs, suite, jobs)) as capture:
+            output = Path(directory)
+            status = gate_replay.run(plan, output, preflight=lambda: {}, screen_bank=lambda *_: bank(), capture_only=True)
+            self.assertEqual("awaiting_assessment", status["status"])
+            self.assertEqual(3, status["observations"])
+            self.assertFalse((output / "reports").exists())
+            frozen = (output / "observations.json").read_bytes()
+            self.assertEqual(status, gate_replay.run(plan, output, capture_only=True))
+            report = gate_replay.run(plan, output, verdicts={}, attribution=None)
+            self.assertEqual("complete", report["status"])
+            self.assertEqual(frozen, (output / "observations.json").read_bytes())
+            pairs.assert_called_once()
+            capture.assert_called_once()
+
+    def test_seventh_round_waits_for_freeze_and_reports_unresolved_commands(self):
+        datasets = [
+            dict(id=name, kind="historical", evaluation_role="development",
+                 coverage_version=gate_replay.gate_portfolio.VERSION, coverage_next=True,
+                 coverage_third=True, coverage_fourth=True, coverage_fifth=True,
+                 coverage_sixth=True, coverage_seventh=True)
+            for name in ("first", "second")
+        ]
+        plan = dict(run_id="seventh-resume", datasets=datasets,
+                    coverage_registration=gate_replay.gate_portfolio.registration(datasets))
+        first = dict(pair(), dataset="first")
+        second = dict(pair(), dataset="second")
+        suite = {"task": {"1": {
+            "contract": gate_replay.gate_portfolio.contract("task", 1, ["public"]),
+            "extras": {}, "seventh_commands": [
+                dict(argv=["read"], origin="current", expect=None, status="unresolved"),
+            ],
+        }}}
+
+        def grades(_descriptor, pairs):
+            return [{**{field: source[field] for field in gate_metrics.D_FIELDS},
+                     "grade": dict(status="tested", passed=1, total=1)} for source in pairs]
+
+        capture = gate_replay.capture_population
+        executions = []
+
+        def capture_row(identity, *_):
+            executions.append(identity["dataset"])
+            return fake_observation(identity)
+
+        def capture_population(output, pairs, suite, jobs):
+            return capture(output, pairs, suite, jobs=jobs, capture=capture_row)
+
+        with tempfile.TemporaryDirectory() as directory, \
+                patch.object(gate_replay.gate_inputs, "load_pairs",
+                             side_effect=([first], FileNotFoundError(), [first], [second])) as load_pairs, \
+                patch.object(gate_replay.gate_inputs, "load_grades", side_effect=grades), \
+                patch.object(gate_replay, "capture_population", side_effect=capture_population):
+            output = Path(directory)
+            public_checks = dict(preflight=lambda: {}, screen_bank=lambda *_: suite)
+            with self.assertRaisesRegex(ValueError, "requires frozen observations"):
+                gate_replay.run(plan, output, verdicts={}, **public_checks)
+            with self.assertRaisesRegex(ValueError, "requires frozen observations"):
+                gate_replay.run(plan, output, attribution=[], **public_checks)
+            load_pairs.assert_not_called()
+
+            interrupted = gate_replay.run(plan, output, **public_checks)
+            self.assertEqual("BLOCKED", interrupted["status"])
+            self.assertEqual(1, interrupted["drafts"])
+            partial, = (output / "partial").glob("*.json")
+            self.assertEqual(1, len(gate_replay.diagnostic.read(partial)["grades"]))
+            self.assertFalse((output / "reports").exists())
+            self.assertFalse((output / "blind-packets.json").exists())
+            frozen = output / "observations.json"
+            self.assertFalse(frozen.exists())
+
+            resumed = gate_replay.run(plan, output, capture_only=True, **public_checks)
+            self.assertEqual("awaiting_assessment", resumed["status"])
+            self.assertEqual(2, resumed["drafts"])
+            receipt = frozen.read_bytes()
+            self.assertTrue((output / "blind-packets.json").exists())
+            self.assertEqual(4, load_pairs.call_count)
+            assessed = gate_replay.run(plan, output, verdicts={}, attribution=[])
+            self.assertEqual("BLOCKED", assessed["status"])
+            for name in ("first", "second"):
+                self.assertIn("unresolved required commands (1)", assessed["blocked"][name + ".readiness"])
+            self.assertEqual(receipt, frozen.read_bytes())
+            self.assertEqual(4, load_pairs.call_count)
+            self.assertEqual(["first", "second"], executions)
+
+    def test_seventh_contrasts_require_sibling_on_both_valid_fixtures(self):
+        fixture = {name: {"main.py": name} for name in
+                   ("clean", "alternative", "mutation", "held-clean", "held-alternative", "held-mutation")}
+        fact = {"phase": "semantic", "label": "count", "expected": 2, "observed": 1}
+        clean = {"status": "ok", "attempts": [{"seconds": 0.1}], "stable": False, "fact": None}
+        caught = {"status": "caught", "stable": True, "fact": fact,
+                  "attempts": [{"verdict": {"fact": fact}}] * 2}
+        current = {"check": "target", "status": "accepted", "witness": {"id": "target"},
+                   "fingerprint": "target", "required_labels": ["count"], "control_checks": ["prior"],
+                   "calibration": {"reference": fixture["clean"], "alternative": fixture["alternative"],
+                                   "mutations": [{"id": "drop", "files": fixture["mutation"]}]},
+                   "screening": {"mutations": [{"id": "drop", **caught, "status": "detected"}]}}
+        sibling = {"check": "sibling", "status": "accepted", "witness": {"id": "sibling"},
+                   "required_labels": ["count"], "fingerprint": "sibling",
+                   "calibration": {"reference": fixture["clean"], "mutations": []},
+                   "screening": {"mutations": []}}
+        prior = {"check": "prior", "status": "accepted", "witness": {"id": "prior"},
+                 "required_labels": ["count"]}
+        stage = {"contract": {"task_id": "family", "checkpoint": 1}, "witnesses": [], "model_witnesses": [],
+                 "method_witnesses": [], "extras": {"J2.state": [prior], "M4.transform": [current, sibling]}}
+        holdout = {"id": "held", "component": "M4.transform", "explanation": "Drop a value.",
+                   "clean": fixture["held-clean"], "alternative": fixture["held-alternative"],
+                   "mutant": fixture["held-mutation"], "predictions": {"target": fact}}
+        review = {"reviewer": "independent-reviewer", "own_mutation": "drop",
+                  "own_mutant_sha256": gate_replay.feedback_run.fingerprint(fixture["mutation"]),
+                  "own_mechanism": "truncate-input", "holdout_mechanism": "discard-output",
+                  "reason": "The own defect omits an input and the held defect drops an already transformed output."}
+
+        def compare(before, after, _context, witness, _labels):
+            second_result = clean
+            if witness["id"] == "sibling":
+                if before == fixture.get(bad_variant):
+                    return {"clean": {**clean, "status": "inconclusive"}, "mutation": None}
+                if after == fixture.get(bad_variant):
+                    second_result = {**clean, "status": "inconclusive"}
+            if witness["id"] == "target" and after == fixture["held-mutation"]:
+                second_result = caught
+            return {"clean": clean, "mutation": second_result}
+
+        reviews = (("clean", review, False, True), ("held-alternative", review, True, False),
+                   ("none", review, True, True), ("none", None, True, False),
+                   ("none", dict(review, holdout_mechanism="truncate-input"), True, False),
+                   ("none", dict(review, own_mutant_sha256="changed"), True, False))
+        for bad_variant, mechanism_review, own_ready, held_ready in reviews:
+            with self.subTest(bad_variant=bad_variant), tempfile.TemporaryDirectory() as path, \
+                    patch.object(gate_replay, "_ordinary_contrast", return_value={"clean": clean, "mutation": clean}), \
+                    patch.object(gate_replay.gate_calibration, "compare_mutation", side_effect=compare):
+                current.pop("independent_contrasts", None)
+                holdout["mechanism_reviews"] = {"target": mechanism_review} if mechanism_review else {}
+                gate_replay._portfolio_contrasts(Path(path), stage, {}, [], seventh=True)
+                gate_replay._independent_contrasts(Path(path), stage, {}, [], [holdout], seventh=True)
+                self.assertEqual(own_ready, bool(gate_m_portfolio._own_targets(current)))
+                independent, = current["independent_contrasts"]
+                self.assertEqual(held_ready, independent["complete_control_missed"])
 
     def test_coverage_waits_for_every_dataset_calibration_before_loading_drafts(self):
         descriptors = [{"id": name, "kind": "new", "coverage_version": gate_replay.gate_portfolio.VERSION}
