@@ -287,6 +287,8 @@ def _merge_invocation(invocations: list[dict], entry: dict, origin: str,
     """
     entry["origin"] = origin
     entry["rank"] = rank
+    entry["origin_rank"] = rank
+    entry["source_rank"] = rank
     existing = next((item for item in invocations
                      if item["argv"] == entry["argv"]), None)
     if existing is None:
@@ -299,11 +301,15 @@ def _merge_details(existing: dict, entry: dict) -> None:
     """Keep the first position, executable evidence and newest explicit expectation."""
     if existing["source"] == "usage" and entry["source"] != "usage":
         existing["source"] = entry["source"]
+        if "source_rank" in entry:
+            existing["source_rank"] = entry["source_rank"]
     if entry["expect"] is None:
         return
     if existing["expect"] is None or entry.get("rank", 0) > existing.get("rank", 0):
         if existing["expect"] is not None and existing["expect"] != entry["expect"]:
             existing["origin"] = entry["origin"]
+            if "origin_rank" in entry:
+                existing["origin_rank"] = entry["origin_rank"]
         existing["expect"] = entry["expect"]
         if "rank" in entry:
             existing["rank"] = entry["rank"]

@@ -6,6 +6,8 @@
 
 ## Приоритеты по ожидаемому приросту качества
 
+После M контроль и полный Quality Gate зачли одни и те же 29 из 152 красных сдач. [Разбор пропусков](benchmark/diagnostic/quality_gate_coverage_plan.md) · [Спецификация N0–N9](benchmark/diagnostic/quality_gate_coverage_spec.md) · [Исходный план Q1–Q12](benchmark/diagnostic/quality_gate_plan.md). Ближайшая задача — доказать на отдельной калибровке, что дополнительные проверки выявляют ошибки, пропущенные полным контролем, в разных семействах. Для приёмки нужны новые независимые семейства.
+
 Порядок — гипотеза по нашим отказам и аудиту [GStack](https://github.com/garrytan/gstack), [Superpowers](https://github.com/obra/superpowers), [ECC](https://github.com/affaan-m/ECC), [97](https://github.com/oribarilan/97) и [Agent Quality Gates](https://github.com/deeppatternai/agent-quality-gates). Подробности и история измерений находятся в связанных разделах. Подготовку независимой выборки, проверку стенда и калибровку судей выполнить до платных сравнений, независимо от места в очереди.
 
 | № | Гипотеза | Ожидаемый прирост | Основной измеритель относительно действующего процесса |

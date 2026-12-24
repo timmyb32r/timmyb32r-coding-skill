@@ -21,6 +21,155 @@ def observation(identifier, status):
 
 
 class DynamicWorkflowTest(unittest.TestCase):
+    def test_observe_history_keeps_legacy_output_and_retries_pair(self):
+        task = {'id': 'example', 'name': 'example', 'stages': 2}
+        x, y = witness('x'), witness('y')
+        draft, repair = submission('second'), submission('repair')
+        outcomes = {'first': [('x', 'ok')], 'second': [('x', 'timeout'), ('y', 'caught')],
+                    'repair': [('x', 'timeout'), ('y', 'ok')]}
+
+        def public(folder, name, pair, policy, model, *, strict=False):
+            code = pair['input']['draft_files']['main.py']
+            return {'entry': 'present', 'semantic_witnesses': [observation(i, s) for i, s in outcomes[code]]}
+
+        empty = {'witnesses': [], 'rejected': [], 'semantic_witnesses': []}
+        with tempfile.TemporaryDirectory() as directory, \
+             patch.object(dynamic.slop, 'stage', return_value={'requirement': 'public'}), \
+             patch.object(dynamic.run, 'independent_review', return_value=empty), \
+             patch.object(dynamic.run, 'grade', return_value={'passed': 1, 'total': 1}):
+            reports = []
+            for mode in (False, True):
+                root = Path(directory)/str(mode)
+                with patch.object(dynamic.run, 'ROOT', root), \
+                     patch.object(dynamic.run, 'wait_bank', side_effect=[([x], [], []), ([x, y], [], [])]), \
+                     patch.object(dynamic, 'candidate', side_effect=[submission('first'), draft, repair]), \
+                     patch.object(dynamic.run, 'public_diagnostics', side_effect=public) as checks:
+                    options = {'observe_history': True} if mode else {}
+                    dynamic.chain(task, 'current', 1, '', 'A', **options)
+                    stage = root/'runs/current/1/example/2'
+                    result = dynamic.d.read(stage/'result.json')
+                    self.assertTrue(result['repaired'])
+                    self.assertEqual(result['unresolved_prior_regressions'], [])
+                    self.assertEqual(dynamic.d.read(stage/'final.json'), repair)
+                    reports.append(dynamic.d.read(stage/'carry.json'))
+                    expected = ['public', 'public', 'revision-1-public']
+                    if mode:
+                        expected += ['revision-1-retry-before', 'revision-1-retry-after']
+                        history = dynamic.d.read(stage/'revision-1-history.json')
+                        self.assertTrue(history['old']['accepted'])
+                        self.assertFalse(history['proposed']['accepted'])
+                        self.assertEqual(history['retry']['after']['unverified'], ['semantic_witnesses:x'])
+                    self.assertEqual([call.args[1] for call in checks.call_args_list], expected)
+            self.assertEqual(*reports)
+
+    def test_method_fingerprint_includes_required_reference_comparisons(self):
+        method = dict(witness('M08'), method_data='{}', reference_checks=[[1, 'total'], [2, 'total']])
+        identity = 'method_checks:M08'
+        original = dynamic.history_catalog([], [method], [])[identity]['fingerprint']
+        unchanged = dict(method, description='Updated explanation')
+        self.assertEqual(dynamic.history_catalog([], [unchanged], [])[identity]['fingerprint'], original)
+        for required in ([[1, 'total']], [[1, 'total'], [2, 'other']],
+                         [[1, 'total'], [2, 'total'], [2, 'total']]):
+            with self.subTest(required=required):
+                changed = dict(method, reference_checks=required)
+                self.assertNotEqual(dynamic.history_catalog([], [changed], [])[identity]['fingerprint'], original)
+
+    def test_method_history_rejects_drift_in_protected_reference_comparisons(self):
+        method = dict(witness('M08'), method_data='{}', reference_checks=[[1, 'total'], [2, 'total']])
+        identity = 'method_checks:M08'
+        catalog = dynamic.history_catalog([], [method], [])
+        changes = dynamic.history_changes([], {}, catalog, ['public'], 1)
+        protected = dynamic.compare_history([], changes, [
+            {'id': identity, 'fingerprint': catalog[identity]['fingerprint'], 'status': 'ok'},
+        ])['next_protected']
+        self.assertEqual(dynamic.history_changes(protected, catalog, catalog, ['public'], 2), [])
+        changed = dict(method, reference_checks=[[1, 'total']])
+        current = dynamic.history_catalog([], [changed], [])
+        with self.assertRaisesRegex(ValueError, 'Independent check changed without replacement: method_checks:M08'):
+            dynamic.history_changes(protected, catalog, current, ['public'], 2)
+
+    def test_replay_decision_distinguishes_loss_gap_recovery_and_retirement(self):
+        x, y = witness('x'), witness('y')
+        catalog = dynamic.history_catalog([x, y], [], [])
+        checks = list(catalog.values())
+        protected = [{'id': 'semantic_witnesses:x', 'fingerprint': catalog['semantic_witnesses:x']['fingerprint']}]
+        changes = dynamic.history_changes(protected, catalog, catalog, ['public'], 2)
+
+        def feedback(x_status, y_status, extras=()):
+            return {'semantic_witnesses': [observation('x', x_status), observation('y', y_status), *extras]}
+
+        before = feedback('timeout', 'caught')
+        for status, accepted, reason, retry_needed in (
+            ('caught', False, 'confirmed history loss', False),
+            ('timeout', False, 'history obligations unverified', True),
+            ('ok', True, '', True),
+        ):
+            with self.subTest(status=status):
+                after = feedback(status, 'ok')
+                original = dynamic.replay_repair(protected, changes, checks, before, after)
+                self.assertEqual(original['retry_needed'], retry_needed)
+                kwargs = {'retry_before': before, 'retry_after': after} if retry_needed else {}
+                result = dynamic.replay_repair(protected, changes, checks, before, after, **kwargs)
+                self.assertTrue(result['old']['accepted'])
+                self.assertEqual(result['proposed']['accepted'], accepted)
+                self.assertEqual(result['difference_reason'], reason)
+                self.assertEqual(result['initial'], original['initial'])
+
+        retired = [dict(protected[0], action='retire', stage=3, reason='explicit supersession'), *changes]
+        result = dynamic.replay_repair(protected, retired, [catalog['semantic_witnesses:y']],
+                                       before, feedback('caught', 'ok'))
+        self.assertTrue(result['proposed']['accepted'])
+        self.assertEqual(result['initial']['before']['retired'], ['semantic_witnesses:x'])
+        self.assertFalse(result['retry_needed'])
+
+        extras_before = [observation('model-hypothesis-z', 'caught'), observation('candidate-self-tests', 'caught')]
+        extras_after = [observation('model-hypothesis-z', 'ok'), observation('candidate-self-tests', 'ok')]
+        empty_prior = dynamic.replay_repair(protected, changes, checks, feedback('ok', 'caught', extras_before),
+                                           feedback('ok', 'caught', extras_after))
+        self.assertFalse(empty_prior['proposed']['accepted'])
+        self.assertEqual(empty_prior['proposed']['reason'], 'no confirmed target fix')
+
+    def test_history_resumes_after_two_stages_and_retains_loss_with_valid_tree(self):
+        task = {'id': 'example', 'name': 'example', 'stages': 2}
+        x, y = witness('x'), witness('y')
+        toggle = dict(witness('toggle'), description='toggle rising edge')
+        outcomes = {'first': [('x', 'ok'), ('toggle', 'ok')],
+                    'second': [('toggle', 'ok'), ('y', 'ok')],
+                    'third': [('x', 'caught'), ('y', 'ok')]}
+
+        def public(folder, name, pair, policy, model, *, strict=False):
+            code = pair['input']['draft_files']['main.py']
+            return {'entry': 'present', 'semantic_witnesses': [observation(i, s) for i, s in outcomes[code]]}
+
+        empty = {'witnesses': [], 'rejected': [], 'semantic_witnesses': []}
+        invalid = {'files': {}, 'invalid': 'invalid revision'}
+        with tempfile.TemporaryDirectory() as directory, \
+             patch.object(dynamic.run, 'ROOT', Path(directory)), \
+             patch.object(dynamic.slop, 'stage', return_value={'requirement': 'public'}), \
+             patch.object(dynamic.run, 'public_diagnostics', side_effect=public), \
+             patch.object(dynamic.run, 'independent_review', return_value=empty), \
+             patch.object(dynamic.run, 'grade', return_value={'passed': 1, 'total': 1}):
+            with patch.object(dynamic.run, 'wait_bank', side_effect=[([x, toggle], [], []), ([toggle, y], [], [])]), \
+                 patch.object(dynamic, 'candidate', side_effect=[submission('first'), submission('second')]):
+                dynamic.chain(task, 'current', 1, '', 'A', observe_history=True)
+            root = Path(directory)/'runs/current/1/example'
+            stage2 = dynamic.d.read(root/'2/gate-history.json')
+            self.assertEqual(stage2['final']['unverified'], ['semantic_witnesses:x'])
+            with patch.object(dynamic.run, 'wait_bank', return_value=([x, y], [], [])), \
+                 patch.object(dynamic, 'candidate', side_effect=[submission('third'), invalid]) as author:
+                dynamic.chain(dict(task, stages=3), 'current', 1, '', 'A', observe_history=True)
+                self.assertEqual(author.call_count, 2)
+            stage3 = dynamic.d.read(root/'3/gate-history.json')
+            self.assertEqual(stage3['draft']['retired'], ['semantic_witnesses:toggle'])
+            self.assertEqual(stage3['final']['lost'], ['semantic_witnesses:x'])
+            self.assertEqual(stage3['origin'], 3)
+            self.assertEqual(dynamic.d.read(root/'3/carry.json')['files'], submission('third')['files'])
+            with patch.object(dynamic, 'candidate', side_effect=AssertionError('repeated call')), \
+                 patch.object(dynamic.run, 'wait_bank', side_effect=AssertionError('repeated bank')):
+                dynamic.chain(dict(task, stages=3), 'current', 1, '', 'A', observe_history=True)
+            self.assertEqual(dynamic.d.read(root/'2/gate-history.json'), stage2)
+            self.assertEqual(dynamic.d.read(root/'3/gate-history.json'), stage3)
+
     def test_incomplete_pilot_cannot_select_policy(self):
         pilot = {'winner': 'B', 'completed_chains': 9, 'planned_chains': 12,
                  'totals': {'V2': {'passed': 30}, 'A': {'passed': 30}, 'B': {'passed': 31}}}

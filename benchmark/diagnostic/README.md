@@ -229,6 +229,288 @@ The original historical candidates have also been replayed in the pinned offline
 
 The detailed grader reproduces all four scores, with 352 distinct checkpoint-scoped test identities in total. It uses the xunit1 JUnit format to retain module paths even when pytest emits an empty classname and repeated names across modules. The reconstructed stand check also passes, including the 37/37 healthy reference. Raw candidates and logs are private. Regrade the original comparison under the final grader before starting a new model series as required by the specification.
 
+### Replay the Quality Gate once
+
+The [implementation plan](quality_gate_plan.md) separates local verification, the
+registered diagnostic replay, and any later paid repair experiment. The replay
+uses the saved first submissions and a frozen public bank. It stores one receipt
+per check, then calculates standalone and marginal coverage from those receipts.
+It counts the officially green drafts as well as the red drafts.
+
+The [coverage analysis](quality_gate_coverage_plan.md) explains the results
+through round M. The [G0–G9 tasks](quality_gate_coverage_tasks.md) describe
+the earlier protocol. The [N0–N9 specification](quality_gate_coverage_spec.md)
+defines a proposed experiment. It requires evidence of additional detections
+on separate calibration families before a single paired evaluation on new
+families. The registration flags below cover implemented modes through M.
+Readiness receipts identify unfinished obligations.
+
+Without an archive or Docker, run `python3 -B gate_replay.py --local-calibration`
+from this directory. This measures the new JSON-count and resume checks on the
+bundled independent implementations, valid alternatives and explicit mutations.
+It reports detection and clean-run counts without claiming coverage of the
+historical population.
+
+With the original R1 author archive, R2 archive and R3 method archive extracted
+to private directories, use a new registered plan:
+
+```sh
+python3 -B gate_replay.py --register-historical "$R2" --r1 "$R1" --r3 "$R3" --plan "$plan"
+python3 -B gate_replay.py --plan "$plan" --output "$run_dir"
+```
+
+The registration pins the original plans and the supplied public bank, and
+resolves old archive paths against the supplied archive roots without editing
+the original receipts. The replay
+requires the original archived sources, the pinned SCB release and local images.
+It screens the public bank before running the candidates. A completed replay
+saves `observations.json`, `blind-packets.json` and versioned reports under
+`reports/`. For a blinded assessment, record verdicts by packet ID with
+`verdict` (confirmed, false_positive or inconclusive) and reviewed `phase`
+(semantic, execution or unknown). Load those verdicts using
+`--verdicts "$verdicts"` with the same plan and output. Completed observations
+are reused. Keep every input, receipt and verdict file outside Git.
+
+### Register the G0–G9 coverage mode
+
+Use the same archive registration with `--coverage`; this selects the versioned
+public scenario portfolio, contract-bound evidence and the cumulative registry.
+It preserves the original control bank and Q4/Q5 adapters. For example, from a
+private working directory with the source checkout configured:
+
+```sh
+python3 -B gate_replay.py --register-historical "$R2" --r1 "$R1" --r3 "$R3" --plan "$plan" --coverage --jobs 4
+python3 -B gate_replay.py --plan "$plan" --output "$run_dir"
+```
+
+The run first registers the public witness sequence and compatibility decisions,
+screens each new mandatory scenario against clean and alternative synthetic
+implementations, two distinct mutations, a transfer example, and the official
+reference. The G1 comparison policy uses the same original reference attempts
+as the strict control. Hypotheses remain separately recorded. Calibration
+and draft chains execute with the registered job limit. Duplicate work can
+share a raw execution only within the same draft and public contract.
+
+The contract fingerprint binds the public requirement history and amendments to
+each planned row, observation and blind packet. New registered structured inputs
+provide compact reproducible facts. Older scenarios without verified structured
+inputs retain their public script for blind review, are marked unminimized,
+and may exceed the feedback budget. After capture, a blind reviewer
+records the contract fingerprint with each verdict. An independent evaluator
+records per-draft cause links in a private JSON list with `dataset`, `task_id`,
+`checkpoint`, `profile`, `repeat`, `id` and `relation` (`matched`,
+`different_cause`, `insufficient_data`). The evaluator should retain references
+to the official first divergence when establishing the link. Then recompute
+from frozen receipts using the same plan and output with `--verdicts` and
+`--attribution`. This operation executes no drafts. The principal metric is
+`attributed` among red drafts. Coverage reports include individual and marginal
+contributions, carry and admission comparisons, the pre-registered failure
+strata, and cost. Incomplete evidence or missing cause links blocks a definitive
+comparison. Historical coverage is descriptive; independent fresh families and
+versioned clarified drafts need their own registered populations.
+
+For the follow-up experiment, use `--coverage-next` in place of
+`--coverage` when registering a new plan. The same replay records the
+preceding complete G0–G9 portfolio and additions H1–H12. The
+`next_comparison` entry in each dataset reports the preceding portfolio as
+the baseline, the full delta, each addition alone on top of that baseline,
+and its marginal contribution to the full portfolio. The existing
+`components` report continues to include G0–G9. Historical ambiguities
+remain hypotheses until the registered public requirements resolve them.
+
+| Addition | Public behavior compared |
+|---|---|
+| H1 | Ordinary SQL ordering, including rows with absent values |
+| H2 | Membership and chained joins |
+| H3 | Markdown and exported table results |
+| H4 | CSV hierarchy roots, Parquet, and decimal presentation |
+| H5 | Media identity, selection and viewer agreement |
+| H6 | Clarified state and error behavior |
+| H7 | Sparse records and YAML decoding/presentation |
+| H8 | Row count with independent IDs |
+| H9 | Inference on shorter and longer CSV/JSONL examples |
+| H10 | Clarified generated-module client interface |
+| H11 | Additional explicitly reviewed unchanged public clients |
+| H12 | Structured comparison of a second legacy migration trace |
+
+Hypotheses do not enter blocking coverage. Review the separate hypothesis
+observations and keep their contract ambiguity visible. The historical
+experiment does not establish performance on revised contracts or independent
+families.
+
+The third-round registration flag is `--coverage-third`. It keeps both the
+G0–G9 and H1–H12 compositions and registers these separately switchable
+additions:
+
+| Addition | Public behavior compared |
+|---|---|
+| I1 | Numeric/text SQL ordering and independent stdout/file comparisons; stable CSV sorting |
+| I2 | Media selection, independent viewer identity, and skipped migration persistence |
+| I3 | Sparse record preservation under the explicit key-preservation contract; public format guarantees in transfer families |
+| I4 | Independent count training dimensions, buffer and resume consistency; explicit ETL transformations |
+| I5 | SQL membership/join results and generated JavaScript interface and rows |
+| I6 | Additional reviewed compatibility of a prior public client |
+
+The third-round report compares all additions together with G and H in
+`next_comparison`, including standalone and marginal gains. The
+`earlier_comparison` compares the preceding and complete portfolios against G.
+It also lists effective unadmitted obligations grouped by task, checkpoint,
+component and reason, unresolved evidence and missing property comparisons.
+An execution-only diagnostic remains outside the semantic coverage numerator.
+The H10 dual-interface witness now classifies missing or failing invocation
+forms as execution failures. Its semantic calibration compares wrong returned
+rows through available interfaces. This correction preserves the historical
+exclusion of the original-contract dual-form hypotheses and prevents an
+interface failure from entering the clarified semantic numerator.
+The H5 viewer comparisons use the same public navigation and media URL
+semantics as I2. The former raw HTML distinction is a diagnostic hypothesis
+because styling and client-side rendering can change visible status.
+H5's scenario identities are retained; their execution fingerprints change.
+The third-round H control therefore includes these correctness corrections.
+
+For new independent populations the third-round descriptor supports
+`independent_families` as a mapping from family identifiers to disjoint lists
+of registered task IDs. A registered `power_registration` records the design,
+including whether it has adequate power. An adequate-power registration
+requires the calculation and minimum counts of red drafts and red-bearing
+independent families. The report uses 10,000 paired
+whole-family bootstrap draws (fixed seed 82431), reports leave-one-family-out
+estimates and distinguishes exploratory results from a complete,
+adequately powered target assessment. All populations in a third-round plan
+use the same portfolio flags. Clarified populations are evaluated on their
+own public contracts and scored independently of the unclarified populations.
+
+The fourth-round registration flag is `--coverage-fourth`. It retains the
+G, H and I compositions and uses I with the common J0 preparation as the
+control for the independently switchable J2–J6 scenarios. The effect of the
+preparation alone is reported in `preparation_comparison`. The G and H controls remain available through
+`earlier_comparison` and `intermediate_comparison`.
+
+| Addition | Public behavior compared |
+|---|---|
+| J0 | Prepared public successful-path clients on new task families |
+| J2 | Reuse a successfully persisted result and compare the observable effect of repeating an operation |
+| J3 | Preservation of typed values across schema inference, grouping and data transformations |
+| J4 | Structured error results, including the location of invalid input when the contract specifies it |
+| J5 | Persisted state before failure, rollback and successful recovery |
+| J6 | Replay of inferred transformations and consistency under compatible input or buffering changes |
+
+The fourth-round report includes a public stage inventory with paragraphs
+from the current requirements and their recorded scenario links, stages without a
+new admitted check, control command gaps, calibration and component costs.
+Each newly admitted scenario also records a calibration contrast with earlier
+admitted witnesses quoting the same public clause, where available. A fixture
+that does not support a control witness cannot demonstrate a missed mutant.
+The report explicitly lists controls whose behavior on the fixture was
+unassessed. A dataset marked `evaluation_role: development`
+has been used for scenario development and is excluded from independent
+family target assessment. Fresh exploratory populations still require the
+registered power design before the target can be accepted.
+
+The fifth-round flag `--coverage-fifth` registers G–J and four separately
+switchable additions for boundary/multiplicity, value preservation, operation
+modes, and state transitions. The `fifth_comparison` compares the prepared
+J portfolio against the full K portfolio and includes each addition's standalone
+and marginal contribution. It also reports a preparation delta for the
+documented command replacements and reviewed carry adaptations. The preceding
+comparisons are calculated using the same frozen observations with the fifth
+round disabled. Common runner corrections are part of the current registered
+version. Historical reports retain their original code fingerprints.
+
+An optional pinned `fifth_bank` on a dataset provides a mapping from every
+registered task ID and stage to a list of public proposals. Proposals are
+screened under the active contract, including independent implementation,
+alternative, mutation, transfer and official reference checks. The bank
+cannot override the admission decision or replace the control. A prepared
+command resolves its specific previously unrunnable or inconclusive invocation
+after the replacement has been admitted and all its comparisons have measured
+an outcome, including a stable semantic violation.
+The original command receipts remain in the observations.
+
+The report keeps the status of registered comparisons distinct from the
+independent-family target. A development-only replay is descriptive even
+when its confirmed coverage increases. The fifth-round report includes
+selected public properties, calibration and comparative mutation receipts,
+and per-component execution cost. A missing compatible control on a synthetic
+fixture leaves the corresponding comparative claim unassessed.
+
+The sixth-round flag `--coverage-sixth` retains G–K and registers four
+independently switchable groups for recurrent schedules, learned transforms,
+observable rollback state, and values across input formats. The
+`sixth_comparison` compares prepared K with the full sixth-round portfolio,
+separates the command preparation delta, and reports standalone and marginal
+contributions on the same saved observations. Earlier comparisons exclude the
+sixth-round groups. Optional pinned `sixth_bank` and `sixth_holdouts` descriptors
+register public scenario proposals and independently authored synthetic
+calibration cases by family and checkpoint.
+
+`--prepare-only` screens the registered sixth-round bank without loading draft
+pairs or official grades. The readiness receipt records its fingerprint,
+admission gaps and comparative calibration. Incomplete readiness blocks a
+non-development sixth-round replay. A registered development replay may
+continue with the recorded gaps and a descriptive result. The ordinary and
+specialized controls retain unresolved checks. The stand receipt also binds
+the actual Ruff binary, version and clean/defective static probes; a changed
+tool cannot silently resume an unfinished replay. Sixth-round target
+assessment additionally requires independently calibrated gains and the
+registered minimum compared green drafts per component.
+
+The seventh-round flag `--coverage-seventh` registers G–L together with
+M4 state transitions, M5 migration data and events, M6 schema modes and
+M7 join, schedule multiplicity and ETL mode checks. `seventh_comparison` compares the prepared L control,
+optional M1 additions, and full M portfolio on a single receipt matrix.
+The ordinary J-stage controls registered during M0/M1 enter their original
+layer. The common M0 command replacements likewise enter the base of every
+composition. Their acceptance and expense appear in the readiness receipt.
+
+Optional pinned `seventh_bank` proposals, `seventh_controls` shared J-stage
+proposals and `seventh_holdouts` calibration cases use task/checkpoint mappings. A pinned
+`seventh_clause_reviews` mapping supplies reviewed dispositions for the
+public inventory's clause IDs. Confirmatory readiness requires the dispositions
+and admission of every claimed covering check.
+The same `seventh_controls` file can propose a prepared `M0.commands` client.
+Its `command_binding` identifies the public obligation by `argv`, `origin`,
+`expect` and `origin_stage`. It also records `replacement_argv`,
+`expected_returncode` and the reason for `equivalence`. The client needs the
+same public calibration as other prepared commands, which checks the actual
+arguments and exit code observed through `run_cli`.
+A holdout records its fixture files, distinct mutation, alternative and
+preregistered exact prediction. In `mechanism_reviews`, the entry keyed by
+witness ID binds `reviewer`, `own_mutation`, `own_mutant_sha256`, `own_mechanism`,
+`holdout_mechanism`, and the `reason` the mechanisms differ. Pin this review
+before revealing the holdout observation. Both detections must reach the same
+target label under the same guarantee. Comparative calibration requires the
+prediction, the review and complete controls. On the clean and alternative
+fixtures, all applicable checks in the candidate addition must pass.
+Transfer evidence binds a mechanism to different public inputs and clients
+in independent families. An independent experiment
+also requires a pinned `seventh_design` with source provenance, prospective
+family calibration and property-level green minimums. A plan supports one
+confirmatory comparison. Development populations may share the same plan.
+A development replay can record the open obligations. Its `seventh_round` reports separate property
+funnels and `seventh_opportunity` reports diagnostic family concentration. A replay with
+`--capture-only` freezes the observation matrix and blind packets without
+materializing a provisional aggregate report. After independent assessment,
+use the same plan and output directory with the verdict and attribution files.
+
+New populations use a dataset descriptor with `kind: new`, a unique `id`,
+`tasks` (task ID to checkpoint count), `profiles`, `repeats`, optional
+`clarifications`, and pinned `pairs`, `bank` and `grades` descriptors
+(each with `path` and SHA-256). Pair rows follow the public
+`feedback_inputs.load_pairs` shape and add `input_sha256` for their material.
+For chains that inherit an accepted repair or a restored tree, include
+`carry_files` and `carry_sha256` in the previous pair row. Without this
+field, a valid draft carries forward its own files and an invalid draft
+carries its input tree.
+Each grade row has the corresponding task/checkpoint/profile/repeat key,
+`input_sha256` and official `grade`. The bank is an `inputs` mapping from
+task IDs to checkpoint entries with the saved public witnesses. The optional
+`transitions` and `test_pairs` pinned inputs supply recorded Q8 transitions
+and Q11 test-tree pairs for the separate comparisons. A pinned `autonomous`
+object maps Q1–Q12 to previously measured autonomous results and their scopes.
+Use separate datasets
+for differing public contracts.
+
 ### Freeze a run
 
 Complete the prerequisites in the specification and [pilot plan](pilot12.md). Prepare the pinned corpus and images as above. Use the same client, model, effort and tool versions for all drafts and refinements. Run Codex and DeepSeek as separate experiments. For DeepSeek, set `TIMMY_CLIENT=dsh` and configure the provider as described above before emitting the manifest. The default effort is medium (mapped to high by the DeepSeek adapter).

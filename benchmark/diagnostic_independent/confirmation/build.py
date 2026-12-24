@@ -1,5 +1,5 @@
 import json
-from pathlib import Path
+import sys
 from contextlib import contextmanager
 
 tasks=[]
@@ -147,4 +147,9 @@ assert settle_atomic([('g',[('a','A','B',3),('b','B','C',1)])],limits={'A':2})==
 with expect_error(ValueError): settle_atomic([('a',[('id','A','B',1)]),('b',[('id','B','C',1)])])
 '''))
 
-Path(__file__).with_name('tasks.json').write_text(json.dumps(tasks,indent=2)+'\n')
+def generate_tasks_bytes():
+    return (json.dumps(tasks, indent=2) + '\n').encode('utf-8')
+
+
+if __name__ == '__main__':
+    sys.stdout.buffer.write(generate_tasks_bytes())

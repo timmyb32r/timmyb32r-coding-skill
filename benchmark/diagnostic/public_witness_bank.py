@@ -209,8 +209,8 @@ def reference_files(task, checkpoint):
         if "main.py" in files:
             raise ValueError("Reference entry point conflicts with main.py")
         files["main.py"] = (
-            "import runpy\n\n"
-            f"runpy.run_module({entry!r}, run_name='__main__', alter_sys=True)\n"
+            "import runpy\nfrom pathlib import Path\n\n"
+            f"runpy.run_path(str(Path(__file__).with_name({entry + '.py'!r})), run_name='__main__')\n"
         )
     return files
 

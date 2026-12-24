@@ -1,3 +1,4 @@
+from copy import deepcopy
 import tempfile
 from pathlib import Path
 import unittest
@@ -5,6 +6,7 @@ from unittest.mock import patch
 
 import witness_methods_driver as driver
 import witness_methods_execution as execution
+import witness_methods_bank as bank
 from diagnostic import read, record
 
 
@@ -153,6 +155,27 @@ observe("second", 7, int(second.stdout), operation=2)
 
 
 class ReplayTests(unittest.TestCase):
+    def test_reference_resume_reuses_first_attempt(self):
+        accepted = {"method": "M01", "status": "ready", "prompt_sha256": "hash",
+                    "witness": {"method_data": {"roles": {"result": [1]}}}}
+        first = self.verdict("passed", 7)
+        first["observations"].insert(0, {"kind": "operation", "input": "1", "step": 1})
+        second = {**first, "seconds": 2.0}
+        with (tempfile.TemporaryDirectory() as folder,
+              patch.object(execution, "execute_once", side_effect=[first, RuntimeError("Docker"), second]) as execute):
+            path = Path(folder)
+            with self.assertRaisesRegex(RuntimeError, "Docker"):
+                execution.screen_reference(path, accepted, {}, {})
+            self.assertFalse((path / "reference.json").exists())
+            with self.assertRaises(ValueError):
+                execution.screen_reference(path, {**accepted, "prompt_sha256": "different"}, {}, {})
+            self.assertEqual(2, execute.call_count)
+            result = execution.screen_reference(path, accepted, {}, {})
+            self.assertEqual("ready", result["status"])
+            self.assertEqual([first, second], result["references"])
+            self.assertEqual(result, execution.screen_reference(path, accepted, {}, {}))
+            self.assertEqual(3, execute.call_count)
+
     def test_numeric_spellings_in_repeated_failure_and_reference(self):
         first = self.verdict("semantic", 9)
         second = self.verdict("semantic", 9.0)
@@ -201,3 +224,165 @@ class ReplayTests(unittest.TestCase):
         second = self.verdict("semantic", {"n": [0]})
         with patch.object(execution, "execute_once", side_effect=[first, second]):
             self.assertEqual(execution.evaluate({}, {}, {"code": "scenario"})["status"], "unstable")
+
+
+class ObservationPolicyTests(unittest.TestCase):
+    # Fictional public store: previous history is preserved, new entries from
+    # the same operation share a timestamp, and times strictly increase.
+    old = "2001-01-01T10:00:00"
+    quote = "Create a timestamp shared by both new histories, preserving the old history."
+    witness = {"id": "M01", "code": "example scenario",
+               "method_data": {"roles": {"example": [1, 2]}}}
+
+    def policy(self):
+        return {
+            "version": execution.COMPARISON_VERSION,
+            "method": "M01", "code_sha256": bank.digest(self.witness["code"]),
+            "public_sha256": bank.digest([self.quote]), "requirement_stage": 1,
+            "requirement": self.quote,
+            "timestamps": {"old": {"type": "iso8601", "existing": self.old},
+                           "new": {"type": "iso8601"}},
+            "strictly_before": [["old", "new"]],
+            "trace": [
+                {"kind": "operation", "step": 1, "label": "write", "input": {"value": 7}},
+                {"kind": "comparison", "step": 1, "label": "histories",
+                 "expected": "updated", "matched": "*",
+                 "observed": {"title": {"$history": [["old", "earlier"], ["new", "later"]]},
+                              "removed": {"$history": [["old", True], ["new", False]]}}},
+                {"kind": "operation", "step": 2, "label": "read", "input": {"id": 9}},
+                {"kind": "comparison", "step": 2, "label": "latest",
+                 "expected": "latest", "observed": "$time:new", "matched": "*"},
+            ],
+        }
+
+    def receipt(self, created):
+        return {
+            "status": "passed", "evidence": "detail", "seconds": 0.1,
+            "observations": [
+                {"kind": "operation", "step": 1, "label": "write", "input": {"value": 7}},
+                {"kind": "comparison", "step": 1, "label": "histories",
+                 "expected": "updated", "matched": True,
+                 "observed": {"title": {self.old: "earlier", created: "later"},
+                              "removed": {self.old: True, created: False}}},
+                {"kind": "operation", "step": 2, "label": "read", "input": {"id": 9}},
+                {"kind": "comparison", "step": 2, "label": "latest",
+                 "expected": "latest", "observed": created, "matched": True},
+            ],
+        }
+
+    def test_compare_pair_without_removing_raw_observations(self):
+        first = self.receipt("2001-01-01T10:00:01")
+        second = self.receipt("2001-01-01T10:00:02")
+        original = deepcopy([first, second])
+        self.assertEqual("different", execution.compare_receipts(first, second)["contract"])
+        policy = execution.policy_for(self.witness, [self.quote], policy=self.policy())
+        self.assertEqual(
+            {"strict": "different", "contract": "equal", "reason": "",
+             "version": execution.COMPARISON_VERSION},
+            execution.compare_receipts(first, second, policy=policy))
+        self.assertEqual(original, [first, second])
+
+    def test_literal_observation_preserves_structure_and_rejects_truncation(self):
+        policy = self.policy()
+        shape = policy["trace"][1]["observed"]
+        policy["trace"][1]["observed"] = {"$literal": [shape]}
+        first = self.receipt("2001-01-01T10:00:01")
+        second = self.receipt("2001-01-01T10:00:02")
+        for receipt in (first, second):
+            entry = receipt["observations"][1]
+            entry["observed"] = repr([entry["observed"]])
+        registered = execution.policy_for(self.witness, [self.quote], policy=policy)
+        self.assertEqual("equal", execution.compare_receipts(first, second, policy=registered)["contract"])
+        for value in (second["observations"][1]["observed"][:-1],
+                      second["observations"][1]["observed"].replace("False", "True"),
+                      "x" * 1000):
+            changed = deepcopy(second)
+            changed["observations"][1]["observed"] = value
+            self.assertNotEqual("equal", execution.compare_receipts(first, changed, policy=registered)["contract"])
+
+    def test_changes_that_must_not_be_normalized(self):
+        created = "2001-01-01T10:00:02"
+        first = self.receipt("2001-01-01T10:00:01")
+        missing_event = self.receipt(created)
+        del missing_event["observations"][1]["observed"]["title"][created]
+        reordered = self.receipt(created)
+        reordered["observations"][1:3] = reversed(reordered["observations"][1:3])
+        wrong_flag = self.receipt(created)
+        wrong_flag["observations"][1]["observed"]["removed"][created] = True
+        inconsistent = self.receipt(created)
+        inconsistent["observations"][-1]["observed"] = "2001-01-01T10:00:03"
+        changed_old = self.receipt(created)
+        title = changed_old["observations"][1]["observed"]["title"]
+        title["2001-01-01T09:00:00"] = title.pop(self.old)
+        missing_comparison = self.receipt(created)
+        missing_comparison["observations"].pop()
+        unknown_field = self.receipt(created)
+        unknown_field["observations"][1]["observed"]["unregistered"] = 0
+        for name, receipt, outcome in (
+            ("event", missing_event, "different"), ("order", reordered, "different"),
+            ("flag", wrong_flag, "different"), ("related time", inconsistent, "different"),
+            ("old time", changed_old, "different"), ("label", missing_comparison, "different"),
+            ("time order", self.receipt("2001-01-01T09:59:59"), "different"),
+            ("invalid time", self.receipt("unknown"), "different"),
+            ("field", unknown_field, "indeterminate"),
+        ):
+            with self.subTest(name=name):
+                result = execution.compare_receipts(first, receipt, policy=self.policy())
+                self.assertEqual(outcome, result["contract"], result)
+
+    def test_repeated_terminal_shape_violation_remains_a_stable_failure(self):
+        operation = {"kind": "operation", "step": 1, "label": "read", "input": {"id": 9}}
+        comparison = {"kind": "comparison", "step": 1, "label": "items",
+                      "expected": [1, 2], "observed": [1, 2], "matched": "*"}
+        policy = {**self.policy(), "trace": [operation, comparison], "timestamps": {}, "strictly_before": []}
+        receipt = {"status": "semantic", "evidence": "lost row", "seconds": 0.1,
+                   "observations": [operation, {**comparison, "observed": [1], "matched": False}]}
+        result = execution.evaluate({}, {}, self.witness, run_attempt=lambda _: receipt, comparison_policy=policy)
+        self.assertEqual(result["status"], "semantic")
+        self.assertEqual(result["comparison"]["contract"], "equal")
+        bad = deepcopy(receipt)
+        bad["observations"][-1]["observed"] = [2]
+        self.assertEqual(execution.compare_receipts(receipt, bad, policy=policy)["contract"], "different")
+
+    def test_registration_is_pinned_and_unknown_fields_are_never_ignored(self):
+        self.assertIsNone(execution.policy_for(self.witness, [self.quote]))
+        for witness, requirements in (
+            ({**self.witness, "code": "changed"}, [self.quote]),
+            (self.witness, [self.quote, "changed"]),
+            ({**self.witness, "id": "M02"}, [self.quote]),
+        ):
+            with self.subTest(witness=witness, requirements=requirements), self.assertRaises(ValueError):
+                execution.policy_for(witness, requirements, policy=self.policy())
+        receipt = self.receipt("2001-01-01T10:00:02")
+        receipt["observations"][1]["observed"]["other"] = None
+        self.assertEqual("indeterminate",
+                         execution.compare_receipts(receipt, receipt, policy=self.policy())["contract"])
+
+    def test_screening_uses_same_two_receipts_and_freezes_registration(self):
+        generation = {"method": "M01", "status": "ready", "prompt_sha256": "hash",
+                      "witness": self.witness}
+        attempts = [self.receipt("2001-01-01T10:00:01"), self.receipt("2001-01-01T10:00:02")]
+        with tempfile.TemporaryDirectory() as folder, patch.object(
+            execution, "execute_once", side_effect=attempts
+        ) as execute:
+            path = Path(folder)
+            policy = self.policy()
+            result = execution.screen_reference(path, generation, {}, {}, comparison_policy=policy)
+            self.assertEqual(2, execute.call_count)
+            self.assertEqual("ready", result["status"])
+            self.assertEqual("different", result["comparison"]["strict"])
+            self.assertEqual("equal", result["comparison"]["contract"])
+            self.assertEqual(attempts, result["references"])
+            self.assertEqual(result, execution.screen_reference(path, generation, {}, {},
+                                                                comparison_policy=policy))
+            with self.assertRaisesRegex(ValueError, "saved generation"):
+                execution.screen_reference(path, generation, {}, {})
+            self.assertEqual(2, execute.call_count)
+
+    def test_missing_comparison_blocks_success_at_execution(self):
+        receipt = self.receipt("2001-01-01T10:00:01")
+        receipt["observations"].pop()
+        result = execution.run_cell({}, {}, {"status": "ready", "witness": self.witness},
+                                    run_attempt=lambda _: receipt, comparison_policy=self.policy())
+        self.assertEqual("inconclusive", result["status"])
+        self.assertEqual([], result["signals"])
