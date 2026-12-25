@@ -552,12 +552,14 @@ class Review:
                     history.append(turn)
             retry = check and check.ticket and self.candidates.get(agent) == check.ticket
             pending = check and check.status in {"ARMED", "RECOVERING"} and agent not in self.seen
-            if not self.gate and (pending or retry):
-                if tool in READ_TOOLS:
-                    return {}
+            if not self.gate and pending:
                 retry = True
             if not retry:
                 check = self.resume_check(role, agent)
+            # Pure reads from an unconfirmed or superseded agent do not affect
+            # the pair. A shell call can still invalidate the whole round.
+            if not self.gate and tool in READ_TOOLS and (retry or not check):
+                return {}
             if check:
                 if self.gate and not self.gate.resume_read(agent, role, digest(event["turn_id"])):
                     # The client reused a finished turn. Only a new pair can vote.
@@ -624,6 +626,12 @@ class Review:
         child_turn = event.get("turn_id")
         turn = digest(child_turn) if isinstance(child_turn, str) and child_turn else ""
         if name == "SubagentStart":
+            if not self.gate and turn and agent not in self.seen:
+                # The start precedes all reads, even if it is delivered later.
+                history = self.read_turns.setdefault(agent, [])
+                if turn in history:
+                    history.remove(turn)
+                history.insert(0, turn)
             if self.gate:
                 self.gate.start_reviewer(agent, role, turn)
                 resumed = self.resume_check(role, agent)

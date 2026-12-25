@@ -1440,6 +1440,10 @@ class HookTests(unittest.TestCase):
         self.send("SubagentStart", **current)
         self.finish("PASS\n" + marker, **current)
         self.assertEqual(self.send("Stop"), {})
+        self.send("PostToolUse", tool_name="read_file", **stale)
+        self.assertEqual(self.send("Stop"), {})
+        self.send("PostToolUse", tool_name="Bash", **stale)
+        self.assert_blocked()
 
     def test_unconfirmed_shell_user_cannot_be_replaced_by_another_start(self):
         self.complete_pair("[review]")
@@ -1525,6 +1529,7 @@ class HookTests(unittest.TestCase):
                 resumed = {**first, "turn_id": "resumed"}
                 self.send("SubagentStart", **first)
                 self.send("PostToolUse", tool_name=tool, **resumed)
+                self.send("PostToolUse", tool_name=tool, **first)
                 self.finish("PASS\n" + marker, **first)
                 self.assert_blocked()
                 self.finish("PASS\n" + marker, **resumed)
@@ -1545,6 +1550,7 @@ class HookTests(unittest.TestCase):
                     first = self.new_agent(ROLES[0])
                     resumed = {**first, "turn_id": "resumed"}
                     self.send("PostToolUse", tool_name=tool, **resumed)
+                    self.send("PostToolUse", tool_name=tool, **first)
                     self.send("SubagentStart", **first)
                     self.finish(verdict, **first)
                     self.assert_blocked()
