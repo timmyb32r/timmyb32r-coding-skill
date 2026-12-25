@@ -300,6 +300,7 @@ class Check:
     reviewer: str = ""
     ticket: str = ""
     shell_agent: str = ""
+    waited: bool = False
 
     def accepts_candidate(self, agent: str) -> bool:
         # Only the agent that used the shell can vouch for those commands.
@@ -485,6 +486,19 @@ class Review:
         return {}
 
     def record_tool_use(self, event: dict, tool: str) -> dict:
+        if (tool == "wait_agent" and event["hook_event_name"] == "PostToolUse"
+                and not event.get("agent_id") and not event.get("agent_type")
+                and digest(event["turn_id"]) == self.turn):
+            response = event.get("tool_response")
+            if isinstance(response, str):
+                try:
+                    response = json.loads(response)
+                except (ValueError, RecursionError):
+                    return {}
+            if isinstance(response, dict) and response.get("timed_out") is False:
+                for check in self.checks.values():
+                    if check.status == "RECOVERING":
+                        check.waited = True
         if tool in {
             "spawn_agent",
             "Agent",
@@ -502,11 +516,15 @@ class Review:
             # Reviewer progress messages do not modify the workspace. A parent
             # or worker message may assign new work, so it remains conservative.
             return {}
-        reviewer_read = tool == "Bash" or (self.gate is not None and tool in READ_TOOLS)
+        reviewer_read = tool == "Bash" or tool in READ_TOOLS
         if reviewer_read and role in ROLES and event.get("agent_id"):
             agent = digest(event["agent_id"])
             check = self.checks.get(role)
-            retry = check and check.ticket and self.candidates.get(agent) == check.ticket
+            # A read may arrive before SubagentStart. Bind the reader without
+            # admitting its vote. Only start_reviewer can register a candidate.
+            retry = check and check.ticket and (
+                self.candidates.get(agent) == check.ticket or (not self.gate and agent not in self.seen)
+            )
             if not retry:
                 check = self.resume_check(role, agent)
             if check:
@@ -684,6 +702,13 @@ class Review:
                 and verdict.strip() == "DISPUTED" and explanation.strip()):
             self.disputed = True
             return {"systemMessage": DISPUTE_MESSAGE}
+        # A marked retry is already the recovery for a missing start. Without
+        # lifecycle events another pair cannot supply evidence for this one.
+        if not self.gate and any(
+            check.waited and check.ticket not in self.candidates.values()
+            for check in self.checks.values()
+        ):
+            return {"systemMessage": UNVERIFIED + " Нет SubagentStart после повторного запуска."}
         if self.idle_reminders >= MAX_IDLE_REMINDERS:
             return {"systemMessage": UNVERIFIED}
         self.idle_reminders += 1

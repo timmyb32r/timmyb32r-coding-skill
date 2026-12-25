@@ -1361,6 +1361,78 @@ class HookTests(unittest.TestCase):
         self.assertEqual(self.spawn(**args), {})
         return marker
 
+    def test_missing_reviewer_events_after_marked_retry_stop_the_loop(self):
+        for phase in ("[review]", "[final-review]"):
+            with self.subTest(phase=phase):
+                self.root["session_id"] = phase
+                self.send("UserPromptSubmit", prompt="change a fixture")
+                self.send("PostToolUse", tool_name="apply_patch")
+                if phase == "[final-review]":
+                    self.complete_pair("[review]")
+                for role in ROLES:
+                    self.assertEqual(self.spawn(agent_type=role, message=phase, fork_turns="none"), {})
+                self.assert_blocked()
+                pair = []
+                for role, tool in zip(ROLES, ("read_file", "Bash")):
+                    marker = self.retry(role, phase)
+                    self.send("PostToolUse", tool_name="collaborationspawn_agent")
+                    agent = self.new_agent(role)
+                    self.send("PostToolUse", tool_name=tool, **agent)
+                    self.finish("PASS\n" + marker, **agent)
+                    pair.append((agent, marker))
+                self.send("PostToolUse", tool_name="collaborationwait_agent",
+                          tool_response='{"message":"Wait timed out.","timed_out":true}')
+                self.assert_blocked()
+                self.send("PostToolUse", tool_name="collaborationwait_agent",
+                          tool_response='{"message":"Wait completed.","timed_out":false}')
+                result = self.send("Stop", stop_hook_active=True)
+                self.assertNotIn("decision", result)
+                self.assertIn("не подтверждено", result["systemMessage"])
+                self.assertIn("SubagentStart", result["systemMessage"])
+                self.assertIn("systemMessage", self.send("Stop"))
+                for agent, marker in pair:
+                    self.send("SubagentStart", **agent)
+                    self.finish("PASS\n" + marker, **agent)
+                if phase == "[review]":
+                    for role in ROLES:
+                        marker = self.retry(role, "[final-review]")
+                        agent = self.new_agent(role)
+                        self.send("SubagentStart", **agent)
+                        self.finish("PASS\n" + marker, **agent)
+                self.assertEqual(self.send("Stop"), {})
+
+    def test_only_current_parent_wait_can_end_recovery(self):
+        self.complete_pair("[review]")
+        for role in ROLES:
+            self.assertEqual(self.spawn(agent_type=role, message="[final-review]", fork_turns="none"), {})
+            self.retry(role, "[final-review]")
+        for sender in ({"agent_type": "worker", "agent_id": "helper"}, {"turn_id": "old"}):
+            self.send("PostToolUse", tool_name="collaborationwait_agent",
+                      tool_response={"timed_out": False}, **sender)
+            self.assert_blocked()
+        self.send("PostToolUse", tool_name="collaborationwait_agent", tool_response={"timed_out": False})
+        self.assertIn("SubagentStart", self.send("Stop")["systemMessage"])
+
+    def test_marked_pair_with_both_verdicts_can_finish(self):
+        self.complete_pair("[review]")
+        phase = "[final-review]"
+        for role in ROLES:
+            self.assertEqual(self.spawn(agent_type=role, message=phase, fork_turns="none"), {})
+        self.assert_blocked()
+        pair = []
+        for role in ROLES:
+            marker = self.retry(role, phase)
+            agent = self.new_agent(role)
+            self.send("SubagentStart", **agent)
+            self.send("PostToolUse", tool_name="Bash", **agent)
+            self.send("PostToolUse", tool_name="read_file", **agent)
+            pair.append((agent, marker))
+        for agent, marker in reversed(pair):
+            self.finish("PASS\n" + marker, **agent)
+            self.send("PostToolUse", tool_name="collaborationwait_agent",
+                      tool_response={"timed_out": False})
+        self.assertEqual(self.send("Stop", stop_hook_active=True), {})
+
     def test_missing_start_can_recover_in_same_session(self):
         for role in ROLES:
             for cause in ("missing", "edit", "prompt", "interrupt"):
