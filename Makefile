@@ -23,6 +23,8 @@ check: all check-generated check-try01 check-try03 check-try04 check-try05 check
 	$(PY) tests/repair/experiment.py check
 	$(PY) -m unittest discover -s tests
 	$(PY) integrations/codex/test_hooks.py
+	$(PYTHON) -B -m unittest discover -s integrations/codex -p 'test_gate_*.py'
+	$(PY) -m unittest discover -s benchmark/codex_workflow
 	$(PY) bench/experiment.py score
 	$(PY) tools/privacy.py --local-ide
 

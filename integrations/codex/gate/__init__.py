@@ -1,0 +1,1 @@
+"""Local Codex quality gate."""

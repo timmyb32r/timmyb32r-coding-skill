@@ -11,6 +11,7 @@ import sys
 import tempfile
 import tomllib
 import unittest
+from contextlib import closing
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
@@ -115,7 +116,8 @@ class HookTests(unittest.TestCase):
             profile["developer_instructions"],
         )
         matcher = registration["PreToolUse"][0]["matcher"]
-        for tool in ("Bash", "apply_patch", "spawn_agent", "collaborationspawn_agent"):
+        for tool in ("Bash", "apply_patch", "spawn_agent", "collaborationspawn_agent",
+                     "send_message", "collaboration.send_message", "collaborationsend_message"):
             self.assertRegex(tool, matcher)
         for event in (
             "UserPromptSubmit",
@@ -318,7 +320,7 @@ class HookTests(unittest.TestCase):
                 self.finish(**other)
                 self.assertEqual(self.send("Stop"), {})
 
-                with sqlite3.connect(self.directory / "turns.sqlite3") as db:
+                with closing(sqlite3.connect(self.directory / "turns.sqlite3")) as db, db:
                     rows = db.execute("SELECT key, data FROM reviews").fetchall()
                 private_values = (old_marker.split()[1], marker.split()[1], old_agent["agent_id"],
                                   current["agent_id"], "new change", "first change", self.root["session_id"])
@@ -635,7 +637,7 @@ class HookTests(unittest.TestCase):
         self.assertEqual(attempt["hookSpecificOutput"]["permissionDecision"], "deny")
 
     def test_incomplete_state_cannot_certify_review(self):
-        with sqlite3.connect(self.directory / "turns.sqlite3") as db:
+        with closing(sqlite3.connect(self.directory / "turns.sqlite3")) as db, db:
             row = db.execute("SELECT data FROM reviews").fetchone()
             saved = json.loads(row[0])
             del saved["checks"]
@@ -1511,7 +1513,7 @@ class HookTests(unittest.TestCase):
         self.assert_blocked()
         self.finish("PASS\n" + marker)
         self.assertEqual(self.send("Stop"), {})
-        with sqlite3.connect(self.directory / "turns.sqlite3") as db:
+        with closing(sqlite3.connect(self.directory / "turns.sqlite3")) as db, db:
             saved = db.execute("SELECT data FROM reviews").fetchone()[0]
         self.assertNotIn(marker.split()[1], saved)
         self.send("Interrupt")
@@ -1591,6 +1593,583 @@ class HookTests(unittest.TestCase):
                     b"project-a",
                 ):
                     self.assertNotIn(word, data)
+
+
+class GateHookTests(unittest.TestCase):
+    def setUp(self):
+        from gate import contracts, snapshot
+        from gate.store import Store
+
+        workspace = tempfile.TemporaryDirectory()
+        self.addCleanup(workspace.cleanup)
+        self.root = Path(workspace.name).resolve() / "project"
+        self.root.mkdir()
+        subprocess.run(["git", "init", "-q"], cwd=self.root, check=True)
+        self.file = self.root / "app"
+        self.file.write_text("before")
+        self.directory = self.root.with_name("private")
+        self.store = Store(self.directory)
+        self.contracts = contracts
+        self.snapshot = snapshot
+        self.profile = self.directory / "profile.json"
+        self.profile.touch(mode=0o600)
+        self.profile.write_text(json.dumps({"root": str(self.root), "required_tests": ["trial"]}))
+        self.event = {"session_id": "session", "turn_id": "parent", "cwd": str(self.root)}
+        self.run_id = self.submit()
+        self.sequence = 0
+
+    def send(self, name, **fields):
+        return HANDLE({**self.event, "hook_event_name": name, **fields}, self.directory)
+
+    def submit(self):
+        message = self.send("UserPromptSubmit", prompt="task")["hookSpecificOutput"]["additionalContext"]
+        return re.search("R=([a-f0-9]{32})", message)[1]
+
+    def write(self, name="PreToolUse", **fields):
+        return self.send(name, tool_name="exec_command", tool_use_id="check",
+                         tool_input={"command": "timmy-gate check"}, **fields)
+
+    def publish(self, inspection=()):
+        self.assertEqual(self.write(), {})
+        state = self.store.read(self.run_id)
+        if not state.get("frozen"):
+            frozen = {"requirements": list(inspection), "packet": {"cases": []}}
+            state = self.store.update(self.run_id, state["revision"], {"frozen": frozen})
+        candidate = self.snapshot.fingerprint(self.root)
+        environment = state["environment"]
+        key = self.contracts.check_key(state, candidate, environment)
+        attempt = self.store.begin(self.run_id, state["revision"], key)
+        required = ["build", "tests"]
+        result = dict(status="PASS", attempt=attempt["attempt"], key=key, required=required,
+                      inputs={"candidate": candidate, "environment": environment},
+                      results=[self.contracts.observation(name, "PASS", "ok") for name in required],
+                      inspection=list(inspection))
+        self.store.finish(self.run_id, attempt["revision"], attempt["attempt"], key, result)
+
+    def launch(self, role, phase="[review]"):
+        self.sequence += 1
+        args = {"agent_type": role, "fork_turns": "none", "message": phase,
+                "task_name": phase.strip("[]").replace("-", "_") + "_" + str(self.sequence)}
+        return self.send("PreToolUse", tool_name="spawn_agent", tool_input=args)
+
+    def start(self, role, phase="[review]"):
+        self.assertEqual(self.launch(role, phase), {})
+        child = {"agent_id": str(self.sequence), "agent_type": role, "turn_id": "child"}
+        self.send("SubagentStart", **child)
+        return child
+
+    def finish(self, child, verdict="PASS"):
+        self.send("SubagentStop", **child, last_assistant_message=verdict)
+
+    def pair(self, phase="[review]"):
+        for role in ROLES:
+            self.finish(self.start(role, phase))
+
+    def denied(self, response):
+        self.assertEqual(response["hookSpecificOutput"]["permissionDecision"], "deny")
+
+    def test_questions_and_reading_do_not_take_a_baseline(self):
+        self.send("PreToolUse", tool_name="Bash", tool_input={"command": "git status"})
+        self.assertEqual(self.send("Stop"), {})
+        self.assertIsNone(self.store.read(self.run_id)["baseline"])
+
+    def test_explicit_read_only_review_does_not_authorize_implementation(self):
+        self.send("UserPromptSubmit", prompt="Review this code")
+        self.pair()
+        self.assertEqual(self.send("Stop"), {})
+        self.assertEqual(self.write(), {})
+        self.write("PostToolUse")
+        self.denied(self.launch(ROLES[0], "[final-review]"))
+        self.assertEqual(self.send("Stop")["decision"], "block")
+
+    def test_missing_run_allows_next_prompt_but_corrupt_run_blocks_it(self):
+        state = self.store.read(self.run_id)
+        self.store.cleanup(state["session"])
+        self.assertNotEqual(self.submit(), self.run_id)
+        with closing(sqlite3.connect(self.store.database)) as db, db:
+            db.execute("UPDATE runs SET checksum='invalid'")
+        with self.assertRaisesRegex(ValueError, "Corrupt"):
+            self.submit()
+
+    def test_expired_run_allows_next_prompt(self):
+        from unittest.mock import patch
+
+        with patch("gate.store.time.time", return_value=10**12):
+            self.assertNotEqual(self.submit(), self.run_id)
+        with self.assertRaisesRegex(ValueError, "expired"):
+            self.store.read(self.run_id)
+
+    def test_missed_pre_cannot_recover_baseline_after_edit(self):
+        self.file.write_text("external")
+        self.write("PostToolUse")
+        self.denied(self.write())
+        self.assertIsNone(self.store.read(self.run_id)["baseline"])
+        self.assertEqual(self.send("Stop")["decision"], "block")
+
+    def test_compaction_and_reminder_retain_run_but_interrupt_closes_it(self):
+        self.write()
+        self.write("PostToolUse")
+        reason = self.send("Stop")["reason"]
+        self.event.update(turn_id="retry")
+        for reply in (self.send("SessionStart", source="compact"),
+                      self.send("UserPromptSubmit", prompt=reason)):
+            self.assertIn(self.run_id, reply["hookSpecificOutput"]["additionalContext"])
+        self.send("Interrupt")
+        with self.assertRaises(ValueError):
+            self.store.read(self.run_id)
+        self.assertNotEqual(self.submit(), self.run_id)
+
+    def test_profile_change_and_unfinished_write_block_approval(self):
+        self.publish()
+        self.write("PostToolUse", tool_response={"session_id": "running"})
+        self.denied(self.launch(ROLES[0]))
+        self.run_id = self.submit()
+        self.publish()
+        self.write("PostToolUse")
+        self.pair()
+        self.profile.write_text(json.dumps({"root": str(self.root), "required_tests": ["changed"]}))
+        self.denied(self.launch(ROLES[0], "[final-review]"))
+
+    def test_tester_cannot_start_after_edit(self):
+        self.write()
+        self.write("PostToolUse")
+        state = self.store.read(self.run_id)
+        self.store.update(self.run_id, state["revision"], {"ticket": "token"})
+        self.file.write_text("edited")
+        args = {"agent_type": "timmy_tester", "fork_turns": "none", "task_name": "tester_token"}
+        self.denied(self.send("PreToolUse", tool_name="spawn_agent", tool_input=args, tool_use_id="spawn"))
+
+    def test_rejected_worker_can_retry(self):
+        def event(name, call):
+            return self.send(name, tool_name="spawn_agent", tool_use_id=call,
+                             tool_input={"agent_type": "worker"}, tool_response={"error": "unavailable"})
+        self.assertEqual(event("PreToolUse", "one"), {})
+        self.assertEqual(event("PostToolUse", "one"), {})
+        self.assertEqual(event("PreToolUse", "two"), {})
+
+    def test_check_result_survives_post_but_requires_both_pairs(self):
+        self.publish()
+        self.denied(self.launch(ROLES[0]))
+        self.write("PostToolUse")
+        self.pair()
+        for event in ("PreToolUse", "PostToolUse"):
+            self.assertEqual(self.send(event, tool_name="Bash", tool_input={"command": "git diff"}), {})
+        self.assertEqual(self.send("Stop")["decision"], "block")
+        self.pair("[final-review]")
+        self.assertEqual(self.send("Stop"), {})
+        self.file.write_text("external")
+        self.assertEqual(self.send("Stop")["decision"], "block")
+        self.denied(self.launch(ROLES[0], "[final-review]"))
+
+    def test_failed_command_cannot_admit_published_pass(self):
+        for response in ({"exit_code": 137}, "Process exited with code 137",
+                         {"status": "error", "error": "execution failed"}, {"success": False}, "Error: denied"):
+            with self.subTest(response=response):
+                self.publish()
+                self.write("PostToolUse", tool_response=response)
+                self.denied(self.launch(ROLES[0]))
+                self.assertIsNone(self.store.read(self.run_id)["result"])
+        self.publish()
+        self.write("PostToolUse", tool_response={"exit_code": 0})
+        self.pair()
+        self.pair("[final-review]")
+        self.assertEqual(self.send("Stop"), {})
+
+    def test_reviewer_reads_preserve_pair_and_require_fresh_verdict_after_pass(self):
+        self.publish()
+        self.write("PostToolUse")
+        for role, tool in zip(ROLES, ("Read", "read_file")):
+            child = self.start(role)
+            for event in ("PreToolUse", "PostToolUse"):
+                self.assertEqual(self.send(event, **child, tool_name=tool), {})
+            self.finish(child)
+        final = [self.start(role, "[final-review]") for role in ROLES]
+        for child in final:
+            self.finish(child)
+        self.assertEqual(self.send("Stop"), {})
+        for child, tool in zip(final, ("read_file", "Read")):
+            resumed = dict(child, turn_id="new-read")
+            self.send("PostToolUse", **resumed, tool_name=tool)
+            self.assertEqual(self.send("Stop")["decision"], "block")
+            self.finish(child)
+            self.assertEqual(self.send("Stop")["decision"], "block")
+            self.finish(resumed)
+            self.assertEqual(self.send("Stop"), {})
+
+    def test_read_without_fresh_turn_cannot_restore_an_old_vote(self):
+        self.publish()
+        self.write("PostToolUse")
+        self.pair()
+        child = self.start(ROLES[0], "[final-review]")
+        self.finish(child)
+        self.finish(self.start(ROLES[1], "[final-review]"))
+        self.send("PostToolUse", **child, tool_name="Read")
+        self.finish(child)
+        self.assertEqual(self.send("Stop")["decision"], "block")
+
+    def test_initial_read_in_new_turn_invalidates_old_pass(self):
+        self.publish()
+        self.write("PostToolUse")
+        child = self.start(ROLES[0])
+        self.finish(child)
+        self.finish(self.start(ROLES[1]))
+        resumed = dict(child, turn_id="new-read")
+        for event in ("PreToolUse", "PostToolUse"):
+            self.send(event, **resumed, tool_name="Bash", tool_input={"command": "git diff"})
+        self.finish(child)
+        self.denied(self.launch(ROLES[0], "[final-review]"))
+        self.finish(resumed)
+        self.pair("[final-review]")
+        self.assertEqual(self.send("Stop"), {})
+
+    def test_writes_wait_for_both_reviewers_without_losing_votes(self):
+        self.publish()
+        self.write("PostToolUse")
+        first = self.start(ROLES[0])
+        second = self.start(ROLES[1])
+        self.denied(self.send("PreToolUse", tool_name="apply_patch", tool_use_id="patch"))
+        self.finish(first)
+        pause = dict(tool_name="Bash", tool_use_id="pause", tool_input={"command": "timmy-gate pause"})
+        self.denied(self.send("PreToolUse", **pause))
+        self.finish(second)
+        self.assertEqual(self.send("PreToolUse", **pause), {})
+        self.send("PostToolUse", **pause)
+        self.denied(self.launch(ROLES[0], "[final-review]"))
+        self.pair()
+        self.pair("[final-review]")
+        self.assertEqual(self.send("Stop"), {})
+
+    def test_restarted_reviewer_reopens_dependent_approvals(self):
+        self.publish()
+        self.write("PostToolUse")
+        initial = self.start(ROLES[0])
+        self.finish(initial)
+        self.finish(self.start(ROLES[1]))
+        final = self.start(ROLES[0], "[final-review]")
+        self.finish(final)
+        self.finish(self.start(ROLES[1], "[final-review]"))
+        self.assertEqual(self.send("Stop"), {})
+        resumed = {**final, "turn_id": "final-retry"}
+        self.send("SubagentStart", **resumed)
+        self.finish(final)
+        self.finish({**final, "turn_id": None})
+        self.denied(self.write())
+        self.assertEqual(self.send("Stop")["decision"], "block")
+        self.finish(resumed)
+        self.assertEqual(self.send("Stop"), {})
+        resumed = {**initial, "turn_id": "initial-retry"}
+        self.send("SubagentStart", **resumed)
+        self.assertEqual(self.send("Stop")["decision"], "block")
+        self.finish(resumed)
+        self.assertEqual(self.send("Stop")["decision"], "block")
+        self.pair("[final-review]")
+        self.assertEqual(self.send("Stop"), {})
+
+    def test_retry_candidate_read_binds_new_turn_before_verdict(self):
+        for verdict in ("PASS", "CHANGES"):
+            with self.subTest(verdict=verdict):
+                self.event["session_id"] = verdict
+                self.run_id = self.submit()
+                self.publish()
+                self.write("PostToolUse")
+                role = ROLES[0]
+                self.assertEqual(self.launch(role), {})
+                reason = self.launch(role)["hookSpecificOutput"]["permissionDecisionReason"]
+                marker = re.search(r"review-id: [0-9a-f]{16}", reason)[0]
+                args = dict(agent_type=role, fork_turns="none", message="[review]\n" + marker,
+                            task_name="review_retry_" + marker.split()[1])
+                self.assertEqual(self.send("PreToolUse", tool_name="spawn_agent", tool_input=args), {})
+                first = dict(agent_type=role, agent_id="retry", turn_id="a")
+                second = dict(first, turn_id="b")
+                self.send("SubagentStart", **first)
+                self.finish(self.start(ROLES[1]))
+                self.send("PostToolUse", **second, tool_name="Read")
+                self.finish(first, "PASS\n" + marker)
+                self.denied(self.launch(role, "[final-review]"))
+                self.finish(second, verdict + "\n" + marker)
+                if verdict == "PASS":
+                    self.assertEqual(self.launch(ROLES[1], "[final-review]"), {})
+                else:
+                    self.denied(self.launch(ROLES[1], "[final-review]"))
+                    self.assertEqual(self.launch(ROLES[1]), {})
+
+    def test_retry_candidate_authenticates_only_late_objections(self):
+        for verdict in ("DISPUTED", "CHANGES", "PASS"):
+            with self.subTest(verdict=verdict):
+                self.event["session_id"] = verdict
+                self.run_id = self.submit()
+                self.publish()
+                self.write("PostToolUse")
+                role = ROLES[0]
+                self.assertEqual(self.launch(role), {})
+                reason = self.launch(role)["hookSpecificOutput"]["permissionDecisionReason"]
+                marker = re.search(r"review-id: [0-9a-f]{16}", reason)[0]
+                args = dict(agent_type=role, fork_turns="none", message="[review]\n" + marker,
+                            task_name="review_retry_" + marker.split()[1])
+                self.assertEqual(self.send("PreToolUse", tool_name="spawn_agent", tool_input=args), {})
+                first = dict(agent_type=role, agent_id="retry", turn_id="a")
+                second = {**first, "turn_id": "b"}
+                self.send("SubagentStart", **first)
+                self.send("SubagentStart", **second)
+                self.finish(self.start(ROLES[1]))
+                self.finish(first, "DISPUTED")
+                self.finish({**first, "agent_type": ROLES[1]}, "DISPUTED\n" + marker)
+                self.finish(first, verdict + "\n" + marker)
+                self.denied(self.write())
+                self.denied(self.launch(ROLES[0], "[final-review]"))
+                self.finish(second, "PASS\n" + marker)
+                if verdict == "DISPUTED":
+                    self.assertIn("systemMessage", self.send("Stop"))
+                elif verdict == "CHANGES":
+                    self.denied(self.launch(ROLES[1], "[final-review]"))
+                else:
+                    self.assertEqual(self.launch(ROLES[1], "[final-review]"), {})
+
+    def test_old_objection_survives_reviewer_restart_without_closing_active_turn(self):
+        for verdict in ("CHANGES", "DISPUTED"):
+            with self.subTest(verdict=verdict):
+                self.run_id = self.submit()
+                self.publish()
+                self.write("PostToolUse")
+                self.pair()
+                child = self.start(ROLES[0], "[final-review]")
+                self.finish(child)
+                self.finish(self.start(ROLES[1], "[final-review]"))
+                resumed = {**child, "turn_id": "retry"}
+                self.send("SubagentStart", **resumed)
+                self.finish({**child, "turn_id": "unknown"}, "DISPUTED")
+                self.finish(child, verdict)
+                self.denied(self.write())
+                self.finish(resumed)
+                stopped = self.send("Stop")
+                if verdict == "DISPUTED":
+                    self.assertIn("systemMessage", stopped)
+                else:
+                    self.assertEqual(stopped["decision"], "block")
+                    self.denied(self.launch(ROLES[0], "[final-review]"))
+                    self.assertEqual(self.write(), {})
+
+    def test_parent_message_has_paired_events_and_revokes_votes(self):
+        self.publish()
+        self.write("PostToolUse")
+        self.pair()
+        message = dict(tool_name="collaborationsend_message", tool_use_id="message")
+        self.assertEqual(self.send("PreToolUse", **message), {})
+        self.send("PostToolUse", **message)
+        self.denied(self.launch(ROLES[0], "[final-review]"))
+        self.pair()
+        self.pair("[final-review]")
+        self.assertEqual(self.send("Stop"), {})
+
+    def test_repeated_start_without_fresh_turn_cannot_restore_pass(self):
+        self.publish()
+        self.write("PostToolUse")
+        self.pair()
+        child = self.start(ROLES[0], "[final-review]")
+        self.finish(child)
+        self.finish(self.start(ROLES[1], "[final-review]"))
+        self.assertEqual(self.send("Stop"), {})
+        self.send("SubagentStart", **child)
+        self.finish(child)
+        self.assertEqual(self.send("Stop")["decision"], "block")
+        self.denied(self.write())
+
+    def test_stale_admission_keeps_reviewer_active_until_matching_stop(self):
+        self.publish()
+        self.write("PostToolUse")
+        first = self.start(ROLES[0])
+        self.file.write_text("external")
+        self.denied(self.launch(ROLES[1]))
+        self.denied(self.write())
+        self.finish({**first, "agent_type": ROLES[1]})
+        self.denied(self.write())
+        self.finish(first)
+        self.assertEqual(self.write(), {})
+        self.write("PostToolUse")
+        self.denied(self.launch(ROLES[1]))
+
+    def test_edit_between_votes_and_new_attempt_revoke_first_pair(self):
+        self.publish()
+        self.write("PostToolUse")
+        self.finish(self.start(ROLES[0]))
+        self.file.write_text("external")
+        self.denied(self.launch(ROLES[1]))
+        self.publish()
+        self.write("PostToolUse")
+        self.pair()
+        self.publish()
+        self.write("PostToolUse")
+        self.denied(self.launch(ROLES[0], "[final-review]"))
+        self.pair()
+        self.pair("[final-review]")
+        self.assertEqual(self.send("Stop"), {})
+
+    def test_inspection_requires_answer_from_assigned_role(self):
+        self.publish([{"role": ROLES[1], "id": "A1", "proof": "inspection"}])
+        self.write("PostToolUse")
+        self.finish(self.start(ROLES[0]), "PASS\nA1: evidence")
+        self.finish(self.start(ROLES[1]), "PASS\nA1: ")
+        self.denied(self.launch(ROLES[0], "[final-review]"))
+        self.finish(self.start(ROLES[1]), "PASS\nA1: evidence")
+        self.assertEqual(self.launch(ROLES[0], "[final-review]"), {})
+
+    def test_previous_request_cannot_supply_a_new_reviewer_vote(self):
+        self.publish()
+        self.write("PostToolUse")
+        old = self.start(ROLES[0])
+        self.finish(old)
+        self.finish(self.start(ROLES[1]))
+        self.pair("[final-review]")
+        self.assertEqual(self.send("Stop"), {})
+        self.event["turn_id"] = "next"
+        self.run_id = self.submit()
+        self.publish()
+        self.write("PostToolUse")
+        self.assertEqual(self.launch(ROLES[0]), {})
+        self.send("SubagentStart", **old)
+        self.finish(old)
+        self.finish(self.start(ROLES[1]))
+        self.denied(self.launch(ROLES[1], "[final-review]"))
+        fresh = dict(old, agent_id="fresh", turn_id="fresh")
+        self.send("SubagentStart", **fresh)
+        self.finish(fresh)
+        self.pair("[final-review]")
+        self.assertEqual(self.send("Stop"), {})
+
+    def test_worker_must_finish_in_its_own_role_and_turn(self):
+        self.publish()
+        self.write("PostToolUse")
+        launch = dict(tool_name="spawn_agent", tool_use_id="worker", tool_input={"agent_type": "worker"})
+        self.assertEqual(self.send("PreToolUse", **launch), {})
+        worker = dict(agent_type="worker", agent_id="worker", turn_id="child")
+        self.send("SubagentStart", **worker)
+        self.send("PostToolUse", **launch)
+        for mismatch in (dict(worker, turn_id="other"), dict(worker, agent_type="explorer")):
+            self.finish(mismatch)
+            self.denied(self.launch(ROLES[0]))
+        self.finish(worker)
+        self.pair()
+        self.pair("[final-review]")
+        self.assertEqual(self.send("Stop"), {})
+
+    def test_interrupted_unconfirmed_pause_cannot_be_resumed(self):
+        self.publish()
+        self.write("PostToolUse")
+        state = self.store.read(self.run_id)
+        self.store.pause(self.run_id, state["revision"], "C1", "Which?", state["baseline"])
+        self.assertEqual(self.send("Stop", last_assistant_message="PAUSED")["decision"], "block")
+        self.send("Interrupt")
+        self.event["turn_id"] = "next"
+        successor = self.submit()
+        self.assertEqual(self.write(), {})
+        self.assertEqual(self.store.paused(state["session"], self.root), [])
+        with self.assertRaises(ValueError):
+            self.store.continue_from(self.run_id, state["session"], self.root, state["baseline"], run=successor)
+
+    def test_pause_question_and_resumption(self):
+        self.publish()
+        self.write("PostToolUse")
+        state = self.store.read(self.run_id)
+        self.store.pause(self.run_id, state["revision"], "C1", "Which?", state["baseline"])
+        self.assertEqual(self.send("Stop", last_assistant_message="PAUSED")["decision"], "block")
+        self.assertEqual(self.send("Stop", last_assistant_message="Details\n Which? \n"), {})
+        self.event["turn_id"] = "next"
+        successor = self.submit()
+        self.assertNotEqual(successor, self.run_id)
+        self.assertEqual(self.write(), {})
+        self.store.continue_from(self.run_id, state["session"], self.root, state["baseline"], run=successor)
+        self.assertEqual(self.store.read(successor)["baseline"], state["baseline"])
+        self.send("SessionEnd")
+        with self.assertRaises(ValueError):
+            self.store.read(successor)
+
+    def start_tester(self):
+        self.write()
+        self.write("PostToolUse")
+        state = self.store.read(self.run_id)
+        self.store.update(self.run_id, state["revision"], {"ticket": "token"})
+        self.send("PreToolUse", tool_name="Bash", tool_input={"command": "git status"})
+        args = {"agent_type": "timmy_tester", "fork_turns": "none", "task_name": "tester_token"}
+        for missing in (None, "", " "):
+            self.denied(self.send("PreToolUse", tool_name="spawn_agent", tool_input=args, tool_use_id=missing))
+        self.assertEqual(self.send("PreToolUse", tool_name="spawn_agent", tool_input=args, tool_use_id="spawn"), {})
+        tester = {"agent_type": "timmy_tester", "agent_id": "child"}
+        self.send("SubagentStart", **tester)
+        return tester
+
+    def test_failed_spawn_releases_only_matching_unstarted_tester(self):
+        from timmy_gate import execute
+
+        requirements = [{"id": "C1", "source": "request", "when": "run", "expect": "output",
+                         "kind": "add", "proof": "process", "stage": "now"}]
+        data = {"requirements": requirements}
+        self.write()
+        ticket = execute(self.directory, self.root, "begin", self.run_id, data)["ticket"]
+        self.write("PostToolUse")
+        args = {"agent_type": "timmy_tester", "fork_turns": "none", "task_name": "tester_" + ticket}
+        launch = dict(tool_name="spawn_agent", tool_use_id="spawn", tool_input=args)
+        self.assertEqual(self.send("PreToolUse", **launch), {})
+        failure = {"error": "agent unavailable"}
+        self.send("PostToolUse", **{**launch, "tool_use_id": "other"}, tool_response=failure)
+        self.denied(self.write())
+        self.send("PostToolUse", **launch, tool_response=failure)
+        self.assertEqual(self.store.read(self.run_id)["failed_ticket"], ticket)
+        self.denied(self.send("PreToolUse", **launch))
+        self.assertEqual(self.write(), {})
+        data.update(replace_ticket=ticket, reason="agent unavailable")
+        replacement = execute(self.directory, self.root, "begin", self.run_id, data)["ticket"]
+        self.assertNotEqual(ticket, replacement)
+        self.write("PostToolUse")
+        args["task_name"] = "tester_" + replacement
+        launch["tool_use_id"] = "another"
+        self.assertEqual(self.send("PreToolUse", **launch), {})
+        tester = {"agent_type": "timmy_tester", "agent_id": "child"}
+        self.send("SubagentStart", **tester)
+        self.send("PostToolUse", **launch, tool_response=failure)
+        self.finish(tester, json.dumps({"assignment": replacement, "cases": []}))
+        self.assertTrue(self.store.read(self.run_id)["packet_hash"])
+
+    def test_new_tester_response_after_replacing_ticket(self):
+        tester = self.start_tester()
+        self.finish(tester, json.dumps({"assignment": "token", "cases": []}))
+        state = self.store.read(self.run_id)
+        self.store.update(self.run_id, state["revision"], {
+            "ticket": "replacement", "packet_hash": None, "packet_agent": None,
+        })
+        args = {"agent_type": "timmy_tester", "fork_turns": "none", "task_name": "tester_replacement"}
+        self.assertEqual(self.send("PreToolUse", tool_name="spawn_agent", tool_input=args, tool_use_id="new"), {})
+        new_tester = {**tester, "agent_id": "replacement-agent"}
+        self.send("SubagentStart", **new_tester)
+        packet = {"assignment": "replacement", "cases": ["new"]}
+        self.finish(tester, json.dumps(packet))
+        self.assertIsNone(self.store.read(self.run_id)["packet_hash"])
+        self.finish(new_tester, json.dumps(packet))
+        self.assertEqual(self.store.read(self.run_id)["packet_hash"], self.contracts.digest(packet))
+
+    def test_redelivery_after_turn_commit_conflict(self):
+        tester = self.start_tester()
+        packet = json.dumps({"assignment": "token", "cases": []})
+        with closing(sqlite3.connect(self.directory / "turns.sqlite3")) as db, db:
+            before = db.execute("SELECT data FROM reviews").fetchone()[0]
+            self.finish(tester, packet)
+            accepted = self.store.read(self.run_id)
+            # Only the packet commit survived the conflicting turn update.
+            db.execute("UPDATE reviews SET data=?", (before,))
+        with self.assertRaisesRegex(ValueError, "уже использован"):
+            self.finish(tester, json.dumps({"assignment": "token", "cases": [1]}))
+        self.finish(tester, packet)
+        self.assertEqual(self.store.read(self.run_id), accepted)
+        self.assertEqual(self.write(), {})
+
+    def test_tester_only_trusted_packet_hash(self):
+        tester = self.start_tester()
+        packet = {"assignment": "token", "cases": []}
+        self.finish({**tester, "agent_id": "other"}, json.dumps(packet))
+        self.assertNotIn("packet_hash", self.store.read(self.run_id))
+        self.denied(self.write())
+        self.finish(tester, json.dumps(packet))
+        self.finish(tester, json.dumps({**packet, "cases": [1]}))
+        self.assertEqual(self.store.read(self.run_id)["packet_hash"], self.contracts.digest(packet))
 
 
 if __name__ == "__main__":
