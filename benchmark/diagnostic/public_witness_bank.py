@@ -273,8 +273,8 @@ def load_bank(path, prior_checkpoints):
     bank = read(Path(path))
     if bank["provenance"] != provenance():
         raise ValueError("Witness bank provenance differs")
-    selected = bank.get("methods", [])
-    if selected not in ([], list(methods.DEFAULT_METHODS)):
+    selected = bank.get("methods")
+    if selected != list(methods.DEFAULT_METHODS):
         raise ValueError("Unknown witness method selection")
     inputs = bank["inputs"]
     if set(inputs) != set(prior_checkpoints):
@@ -346,8 +346,6 @@ def generate_stage(output, task, checkpoint, requirements, before_sample):
 
 def generate_suite(output, task, checkpoint, requirements, before_sample, numbers, selected):
     base = generate_stage(output, task, checkpoint, requirements, before_sample)
-    if not selected:
-        return base
     files = reference_files(task, checkpoint)
     context = reference_context(task, checkpoint, requirements)
     accepted, rejected = [], {}
@@ -377,9 +375,9 @@ def check_budget(output, stages, selected, maximum):
         raise ValueError(f"Witness budget too small: {needed} uncached calls, limit {maximum}")
 
 
-def generate(output, history, jobs, *, max_calls, base_only=False):
+def generate(output, history, jobs, *, max_calls):
     output = diagnostic.private_output(output)
-    selected = [] if base_only else list(methods.DEFAULT_METHODS)
+    selected = list(methods.DEFAULT_METHODS)
     with diagnostic.acquire_output_lock(output):
         stages = list(public_stages(history))
         registration = {"provenance": provenance(), "methods": selected, "history": history,
@@ -388,10 +386,7 @@ def generate(output, history, jobs, *, max_calls, base_only=False):
         record(output / "registration.json", registration)
         bank_path = output / "bank.json"
         if bank_path.exists():
-            frozen = load_bank(bank_path, history)
-            if frozen["methods"] != selected:
-                raise ValueError("Witness selection differs from the frozen bank")
-            return frozen
+            return load_bank(bank_path, history)
         check_budget(output, stages, selected, max_calls)
 
         def generate_one(stage, before_sample):
@@ -417,7 +412,6 @@ def main():
     parser.add_argument("--jobs", default=4, type=int)
     parser.add_argument("--max-calls", required=True, type=int,
                         help="Maximum new generations, 0 to require saved receipts")
-    parser.add_argument("--base-only", action="store_true", help="Reproduce the original public bank alone")
     args = parser.parse_args()
     if args.jobs < 1:
         parser.error("jobs must be positive")
@@ -425,7 +419,7 @@ def main():
         parser.error("Public witness generation is fixed to Codex")
     slop.verify_source()
     bank = generate(args.output, read(args.history)["prior_checkpoints"], args.jobs,
-                    max_calls=args.max_calls, base_only=args.base_only)
+                    max_calls=args.max_calls)
     print(json.dumps({"checkpoints": sum(len(stages) for stages in bank["inputs"].values()),
                       "methods": bank["methods"],
                       "method_checks": sum(len(entry.get("method_witnesses", []))

@@ -25,7 +25,7 @@
     ],
     "PreToolUse": [
       {
-        "matcher": "(^|[.:/])((collaboration|multi_agent_v1)?spawn_agent|Agent|Bash|apply_patch|Edit|Write)$",
+        "matcher": "(^|[.:/])((collaboration)?spawn_agent|Agent|Bash|apply_patch|Edit|Write)$",
         "hooks": [
           {
             "type": "command",

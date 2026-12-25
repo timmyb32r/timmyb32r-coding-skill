@@ -60,9 +60,9 @@ class JudgeReuseTest(unittest.TestCase):
             result["endpoint"] = endpoint
         return result
 
-    def test_legacy_codex_metadata_reuses_with_codex_client(self):
+    def test_reuse_requires_client(self):
         with patch.object(run_holdout.model, "CLIENT", "codex"):
-            self.assertIsNone(run_holdout.judge_reuse_error({"model": "gpt-6.2-sol"}, "gpt-6.2-sol"))
+            self.assertIsNotNone(run_holdout.judge_reuse_error({"model": "gpt-6.2-sol"}, "gpt-6.2-sol"))
 
     def test_judge_only_rejects_a_different_client(self):
         with patch.object(run_holdout.model, "CLIENT", "dsh"):

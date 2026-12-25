@@ -77,21 +77,21 @@ class PairTests(unittest.TestCase):
             "Обнаружено 1/2, подтверждено исправлений 1/2, ложных срабатываний 1/2",
         )
 
-    def test_former_ids_export_only_the_corresponding_pairs(self):
-        key = self.export("--ids", "D27", "OG01")
+    def test_part_ids_export_only_the_corresponding_pairs(self):
+        key = self.export("--ids", "I04.2", "OUSTERHOUT22")
         self.assertEqual(key["ids"], ["I04.2", "OUSTERHOUT22"])
         self.assertCountEqual(
             (case["id"] for case in key["cases"].values()),
             ["I04.2", "I04.2", "OUSTERHOUT22", "OUSTERHOUT22"],
         )
         self.assertEqual(TOOL["prepare"](13, key["ids"])[1], key)
-        for ids in (["D27", "I04"], ["OG01", "OUSTERHOUT22"]):
+        for ids in (["I04.2", "I04"], ["OUSTERHOUT22", "OUSTERHOUT22"]):
             with self.assertRaisesRegex(ValueError, "повтор"):
                 TOOL["prepare"](13, ids)
 
     def test_reject_bad_targets_and_selection(self):
         export = TOOL["export"]
-        for ids in (["P01", "P01"], ["unknown"], ["D11.1"]):
+        for ids in (["P01", "P01"], ["unknown"], ["D27"], ["OG01"], ["D11.3"]):
             with self.assertRaises(ValueError):
                 export(self.out, 13, ids)
             self.assertFalse(self.out.exists())

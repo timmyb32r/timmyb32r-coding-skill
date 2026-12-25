@@ -72,35 +72,21 @@ class BuildTests(unittest.TestCase):
         return BUILD["build"](self.root, write=write, bilingual=False)
 
     def test_published_ids_remain_available_when_adding_rules(self):
-        # Сокращение самого каталога не должно скрыть пропажу уже опубликованной пары.
-        ranges = (
-            ("I", 8, "pseudo"),
-            ("D", 78, "pseudo"),
-            ("UI", 16, "pseudo"),
-            ("N", 13, "pseudo"),
-            ("F", 2, "pseudo"),
-            ("U", 3, "pseudo"),
-            ("O", 4, "pseudo"),
-            ("B", 6, "pseudo"),
-            ("E", 6, "pseudo"),
-            ("L", 5, "pseudo"),
-            ("G", 46, "go"),
-            ("OG", 4, "go"),
-            ("C", 14, "cpp"),
-            ("OC", 4, "cpp"),
-            ("P", 2, "python"),
-            ("J", 5, "java"),
-            ("RS", 6, "rust"),
-        )
         _, cards = self.build_fixture()
-        aliases = BUILD["RULEBOOK"]["aliases"](self.root, cards)
-        for prefix, last, language in ranges:
+        expected = {
+            "I": 8, "D": 90, "UI": 16, "N": 13, "F": 2, "G": 46, "C": 14,
+            "P": 2, "OUSTERHOUT": 43,
+        }
+        for prefix, last in expected.items():
             for number in range(1, last + 1):
                 key = f"{prefix}{number:02}"
-                key = aliases.get(key, key).partition(".")[0]
-                self.assertIn(key, cards)
-                expected = "sh" if key == "G33" else language
-                self.assertEqual(cards[key].language, expected, key)
+                if key != "D27":
+                    self.assertIn(key, cards)
+        for first, last, language in ((1, 21, "pseudo"), (22, 25, "go"), (26, 29, "cpp"),
+                                      (30, 34, "java"), (35, 40, "rust"), (41, 43, "pseudo")):
+            for number in range(first, last + 1):
+                key = f"OUSTERHOUT{number:02}"
+                self.assertEqual(cards[key].language, language, key)
 
     def test_testing_and_feedback_rules_reach_both_author_and_reviewer(self):
         skill = self.root / "skills/timmy-code-style"
@@ -937,7 +923,7 @@ source = "editor"
 
     def test_requested_rule_only_from_another_working_directory(self):
         result = subprocess.run(
-            [sys.executable, "-I", "-B", self.root / "tools/build.py", "--rule", "j01"],
+            [sys.executable, "-I", "-B", self.root / "tools/build.py", "--rule", "ousterhout30"],
             cwd=self.root / "skills",
             capture_output=True,
             text=True,

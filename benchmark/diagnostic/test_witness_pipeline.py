@@ -157,7 +157,7 @@ class WitnessPipelineTest(unittest.TestCase):
               patch.object(public_witness_bank, "Event", return_value=stopped),
               patch.object(public_witness_bank.diagnostic, "weekly_usage", side_effect=block_second_check) as usage,
               self.assertRaises(RuntimeError)):
-            public_witness_bank.generate(self.root, history, 2, max_calls=2, base_only=True)
+            public_witness_bank.generate(self.root, history, 2, max_calls=8)
         self.sample.assert_called_once()
         self.assertEqual(len(list(self.root.rglob("intent.json"))), 1)
 

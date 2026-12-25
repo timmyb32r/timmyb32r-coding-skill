@@ -1,6 +1,5 @@
 """Read the public rulebook. Keep commentary out of the generated skill files."""
 
-import json
 import re
 import tomllib
 from dataclasses import dataclass
@@ -16,26 +15,6 @@ LABELS = {
 class Note:
     label: str
     text: str
-
-
-def read_aliases(root):
-    path = root / "tools/aliases.json"
-    return json.loads(path.read_text(encoding="utf-8"))
-
-
-def aliases(root, cards):
-    mapping = read_aliases(root)
-    targets = set(cards) | {
-        part.key for card in cards.values() for part in card.examples
-    }
-    for old, new in mapping.items():
-        if (
-            not re.fullmatch(r"[A-Z]+\d{2,}", old)
-            or old in targets
-            or new not in targets
-        ):
-            raise ValueError(f"Проверь прежний номер {old} и его назначение")
-    return mapping
 
 
 def load(root, topics):
@@ -108,28 +87,13 @@ def render_part(key, record, language):
     return body, read_note(key, record, rule)
 
 
-def render_topic(topic, records, aliases, pages_by_id):
+def render_topic(topic, records):
     sections = ["# " + topic["topic"]]
     notes = {}
-    # Когда правило перенесено в другую тему, оставь переход на прежней странице.
-    previous = topic.get("page", "").upper()
-    target = aliases.get(previous, "")
-    key = target.partition(".")[0]
-    if target and key not in topic["ids"]:
-        page = pages_by_id[key]
-        sections.append(
-            f'<a name="{previous.lower()}"></a> [{previous} → {target}]({page.name}#{key.lower()})'
-        )
     for key in topic["ids"]:
         record = records[key]
         title = line(key, record, "title")
-        anchors = [
-            f'<a name="{old.lower()}"></a>'
-            for old, new in aliases.items()
-            if new == key
-        ]
-        anchors.append(f'<a id="{key.lower()}"></a>')
-        sections.extend(["\n".join(anchors), f"## {key}. {title}"])
+        sections.extend([f'<a id="{key.lower()}"></a>', f"## {key}. {title}"])
         language = language_of(key, topic)
         if "parts" not in record:
             body, notes[key] = render_part(key, record, language)

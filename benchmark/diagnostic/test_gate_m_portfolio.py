@@ -16,9 +16,7 @@ from test_gate_portfolio import proposal
 
 class SeventhPortfolioTest(unittest.TestCase):
     def test_registration_rejects_multiple_confirmatory_comparisons(self):
-        flags = dict.fromkeys(("coverage_next", "coverage_third", "coverage_fourth", "coverage_fifth",
-                               "coverage_sixth", "coverage_seventh"), True)
-        first = dict(id="first", kind="new", evaluation_role="confirmatory", **flags)
+        first = dict(id="first", kind="new", evaluation_role="confirmatory")
         second = dict(first, id="second")
         with patch("gate_third_report.validate_family_design"), patch.object(m, "validate_design"):
             with self.assertRaisesRegex(ValueError, "one confirmatory comparison"):
@@ -46,7 +44,7 @@ class SeventhPortfolioTest(unittest.TestCase):
 
     def test_late_proposal_cannot_replace_shared_stage(self):
         requirements = ["Return the total."]
-        current = gate_portfolio.propose("new-example", 1, requirements, fourth_round=True)
+        current = gate_portfolio.propose("new-example", 1, requirements)
         self.assertIn("J1.stage", current)
         entry = proposal("shared")
         entry["improvement"] = "J3.data"
@@ -174,11 +172,10 @@ class SeventhPortfolioTest(unittest.TestCase):
 
     def test_preparation_does_not_read_drafts_with_unregistered_fresh_property(self):
         descriptor = {"id": "fresh", "kind": "new", "tasks": {"family": 1}, "evaluation_role": "confirmatory",
-                      "coverage_version": gate_portfolio.VERSION, "seventh_design": {
+                      "seventh_design": {
                           "properties": ["M4.transform:missing"], "minimum_green_per_property": 1,
                           "minimum_green_families_per_property": 1},
-                      **dict.fromkeys(("coverage_next", "coverage_third", "coverage_fourth", "coverage_fifth",
-                                       "coverage_sixth", "coverage_seventh"), True)}
+                      }
         with patch.object(m, "validate_design"), patch("gate_third_report.validate_family_design"):
             plan = {"run_id": "test", "datasets": [descriptor], "coverage_registration": gate_portfolio.registration([descriptor])}
             bank = {"family": {"1": {"extras": {}}}}
@@ -208,7 +205,7 @@ class SeventhPortfolioTest(unittest.TestCase):
                              "witness": {"code": f"compare({value})"}}] for owner in m.COMPONENTS}
 
         stage = {"extras": scenarios(1), "seventh_inventory": {"clauses": [{"id": "unreviewed", "review": None}]}}
-        descriptor = {"id": "fresh", "kind": "new", "coverage_seventh": True,
+        descriptor = {"id": "fresh", "kind": "new",
                       "independent_families": {"family-a": ["a"], "family-b": ["b"]},
                       "seventh_design": {"properties": [owner + ":case" for owner in m.COMPONENTS]}}
         second = {"extras": scenarios(2), "seventh_inventory": {"clauses": [{"id": "reviewed", "review": {

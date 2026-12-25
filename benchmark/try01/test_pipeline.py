@@ -162,25 +162,14 @@ class PipelineTests(unittest.TestCase):
                         experiment.pin_client(run)
                 experiment.pin_client(run)
 
-    def test_client_pin_rejects_switching_a_legacy_series_directory(self):
+    def test_client_pin_rejects_unidentified_series(self):
         with tempfile.TemporaryDirectory() as folder:
             run = Path(folder)
             (run / "first").mkdir()
             (run / "first" / "timmy.json").write_text("{}")
-            with patch.object(model, "CLIENT", "dsh"), \
-                    patch.object(model, "client_endpoint", return_value="https://a.test/anthropic"):
-                with self.assertRaisesRegex(RuntimeError, "legacy Codex series"):
-                    experiment.pin_client(run)
-            with patch.object(model, "CLIENT", "codex"), \
-                    patch.object(model, "client_endpoint", return_value=None), \
-                    patch.object(model, "MODEL", "other-model"):
-                with self.assertRaisesRegex(RuntimeError, "legacy Codex series"):
-                    experiment.pin_client(run)
-            with patch.object(model, "CLIENT", "codex"), \
-                    patch.object(model, "MODEL", "gpt-6.2-sol"), \
-                    patch.object(model, "client_endpoint", return_value=None):
+            with self.assertRaisesRegex(RuntimeError, "client.json missing"):
                 experiment.pin_client(run)
-            self.assertEqual(json.loads((run / "client.json").read_text())["client"], "codex")
+            self.assertFalse((run / "client.json").exists())
 
     def test_client_pin_preserves_concurrent_publisher(self):
         with tempfile.TemporaryDirectory() as folder:

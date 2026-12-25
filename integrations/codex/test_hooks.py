@@ -331,7 +331,7 @@ class HookTests(unittest.TestCase):
         self.finish()
         self.launch(ARCHITECT)
         self.finish("CHANGES", **ARCHITECT)
-        result = self.spawn(fork_context=False)
+        result = self.spawn(fork_turns="none")
         self.assertEqual(result["hookSpecificOutput"]["permissionDecision"], "deny")
         self.assert_blocked()
 
@@ -383,7 +383,7 @@ class HookTests(unittest.TestCase):
             agent_type="timmy_architect", fork_context=True, message="[review]"
         )
         self.assertEqual(result["hookSpecificOutput"]["permissionDecision"], "deny")
-        self.launch(ARCHITECT, fork_context=False)
+        self.launch(ARCHITECT)
         for tool in ("spawn_agent", "Agent", "apply_patch", "Edit", "Write"):
             reply = self.send("PreToolUse", **ARCHITECT, tool_name=tool)
             self.assertEqual(reply["hookSpecificOutput"]["permissionDecision"], "deny")
@@ -484,7 +484,7 @@ class HookTests(unittest.TestCase):
         self.finish("CHANGES", **first)
         self.send("PreToolUse", tool_name="apply_patch")
         self.finish(**last)
-        result = self.spawn(fork_context=False)
+        result = self.spawn(fork_turns="none")
         self.assertEqual(result["hookSpecificOutput"]["permissionDecision"], "deny")
         self.complete_pair("[review]")
         self.complete_pair("[final-review]")
@@ -634,46 +634,30 @@ class HookTests(unittest.TestCase):
         self.assert_blocked()
         self.assertEqual(attempt["hookSpecificOutput"]["permissionDecision"], "deny")
 
-    def test_old_state_cannot_certify_new_protocol(self):
+    def test_incomplete_state_cannot_certify_review(self):
         with sqlite3.connect(self.directory / "turns.sqlite3") as db:
             row = db.execute("SELECT data FROM reviews").fetchone()
             saved = json.loads(row[0])
-            old = dict(
-                turn=saved["turn"],
-                prompt_cwd=saved["prompt_cwd"],
-                status="PASS",
-                reviewer="old",
-                retries=0,
-            )
-            db.execute("UPDATE reviews SET data=?", (json.dumps(old),))
-        self.assert_blocked()
-        self.complete_pair("[review]")
-        self.complete_pair("[final-review]")
-        self.assertEqual(self.send("Stop"), {})
+            del saved["checks"]
+            db.execute("UPDATE reviews SET data=?", (json.dumps(saved),))
+        with self.assertRaises(KeyError):
+            self.send("Stop")
 
-    def test_explicit_no_history_both_protocols(self):
-        for args, tools in (
-            (
-                {"task_name": "review_1", "fork_turns": "none"},
-                ("wait_agent", "list_agents"),
-            ),
-            (
-                {"fork_context": False},
-                ("multi_agent_v1wait_agent", "multi_agent_v1close_agent"),
-            ),
-        ):
-            self.send("UserPromptSubmit", prompt="another task")
-            self.complete_pair("[review]")
-            self.launch_architect()
-            self.assertEqual(self.spawn(**args), {})
-            self.send("SubagentStart", **AGENT)
-            self.send("UserPromptSubmit", **AGENT, prompt="review")
-            self.assertEqual(self.send("PreToolUse", **AGENT, tool_name="Bash"), {})
-            self.send("PostToolUse", **AGENT, tool_name="Bash")
-            self.finish("PASS\nclean")
-            for tool in tools:
-                self.send("PostToolUse", tool_name=tool)
-            self.assertEqual(self.send("Stop"), {})
+    def test_explicit_no_history(self):
+        args = {"task_name": "final_review_1", "fork_turns": "none"}
+        tools = ("wait_agent", "list_agents")
+        self.send("UserPromptSubmit", prompt="another task")
+        self.complete_pair("[review]")
+        self.launch_architect()
+        self.assertEqual(self.spawn(**args), {})
+        self.send("SubagentStart", **AGENT)
+        self.send("UserPromptSubmit", **AGENT, prompt="review")
+        self.assertEqual(self.send("PreToolUse", **AGENT, tool_name="Bash"), {})
+        self.send("PostToolUse", **AGENT, tool_name="Bash")
+        self.finish("PASS\nclean")
+        for tool in tools:
+            self.send("PostToolUse", tool_name=tool)
+        self.assertEqual(self.send("Stop"), {})
 
     def test_task_name_alone_does_not_select_reviewer(self):
         self.send("PostToolUse", tool_name="apply_patch")
@@ -695,6 +679,7 @@ class HookTests(unittest.TestCase):
         for args in (
             {},
             {"fork_turns": "all"},
+            {"fork_context": False},
             {"fork_context": True},
             {"fork_turns": "none", "fork_context": True},
         ):
@@ -1249,7 +1234,7 @@ class HookTests(unittest.TestCase):
             self.send("PostToolUse", tool_name=tool, agent_id="a", agent_type="worker")
             self.assert_blocked()
 
-    def test_legacy_marker_cannot_suppress_an_unknown_command(self):
+    def test_prompt_marker_cannot_suppress_an_unknown_command(self):
         self.send("UserPromptSubmit", prompt="[no-changes]\nQuestion")
         self.assertEqual(self.send("Stop"), {})
         self.send("PostToolUse", tool_name="Bash")
@@ -1360,7 +1345,7 @@ class HookTests(unittest.TestCase):
                     self.complete_pair("[final-review]")
                     self.assertEqual(self.send("Stop"), {})
 
-    def retry(self, role, phase, *, opaque=False, legacy=False):
+    def retry(self, role, phase, *, opaque=False):
         args = dict(agent_type=role, message=phase, fork_turns="none")
         response = self.spawn(**args)["hookSpecificOutput"]
         self.assertEqual(response["permissionDecision"], "deny")
@@ -1368,11 +1353,8 @@ class HookTests(unittest.TestCase):
         match = re.search(r"review-id: [0-9a-f]{16}", reason)
         self.assertIsNotNone(match, reason)
         marker = match[0]
-        if legacy:
-            args = dict(agent_type=role, fork_context=False)
-        else:
-            prefix = "review_" if phase == "[review]" else "final_review_"
-            args["task_name"] = prefix + "retry_" + marker.split()[1]
+        prefix = "review_" if phase == "[review]" else "final_review_"
+        args["task_name"] = prefix + "retry_" + marker.split()[1]
         args["message"] = "gAAAA" + "x" * 100 if opaque else phase + "\n" + marker
         self.assertEqual(self.spawn(**args), {})
         return marker
@@ -1402,7 +1384,6 @@ class HookTests(unittest.TestCase):
                             role,
                             phase,
                             opaque=cause == "prompt",
-                            legacy=cause == "interrupt",
                         )
                         other = self.new_agent(
                             next(name for name in ROLES if name != role)

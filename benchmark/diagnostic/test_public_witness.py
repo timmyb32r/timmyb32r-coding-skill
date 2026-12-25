@@ -31,15 +31,15 @@ for line in response.stdout.splitlines():
             "id": "total", "requirement": requirement,
             "description": "Check the total", "code": witness,
         }, [requirement])
-        for candidate, legacy_status, status, missing in (
+        for candidate, assertion_status, status, missing in (
             ("print(9)", "ok", "ok", []),
             ("print(8)", "caught", "caught", []),
             ("pass", "ok", "inconclusive", ["total"]),
         ):
             with self.subTest(candidate=candidate):
                 result = self.run_script(candidate, witness, required_labels={"exit", "total"})
-                self.assertEqual((result["legacy_status"], result["status"], result["missing_labels"]),
-                                 (legacy_status, status, missing))
+                self.assertEqual((result["assertion_status"], result["status"], result["missing_labels"]),
+                                 (assertion_status, status, missing))
 
     def test_collection_check_detects_missing_output(self):
         witness = """
@@ -57,7 +57,7 @@ check(observed == [9], [9], observed, label='total')
 
     def test_empty_labels_preserve_counter_and_report_unlabelled_fact(self):
         result = self.run_script("", "check(False, 9, 8)", required_labels=set())
-        self.assertEqual(result["legacy_status"], "caught")
+        self.assertEqual(result["assertion_status"], "caught")
         self.assertEqual(result["status"], "caught")
         self.assertEqual(result["fact"], {
             "phase": "semantic", "label": None, "expected": 9, "observed": 8,
@@ -67,7 +67,7 @@ check(observed == [9], [9], observed, label='total')
             with self.subTest(script=script):
                 result = self.run_script("", script, required_labels=set())
                 self.assertEqual(result["status"], status)
-                self.assertEqual(result["legacy_status"], status)
+                self.assertEqual(result["assertion_status"], status)
                 self.assertEqual(result["missing_labels"], [])
                 self.assertIsNone(result["fact"])
 
@@ -93,7 +93,7 @@ check(observed == [9], [9], observed, label='total')
                 result = self.run_script("import time; time.sleep(2)", script, timeout=timeout,
                                          required_labels={"total"})
                 self.assertEqual(result["status"], status)
-                self.assertEqual(result["legacy_status"], status)
+                self.assertEqual(result["assertion_status"], status)
                 self.assertEqual(result["missing_labels"], ["total"])
                 self.assertIsNone(result["fact"])
 
@@ -347,7 +347,7 @@ check(response.stdout.strip() == expected, expected, response.stdout.strip(), la
         self.assertEqual(first["id"], "total")
         for result, suffix in zip(results, ("a", "b")):
             self.assertEqual(result["status"], "caught")
-            self.assertEqual(result["legacy_status"], "caught")
+            self.assertEqual(result["assertion_status"], "caught")
             self.assertEqual(result["missing_labels"], [])
             self.assertEqual(result["fact"], {
                 "phase": "semantic", "label": "total", "expected": "x" * 1200 + "!",

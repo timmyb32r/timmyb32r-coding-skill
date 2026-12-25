@@ -82,10 +82,10 @@ class LoadRunsSeriesTest(unittest.TestCase):
         with TemporaryDirectory() as folder:
             root = Path(folder)
             common = {"skill_sha": "s", "model": "m", "effort": "low",
-                      "tasks": [], "scope": "host"}
+                      "tasks": [], "scope": "host", "client": "codex"}
             first, second = root / "first", root / "second"
             for name, extra in (("first", {}),
-                                ("second", {"client": "deepclaude",
+                                ("second", {"client": "dsh",
                                             "provenance": {"endpoint": "https://a.test/anthropic"}})):
                 target = first if name == "first" else second
                 target.mkdir()

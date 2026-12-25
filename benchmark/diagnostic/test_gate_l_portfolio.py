@@ -50,19 +50,14 @@ class SixthPortfolioTest(unittest.TestCase):
              "supersedes": ["extra", "J1.stage", "missing"]}]
         self.assertFalse(gate_l_portfolio.bank_readiness(bank)["admissions_ready"])
 
-    def test_registration_requires_consistent_rounds(self):
-        with self.assertRaises(ValueError):
-            gate_portfolio.registration([{"id": "a", "kind": "historical", "coverage_sixth": True}])
-        descriptor = {"id": "a", "kind": "historical", **dict.fromkeys(
-            ("coverage_next", "coverage_third", "coverage_fourth", "coverage_fifth", "coverage_sixth"), True)}
+    def test_registration_includes_all_components(self):
+        descriptor = {"id": "a", "kind": "historical"}
         self.assertEqual(list(gate_l_portfolio.COMPONENTS),
                          gate_portfolio.registration([descriptor])["sixth_comparison"]["additions"])
 
     def test_preparation_does_not_open_drafts_and_records_unready_bank(self):
         descriptor = {"id": "pilot", "kind": "new", "tasks": {"family": 1},
-                      "evaluation_role": "development", "coverage_version": gate_portfolio.VERSION,
-                      **dict.fromkeys(("coverage_next", "coverage_third", "coverage_fourth",
-                                      "coverage_fifth", "coverage_sixth"), True)}
+                      "evaluation_role": "development"}
         plan = {"run_id": "test", "datasets": [descriptor],
                 "coverage_registration": gate_portfolio.registration([descriptor]),
                 "transitions": {"path": "must-not-open"}}

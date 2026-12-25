@@ -34,13 +34,15 @@ def read_answer(path: Path) -> dict[str, str]:
 
 def go_rules_test() -> str:
     build = runpy.run_path(str(HERE.parent / "tools/build.py"))
-    rule_id = runpy.run_path(str(HERE / "skill_texts.py"))["rule_id"]
     _, cards = build["read_cards"](check_code=False)
     fixture = (HERE / "rules_test.go").read_text(encoding="utf-8")
-    for key in ("G42", "OG02", "G34"):
+    keys = re.findall(r"// INSERT (\w+)", fixture)
+    if not keys or len(set(keys)) != len(keys):
+        raise ValueError("Проверь метки в rules_test.go")
+    for key in keys:
         marker = f"// INSERT {key}"
-        card = cards.get(rule_id(key))
-        if not card or card.language != "go" or fixture.count(marker) != 1:
+        card = cards.get(key)
+        if not card or card.language != "go":
             raise ValueError(f"{key} — проверь карточку Go и метку в rules_test.go")
         (example,) = card.examples
         fixture = fixture.replace(marker, example.after)

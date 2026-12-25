@@ -118,7 +118,7 @@ def roots_by_task(corpus, roots):
             raise ValueError(f"Different pinned task set in {root}")
         if any(manifest.get(key) != corpus[key] for key in ("model", "effort")):
             raise ValueError(f"Different model or reasoning effort in {root}")
-        if diagnostic.model.legacy_client(manifest) != diagnostic.model.CLIENT:
+        if manifest.get("client") != diagnostic.model.CLIENT:
             raise ValueError(f"Different client in {root}")
         if diagnostic.model.client_endpoint() and \
                 manifest.get("provenance", {}).get("endpoint") != diagnostic.model.client_endpoint():

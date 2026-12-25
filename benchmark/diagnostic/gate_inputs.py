@@ -4,7 +4,6 @@ from itertools import product
 from pathlib import Path
 import hashlib
 import json
-import re
 
 import diagnostic
 import feedback_inputs
@@ -12,7 +11,6 @@ import feedback_run
 import gate_metrics
 import public189
 import slop
-import witness_compare
 
 
 def _read_pinned(descriptor):
@@ -103,16 +101,6 @@ def load_new(descriptor):
     return result
 
 
-def load_historical(descriptor):
-    path = Path(descriptor["source"])
-    plan, pairs, registration = witness_compare.source_inputs(path)
-    if feedback_run.fingerprint(registration) != descriptor["registration_sha256"]:
-        raise ValueError("Historical registration changed")
-    if feedback_run.fingerprint(plan) != descriptor["plan_sha256"]:
-        raise ValueError("Historical plan changed")
-    return [_public_pair(pair, descriptor["id"]) for pair in pairs]
-
-
 def _is_public(descriptor):
     if "public_bundle" not in descriptor:
         return False
@@ -129,11 +117,8 @@ def load_pairs(descriptor):
         validate_public_contexts(pairs, public_history(descriptor))
         return pairs
     if descriptor["kind"] == "historical":
-        if "archive_roots" in descriptor:
-            import gate_archive
-            pairs = gate_archive.load_pairs(descriptor)
-        else:
-            pairs = load_historical(descriptor)
+        import gate_archive
+        pairs = gate_archive.load_pairs(descriptor)
         validate_public_contexts(pairs, public_history(descriptor))
         return pairs
     if descriptor["kind"] == "new":
@@ -149,10 +134,8 @@ def load_grades(descriptor, pairs):
     if public:
         rows = public189.load_grades()
     elif descriptor["kind"] == "historical":
-        if "archive_roots" in descriptor:
-            import gate_archive
-            return gate_archive.load_grades(descriptor, pairs)
-        rows = _historical_grades(Path(descriptor["source"]) / "feedback", pairs)
+        import gate_archive
+        return gate_archive.load_grades(descriptor, pairs)
     else:
         rows = _read_pinned(descriptor["grades"])
     by_key = {}
@@ -168,7 +151,7 @@ def load_grades(descriptor, pairs):
     for pair in pairs:
         row = by_key.get(_key(pair))
         grade = row["grade"] if row else None
-        if (public or descriptor["kind"] == "new") and row is not None:
+        if row is not None:
             if row["input_sha256"] != feedback_run.fingerprint(pair["input"]):
                 raise ValueError("Grade belongs to another draft")
         result.append({**{field: pair[field] for field in gate_metrics.D_FIELDS},
@@ -176,57 +159,13 @@ def load_grades(descriptor, pairs):
     return result
 
 
-def _historical_grades(output, pairs):
-    """Validate archived D alias links; the historical IDs are opaque."""
-    seen = set()
-    result = []
-    for pair in pairs:
-        key = feedback_run.key(pair)
-        folder = feedback_run.pair_directory(output, key)
-        candidate = diagnostic.read(folder / "D-candidate.json")
-        if (candidate["files"] != pair["input"]["draft_files"]
-                or candidate["invalid"] != pair["input"]["draft_invalid"]
-                or candidate["files_sha256"] != feedback_run.fingerprint(candidate["files"])):
-            raise ValueError("Archived grade draft changed")
-        alias_file = folder / "aliases.json"
-        receipt = None
-        if alias_file.is_file():
-            aliases = diagnostic.read(alias_file)
-            identities = list(aliases.values())
-            if (set(aliases) != {"D", "A", "B"} or len(set(identities)) != len(identities)
-                    or seen.intersection(identities)
-                    or not all(isinstance(item, str) and re.fullmatch(r"[a-f0-9]{32}", item)
-                               for item in identities)):
-                raise ValueError("Invalid or reused historical grade alias")
-            seen.update(identities)
-            receipt = feedback_run.latest_evaluation(folder / "evaluations", aliases["D"])
-            if receipt is not None and receipt["snapshot_id"] != aliases["D"]:
-                raise ValueError("Mismatched historical grade receipt")
-        result.append({**key, "grade": receipt["grade"] if receipt else None})
-    return result
-
-
 def load_bank(descriptor):
     """A pinned bank contains public scenarios, independent of grade receipts."""
     if _is_public(descriptor):
         return public189.load_bank()
-    if descriptor["kind"] == "historical" and "archive_roots" in descriptor:
+    if descriptor["kind"] == "historical":
         import gate_archive
         return gate_archive.load_bank(descriptor)
-    if descriptor["kind"] == "historical":
-        source = Path(descriptor["source"])
-        historical_plan = diagnostic.read(source / "feedback-plan.json")
-        registration = diagnostic.read(source / "feedback" / "registration.json")
-        frozen = diagnostic.read(source / "feedback" / "plan.json")
-        if (feedback_run.fingerprint(frozen) != descriptor["registration_sha256"]
-                or feedback_run.fingerprint(historical_plan) != descriptor["plan_sha256"]
-                or feedback_run.fingerprint(registration) != frozen["registration_sha256"]
-                or registration["plan_sha256"] != descriptor["plan_sha256"]):
-            raise ValueError("Historical control registration changed")
-        bank = _read_pinned(descriptor["bank"])
-        if feedback_run.fingerprint(bank) != registration["witness_bank_sha256"]:
-            raise ValueError("Control bank differs from original registered bank; register R3 explicitly")
-        return bank
     return _read_pinned(descriptor["bank"])
 
 

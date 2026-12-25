@@ -69,11 +69,6 @@ def client_identity():
     return identity
 
 
-def legacy_client(manifest):
-    """Client of a manifest recorded before clients existed; that was Codex."""
-    return manifest.get("client") or "codex"
-
-
 def parent_env():
     """Host variables a sandboxed session may inherit; secrets never pass through."""
     return {

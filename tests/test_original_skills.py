@@ -27,6 +27,7 @@ class OriginalSkillTests(unittest.TestCase):
             "bench/screen.py",
             "bench/screen/initial.json",
             "bench/study_207_skills.json",
+            "bench/pre_edit_tasks.json",
             "tests/run_rules.py",
             "tests/repair/experiment.py",
         ):
@@ -324,6 +325,9 @@ class OriginalSkillTests(unittest.TestCase):
                 screen["score"](ROOT / "bench/screen" / name, name == "initial")
 
     def test_screen_keeps_each_version_separate(self):
+        for layer in self.history["LAYERS"]["original"]:
+            path = Path("bench") / f"{layer}_skills.json"
+            shutil.copyfile(ROOT / path, self.repo / path)
         screen = runpy.run_path(str(self.repo / "bench/screen.py"))
         ui = self.history["skill_texts"]()["timmy-ui/SKILL.md"].strip()
         for initial in (False, True):

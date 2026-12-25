@@ -90,7 +90,7 @@ def load_guidance(plan, pairs):
             if (manifest.get("author_workflow", "direct") != "direct"
                     or manifest.get("provenance", {}).get("author_protocol") != expected_protocol):
                 raise ValueError("Draft author protocol differs from the direct first-comparison protocol")
-            if (manifest["model"], manifest["effort"], model.legacy_client(manifest)) != (
+            if (manifest["model"], manifest["effort"], manifest.get("client")) != (
                     model.MODEL, model.EFFORT, model.CLIENT):
                 raise ValueError("Draft model, effort or client differs from refinement")
             if manifest.get("provenance", {}).get("tool_versions", {}).get(version_command[0]) != version:

@@ -1,4 +1,4 @@
-"""Публичные комментарии, составные правила и прежние ссылки."""
+"""Публичные комментарии, составные правила и действующие ссылки."""
 
 import re
 import runpy
@@ -58,7 +58,7 @@ class CommentaryTest(unittest.TestCase):
             with self.subTest(text=text), self.assertRaises(ValueError):
                 READER["render_comment"](text)
 
-    def test_shared_preface_and_legacy_ids(self):
+    def test_shared_preface_and_current_ids(self):
         topics, cards, pages, notes = BUILD["from_source"](ROOT, check_code=False)
         html = BUILD["render_guide"](topics, cards, notes=notes)
         for key in ["D11", "I04"]:
@@ -68,25 +68,16 @@ class CommentaryTest(unittest.TestCase):
             self.assertIn(card.intro, pages[card.page])
             self.assertIn(READER["inline"](card.intro), html)
         self.assertIn("DRY", cards["D11"].intro)
-        self.assertIn('id="b02" data-alias="ousterhout02"', html)
-        self.assertIn('id="d27" data-alias="i04.2"', html)
+        self.assertIn('id="ousterhout02"', html)
+        self.assertIn('id="i04.2"', html)
+        self.assertNotIn('data-alias', html)
         self.assertIn("OUSTERHOUT43", cards)
         for key in ("D61", "D62", "D63", "UI16"):
             self.assertIn(key, cards)
 
-    def test_old_bookmarks_survive_renames_and_moves(self):
+    def test_section_links_use_catalog_ids(self):
         topics, cards, pages, notes = BUILD["from_source"](ROOT, check_code=False)
         html = BUILD["render_guide"](topics, cards, notes=notes)
-        aliases = BUILD["RULEBOOK"]["aliases"](ROOT, cards)
-        for old, new in aliases.items():
-            card = cards[new.partition(".")[0]]
-            self.assertIn(f'id="{old.lower()}" data-alias="{new.lower()}"', html)
-            if old == "D27":
-                old_page = next(page for page in pages if page.stem == "d27")
-                self.assertIn('<a name="d27"></a>', pages[old_page])
-                self.assertIn(f"({card.page.name}#i04)", pages[old_page])
-            else:
-                self.assertIn(f'<a name="{old.lower()}"></a>', pages[card.page])
         for topic in topics:
             if "page" in topic:
                 self.assertIn(f'id="group-{topic["page"]}"', html)

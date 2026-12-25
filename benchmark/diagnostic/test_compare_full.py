@@ -23,7 +23,7 @@ def corpus():
 
 
 def root_manifest(arm, scope, tasks):
-    return {"arm": arm, "scope": scope, "tasks": tasks, "model": "model", "effort": "medium",
+    return {"arm": arm, "scope": scope, "tasks": tasks, "client": "codex", "model": "model", "effort": "medium",
             "skill_sha": "none" if arm == "vanilla" else "baseline-rev",
             "skill_digest": {"vanilla": "none", "baseline": "b", "current": "c"}[arm],
             "provenance": {"local_runner": {"diagnostic.py": "same", "slop.py": scope},

@@ -131,7 +131,7 @@ def selected_roots(roots, tasks):
     locations = {}
     for root in roots:
         manifest = read_json(root / "manifest.json")
-        if (manifest.get("client") or "codex") != "codex":
+        if manifest.get("client") != "codex":
             raise ValueError(f"Host witness inputs must come from the Codex series: {root}")
         key = tuple(
             manifest.get(field)

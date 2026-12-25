@@ -21,14 +21,14 @@ def observation(identifier, status):
 
 
 class DynamicWorkflowTest(unittest.TestCase):
-    def test_observe_history_keeps_legacy_output_and_retries_pair(self):
+    def test_observe_history_preserves_decision_and_retries_pair(self):
         task = {'id': 'example', 'name': 'example', 'stages': 2}
         x, y = witness('x'), witness('y')
         draft, repair = submission('second'), submission('repair')
         outcomes = {'first': [('x', 'ok')], 'second': [('x', 'timeout'), ('y', 'caught')],
                     'repair': [('x', 'timeout'), ('y', 'ok')]}
 
-        def public(folder, name, pair, policy, model, *, strict=False):
+        def public(folder, name, pair, policy, model):
             code = pair['input']['draft_files']['main.py']
             return {'entry': 'present', 'semantic_witnesses': [observation(i, s) for i, s in outcomes[code]]}
 
@@ -137,7 +137,7 @@ class DynamicWorkflowTest(unittest.TestCase):
                     'second': [('toggle', 'ok'), ('y', 'ok')],
                     'third': [('x', 'caught'), ('y', 'ok')]}
 
-        def public(folder, name, pair, policy, model, *, strict=False):
+        def public(folder, name, pair, policy, model):
             code = pair['input']['draft_files']['main.py']
             return {'entry': 'present', 'semantic_witnesses': [observation(i, s) for i, s in outcomes[code]]}
 
@@ -207,7 +207,7 @@ class DynamicWorkflowTest(unittest.TestCase):
             'bad repair': [('review-old','ok'), ('new','caught')],
             'good repair': [('review-old','ok'), ('new','ok')],
         }
-        def checks(folder, name, pair, policy, model, *, strict=False):
+        def checks(folder, name, pair, policy, model):
             code = pair['input']['draft_files']['main.py']
             ids = {w['id'] for w in pair['witnesses']}
             return {'entry': 'present', 'semantic_witnesses': [observation(i,s) for i,s in check_sets[code] if i in ids]}
@@ -239,7 +239,7 @@ class DynamicWorkflowTest(unittest.TestCase):
         before = {'entry': 'present', 'semantic_witnesses': [observation('target', 'caught'), observation('protected', 'ok')]}
         after = {'entry': 'present', 'semantic_witnesses': [observation('target', 'ok'), observation('protected', 'timeout')]}
         review = {'witnesses': [], 'rejected': [], 'semantic_witnesses': []}
-        def public(folder, name, pair, policy, model, *, strict=False):
+        def public(folder, name, pair, policy, model):
             return before if pair['input']['draft_files']['main.py'] == 'draft' else after
         with tempfile.TemporaryDirectory() as directory, \
              patch.object(dynamic.run,'ROOT',Path(directory)), \
@@ -257,24 +257,6 @@ class DynamicWorkflowTest(unittest.TestCase):
             self.assertEqual([call.args[1] for call in checks.call_args_list],
                              ['public', 'revision-1-public', 'revision-1-retry-before', 'revision-1-retry-after'])
             self.assertIn('protected_checks', author.call_args_list[1].args[2])
-
-    def test_historical_mode_preserves_previous_acceptance(self):
-        task = {'id': 'example', 'name': 'example', 'stages': 1}
-        before = {'entry': 'present', 'semantic_witnesses': [observation('target', 'caught'), observation('protected', 'ok')]}
-        after = {'entry': 'present', 'semantic_witnesses': [observation('target', 'caught'), observation('protected', 'timeout')]}
-        review = {'witnesses': [], 'rejected': [], 'semantic_witnesses': []}
-        with tempfile.TemporaryDirectory() as directory, \
-             patch.object(dynamic.run,'ROOT',Path(directory)), \
-             patch.object(dynamic.slop,'stage',return_value={'requirement':'public'}), \
-             patch.object(dynamic.run,'wait_bank',return_value=([], [], [])), \
-             patch.object(dynamic,'candidate',side_effect=[submission('draft'),submission('repair')]), \
-             patch.object(dynamic.run,'public_diagnostics',side_effect=[before, after]) as checks, \
-             patch.object(dynamic.run,'independent_review',return_value=review), \
-             patch.object(dynamic.run,'grade',return_value={'passed':0,'total':1}):
-            dynamic.chain(task,'current',1,'','A',strict=False)
-            result = dynamic.d.read(Path(directory)/'runs/current/1/example/1/result.json')
-            self.assertTrue(result['repaired'])
-            self.assertEqual(checks.call_count, 2)
 
     def test_revision_timeout_is_preserved_in_aggregate_report(self):
         import dynamic_v5_report as report
@@ -307,7 +289,7 @@ class DynamicWorkflowTest(unittest.TestCase):
         first, second = submission('first'), submission('second')
         bad = submission('repair invalid')
         bad['invalid'] = 'malformed answer'
-        def public(folder, name, pair, policy, model, *, strict=False):
+        def public(folder, name, pair, policy, model):
             status = 'ok' if pair['input']['draft_files']['main.py']=='first' else 'caught'
             return {'entry':'present','semantic_witnesses':[observation('old',status)]}
         empty = {'witnesses': [], 'rejected': [], 'semantic_witnesses': []}

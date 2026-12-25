@@ -46,8 +46,8 @@ REMINDER = (
     "Запусти параллельно двух независимых ревьюеров. "
     "Для корректности укажи agent_type=timmy_reviewer, для архитектуры agent_type=timmy_architect. "
     "Для каждого вызови spawn_agent без истории "
-    "(v2 — fork_turns=none, v1 — fork_context=false). "
-    "В v2 ВСЕГДА начинай новый task_name с review_ на первом этапе "
+    "с fork_turns=none. "
+    "Всегда начинай новый task_name с review_ на первом этапе "
     "и с final_review_ на финальном. Например, review_correctness_1, "
     "review_architecture_1, final_review_correctness_1, final_review_architecture_1. "
     "Автору: заверши тесты и уборку артефактов до финальной пары. "
@@ -227,10 +227,9 @@ def read_only_shell(command: str) -> bool:
 def tool_name(raw: str) -> str:
     # Some Codex clients join the namespace and function without a separator.
     tool = re.split(r"[.:/]", raw)[-1]
-    for prefix in ("collaboration", "multi_agent_v1"):
-        action = tool.removeprefix(prefix)
-        if action in {"spawn_agent", "wait_agent", "list_agents", "close_agent", "send_message"}:
-            return action
+    action = tool.removeprefix("collaboration")
+    if action in {"spawn_agent", "wait_agent", "list_agents", "close_agent", "send_message"}:
+        return action
     return tool
 
 
@@ -258,8 +257,6 @@ def retry_marker(text: str) -> str:
 
 def assignment_marker(args: dict, prefix: str) -> str:
     message = args["message"]
-    if args.get("fork_context") is False:
-        return retry_marker(message)
     task = args.get("task_name")
     if not isinstance(task, str) or not task.startswith(prefix):
         return ""
@@ -324,9 +321,6 @@ class Review:
     @classmethod
     def load(cls, data: str):
         saved = json.loads(data)
-        if "checks" not in saved:
-            # A verdict from the previous single-reviewer hook is insufficient.
-            return cls(saved["turn"], saved["prompt_cwd"], saved["retries"])
         if saved["first_pass"] and saved["first_pass"].keys() != ROLES.keys():
             raise ValueError("Incomplete review pair")
         checks = saved.pop("checks")
@@ -402,7 +396,7 @@ class Review:
         self.retry_offers[role] = digest(role + marker)
         return deny(
             f"Запуск {role} требует подтверждения. Повтори spawn_agent без истории. "
-            f"В v2 укажи task_name={prefix}{token}. "
+            f"Укажи task_name={prefix}{token}. "
             f"В message первая строка {self.phase}, вторая строка ровно «{marker}». "
             "Попроси ревьюера повторить вторую строку сразу под вердиктом."
         )
@@ -426,17 +420,11 @@ class Review:
             return {}
         if event.get("agent_id") or event.get("agent_type") or self.turn != turn:
             return deny("Ревью запрашивает основной агент текущего хода.")
-        # v1 and v2 have different defaults. Accept only an explicit fresh context.
-        clean = (args.get("fork_turns") == "none" and "fork_context" not in args) or (
-            args.get("fork_context") is False and "fork_turns" not in args
-        )
-        if not clean:
-            return deny(
-                "Запусти без истории. Задай fork_turns=none или fork_context=false."
-            )
+        if args.get("fork_turns") != "none" or "fork_context" in args:
+            return deny("Запусти без истории. Задай только fork_turns=none.")
         if not matches_phase(args, self.phase):
             return deny(
-                f"Начни message строкой {self.phase}, а task_name в v2 "
+                f"Начни message строкой {self.phase}, а task_name "
                 f"с {TASK_PREFIX[self.phase]}. Используй новую пару."
             )
         role = args["agent_type"]

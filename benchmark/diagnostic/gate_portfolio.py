@@ -78,8 +78,6 @@ def bind_row(row, material, *, properties=(), admitted=True, carried=False):
 
 
 def bind_observation(identity, result):
-    if "contract_fingerprint" not in identity:
-        return result
     material = identity["contract"]
     if identity["contract_fingerprint"] != fingerprint(material):
         raise ValueError("Invalid work contract fingerprint")
@@ -115,10 +113,6 @@ def bind_observation(identity, result):
 
 def packet(row, signal):
     result = {key: signal[key] for key in ("id", "phase", "public")}
-    if "contract_fingerprint" not in row:
-        if "contract" in row or "contract_fingerprint" in signal:
-            raise ValueError("Missing contract fingerprint in bound packet")
-        return result
     material = row["contract"]
     digest = fingerprint(material)
     if (row["contract_fingerprint"] != digest or signal.get("contract_fingerprint") != digest
@@ -129,7 +123,7 @@ def packet(row, signal):
 
 
 def proposal_list(proposal, component, requirements):
-    """Normalize legacy adapters and the sequence of new scenarios."""
+    """Normalize scenario proposals."""
     if isinstance(proposal, str):
         return [{"check": component, "status": "not_applicable", "reason": proposal}]
     if isinstance(proposal, tuple):
@@ -163,13 +157,13 @@ def proposal_list(proposal, component, requirements):
     return result
 
 
-def propose(task_id, checkpoint, requirements, *, next_round=False, third_round=False, fourth_round=False):
+def propose(task_id, checkpoint, requirements):
     result = {}
     for component, (family, module) in COMPONENTS.items():
         raw = (importlib.import_module(module).propose(checkpoint, requirements) if task_id == family
                else "different task family")
         result[component] = proposal_list(raw, component, requirements)
-        if (next_round or third_round) and task_id == family:
+        if task_id == family:
             additions = importlib.import_module(module).propose_next(checkpoint, requirements)
             groups = {name: [] for name, owner in NEXT_COMPONENTS.items() if owner == component}
             for entry in additions:
@@ -180,7 +174,7 @@ def propose(task_id, checkpoint, requirements, *, next_round=False, third_round=
             for group, entries in groups.items():
                 result[group] = proposal_list(entries or "No additional scenario for this public stage",
                                                group, requirements)
-    if third_round and task_id in THIRD_COMPONENTS:
+    if task_id in THIRD_COMPONENTS:
         module, method, owners = THIRD_COMPONENTS[task_id]
         groups = {name: [] for name in owners}
         for entry in getattr(importlib.import_module(module), method)(checkpoint, requirements):
@@ -191,23 +185,28 @@ def propose(task_id, checkpoint, requirements, *, next_round=False, third_round=
         for owner, entries in groups.items():
             result[owner] = proposal_list(entries or "No additional scenario for this public stage",
                                           owner, requirements)
-    if fourth_round:
-        fourth_modules = {FOURTH_PREPARATION: "gate_j_baseline", **FOURTH_COMPONENTS}
-        for owner, module in fourth_modules.items():
-            entries = importlib.import_module(module).propose(task_id, checkpoint, requirements)
-            if any(entry.get("improvement") != owner for entry in entries):
-                raise ValueError(f"Unknown fourth-round improvement for {owner}")
-            result[owner] = proposal_list(entries or "No reviewed scenario for this property and public stage",
-                                          owner, requirements)
-        if not any("witness" in entry for owner in FOURTH_COMPONENTS for entry in result[owner]):
-            result["J1.stage"] = [{"check": "stage-coverage", "status": "inconclusive",
-                                   "reason": "No fourth-round public scenario has been authored for this stage"}]
+    fourth_modules = {FOURTH_PREPARATION: "gate_j_baseline", **FOURTH_COMPONENTS}
+    for owner, module in fourth_modules.items():
+        entries = importlib.import_module(module).propose(task_id, checkpoint, requirements)
+        if any(entry.get("improvement") != owner for entry in entries):
+            raise ValueError(f"Unknown fourth-round improvement for {owner}")
+        result[owner] = proposal_list(entries or "No reviewed scenario for this property and public stage",
+                                      owner, requirements)
+    if not any("witness" in entry for owner in FOURTH_COMPONENTS for entry in result[owner]):
+        result["J1.stage"] = [{"check": "stage-coverage", "status": "inconclusive",
+                               "reason": "No fourth-round public scenario has been authored for this stage"}]
     return result
+
+
+def scenario_list(entries):
+    if not isinstance(entries, list):
+        raise ValueError("Expected a scenario list")
+    return entries
 
 
 def registered_rows(extras):
     for component, scenarios in extras.items():
-        for entry in (scenarios if isinstance(scenarios, list) else [scenarios]):
+        for entry in scenario_list(scenarios):
             yield component, entry
 
 
@@ -261,7 +260,7 @@ def carry_portfolio(stages):
     return results
 
 
-def method_policy(task_id, checkpoint, witness, requirements, *, next_round=False):
+def method_policy(task_id, checkpoint, witness, requirements):
     """Explicit comparison policy for the frozen v1 to v3 digest scenario.
 
     This is derived from the public migration contract and the scenario's own
@@ -273,7 +272,7 @@ def method_policy(task_id, checkpoint, witness, requirements, *, next_round=Fals
         return None
     if checkpoint == 4:
         script_digest = "7f82de262bb71503a4454234dee63fd7dca50e3810713d44817e44232ceabd52"
-    elif checkpoint == 5 and next_round:
+    elif checkpoint == 5:
         script_digest = "053ac88e7e2635f9d4a1b8aa97c40355b75b918c9349d6132a9ab9a6e2f75682"
     else:
         return None
@@ -409,7 +408,7 @@ def coverage_cards(metrics, planned, observations, calibration):
                 "standalone": delta(value["standalone"]), "marginal": delta(value["marginal"])}
 
     screens = [entry for tasks in calibration.values() for stages in tasks.values() for stage in stages.values()
-               for entries in stage["extras"].values() for entry in (entries if isinstance(entries, list) else [entries])]
+               for entries in stage["extras"].values() for entry in scenario_list(entries)]
     calibration_times = sorted(seconds for entry in screens for seconds in entry.get("attempt_seconds", []))
     evidence_forms = Counter(signal.get("evidence_form", "unstructured") for row in observations
                              if row["source"] != "hypothesis" for signal in row["signals"])
@@ -442,7 +441,7 @@ def registration(datasets):
               "power_registration": row.get("power_registration")}
              for row in datasets if row["kind"] == "new" and not row.get("clarifications")
              and row.get("evaluation_role") != "development"]
-    if len(fresh) > 1 and any(row.get("coverage_seventh") for row in datasets):
+    if len(fresh) > 1:
         raise ValueError("Seventh-round registration supports one confirmatory comparison per plan")
     clarified = [{"id": row["id"], "clarifications": row["clarifications"]}
                  for row in datasets if row["kind"] == "new" and row.get("clarifications")]
@@ -459,65 +458,45 @@ def registration(datasets):
             "feedback_budget": {"messages": 3, "characters": 4000},
             "limits": {"witness_seconds": 30, "cli_default_seconds": 10,
                        "method_trace_entries": 32, "method_operations": 8}}
-    if any(row.get("coverage_next") for row in datasets):
-        result["comparison"] = {"baseline": "G0–G9", "additions": next_improvements()}
-    if any(row.get("coverage_third") for row in datasets):
-        if not all(row.get("coverage_third") and row.get("coverage_next") for row in datasets):
-            raise ValueError("Third-round comparisons require the same portfolio in all populations")
-        from gate_third_report import validate_family_design
-        for row in datasets:
-            if row["kind"] == "new" and not row.get("clarifications"):
-                validate_family_design(row)
-        result["comparison"] = {"baseline": "H1–H12", "additions": third_improvements(),
-                                "earlier_baseline": "G0–G9", "earlier_additions": next_improvements()}
-        result["family_bootstrap"] = {"samples": 10000, "seed": 82431, "confidence": .95}
-    if any(row.get("coverage_fourth") for row in datasets):
-        if not all(row.get("coverage_fourth") and row.get("coverage_third") and row.get("coverage_next")
-                   for row in datasets):
-            raise ValueError("Fourth-round comparisons require the same preceding portfolios")
-        result["comparison"] = {"baseline": "I0–I7", "additions": fourth_improvements(),
-                                "shared_preparation": [FOURTH_PREPARATION],
-                                "earlier_baseline": "G0–G9",
-                                "earlier_additions": next_improvements() + third_improvements()}
-        result["evaluation_roles"] = {row["id"]: row.get("evaluation_role", "unspecified")
-                                      for row in datasets}
-    if any(row.get("coverage_fifth") for row in datasets):
-        if not all(row.get("coverage_fifth") and row.get("coverage_fourth") for row in datasets):
-            raise ValueError("Fifth-round comparisons require the same preceding portfolios")
-        import gate_k_portfolio
-        result["fifth_comparison"] = {
-            "baseline": "J0–J8 with common technical preparation",
-            "additions": list(gate_k_portfolio.COMPONENTS),
-            "shared_preparation": list(gate_k_portfolio.PREPARATIONS),
-            "fifth_banks": {row["id"]: row.get("fifth_bank") for row in datasets},
-        }
-    if any(row.get("coverage_sixth") for row in datasets):
-        if not all(row.get("coverage_sixth") and row.get("coverage_fifth") for row in datasets):
-            raise ValueError("Sixth-round comparisons require the same preceding portfolios")
-        import gate_l_portfolio
-        result["sixth_comparison"] = {
-            "baseline": "K0–K9 with common technical preparation",
-            "additions": list(gate_l_portfolio.COMPONENTS),
-            "shared_preparation": list(gate_l_portfolio.PREPARATIONS),
-            "sixth_banks": {row["id"]: row.get("sixth_bank") for row in datasets},
-            "independent_calibration": {row["id"]: row.get("sixth_holdouts") for row in datasets},
-        }
-    if any(row.get("coverage_seventh") for row in datasets):
-        if not all(row.get("coverage_seventh") and row.get("coverage_sixth") for row in datasets):
-            raise ValueError("Seventh-round comparisons require the same preceding portfolios")
-        import gate_m_portfolio
-        result["seventh_comparison"] = {
-            "baseline": "L with common public control preparation",
-            "additions": list(gate_m_portfolio.COMPONENTS),
-            "preparations": list(gate_m_portfolio.PREPARATIONS),
-            "banks": {row["id"]: row.get("seventh_bank") for row in datasets},
-            "shared_controls": {row["id"]: row.get("seventh_controls") for row in datasets},
-            "clause_reviews": {row["id"]: row.get("seventh_clause_reviews") for row in datasets},
-            "independent_calibration": {row["id"]: row.get("seventh_holdouts") for row in datasets},
-            "designs": {row["id"]: row.get("seventh_design") for row in datasets},
-        }
-        for row in datasets:
-            gate_m_portfolio.validate_design(row)
+    from gate_third_report import validate_family_design
+    for row in datasets:
+        if row["kind"] == "new" and not row.get("clarifications"):
+            validate_family_design(row)
+    result["family_bootstrap"] = {"samples": 10000, "seed": 82431, "confidence": .95}
+    result["comparison"] = {"baseline": "I0–I7", "additions": fourth_improvements(),
+                            "shared_preparation": [FOURTH_PREPARATION],
+                            "earlier_baseline": "G0–G9",
+                            "earlier_additions": next_improvements() + third_improvements()}
+    result["evaluation_roles"] = {row["id"]: row.get("evaluation_role", "unspecified")
+                                  for row in datasets}
+    import gate_k_portfolio
+    result["fifth_comparison"] = {
+        "baseline": "J0–J8 with common technical preparation",
+        "additions": list(gate_k_portfolio.COMPONENTS),
+        "shared_preparation": list(gate_k_portfolio.PREPARATIONS),
+        "fifth_banks": {row["id"]: row.get("fifth_bank") for row in datasets},
+    }
+    import gate_l_portfolio
+    result["sixth_comparison"] = {
+        "baseline": "K0–K9 with common technical preparation",
+        "additions": list(gate_l_portfolio.COMPONENTS),
+        "shared_preparation": list(gate_l_portfolio.PREPARATIONS),
+        "sixth_banks": {row["id"]: row.get("sixth_bank") for row in datasets},
+        "independent_calibration": {row["id"]: row.get("sixth_holdouts") for row in datasets},
+    }
+    import gate_m_portfolio
+    result["seventh_comparison"] = {
+        "baseline": "L with common public control preparation",
+        "additions": list(gate_m_portfolio.COMPONENTS),
+        "preparations": list(gate_m_portfolio.PREPARATIONS),
+        "banks": {row["id"]: row.get("seventh_bank") for row in datasets},
+        "shared_controls": {row["id"]: row.get("seventh_controls") for row in datasets},
+        "clause_reviews": {row["id"]: row.get("seventh_clause_reviews") for row in datasets},
+        "independent_calibration": {row["id"]: row.get("seventh_holdouts") for row in datasets},
+        "designs": {row["id"]: row.get("seventh_design") for row in datasets},
+    }
+    for row in datasets:
+        gate_m_portfolio.validate_design(row)
     return result
 
 
@@ -721,7 +700,7 @@ def method_comparison(attempt, label):
     return None
 
 
-def control_carry(task_id, stages, *, next_round=False, third_round=False):
+def control_carry(task_id, stages):
     """Keep every original public check visible until a reviewed disposition."""
     from witness_methods_bank import digest
     active = {}
@@ -754,15 +733,15 @@ def control_carry(task_id, stages, *, next_round=False, third_round=False):
                    "reason": policy[1] if compatible else "Earlier obligation needs current public client/input review"}
             if compatible:
                 row["witness"] = witness
-            if next_round and not compatible and field in {"method_witnesses", "witnesses"}:
+            if not compatible and field in {"method_witnesses", "witnesses"}:
                 reviewed = NEXT_CONTROL_CARRY.get((task_id, origin, witness["id"], digest(witness["code"])))
                 if reviewed and number in reviewed[0] and any(witness["requirement"] in spec for spec in requirements):
                     additions.append({**row, "check": "next-" + check,
-                                      "status": "proposed", "kind": "method" if field == "method_witnesses" else "legacy_witness",
+                                      "status": "proposed", "kind": "method" if field == "method_witnesses" else "carried_witness",
                                       "witness": witness,
                                       "supersedes": ["extra", "G2.carry-control", check],
                                       "reason": reviewed[1]})
-            if third_round and not compatible and field in {"method_witnesses", "witnesses"}:
+            if not compatible and field in {"method_witnesses", "witnesses"}:
                 from gate_third_carry import THIRD_CONTROL_CARRY
                 reviewed = THIRD_CONTROL_CARRY.get((task_id, origin, witness["id"], digest(witness["code"])))
                 if reviewed and number in reviewed[0] and any(witness["requirement"] in spec for spec in requirements):
@@ -770,7 +749,7 @@ def control_carry(task_id, stages, *, next_round=False, third_round=False):
                         raise ValueError("Third-round carry duplicates a previously reviewed transition")
                     third_additions.append({**row, "check": "third-" + check,
                                             "status": "proposed", "kind": "method" if field == "method_witnesses"
-                                            else "legacy_witness", "witness": witness,
+                                            else "carried_witness", "witness": witness,
                                             "supersedes": ["extra", "G2.carry-control", check],
                                             "reason": reviewed[1]})
             if (task_id == "scb-execution-server" and number == 6 and policy is not None):
@@ -789,10 +768,9 @@ def control_carry(task_id, stages, *, next_round=False, third_round=False):
                        "lineage": lineage, "additions": additions or [
                            {"check": NEXT_CARRY, "status": "not_applicable",
                             "reason": "No additional reviewed control scenario for this stage"}]})
-        if third_round:
-            result[-1]["third_additions"] = third_additions or [
-                {"check": THIRD_CARRY, "status": "not_applicable",
-                 "reason": "No additional reviewed compatible control scenario for this stage"}]
+        result[-1]["third_additions"] = third_additions or [
+            {"check": THIRD_CARRY, "status": "not_applicable",
+             "reason": "No additional reviewed compatible control scenario for this stage"}]
     return result
 
 

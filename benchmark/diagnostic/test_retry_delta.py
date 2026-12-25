@@ -42,7 +42,7 @@ class DeltaTest(unittest.TestCase):
                     with self.assertRaisesRegex(ValueError, 'endpoint'):
                         retry_delta.recover_run(args)
 
-    def test_recover_run_treats_legacy_manifests_as_codex(self):
+    def test_recover_run_requires_client(self):
         import json
         with TemporaryDirectory() as name:
             root = Path(name)
@@ -60,7 +60,7 @@ class DeltaTest(unittest.TestCase):
                     patch.object(retry_delta.diagnostic.model, 'CLIENT', 'codex'), \
                     patch.object(retry_delta, 'verify_recovery_protocol',
                                  side_effect=ValueError('author protocol differs')):
-                with self.assertRaisesRegex(ValueError, 'author protocol'):
+                with self.assertRaisesRegex(ValueError, 'client'):
                     retry_delta.recover_run(args)
 
     def test_change_only_named_files(self):

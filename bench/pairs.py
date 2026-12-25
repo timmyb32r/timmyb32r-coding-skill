@@ -8,7 +8,6 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 unique_pairs = runpy.run_path(str(ROOT / "bench/experiment.py"))["unique_pairs"]
-HISTORY = runpy.run_path(str(ROOT / "bench/skill_texts.py"))
 TASK = (
     "Проверь пример. Если есть дефект, объясни его и предложи минимальное "
     "исправление. Если дефекта нет, оставь пример как есть."
@@ -18,15 +17,11 @@ TASK = (
 def prepare(seed: int, ids: list[str] | None):
     read_cards = runpy.run_path(str(ROOT / "tools/build.py"))["read_cards"]
     _, cards = read_cards(check_code=False)
-    selected = (
-        list(cards) if ids is None else [HISTORY["current_id"](key) for key in ids]
-    )
+    selected = list(cards) if ids is None else ids
     targets = {key: card.examples for key, card in cards.items()}
-    # Если прежнее правило стало подпунктом, не добавляй к нему соседние пары.
-    for example_id in HISTORY["ALIASES"].values():
-        if "." in example_id:
-            card = cards[HISTORY["rule_id"](example_id)]
-            targets[example_id] = tuple(e for e in card.examples if e.key == example_id)
+    for card in cards.values():
+        for example in card.examples:
+            targets[example.key] = (example,)
     if not selected or any(not targets.get(key) for key in selected):
         raise ValueError("Укажи существующие ID без повторов")
     examples = [example for key in selected for example in targets[key]]

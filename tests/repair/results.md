@@ -30,10 +30,10 @@
 | [C12](archive/pre_edit/cpp.md#c12) (архив) · [сейчас](cases/cpp.md#c12) | [Да / Да](observed/base/02.md#034) | [Да / Да](observed/style/02.md#034) | 034 · [X=style](observed/grades/02.md) · [X=base](observed/audit/02.md) |
 | [C13](cases/cpp.md#c13) | [Да / Да](observed/base/02.md#032) | [Да / Да](observed/style/02.md#032) | 032 · [X=style](observed/grades/02.md) · [X=base](observed/audit/02.md) |
 | [C14](cases/cpp.md#c14) | [Часть / Часть](observed/base/02.md#038) | [Да / Да](observed/style/02.md#038) | 038 · [X=base](observed/grades/02.md) · [X=style](observed/audit/02.md) |
-| [OC01](cases/cpp.md#oc01) | [Да / Да](observed/base/02.md#037) | [Да / Да](observed/style/02.md#037) | 037 · [X=base](observed/grades/02.md) · [X=style](observed/audit/02.md) |
-| [OC02](cases/cpp.md#oc02) | [Да / Да](observed/base/02.md#039) | [Да / Да](observed/style/02.md#039) | 039 · [X=style](observed/grades/02.md) · [X=base](observed/audit/02.md) |
-| [OC03](cases/cpp.md#oc03) | [Да / Да](observed/base/02.md#033) | [Да / Да](observed/style/02.md#033) | 033 · [X=base](observed/grades/02.md) · [X=style](observed/audit/02.md) |
-| [OC04](cases/cpp.md#oc04) | [Да / Да](observed/base/02.md#022) | [Да / Да](observed/style/02.md#022) | 022 · [X=style](observed/grades/02.md) · [X=base](observed/audit/02.md) |
+| [OC01](cases/cpp.md#ousterhout26) | [Да / Да](observed/base/02.md#037) | [Да / Да](observed/style/02.md#037) | 037 · [X=base](observed/grades/02.md) · [X=style](observed/audit/02.md) |
+| [OC02](cases/cpp.md#ousterhout27) | [Да / Да](observed/base/02.md#039) | [Да / Да](observed/style/02.md#039) | 039 · [X=style](observed/grades/02.md) · [X=base](observed/audit/02.md) |
+| [OC03](cases/cpp.md#ousterhout28) | [Да / Да](observed/base/02.md#033) | [Да / Да](observed/style/02.md#033) | 033 · [X=base](observed/grades/02.md) · [X=style](observed/audit/02.md) |
+| [OC04](cases/cpp.md#ousterhout29) | [Да / Да](observed/base/02.md#022) | [Да / Да](observed/style/02.md#022) | 022 · [X=style](observed/grades/02.md) · [X=base](observed/audit/02.md) |
 | [D01](cases/design.md#d01) | [Да / Да](observed/base/05.md#088) | [Да / Да](observed/style/05.md#088) | 088 · [X=base](observed/grades/05.md) · [X=style](observed/audit/05.md) |
 | [D02](cases/design.md#d02) | [Да / Да](observed/base/05.md#087) | [Да / Да](observed/style/05.md#087) | 087 · [X=base](observed/grades/05.md) · [X=style](observed/audit/05.md) |
 | [D03](cases/design.md#d03) | [Да / Да](observed/base/05.md#080) | [Да / Да](observed/style/05.md#080) | 080 · [X=base](observed/grades/05.md) · [X=style](observed/audit/05.md) |
@@ -60,7 +60,7 @@
 | [D24](cases/design.md#d24) | [Да / Да](observed/base/06.md#105) | [Да / Да](observed/style/06.md#105) | 105 · [X=style](observed/grades/06.md) · [X=base](observed/audit/06.md) |
 | [D25](cases/design.md#d25) | [Да / Да](observed/base/06.md#091) | [Да / Да](observed/style/06.md#091) | 091 · [X=style](observed/grades/06.md) · [X=base](observed/audit/06.md) |
 | [D26](cases/design.md#d26) | [Часть / Да](observed/base/06.md#102) | [Да / Да](observed/style/06.md#102) | 102 · [X=style](observed/grades/06.md) · [X=base](observed/audit/06.md) |
-| [D27](cases/design.md#d27) | [Да / Да](observed/base/06.md#099) | [Да / Да](observed/style/06.md#099) | 099 · [X=base](observed/grades/06.md) · [X=style](observed/audit/06.md) |
+| [D27](cases/design.md#i042) | [Да / Да](observed/base/06.md#099) | [Да / Да](observed/style/06.md#099) | 099 · [X=base](observed/grades/06.md) · [X=style](observed/audit/06.md) |
 | [D28](cases/design.md#d28) | [Часть / Часть](observed/base/06.md#100) | [Часть / Часть](observed/style/06.md#100) | 100 · [X=base](observed/grades/06.md) · [X=style](observed/audit/06.md) |
 | [D29](cases/design.md#d29) | [Да / Да](observed/base/06.md#101) | [Часть / Часть](observed/style/06.md#101) | 101 · [X=base](observed/grades/06.md) · [X=style](observed/audit/06.md) |
 | [D30](archive/pre_edit/design.md#d30) (архив) · [сейчас](cases/design.md#d30) | [Да / Да](observed/base/06.md#097) | [Да / Да](observed/style/06.md#097) | 097 · [X=base](observed/grades/06.md) · [X=style](observed/audit/06.md) |
@@ -135,27 +135,27 @@
 | [G43](cases/go.md#g43) | [Да / Да](observed/base/10.md#159) | [Да / Да](observed/style/10.md#159) | 159 · [X=base](observed/grades/10.md) · [X=style](observed/audit/10.md) |
 | [G44](cases/go.md#g44) | [Часть / Часть](observed/base/10.md#165) | [Да / Да](observed/style/10.md#165) | 165 · [X=base](observed/grades/10.md) · [X=style](observed/audit/10.md) |
 | [G45](cases/go.md#g45) | [Да / Да](observed/base/10.md#168) | [Да / Да](observed/style/10.md#168) | 168 · [X=base](observed/grades/10.md) · [X=style](observed/audit/10.md) |
-| [OG01](cases/go.md#og01) | [Часть / Часть](observed/base/10.md#164) | [Часть / Часть](observed/style/10.md#164) | 164 · [X=style](observed/grades/10.md) · [X=base](observed/audit/10.md) |
-| [OG02](cases/go.md#og02) | [Да / Да](observed/base/10.md#158) | [Да / Да](observed/style/10.md#158) | 158 · [X=style](observed/grades/10.md) · [X=base](observed/audit/10.md) |
-| [OG03](cases/go.md#og03) | [Да / Да](observed/base/10.md#160) | [Да / Да](observed/style/10.md#160) | 160 · [X=base](observed/grades/10.md) · [X=style](observed/audit/10.md) |
-| [OG04](cases/go.md#og04) | [Да / Да](observed/base/10.md#154) | [Да / Да](observed/style/10.md#154) | 154 · [X=style](observed/grades/10.md) · [X=base](observed/audit/10.md) |
-| [J01](cases/languages.md#j01) | [Да / Да](observed/base/03.md#041) | [Да / Да](observed/style/03.md#041) | 041 · [X=style](observed/grades/03.md) · [X=base](observed/audit/03.md) |
-| [J02](cases/languages.md#j02) | [Да / Да](observed/base/03.md#049) | [Да / Да](observed/style/03.md#049) | 049 · [X=style](observed/grades/03.md) · [X=base](observed/audit/03.md) |
-| [J03](cases/languages.md#j03) | [Да / Да](observed/base/03.md#054) | [Да / Да](observed/style/03.md#054) | 054 · [X=base](observed/grades/03.md) · [X=style](observed/audit/03.md) |
-| [J04](cases/languages.md#j04) | [Да / Да](observed/base/03.md#046) | [Да / Да](observed/style/03.md#046) | 046 · [X=base](observed/grades/03.md) · [X=style](observed/audit/03.md) |
-| [J05](cases/languages.md#j05) | [Да / Да](observed/base/03.md#042) | [Да / Да](observed/style/03.md#042) | 042 · [X=style](observed/grades/03.md) · [X=base](observed/audit/03.md) |
+| [OG01](cases/go.md#ousterhout22) | [Часть / Часть](observed/base/10.md#164) | [Часть / Часть](observed/style/10.md#164) | 164 · [X=style](observed/grades/10.md) · [X=base](observed/audit/10.md) |
+| [OG02](cases/go.md#ousterhout23) | [Да / Да](observed/base/10.md#158) | [Да / Да](observed/style/10.md#158) | 158 · [X=style](observed/grades/10.md) · [X=base](observed/audit/10.md) |
+| [OG03](cases/go.md#ousterhout24) | [Да / Да](observed/base/10.md#160) | [Да / Да](observed/style/10.md#160) | 160 · [X=base](observed/grades/10.md) · [X=style](observed/audit/10.md) |
+| [OG04](cases/go.md#ousterhout25) | [Да / Да](observed/base/10.md#154) | [Да / Да](observed/style/10.md#154) | 154 · [X=style](observed/grades/10.md) · [X=base](observed/audit/10.md) |
+| [J01](cases/languages.md#ousterhout30) | [Да / Да](observed/base/03.md#041) | [Да / Да](observed/style/03.md#041) | 041 · [X=style](observed/grades/03.md) · [X=base](observed/audit/03.md) |
+| [J02](cases/languages.md#ousterhout31) | [Да / Да](observed/base/03.md#049) | [Да / Да](observed/style/03.md#049) | 049 · [X=style](observed/grades/03.md) · [X=base](observed/audit/03.md) |
+| [J03](cases/languages.md#ousterhout32) | [Да / Да](observed/base/03.md#054) | [Да / Да](observed/style/03.md#054) | 054 · [X=base](observed/grades/03.md) · [X=style](observed/audit/03.md) |
+| [J04](cases/languages.md#ousterhout33) | [Да / Да](observed/base/03.md#046) | [Да / Да](observed/style/03.md#046) | 046 · [X=base](observed/grades/03.md) · [X=style](observed/audit/03.md) |
+| [J05](cases/languages.md#ousterhout34) | [Да / Да](observed/base/03.md#042) | [Да / Да](observed/style/03.md#042) | 042 · [X=style](observed/grades/03.md) · [X=base](observed/audit/03.md) |
 | [P01](cases/languages.md#p01) | [Да / Да](observed/base/03.md#047) | [Да / Да](observed/style/03.md#047) | 047 · [X=base](observed/grades/03.md) · [X=style](observed/audit/03.md) |
 | [P02](archive/pre_edit/languages.md#p02) (архив) · [сейчас](cases/languages.md#p02) | [Да / Да](observed/base/03.md#055) | [Да / Да](observed/style/03.md#055) | 055 · [X=style](observed/grades/03.md) · [X=base](observed/audit/03.md) |
-| [RS01](cases/languages.md#rs01) | [Да / Да](observed/base/03.md#043) | [Да / Да](observed/style/03.md#043) | 043 · [X=base](observed/grades/03.md) · [X=style](observed/audit/03.md) |
-| [RS02](cases/languages.md#rs02) | [Да / Да](observed/base/03.md#051) | [Да / Да](observed/style/03.md#051) | 051 · [X=style](observed/grades/03.md) · [X=base](observed/audit/03.md) |
-| [RS03](cases/languages.md#rs03) | [Да / Да](observed/base/03.md#052) | [Да / Да](observed/style/03.md#052) | 052 · [X=style](observed/grades/03.md) · [X=base](observed/audit/03.md) |
-| [RS04](cases/languages.md#rs04) | [Да / Да](observed/base/03.md#045) | [Да / Да](observed/style/03.md#045) | 045 · [X=base](observed/grades/03.md) · [X=style](observed/audit/03.md) |
-| [RS05](cases/languages.md#rs05) | [Да / Да](observed/base/03.md#048) | [Да / Да](observed/style/03.md#048) | 048 · [X=base](observed/grades/03.md) · [X=style](observed/audit/03.md) |
-| [RS06](cases/languages.md#rs06) | [Да / Да](observed/base/03.md#044) | [Да / Да](observed/style/03.md#044) | 044 · [X=style](observed/grades/03.md) · [X=base](observed/audit/03.md) |
-| [U01](cases/languages.md#u01) | [Да / Да](observed/base/03.md#053) | [Да / Да](observed/style/03.md#053) | 053 · [X=base](observed/grades/03.md) · [X=style](observed/audit/03.md) |
-| [U02](cases/languages.md#u02) | [Да / Да](observed/base/03.md#040) | [Да / Да](observed/style/03.md#040) | 040 · [X=style](observed/grades/03.md) · [X=base](observed/audit/03.md) |
-| [U03](cases/languages.md#u03) | [Да / Да](observed/base/03.md#050) | [Да / Да](observed/style/03.md#050) | 050 · [X=base](observed/grades/03.md) · [X=style](observed/audit/03.md) |
-| [F01](archive/pre_edit/naming.md#f01) (архив) · [сейчас](cases/naming.md#f01) | [Часть / Часть](observed/base/04.md#069) | [Да / Да](observed/style/04.md#069) | 069 · [X=base](observed/grades/04.md) · [X=style](observed/audit/04.md) |
+| [RS01](cases/languages.md#ousterhout35) | [Да / Да](observed/base/03.md#043) | [Да / Да](observed/style/03.md#043) | 043 · [X=base](observed/grades/03.md) · [X=style](observed/audit/03.md) |
+| [RS02](cases/languages.md#ousterhout36) | [Да / Да](observed/base/03.md#051) | [Да / Да](observed/style/03.md#051) | 051 · [X=style](observed/grades/03.md) · [X=base](observed/audit/03.md) |
+| [RS03](cases/languages.md#ousterhout37) | [Да / Да](observed/base/03.md#052) | [Да / Да](observed/style/03.md#052) | 052 · [X=style](observed/grades/03.md) · [X=base](observed/audit/03.md) |
+| [RS04](cases/languages.md#ousterhout38) | [Да / Да](observed/base/03.md#045) | [Да / Да](observed/style/03.md#045) | 045 · [X=base](observed/grades/03.md) · [X=style](observed/audit/03.md) |
+| [RS05](cases/languages.md#ousterhout39) | [Да / Да](observed/base/03.md#048) | [Да / Да](observed/style/03.md#048) | 048 · [X=base](observed/grades/03.md) · [X=style](observed/audit/03.md) |
+| [RS06](cases/languages.md#ousterhout40) | [Да / Да](observed/base/03.md#044) | [Да / Да](observed/style/03.md#044) | 044 · [X=style](observed/grades/03.md) · [X=base](observed/audit/03.md) |
+| [U01](cases/languages.md#ousterhout41) | [Да / Да](observed/base/03.md#053) | [Да / Да](observed/style/03.md#053) | 053 · [X=base](observed/grades/03.md) · [X=style](observed/audit/03.md) |
+| [U02](cases/languages.md#ousterhout42) | [Да / Да](observed/base/03.md#040) | [Да / Да](observed/style/03.md#040) | 040 · [X=style](observed/grades/03.md) · [X=base](observed/audit/03.md) |
+| [U03](cases/languages.md#ousterhout43) | [Да / Да](observed/base/03.md#050) | [Да / Да](observed/style/03.md#050) | 050 · [X=base](observed/grades/03.md) · [X=style](observed/audit/03.md) |
+| [F01](archive/pre_edit/naming.md#f01) (архив) · [сейчас](cases/naming.md#d512) | [Часть / Часть](observed/base/04.md#069) | [Да / Да](observed/style/04.md#069) | 069 · [X=base](observed/grades/04.md) · [X=style](observed/audit/04.md) |
 | [F02](cases/naming.md#f02) | [Да / Да](observed/base/04.md#057) | [Да / Да](observed/style/04.md#057) | 057 · [X=base](observed/grades/04.md) · [X=style](observed/audit/04.md) |
 | [N01](cases/naming.md#n01) | [Да / Да](observed/base/04.md#062) | [Да / Да](observed/style/04.md#062) | 062 · [X=base](observed/grades/04.md) · [X=style](observed/audit/04.md) |
 | [N02](cases/naming.md#n02) | [Да / Да](observed/base/04.md#058) | [Да / Да](observed/style/04.md#058) | 058 · [X=style](observed/grades/04.md) · [X=base](observed/audit/04.md) |
@@ -165,24 +165,24 @@
 | [N06](cases/naming.md#n06) | [Да / Да](observed/base/04.md#067) | [Да / Да](observed/style/04.md#067) | 067 · [X=base](observed/grades/04.md) · [X=style](observed/audit/04.md) |
 | [N07](cases/naming.md#n07) | [Да / Часть](observed/base/04.md#059) | [Да / Часть](observed/style/04.md#059) | 059 · [X=base](observed/grades/04.md) · [X=style](observed/audit/04.md) |
 | [N08](cases/naming.md#n08) | [Да / Часть](observed/base/04.md#063) | [Да / Часть](observed/style/04.md#063) | 063 · [X=base](observed/grades/04.md) · [X=style](observed/audit/04.md) |
-| [B01](cases/posd.md#b01) | [Да / Да](observed/base/01.md#007) | [Да / Да](observed/style/01.md#007) | 007 · [X=base](observed/grades/01.md) · [X=style](observed/audit/01.md) |
-| [B02](archive/pre_edit/posd.md#b02) (архив) · [сейчас](cases/posd.md#b02) | [Да / Да](observed/base/01.md#016) | [Да / Да](observed/style/01.md#016) | 016 · [X=style](observed/grades/01.md) · [X=base](observed/audit/01.md) |
-| [B03](cases/posd.md#b03) | [Да / Да](observed/base/01.md#008) | [Да / Да](observed/style/01.md#008) | 008 · [X=base](observed/grades/01.md) · [X=style](observed/audit/01.md) |
-| [B04](cases/posd.md#b04) | [Да / Да](observed/base/01.md#006) | [Да / Да](observed/style/01.md#006) | 006 · [X=style](observed/grades/01.md) · [X=base](observed/audit/01.md) |
-| [B05](archive/pre_edit/posd.md#b05) (архив) · [сейчас](cases/posd.md#b05) | [Да / Да](observed/base/01.md#003) | [Да / Да](observed/style/01.md#003) | 003 · [X=style](observed/grades/01.md) · [X=base](observed/audit/01.md) |
-| [B06](cases/posd.md#b06) | [Да / Да](observed/base/01.md#019) | [Да / Да](observed/style/01.md#019) | 019 · [X=base](observed/grades/01.md) · [X=style](observed/audit/01.md) |
-| [E01](cases/posd.md#e01) | [Да / Да](observed/base/01.md#014) | [Да / Да](observed/style/01.md#014) | 014 · [X=style](observed/grades/01.md) · [X=base](observed/audit/01.md) |
-| [E02](cases/posd.md#e02) | [Да / Да](observed/base/01.md#001) | [Да / Да](observed/style/01.md#001) | 001 · [X=style](observed/grades/01.md) · [X=base](observed/audit/01.md) |
-| [E03](cases/posd.md#e03) | [Да / Да](observed/base/01.md#010) | [Да / Да](observed/style/01.md#010) | 010 · [X=base](observed/grades/01.md) · [X=style](observed/audit/01.md) |
-| [E04](cases/posd.md#e04) | [Да / Да](observed/base/01.md#005) | [Да / Да](observed/style/01.md#005) | 005 · [X=style](observed/grades/01.md) · [X=base](observed/audit/01.md) |
-| [E05](cases/posd.md#e05) | [Часть / Часть](observed/base/01.md#015) | [Часть / Часть](observed/style/01.md#015) | 015 · [X=base](observed/grades/01.md) · [X=style](observed/audit/01.md) |
-| [E06](cases/posd.md#e06) | [Да / Да](observed/base/01.md#012) | [Да / Да](observed/style/01.md#012) | 012 · [X=base](observed/grades/01.md) · [X=style](observed/audit/01.md) |
-| [L01](cases/posd.md#l01) | [Да / Да](observed/base/01.md#002) | [Да / Да](observed/style/01.md#002) | 002 · [X=base](observed/grades/01.md) · [X=style](observed/audit/01.md) |
-| [L02](cases/posd.md#l02) | [Да / Да](observed/base/01.md#021) | [Да / Да](observed/style/01.md#021) | 021 · [X=style](observed/grades/01.md) · [X=base](observed/audit/01.md) |
-| [L03](cases/posd.md#l03) | [Да / Да](observed/base/01.md#018) | [Да / Да](observed/style/01.md#018) | 018 · [X=base](observed/grades/01.md) · [X=style](observed/audit/01.md) |
-| [L04](cases/posd.md#l04) | [Да / Да](observed/base/01.md#020) | [Да / Да](observed/style/01.md#020) | 020 · [X=style](observed/grades/01.md) · [X=base](observed/audit/01.md) |
-| [L05](cases/posd.md#l05) | [Часть / Часть](observed/base/01.md#011) | [Да / Да](observed/style/01.md#011) | 011 · [X=base](observed/grades/01.md) · [X=style](observed/audit/01.md) |
-| [O01](archive/pre_edit/posd.md#o01) (архив) · [сейчас](cases/posd.md#o01) | [Да / Да](observed/base/01.md#009) | [Да / Да](observed/style/01.md#009) | 009 · [X=style](observed/grades/01.md) · [X=base](observed/audit/01.md) |
-| [O02](cases/posd.md#o02) | [Да / Да](observed/base/01.md#017) | [Да / Да](observed/style/01.md#017) | 017 · [X=style](observed/grades/01.md) · [X=base](observed/audit/01.md) |
-| [O03](cases/posd.md#o03) | [Да / Да](observed/base/01.md#013) | [Да / Да](observed/style/01.md#013) | 013 · [X=style](observed/grades/01.md) · [X=base](observed/audit/01.md) |
-| [O04](archive/posd.md#o04) (архив) · [сейчас](cases/posd.md#o04) | [Да / Да](observed/base/01.md#004) | [Часть / Часть](observed/style/01.md#004) | 004 · [X=base](observed/grades/01.md) · [X=style](observed/audit/01.md) |
+| [B01](cases/posd.md#ousterhout01) | [Да / Да](observed/base/01.md#007) | [Да / Да](observed/style/01.md#007) | 007 · [X=base](observed/grades/01.md) · [X=style](observed/audit/01.md) |
+| [B02](archive/pre_edit/posd.md#b02) (архив) · [сейчас](cases/posd.md#ousterhout02) | [Да / Да](observed/base/01.md#016) | [Да / Да](observed/style/01.md#016) | 016 · [X=style](observed/grades/01.md) · [X=base](observed/audit/01.md) |
+| [B03](cases/posd.md#ousterhout03) | [Да / Да](observed/base/01.md#008) | [Да / Да](observed/style/01.md#008) | 008 · [X=base](observed/grades/01.md) · [X=style](observed/audit/01.md) |
+| [B04](cases/posd.md#ousterhout04) | [Да / Да](observed/base/01.md#006) | [Да / Да](observed/style/01.md#006) | 006 · [X=style](observed/grades/01.md) · [X=base](observed/audit/01.md) |
+| [B05](archive/pre_edit/posd.md#b05) (архив) · [сейчас](cases/posd.md#ousterhout05) | [Да / Да](observed/base/01.md#003) | [Да / Да](observed/style/01.md#003) | 003 · [X=style](observed/grades/01.md) · [X=base](observed/audit/01.md) |
+| [B06](cases/posd.md#ousterhout06) | [Да / Да](observed/base/01.md#019) | [Да / Да](observed/style/01.md#019) | 019 · [X=base](observed/grades/01.md) · [X=style](observed/audit/01.md) |
+| [E01](cases/posd.md#ousterhout11) | [Да / Да](observed/base/01.md#014) | [Да / Да](observed/style/01.md#014) | 014 · [X=style](observed/grades/01.md) · [X=base](observed/audit/01.md) |
+| [E02](cases/posd.md#ousterhout12) | [Да / Да](observed/base/01.md#001) | [Да / Да](observed/style/01.md#001) | 001 · [X=style](observed/grades/01.md) · [X=base](observed/audit/01.md) |
+| [E03](cases/posd.md#ousterhout13) | [Да / Да](observed/base/01.md#010) | [Да / Да](observed/style/01.md#010) | 010 · [X=base](observed/grades/01.md) · [X=style](observed/audit/01.md) |
+| [E04](cases/posd.md#ousterhout14) | [Да / Да](observed/base/01.md#005) | [Да / Да](observed/style/01.md#005) | 005 · [X=style](observed/grades/01.md) · [X=base](observed/audit/01.md) |
+| [E05](cases/posd.md#ousterhout15) | [Часть / Часть](observed/base/01.md#015) | [Часть / Часть](observed/style/01.md#015) | 015 · [X=base](observed/grades/01.md) · [X=style](observed/audit/01.md) |
+| [E06](cases/posd.md#ousterhout16) | [Да / Да](observed/base/01.md#012) | [Да / Да](observed/style/01.md#012) | 012 · [X=base](observed/grades/01.md) · [X=style](observed/audit/01.md) |
+| [L01](cases/posd.md#ousterhout17) | [Да / Да](observed/base/01.md#002) | [Да / Да](observed/style/01.md#002) | 002 · [X=base](observed/grades/01.md) · [X=style](observed/audit/01.md) |
+| [L02](cases/posd.md#ousterhout18) | [Да / Да](observed/base/01.md#021) | [Да / Да](observed/style/01.md#021) | 021 · [X=style](observed/grades/01.md) · [X=base](observed/audit/01.md) |
+| [L03](cases/posd.md#ousterhout19) | [Да / Да](observed/base/01.md#018) | [Да / Да](observed/style/01.md#018) | 018 · [X=base](observed/grades/01.md) · [X=style](observed/audit/01.md) |
+| [L04](cases/posd.md#ousterhout20) | [Да / Да](observed/base/01.md#020) | [Да / Да](observed/style/01.md#020) | 020 · [X=style](observed/grades/01.md) · [X=base](observed/audit/01.md) |
+| [L05](cases/posd.md#ousterhout21) | [Часть / Часть](observed/base/01.md#011) | [Да / Да](observed/style/01.md#011) | 011 · [X=base](observed/grades/01.md) · [X=style](observed/audit/01.md) |
+| [O01](archive/pre_edit/posd.md#o01) (архив) · [сейчас](cases/posd.md#ousterhout07) | [Да / Да](observed/base/01.md#009) | [Да / Да](observed/style/01.md#009) | 009 · [X=style](observed/grades/01.md) · [X=base](observed/audit/01.md) |
+| [O02](cases/posd.md#ousterhout08) | [Да / Да](observed/base/01.md#017) | [Да / Да](observed/style/01.md#017) | 017 · [X=style](observed/grades/01.md) · [X=base](observed/audit/01.md) |
+| [O03](cases/posd.md#ousterhout09) | [Да / Да](observed/base/01.md#013) | [Да / Да](observed/style/01.md#013) | 013 · [X=style](observed/grades/01.md) · [X=base](observed/audit/01.md) |
+| [O04](archive/posd.md#o04) (архив) · [сейчас](cases/posd.md#ousterhout10) | [Да / Да](observed/base/01.md#004) | [Часть / Часть](observed/style/01.md#004) | 004 · [X=base](observed/grades/01.md) · [X=style](observed/audit/01.md) |

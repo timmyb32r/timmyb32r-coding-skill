@@ -16,9 +16,23 @@ def pair():
 
 
 def bank():
-    return {"task": {"1": {"extras": {
-        component: dict(status="accepted", witness={"id": component}, required_labels=[])
-        for component in gate_replay.EXTRAS}}}}
+    contract = gate_replay.gate_portfolio.contract("task", 1, ["public"])
+    extras = {component: [dict(status="accepted", check=component, witness={"id": component}, required_labels=[])]
+              for component in gate_replay.EXTRAS}
+    return {"task": {"1": {"contract": contract, "extras": extras}}}
+
+
+def replay_plan(run_id, *datasets, **inputs):
+    descriptors = [dict(row, evaluation_role="development") for row in datasets]
+    return {"run_id": run_id, "datasets": descriptors, **inputs,
+            "coverage_registration": gate_replay.gate_portfolio.registration(descriptors)}
+
+
+def summarize(output, planned, observations, grades):
+    plan = replay_plan("test", {"id": "new", "kind": "new"})
+    bundle = dict(planned=planned, observations=observations, auxiliary={}, blocked={}, calibration={},
+                  readiness={"datasets": {}})
+    return gate_replay._summary(output, planned, observations, grades, {}, plan=plan, bundle=bundle)
 
 
 def transition():
@@ -33,10 +47,16 @@ def transition():
 
 
 def fake_observation(identity):
-    return {**identity, "status": "ok", "observed": False, "signals": [], "seconds": 1, "executions": 1}
+    return {**identity, "properties": {}, "status": "ok", "observed": False, "signals": [],
+            "seconds": 1, "executions": 1}
 
 
 class GateReplayTest(unittest.TestCase):
+    def test_calibration_requires_lists_of_scenarios(self):
+        stage = {"extras": {"component": {"check": "probe", "status": "inconclusive"}}}
+        with self.assertRaisesRegex(ValueError, "scenario list"):
+            gate_replay._calibration_summary({"task": {"1": stage}})
+
     def test_foreign_observation_and_attempt_rejected_without_execution(self):
         source = pair()
         changed = copy.deepcopy(source)
@@ -47,8 +67,8 @@ class GateReplayTest(unittest.TestCase):
             for output, material in ((a, source), (b, changed)):
                 gate_replay.capture_population(output, [material], bank(),
                                                capture=lambda identity, *_: fake_observation(identity))
-            key = gate_replay.feedback_run.fingerprint(gate_metrics.row_key(
-                gate_replay._row(source, "base", "public", "ordinary")))
+            identity, _, _ = next(gate_replay._work(source, bank()["task"]["1"]))
+            key = gate_replay.feedback_run.fingerprint(gate_metrics.row_key(identity))
             first = a / "rows" / key
             second = b / "rows" / key
             (second / "observation.json").write_bytes((first / "observation.json").read_bytes())
@@ -56,7 +76,6 @@ class GateReplayTest(unittest.TestCase):
                 raise AssertionError("Unexpected execution")
             with self.assertRaisesRegex(ValueError, "Result receipt mismatch"):
                 gate_replay.capture_population(b, [changed], bank(), capture=unavailable)
-            identity = gate_replay._row(source, "base", "public", "ordinary")
             with patch.object(gate_replay.feedback_inputs, "public_feedback", return_value={"commands": []}):
                 gate_replay._capture_base(identity, source, first)
             (second / "attempt-1.json").write_bytes((first / "attempt-1.json").read_bytes())
@@ -81,8 +100,8 @@ class GateReplayTest(unittest.TestCase):
                 output, [source], bank(), capture=capture))
             grades = [{**{field: source[field] for field in gate_metrics.D_FIELDS},
                        "grade": dict(status="tested", passed=1, total=1)}]
-            report = gate_replay._summary(output, plan, observations, grades, {})
-            self.assertEqual(2, len(report["datasets"]["new"]["components"]))
+            report = summarize(output, plan, observations, grades)
+            self.assertTrue(set(gate_replay.EXTRAS) <= report["datasets"]["new"]["components"].keys())
             self.assertEqual(3, len(calls))
             self.assertEqual(source, original)
             changed = copy.deepcopy(source)
@@ -115,9 +134,7 @@ class GateReplayTest(unittest.TestCase):
         source = pair()
         witness = {"id": "M08", "requirement": "public", "code": "check"}
         suite = bank()
-        suite["task"]["1"] = {"method_witnesses": [witness], "extras": {
-            key: {"status": "not_applicable", "reason": "different family"}
-            for key in gate_replay.EXTRAS}}
+        suite["task"]["1"].update(method_witnesses=[witness], extras={})
         first = {"status": "semantic", "seconds": 1.0, "evidence": "detail", "observations": [
             {"kind": "operation", "step": 1, "label": "request", "input": [1]},
             {"kind": "comparison", "step": 1, "label": "value", "expected": 1, "observed": 2,
@@ -175,9 +192,9 @@ class GateReplayTest(unittest.TestCase):
                                "observed": observed, "complete": True}}
                      for name, observed in (("first", 2), ("second", 3))]
         case = {"reference": correct, "alternative": correct, "mutations": mutations}
-        passed = {"id": "check", "status": "ok", "legacy_status": "ok", "evidence": "detail",
+        passed = {"id": "check", "status": "ok", "assertion_status": "ok", "evidence": "detail",
                   "missing_labels": [], "fact": None}
-        caught = [{**passed, "status": "caught", "legacy_status": "caught", "fact": mutant["fact"]}
+        caught = [{**passed, "status": "caught", "assertion_status": "caught", "fact": mutant["fact"]}
                   for mutant in mutations]
         attempts = [[passed], [passed], [passed], [caught[0]], RuntimeError("Docker"),
                     [caught[0]], [caught[1]], [caught[1]], [passed], [passed]]
@@ -206,7 +223,7 @@ class GateReplayTest(unittest.TestCase):
 
     def test_report_after_capture_does_not_run_stand(self):
         descriptor = {"id": "new", "kind": "new"}
-        plan = {"run_id": "test", "datasets": [descriptor]}
+        plan = replay_plan("test", descriptor)
         source = pair()
         grades = [{**{field: source[field] for field in gate_metrics.D_FIELDS},
                    "grade": dict(status="tested", passed=1, total=1)}]
@@ -246,7 +263,7 @@ class GateReplayTest(unittest.TestCase):
                 gate_replay.run(plan, output, preflight=unavailable, screen_bank=unavailable)
 
     def test_capture_only_freezes_once_without_materializing_preliminary_report(self):
-        plan = {"run_id": "capture", "datasets": [{"id": "new", "kind": "new"}]}
+        plan = replay_plan("capture", {"id": "new", "kind": "new"})
         source = pair()
         grades = [{**{field: source[field] for field in gate_metrics.D_FIELDS},
                    "grade": dict(status="tested", passed=1, total=1)}]
@@ -271,35 +288,21 @@ class GateReplayTest(unittest.TestCase):
     def test_historical_registration_marks_full_gate_as_development(self):
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)
-            (root / "feedback").mkdir()
-            (root / "feedback" / "plan.json").write_text("{}")
-            (root / "feedback-plan.json").write_text("{}")
             archive = dict(id="historical", kind="historical", source=str(root))
-            for options in (["--bank", str(root / "feedback-plan.json")],
-                            ["--r1", directory, "--r3", directory]):
-                with self.subTest(options=options), \
-                        patch("gate_archive.descriptor", side_effect=lambda *_: archive.copy()), \
-                        patch.object(gate_replay.gate_inputs, "load_bank"):
-                    path = root / "plan.json"
-                    args = ["--register-historical", directory, "--plan", str(path), *options]
-                    self.assertEqual(gate_replay.main(args), 0)
-                    plan = gate_replay.diagnostic.read(path)
-                    descriptor, = plan["datasets"]
-                    self.assertEqual(descriptor["evaluation_role"], "development")
-                    self.assertEqual(plan["run_id"], gate_replay.feedback_run.fingerprint(descriptor))
-                    path.unlink()
-                    self.assertEqual(gate_replay.main([*args, "--legacy"]), 0)
-                    legacy, = gate_replay.diagnostic.read(path)["datasets"]
-                    self.assertNotIn("evaluation_role", legacy)
-                    self.assertNotIn("coverage_seventh", legacy)
-                    path.unlink()
+            path = root / "plan.json"
+            args = ["--register-historical", directory, "--plan", str(path), "--r1", directory, "--r3", directory]
+            with patch("gate_archive.descriptor", return_value=archive):
+                self.assertEqual(gate_replay.main(args), 0)
+            plan = gate_replay.diagnostic.read(path)
+            descriptor, = plan["datasets"]
+            self.assertEqual(descriptor["evaluation_role"], "development")
+            self.assertEqual(plan["coverage_registration"], gate_replay.gate_portfolio.registration([descriptor]))
+            self.assertEqual(plan["run_id"], gate_replay.feedback_run.fingerprint(descriptor))
 
     def test_seventh_round_waits_for_freeze_and_reports_unresolved_commands(self):
         datasets = [
             dict(id=name, kind="historical", evaluation_role="development",
-                 coverage_version=gate_replay.gate_portfolio.VERSION, coverage_next=True,
-                 coverage_third=True, coverage_fourth=True, coverage_fifth=True,
-                 coverage_sixth=True, coverage_seventh=True)
+                 calibration_jobs=1)
             for name in ("first", "second")
         ]
         plan = dict(run_id="seventh-resume", datasets=datasets,
@@ -432,7 +435,7 @@ class GateReplayTest(unittest.TestCase):
                 self.assertEqual(held_ready, independent["complete_control_missed"])
 
     def test_coverage_waits_for_every_dataset_calibration_before_loading_drafts(self):
-        descriptors = [{"id": name, "kind": "new", "coverage_version": gate_replay.gate_portfolio.VERSION}
+        descriptors = [{"id": name, "kind": "new", "evaluation_role": "development"}
                        for name in ("first", "second")]
         plan = {"run_id": "synthetic", "datasets": descriptors,
                 "coverage_registration": gate_replay.gate_portfolio.registration(descriptors)}
@@ -455,6 +458,17 @@ class GateReplayTest(unittest.TestCase):
             gate_replay.run(plan, output, preflight=lambda: {}, screen_bank=resumed)
             self.assertEqual(screened, ["first"])
             self.assertEqual(load_pairs.call_count, 2)
+
+    def test_unbound_method_rejected_before_execution(self):
+        source = pair()
+        identity = gate_replay._row(source, "base", "M12", "M12")
+        witness = {"id": "M12", "requirement": "public", "code": "check"}
+        with tempfile.TemporaryDirectory() as directory, \
+                patch.object(gate_replay.feedback_inputs, "draft_context", return_value={}), \
+                patch.object(gate_replay.witness_methods_execution, "run_cell") as run:
+            with self.assertRaisesRegex(ValueError, "registered contract"):
+                gate_replay.capture_row(identity, source, "method", witness, Path(directory))
+            run.assert_not_called()
 
     def test_bound_method_packet_keeps_public_fixture_script(self):
         source = pair()
@@ -501,18 +515,18 @@ class GateReplayTest(unittest.TestCase):
                     self.assertEqual(delivery["selected"], [packet["id"]])
 
     def test_coverage_registration_binds_task_documents(self):
-        plan = {"datasets": [{"coverage_version": gate_replay.gate_portfolio.VERSION}]}
+        plan = {"datasets": [{"kind": "historical"}]}
         registered = gate_replay._registration(plan)
         self.assertEqual(set(registered["coverage_documents"]),
-                         {"quality_gate_coverage_plan.md", "quality_gate_coverage_tasks.md"})
-        self.assertNotIn("coverage_documents", gate_replay._registration({"datasets": [{}]}))
+                         {"quality_gate_coverage_plan.md", "quality_gate_coverage_tasks.md",
+                          "quality_gate_coverage_spec.md"})
 
     def test_base_command_stability_uses_structured_comparison(self):
         first = {"status": "caught", "argv": ["--check"], "expect": 0, "exit": 1,
                  "evidence": "first text"}
         unknown = {"status": "caught", "argv": ["--other"], "expect": None, "exit": 2}
         source = pair()
-        identity = gate_replay._row(source, "base", "public", "ordinary")
+        identity, _, _ = next(gate_replay._work(source, bank()["task"]["1"]))
         for exit_code, stable in ((1, True), (2, False)):
             second = {**first, "exit": exit_code, "evidence": "different text"}
             with self.subTest(exit=exit_code), tempfile.TemporaryDirectory() as directory, \
@@ -564,8 +578,7 @@ class GateReplayTest(unittest.TestCase):
 
     def test_registered_auxiliary_cards_and_rejected_control(self):
         descriptor = {"id": "new", "kind": "new"}
-        plan = {"run_id": "test", "datasets": [descriptor], "autonomous": "a",
-                "transitions": "t", "test_pairs": "p"}
+        plan = replay_plan("test", descriptor, autonomous="a", transitions="t", test_pairs="p")
         registered = {
             "a": {"Q1": {"expected": 3, "actual": 3}},
             "t": [transition()],
@@ -609,6 +622,8 @@ class GateReplayTest(unittest.TestCase):
             [{**item, "input": {**item["input"], "after": {"changed": True}}}],
             [{**item, "history_sha256": "0" * 64}],
             [{**item, "repeat": True}],
+            [{**item, "strict": False}],
+            [{**item, "unexpected": True}],
         ]
         for registered in variants:
             with self.subTest(registered=registered), tempfile.TemporaryDirectory() as directory, \
@@ -645,6 +660,11 @@ class GateReplayTest(unittest.TestCase):
                 patch.object(gate_replay.gate_inputs, "load_registered", return_value=[item]), \
                 patch.object(gate_replay.dynamic_v5, "replay_repair", return_value={}) as replay:
             plan = {"transitions": {"chain_id": "original-chain"}}
+            item["strict"] = False
+            with self.assertRaisesRegex(ValueError, "Invalid transition"):
+                gate_replay._auxiliary(plan, Path(directory))
+            replay.assert_not_called()
+            del item["strict"]
             receipt, = gate_replay._auxiliary(plan, Path(directory))["Q8"]
             replay.assert_called_once_with(**replay_input)
             self.assertEqual(item["input_sha256"], receipt["input_sha256"])
@@ -687,7 +707,8 @@ class GateReplayTest(unittest.TestCase):
             calibration = gate_replay._calibration_summary(screened)["task"]["1"]
             self.assertEqual([accepted["id"]], calibration["accepted"]["model_witnesses"])
             self.assertEqual([], calibration["rejected"])
-            self.assertEqual([{"id": rejected["id"], "reason": "reference rejected"}],
+            self.assertEqual([{"id": rejected["id"], "reason": "reference rejected",
+                               "component": "model:" + rejected["id"]}],
                              calibration["hypotheses_rejected"])
 
     def test_auxiliary_rejects_duplicate_test_tree_pairs(self):
@@ -726,7 +747,7 @@ class GateReplayTest(unittest.TestCase):
         with tempfile.TemporaryDirectory() as directory:
             output = Path(directory)
             base_plan, baseline = self._fake_capture(output, [source], suite, 1)
-            base = gate_replay._summary(output, base_plan, baseline, grades, {})
+            base = summarize(output, base_plan, baseline, grades)
             suite["task"]["1"]["model_witnesses"] = [{"id": "model-hypothesis-x"}]
             public = {"property": "alternative contract", "expected": 0, "observed": 1}
             signal = gate_replay._signal(public, "semantic", True)
@@ -738,17 +759,16 @@ class GateReplayTest(unittest.TestCase):
                 return row
 
             plan, observations = gate_replay.capture_population(output, [source], suite, capture=capture)
-            verdicts = {signal["id"]: {"verdict": "confirmed", "phase": "semantic"}}
-            report = gate_replay._summary(output, plan, observations, grades, verdicts)
+            report = summarize(output, plan, observations, grades)
             self.assertEqual(base["datasets"], report["datasets"])
             hypothesis, = report["model_hypotheses"]["observations"]
             self.assertEqual("caught", hypothesis["status"])
-            self.assertEqual([signal], hypothesis["signals"])
+            self.assertEqual(public, hypothesis["signals"][0]["public"])
             self.assertEqual(1, report["model_hypotheses"]["planned"])
             self.assertEqual([], report["model_hypotheses"]["missing"])
 
     def test_resume_rejects_modified_screened_bank_before_opening_drafts(self):
-        plan = {"run_id": "test", "datasets": [{"id": "new", "kind": "new"}]}
+        plan = replay_plan("test", {"id": "new", "kind": "new"})
         source = pair()
         grades = [{**{field: source[field] for field in gate_metrics.D_FIELDS},
                    "grade": dict(status="tested", passed=1, total=1)}]
@@ -780,7 +800,7 @@ class GateReplayTest(unittest.TestCase):
             a, b = root / "a", root / "b"
             for output, variant in ((a, "one"), (b, "two")):
                 descriptor = {"id": "new", "kind": "new", "bank": variant}
-                plan = {"run_id": variant, "datasets": [descriptor]}
+                plan = replay_plan(variant, descriptor)
                 expected, _ = self._fake_capture(output, [source], bank(), 1)
                 with patch.object(gate_replay.gate_inputs, "load_pairs", return_value=[source]), \
                         patch.object(gate_replay.gate_inputs, "load_grades", return_value=[]), \
@@ -796,7 +816,7 @@ class GateReplayTest(unittest.TestCase):
                 capture.assert_not_called()
 
     def test_receipt_rejects_same_registered_plan_on_different_stand(self):
-        plan = {"run_id": "test", "datasets": [{"id": "new", "kind": "new"}]}
+        plan = replay_plan("test", {"id": "new", "kind": "new"})
         source = pair()
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)
@@ -816,12 +836,12 @@ class GateReplayTest(unittest.TestCase):
                 load.assert_not_called()
 
     def test_calibration_dispute_blocks_applicable_addition(self):
-        plan = {"run_id": "test", "datasets": [{"id": "new", "kind": "new"}]}
+        plan = replay_plan("test", {"id": "new", "kind": "new"})
         source = pair()
         suite = bank()
         suite["task"]["1"]["extras"] = {
-            "Q4.count": {"status": "not_applicable", "reason": "other family"},
-            "Q5.resume": {"status": "inconclusive", "reason": "reference discrepancy"},
+            "Q4.count": [{"check": "count", "status": "not_applicable", "reason": "other family"}],
+            "Q5.resume": [{"check": "resume", "status": "inconclusive", "reason": "reference discrepancy"}],
         }
         grades = [{**{field: source[field] for field in gate_metrics.D_FIELDS},
                    "grade": dict(status="tested", passed=1, total=1)}]
@@ -835,7 +855,7 @@ class GateReplayTest(unittest.TestCase):
             result = report["report"]["datasets"]["new"]
             self.assertFalse(result["delta"]["complete"])
             self.assertEqual("N/A", result["components"]["Q4.count"]["status"])
-            self.assertEqual("not measured", result["components"]["Q5.resume"]["status"])
+            self.assertEqual("not admitted", result["components"]["Q5.resume"]["status"])
             self.assertEqual(1, len(result["components"]["Q5.resume"]["applicable"]))
 
     @staticmethod

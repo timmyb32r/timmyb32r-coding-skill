@@ -59,7 +59,7 @@ class ComparisonTest(unittest.TestCase):
 
     def test_cross_arm_author_receipts_rejected(self):
         base = {"skill_sha": "sha", "skill_digest": "digest", "arm": "baseline",
-                "model": "model", "effort": "medium", "tasks": [],
+                "model": "model", "effort": "medium", "tasks": [], "client": "codex",
                 "provenance": {"author_protocol": "protocol"}}
         diagnostic.validate_author_source(base, base)
         for field in ("arm", "skill_digest"):

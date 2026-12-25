@@ -56,13 +56,14 @@ class RuleCaseTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "Нет теста"):
             RUN["suite"](self.tests, answers, "UNKNOWN")
 
-    def test_second_case_has_its_own_result_and_supports_the_old_name(self):
+    def test_second_case_has_its_own_result(self):
         answers = {label: expected for label, (_, expected) in self.tests.items()}
-        for key in ("I04.2", "D27", "OUSTERHOUT10", "O04"):
+        for key in ("I04.2", "OUSTERHOUT10"):
             suite = RUN["suite"](self.tests, answers, key)
             self.assertEqual(suite.countTestCases(), 1)
-            rule = "I04.2" if key in ("I04.2", "D27") else "OUSTERHOUT10"
-            self.assertTrue(next(iter(suite)).id().endswith(".test_" + rule))
+            self.assertTrue(next(iter(suite)).id().endswith(".test_" + key))
+        with self.assertRaisesRegex(ValueError, "Нет теста"):
+            RUN["suite"](self.tests, answers, "D27")
 
     def test_missing_duplicate_and_indistinguishable_cases(self):
         case = "# Test\n\n## G01\n\nPick one\n\n**Верное решение** Left\n\n**Альтернатива** Right\n\n**Почему** A reason\n"

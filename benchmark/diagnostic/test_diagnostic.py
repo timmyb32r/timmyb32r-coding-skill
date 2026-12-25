@@ -140,7 +140,7 @@ class DiagnosticTest(unittest.TestCase):
             return "a different author prompt"
 
         base = {"skill_sha": "sha", "skill_digest": "digest", "arm": "current",
-                "model": "model", "effort": "medium", "tasks": [],
+                "model": "model", "effort": "medium", "tasks": [], "client": "codex",
                 "provenance": {"author_protocol": diagnostic.author_protocol(), "grader": "old"}}
         diagnostic.validate_author_source(base, base | {
             "provenance": base["provenance"] | {"grader": "new"}})
@@ -620,12 +620,13 @@ class ClientGateTest(unittest.TestCase):
             diagnostic.validate_author_source({**base, "client": "dsh"}, base)
         diagnostic.validate_author_source(base, base)
 
-    def test_author_source_treats_legacy_manifests_as_codex(self):
+    def test_author_source_requires_client(self):
         destination = {"skill_sha": "s", "skill_digest": "d", "arm": "current", "model": "m",
                        "effort": "low", "tasks": [], "client": "codex",
                        "provenance": {"author_protocol": "p", "rule_catalog": "c"}}
         source = {key: value for key, value in destination.items() if key != "client"}
-        diagnostic.validate_author_source(source, destination)
+        with self.assertRaisesRegex(ValueError, "client"):
+            diagnostic.validate_author_source(source, destination)
 
     def test_author_source_rejects_different_endpoint(self):
         base = {"skill_sha": "s", "skill_digest": "d", "arm": "current", "model": "deepseek-v4-pro",
@@ -654,14 +655,14 @@ class ClientGateTest(unittest.TestCase):
             {**prior, "provenance": {**prior["provenance"], "endpoint": "https://b.test/anthropic"}},
             manifest, environment))
 
-    def test_preflight_source_treats_legacy_manifests_as_codex(self):
+    def test_preflight_source_requires_client(self):
         manifest = {"skill_sha": "s", "skill_digest": "d", "arm": "current",
                     "model": "m", "effort": "low", "tasks": [], "client": "codex"}
         environment = {"author_protocol": "p", "rule_catalog": "c"}
         prior = {"author_workflow": "plan",
                  "provenance": {"author_protocol": "p", "rule_catalog": "c"},
                  **{key: value for key, value in manifest.items() if key != "client"}}
-        self.assertIsNone(diagnostic.preflight_source_error(prior, manifest, environment))
+        self.assertIsNotNone(diagnostic.preflight_source_error(prior, manifest, environment))
 
     def test_rate_limit_stops_only_manual_clients(self):
         task = {"id": "failing"}

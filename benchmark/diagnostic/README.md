@@ -122,7 +122,7 @@ This small regression set does not establish a lower real-world false-positive r
 
 Use the [consolidated comparison](compare_full.md) for all six run directories and the optional corrected DAG grades.
 
-Use `--container-jobs` to cap simultaneous Docker grades per process according to the VM resources. The run manifest records Docker CPU count, memory, image digests and the per-process grading limit. Reusing saved authors is supported after a grader or VM change: start fresh output directories with the same profile and `--reuse-authors` for the old run, and regrade all candidates under the new conditions. A regrade requires matching author protocol and compatible saved candidates for every requested stage; missing or changed receipts are rejected. Legacy receipts without an author protocol identity can be regraded with their original frozen driver. The current runner rejects their reuse, while historical read-only reports remain available. Never combine old-resource and new-resource grades inside a comparison.
+Use `--container-jobs` to cap simultaneous Docker grades per process according to the VM resources. The run manifest records Docker CPU count, memory, image digests and the per-process grading limit. Reusing saved authors is supported after a grader or VM change: start fresh output directories with the same profile and `--reuse-authors` for the old run, and regrade all candidates under the new conditions. A regrade requires matching author protocol and compatible saved candidates for every requested stage; missing or changed receipts are rejected. Reuse requires an explicit client and author protocol identity. Never combine old-resource and new-resource grades inside a comparison.
 
 For long SlopCodeBench chains, use `authors` mode in a separate private receipt directory and `all --reuse-authors "$author_run" --wait-authors` in the grading directory. The author can generate later checkpoints as soon as the preceding candidate is available. The grading process verifies the exact input, skill identity and author protocol before reusing a candidate. It waits for the corresponding immutable author receipt, then runs the same official checks and blind review. Both directories retain their respective manifests and can resume independently. To continue generation from a partial compatible source, explicitly use `authors --reuse-authors "$previous_run" --allow-missing-authors`. This allows generation only for missing candidates, with incompatible existing inputs or candidates still rejected. Keep the same task selection and run options when restarting each process.
 
@@ -240,11 +240,9 @@ private archive or API key is required.
 sh benchmark/diagnostic/public189.sh
 ```
 
-By default the public and historical registrations run the full G–M gate.
-Use `--legacy` to reproduce the original gate with Q4/Q5. The explicit
-`--coverage-seventh` registration remains equivalent to the default. Older
-coverage flags still select their respective experiments. Changing the mode
-requires a new plan and output directory.
+Public and historical registrations always run the full gate. Each plan pins
+the checks and their public inputs. Use a fresh plan and output directory for
+a new experiment.
 
 Pass `--contributions` to the script for a per-component report. To inspect an
 existing capture without rerunning anything, add it to the summary command:
@@ -260,7 +258,7 @@ that addition. Counts can overlap. A zero for an inadmissible check is not
 evidence of effectiveness. The assessment command in `gate_replay.py` also
 accepts `--contributions` for the same signal breakdown.
 
-The script prints the private temporary directory, runs the selected gate and writes
+The script prints the private temporary directory, runs the full gate and writes
 observations and blind packets under `results/`. It separately reruns all 189 official
 grades. The gate uses the frozen grades to keep the comparison population fixed. On an interruption, keep the same checkout, tool versions, images
 and directory. Activate the environment and repeat the capture and summary:
@@ -298,8 +296,7 @@ The original [SlopCodeBench repository](https://github.com/gabeorlanski/scb-prob
 provides the task texts, tests, reference implementations and license separately.
 
 For a new experiment with the same historical population, use a fresh plan and output
-outside the checkout. The registration supports the same coverage switches as the
-archive reader. Both registrations default to G–M. The published population is
+outside the checkout. Both registrations use the full gate. The published population is
 historical development data. It cannot replace the independent families, later
 pilots or private judgments in the combined report.
 
@@ -317,15 +314,14 @@ per check, then calculates standalone and marginal coverage from those receipts.
 It counts the officially green drafts as well as the red drafts.
 Full historical registrations mark the data as `development`. This lets the
 replay record available signals and calibration gaps even when the portfolio
-is incomplete. These results are descriptive. For the original Q4/Q5
-experiment, register with `--legacy`.
+is incomplete. These results are descriptive.
 
 The [coverage analysis](quality_gate_coverage_plan.md) explains the results
 through round M. The [G0–G9 tasks](quality_gate_coverage_tasks.md) describe
 the earlier protocol. The [N0–N9 specification](quality_gate_coverage_spec.md)
 defines a proposed experiment. It requires evidence of additional detections
 on separate calibration families before a single paired evaluation on new
-families. The registration flags below cover implemented modes through M.
+families. The gate runs all implemented checks.
 Readiness receipts identify unfinished obligations.
 
 Without an archive or Docker, run `python3 -B gate_replay.py --local-calibration`
@@ -354,17 +350,7 @@ saves `observations.json`, `blind-packets.json` and versioned reports under
 `--verdicts "$verdicts"` with the same plan and output. Completed observations
 are reused. Keep every input, receipt and verdict file outside Git.
 
-### Register the G0–G9 coverage mode
-
-Use the same archive registration with `--coverage`; this selects the versioned
-public scenario portfolio, contract-bound evidence and the cumulative registry.
-It preserves the original control bank and Q4/Q5 adapters. For example, from a
-private working directory with the source checkout configured:
-
-```sh
-python3 -B gate_replay.py --register-historical "$R2" --r1 "$R1" --r3 "$R3" --plan "$plan" --coverage --jobs 4
-python3 -B gate_replay.py --plan "$plan" --output "$run_dir"
-```
+### Checks and comparisons
 
 The run first registers the public witness sequence and compatibility decisions,
 screens each new mandatory scenario against clean and alternative synthetic
@@ -392,9 +378,7 @@ strata, and cost. Incomplete evidence or missing cause links blocks a definitive
 comparison. Historical coverage is descriptive; independent fresh families and
 versioned clarified drafts need their own registered populations.
 
-For the follow-up experiment, use `--coverage-next` in place of
-`--coverage` when registering a new plan. The same replay records the
-preceding complete G0–G9 portfolio and additions H1–H12. The
+The replay compares G0–G9 with the additions H1–H12. The
 `next_comparison` entry in each dataset reports the preceding portfolio as
 the baseline, the full delta, each addition alone on top of that baseline,
 and its marginal contribution to the full portfolio. The existing
@@ -421,9 +405,7 @@ observations and keep their contract ambiguity visible. The historical
 experiment does not establish performance on revised contracts or independent
 families.
 
-The third-round registration flag is `--coverage-third`. It keeps both the
-G0–G9 and H1–H12 compositions and registers these separately switchable
-additions:
+The report compares the G and H controls with these additional checks:
 
 | Addition | Public behavior compared |
 |---|---|
@@ -459,12 +441,10 @@ requires the calculation and minimum counts of red drafts and red-bearing
 independent families. The report uses 10,000 paired
 whole-family bootstrap draws (fixed seed 82431), reports leave-one-family-out
 estimates and distinguishes exploratory results from a complete,
-adequately powered target assessment. All populations in a third-round plan
-use the same portfolio flags. Clarified populations are evaluated on their
+adequately powered target assessment. All populations use the same portfolio. Clarified populations are evaluated on their
 own public contracts and scored independently of the unclarified populations.
 
-The fourth-round registration flag is `--coverage-fourth`. It retains the
-G, H and I compositions and uses I with the common J0 preparation as the
+The report retains the G, H and I compositions and uses I with the common J0 preparation as the
 control for the independently switchable J2–J6 scenarios. The effect of the
 preparation alone is reported in `preparation_comparison`. The G and H controls remain available through
 `earlier_comparison` and `intermediate_comparison`.
@@ -490,8 +470,7 @@ has been used for scenario development and is excluded from independent
 family target assessment. Fresh exploratory populations still require the
 registered power design before the target can be accepted.
 
-The fifth-round flag `--coverage-fifth` registers G–J and four separately
-switchable additions for boundary/multiplicity, value preservation, operation
+The gate includes G–J and four additional checks for boundary/multiplicity, value preservation, operation
 modes, and state transitions. The `fifth_comparison` compares the prepared
 J portfolio against the full K portfolio and includes each addition's standalone
 and marginal contribution. It also reports a preparation delta for the
@@ -517,8 +496,7 @@ selected public properties, calibration and comparative mutation receipts,
 and per-component execution cost. A missing compatible control on a synthetic
 fixture leaves the corresponding comparative claim unassessed.
 
-The sixth-round flag `--coverage-sixth` retains G–K and registers four
-independently switchable groups for recurrent schedules, learned transforms,
+The gate includes G–K and four groups for recurrent schedules, learned transforms,
 observable rollback state, and values across input formats. The
 `sixth_comparison` compares prepared K with the full sixth-round portfolio,
 separates the command preparation delta, and reports standalone and marginal
@@ -527,10 +505,10 @@ sixth-round groups. Optional pinned `sixth_bank` and `sixth_holdouts` descriptor
 register public scenario proposals and independently authored synthetic
 calibration cases by family and checkpoint.
 
-`--prepare-only` screens the registered sixth-round bank without loading draft
+`--prepare-only` screens the full registered bank without loading draft
 pairs or official grades. The readiness receipt records its fingerprint,
 admission gaps and comparative calibration. Incomplete readiness blocks a
-non-development sixth-round replay. A registered development replay may
+confirmatory replay. A registered development replay may
 continue with the recorded gaps and a descriptive result. The ordinary and
 specialized controls retain unresolved checks. The stand receipt also binds
 the actual Ruff binary, version and clean/defective static probes; a changed
@@ -538,9 +516,8 @@ tool cannot silently resume an unfinished replay. Sixth-round target
 assessment additionally requires independently calibrated gains and the
 registered minimum compared green drafts per component.
 
-The default registration (also `--coverage-seventh`) registers G–L together with
-M4 state transitions, M5 migration data and events, M6 schema modes and
-M7 join, schedule multiplicity and ETL mode checks. `seventh_comparison` compares the prepared L control,
+The full gate checks state transitions, migration data and events, schema modes,
+joins, schedule multiplicity and ETL modes. `seventh_comparison` compares the prepared L control,
 optional M1 additions, and full M portfolio on a single receipt matrix.
 The ordinary J-stage controls registered during M0/M1 enter their original
 layer. The common M0 command replacements likewise enter the base of every
@@ -666,7 +643,7 @@ The original checks run once. Each of the three additions must pass twice on the
 
 A missing entry point counts once as an input error. It gives no method credit. To count a successful recheck, the scenario must reach the comparisons it reached on the reference, tracked by operation number, label and count. A missing comparison leaves the result inconclusive. These checks catch skipped steps and obvious placeholders. Blind review still determines whether an observed failure really violates the contract.
 
-Use the previous private plan and its nine completed source directories. Preserve their run IDs, receipts, skill checkouts and public checkpoint mapping. The witness author sees only public requirements. Reference implementations and official grades stay separate. Generate the bank once before opening the draft receipts. A fresh combined bank costs at most 84 model calls (21 stages × 4). For the historical baseline, pass `--base-only --max-calls 21` instead. For a cached bank use `--max-calls 0`. Keep the original data and use a new directory when a fingerprint changes.
+Use the previous private plan and its nine completed source directories. Preserve their run IDs, receipts, skill checkouts and public checkpoint mapping. The witness author sees only public requirements. Reference implementations and official grades stay separate. Generate the bank once before opening the draft receipts. A fresh combined bank costs at most 84 model calls (21 stages × 4). For a cached bank use `--max-calls 0`. Keep the original data and use a new directory when a fingerprint changes.
 
 ```sh
 previous=/path/to/previous/private/run
@@ -858,9 +835,16 @@ require at least one confirmed public failure to become passing and preserve
 all previously passing applicable checks on the same bank. Missing, timed-out
 and inconclusive checks trigger a paired recheck of both snapshots; a repair
 with an unverified guarantee remains unaccepted. The repair prompt localizes
-changes by root cause and affected contracts. The `--legacy-repair` switch
-selects the historical promotion policy for comparisons with older runs.
-Source manifests still require a matching source snapshot for resume.
+changes by root cause and affected contracts.
+Ablation requires an explicit strict policy and the same client in the V5
+manifest before generation. Replay rejects unknown transition fields.
+
+For each completed stage, `clarified_run.py` records the model checks of
+the selected candidate in `final-public-model.json`. A rejected revision
+keeps the draft observations. A promoted revision uses its own checks,
+including the paired recheck when present. `clarified_model_repair.py` reads
+only that receipt for selection and revalidation. Source manifests require
+a matching source snapshot for resume.
 
 The offline audit of 38 accepted V5/V6 repairs found 31 immediately eligible,
 five requiring rechecks, and two without a confirmed target fix. This audit

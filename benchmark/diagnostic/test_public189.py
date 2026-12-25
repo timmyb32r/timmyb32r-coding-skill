@@ -62,18 +62,12 @@ class PublicReplayTest(unittest.TestCase):
             self.assertEqual(gate_replay.main(["--register-public", "--plan", str(plan)]), 0)
             descriptor, = json.loads(plan.read_text())["datasets"]
             self.assertEqual(descriptor["public_bundle"], public189.MANIFEST_SHA256)
-            self.assertTrue(descriptor["coverage_seventh"])
+            self.assertEqual(set(descriptor), set(public189.descriptor()) | {"calibration_jobs"})
             self.assertNotIn("source", descriptor)
             self.assertEqual(descriptor["evaluation_role"], "development")
-            full = Path(temp) / "full.json"
-            self.assertEqual(gate_replay.main(["--register-public", "--coverage-seventh", "--plan", str(full)]), 0)
-            self.assertEqual(plan.read_bytes(), full.read_bytes())
-            legacy = Path(temp) / "legacy.json"
-            self.assertEqual(gate_replay.main(["--register-public", "--legacy", "--plan", str(legacy)]), 0)
-            self.assertEqual(json.loads(legacy.read_text())["datasets"], [public189.descriptor()])
-            older = Path(temp) / "older.json"
-            self.assertEqual(gate_replay.main(["--register-public", "--coverage", "--plan", str(older)]), 0)
-            self.assertNotIn("coverage_seventh", json.loads(older.read_text())["datasets"][0])
+            registration = json.loads(plan.read_text())["coverage_registration"]
+            self.assertEqual(registration, gate_replay.gate_portfolio.registration([descriptor]))
+            self.assertIn("seventh_comparison", registration)
             with self.assertRaisesRegex(ValueError, "registration differs"):
                 gate_inputs.load_bank(dict(descriptor, public_bundle="wrong"))
             with self.assertRaisesRegex(ValueError, "original conditions"):
@@ -84,7 +78,8 @@ class PublicReplayTest(unittest.TestCase):
         rows = []
         for row in grades:
             identity = {**feedback_run.key(row), "dataset": "historical", "source": "base",
-                        "component": "public", "check": "ordinary", "applicable": True}
+                        "component": "public", "check": "ordinary", "applicable": True,
+                        "contract_fingerprint": "test-contract"}
             red = not grade_result.is_green(row["grade"])
             rows.append({**identity, "observed": red, "status": "caught" if red else "ok",
                          "signals": [], "executions": 1})

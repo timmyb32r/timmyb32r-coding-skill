@@ -31,13 +31,13 @@ def accepted(name="example"):
 
 class PortfolioTest(unittest.TestCase):
     def test_third_registration_retains_earlier_comparison(self):
-        descriptor = {"id": "pilot", "kind": "historical", "coverage_next": True,
-                      "coverage_third": True}
+        descriptor = {"id": "pilot", "kind": "historical"}
         registration = gate_portfolio.registration([descriptor])
-        self.assertEqual("H1–H12", registration["comparison"]["baseline"])
+        self.assertEqual("I0–I7", registration["comparison"]["baseline"])
         self.assertEqual("G0–G9", registration["comparison"]["earlier_baseline"])
-        self.assertEqual(gate_portfolio.third_improvements(), registration["comparison"]["additions"])
-        self.assertEqual(gate_portfolio.next_improvements(), registration["comparison"]["earlier_additions"])
+        self.assertEqual(gate_portfolio.fourth_improvements(), registration["comparison"]["additions"])
+        self.assertEqual(gate_portfolio.next_improvements() + gate_portfolio.third_improvements(),
+                         registration["comparison"]["earlier_additions"])
 
     def test_third_proposals_leave_prior_groups_intact(self):
         import gate_sql
@@ -47,9 +47,8 @@ class PortfolioTest(unittest.TestCase):
         with patch.object(gate_sql, "propose", return_value=[proposal("old")]), \
                 patch.object(gate_sql, "propose_next", return_value=[first]), \
                 patch.object(gate_sql_third, "propose", return_value=[new]):
-            preceding = gate_portfolio.propose("scb-file-query-tool", 1, ["public"], next_round=True)
-            full = gate_portfolio.propose("scb-file-query-tool", 1, ["public"], third_round=True)
-        self.assertEqual(preceding, {key: full[key] for key in preceding})
+            full = gate_portfolio.propose("scb-file-query-tool", 1, ["public"])
+        self.assertEqual("previous", full["H1.sql-order"][0]["check"])
         self.assertEqual("additional", full["I1.sql-order"][0]["check"])
 
     def test_third_carry_registers_one_distinct_reviewed_obligation(self):
@@ -66,9 +65,7 @@ class PortfolioTest(unittest.TestCase):
         ]
         reviewed = {(task, 1, old["id"], witness_methods_bank.digest(old["code"])): ([2], "compatible")}
         with patch.object(gate_third_carry, "THIRD_CONTROL_CARRY", reviewed):
-            preceding = gate_portfolio.control_carry(task, stages, next_round=True)[1]
-            full = gate_portfolio.control_carry(task, stages, next_round=True, third_round=True)[1]
-        self.assertEqual(preceding, {field: full[field] for field in preceding})
+            full = gate_portfolio.control_carry(task, stages)[1]
         replacement, = full["third_additions"]
         self.assertEqual("proposed", replacement["status"])
         self.assertEqual(["extra", "G2.carry-control", full["rows"][0]["check"]], replacement["supersedes"])
@@ -103,13 +100,11 @@ class PortfolioTest(unittest.TestCase):
         next_check = {**proposal("joined"), "improvement": "H2.sql-membership"}
         with patch.object(gate_sql, "propose", return_value=[proposal("old")]), \
                 patch.object(gate_sql, "propose_next", return_value=[first, next_check]):
-            control = gate_portfolio.propose("scb-file-query-tool", 1, ["public"])
-            full = gate_portfolio.propose("scb-file-query-tool", 1, ["public"], next_round=True)
-        self.assertEqual(control["G6.sql"], full["G6.sql"])
+            full = gate_portfolio.propose("scb-file-query-tool", 1, ["public"])
+        self.assertEqual("old", full["G6.sql"][0]["check"])
         self.assertEqual("ordered", full["H1.sql-order"][0]["check"])
         self.assertEqual("joined", full["H2.sql-membership"][0]["check"])
         self.assertEqual("not_applicable", full["H3.sql-client"][0]["status"])
-        self.assertNotIn("H1.sql-order", control)
 
     def test_multiple_scenarios_share_only_identical_execution(self):
         bank = {"task": {"1": stage({"G3": [accepted(), accepted("other")], "G4": [accepted()]})}}
@@ -144,7 +139,7 @@ class PortfolioTest(unittest.TestCase):
 
     def test_contract_fingerprint_binds_packet_and_phase(self):
         material = gate_portfolio.contract("task", 1, ["public"])
-        identity = gate_portfolio.bind_row({"component": "G3"}, material)
+        identity = gate_portfolio.bind_row({"component": "G3", "source": "extra"}, material)
         public = {"property": "count", "expected": 2, "observed": 1}
         signal = {"id": gate_metrics.evidence_id(public, "semantic"), "phase": "semantic",
                   "stable": True, "public": public}
@@ -163,10 +158,10 @@ class PortfolioTest(unittest.TestCase):
         self.assertEqual(work[1][0]["source"], "hypothesis")
         self.assertNotIn("scenario_fingerprint", work[1][0])
 
-    def test_mixed_contract_and_legacy_packets_rejected(self):
+    def test_unbound_packets_rejected(self):
         material = gate_portfolio.contract("task", 1, ["public"])
         bound = gate_portfolio.bind_observation(gate_portfolio.bind_row({}, material), {"signals": []})
-        with self.assertRaisesRegex(ValueError, "Mixed legacy"):
+        with self.assertRaisesRegex(ValueError, "Missing registered contract"):
             gate_replay._blind_packets([bound, {"signals": []}])
 
     def test_absent_original_control_is_explicitly_carried_for_review(self):
@@ -182,10 +177,12 @@ class PortfolioTest(unittest.TestCase):
         self.assertTrue(carried["carried"])
         self.assertEqual(carried["history_id"], first["lineage"]["witness:example"]["history_id"])
 
-    def test_registration_reports_available_new_and_clarified_populations(self):
+    @patch("gate_m_portfolio.validate_design")
+    def test_registration_reports_available_new_and_clarified_populations(self, validate):
         registration = gate_portfolio.registration([
-            {"id": "fresh", "kind": "new", "independent_families": ["independent group"], "power_registration": 20},
+            {"id": "fresh", "kind": "new", "tasks": {"a": 1}, "independent_families": {"group": ["a"]}, "power_registration": 20},
             {"id": "revised", "kind": "new", "clarifications": "v2"}])
+        self.assertEqual(validate.call_count, 2)
         self.assertEqual(registration["fresh_families"][0]["power_registration"], 20)
         self.assertEqual(registration["clarified_populations"], [{"id": "revised", "clarifications": "v2"}])
 

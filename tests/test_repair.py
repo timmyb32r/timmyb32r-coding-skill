@@ -70,7 +70,8 @@ class RepairTests(unittest.TestCase):
                     f"## {key}\n\n{case.task}\n\n**Критерий** {case.criterion}\n",
                     RUN["read"](case.path),
                 )
-                self.assertIn(f"[сейчас](cases/{case.path.name}#{key.lower()})", link)
+                target = case.current_key.lower().replace(".", "")
+                self.assertIn(f"[сейчас](cases/{case.path.name}#{target})", link)
                 for report in ("results.md", "intermediate.md", "changes.md"):
                     self.assertIn(f"| {link} |", RUN["read"](RUN["HERE"] / report))
 
@@ -80,16 +81,12 @@ class RepairTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "D40"):
             RUN["historical_cases"](cases)
 
-    def test_removing_an_old_anchor_breaks_links_in_the_saved_reports(self):
-        task = self.cases["OUSTERHOUT10"]
-        with tempfile.TemporaryDirectory() as work:
-            path = Path(work) / task.path.name
-            text = RUN["read"](task.path)
-            anchor = '<a id="o04"></a>\n\n'
-            self.assertIn(anchor, text)
-            path.write_text(text.replace(anchor, ""), encoding="utf-8")
-            with self.assertRaisesRegex(ValueError, "o04"):
-                RUN["read_case_files"](path.parent)
+    def test_archived_report_links_use_current_case_anchors(self):
+        saved = RUN["historical_cases"](self.cases)
+        for key, target in (("D27", "i042"), ("F01", "d512"), ("O04", "ousterhout10")):
+            case = saved[key]
+            self.assertIn(f"cases/{case.path.name}#{target}", case.report_link())
+            self.assertNotIn('<a id=', RUN["read"](RUN["HERE"] / "cases" / case.path.name))
 
     def test_changed_criterion_invalidates_existing_results(self):
         before = self.groups
@@ -278,7 +275,10 @@ class RepairTests(unittest.TestCase):
         archived = RUN["historical_cases"](self.cases)["O04"]
         current = self.cases["OUSTERHOUT10"]
         self.assertIn("[O04](archive/posd.md#o04)", archived.report_link())
-        self.assertIn("(cases/posd.md#o04)", archived.report_link())
+        self.assertIn("(cases/posd.md#ousterhout10)", archived.report_link())
+        header = RUN["read"](RUN["HERE"] / "archive/posd.md").splitlines()[0]
+        self.assertIn("(../cases/posd.md#ousterhout10)", header)
+        self.assertIn("## OUSTERHOUT10", RUN["read"](RUN["HERE"] / "cases/posd.md"))
         self.assertEqual(
             current.report_link(), "[OUSTERHOUT10](cases/posd.md#ousterhout10)"
         )

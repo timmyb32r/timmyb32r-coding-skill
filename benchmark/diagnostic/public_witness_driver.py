@@ -148,7 +148,7 @@ def execute(code):
 
 result = execute(sys.argv[2])
 if required_labels is not None:
-    result["legacy_status"] = result["status"]
+    result["assertion_status"] = result["status"]
     result["missing_labels"] = sorted(set(required_labels) - _reached)
     result.setdefault("fact", None)
     if result["status"] == "ok" and result["missing_labels"]:
@@ -173,7 +173,7 @@ def normalize_required_labels(required_labels):
 def unavailable_result(status, evidence, required_labels):
     result = {"status": status, "evidence": evidence[:_EVIDENCE_CHARS]}
     if required_labels is not None:
-        result.update(legacy_status=status, missing_labels=required_labels, fact=None)
+        result.update(assertion_status=status, missing_labels=required_labels, fact=None)
     return result
 
 
@@ -184,16 +184,16 @@ def validate_verdict(verdict, required_labels):
     result = {"status": verdict["status"], "evidence": verdict["evidence"][:_EVIDENCE_CHARS]}
     if required_labels is None:
         return result
-    legacy = verdict.get("legacy_status")
+    assertion_status = verdict.get("assertion_status")
     missing = verdict.get("missing_labels")
-    if (legacy not in _STATUSES or not isinstance(missing, list)
+    if (assertion_status not in _STATUSES or not isinstance(missing, list)
             or any(not isinstance(label, str) or label not in required_labels for label in missing)
             or missing != sorted(set(missing))
-            or result["status"] != ("inconclusive" if legacy == "ok" and missing else legacy)
+            or result["status"] != ("inconclusive" if assertion_status == "ok" and missing else assertion_status)
             or "fact" not in verdict):
         raise ValueError("Invalid detailed public witness verdict")
     fact = verdict["fact"]
-    if legacy == "caught":
+    if assertion_status == "caught":
         if (not isinstance(fact, dict)
                 or set(fact) != {"phase", "label", "expected", "observed", "complete"}
                 or fact["phase"] not in ("execution", "semantic", "unknown")
@@ -202,7 +202,7 @@ def validate_verdict(verdict, required_labels):
             raise ValueError("Invalid public witness failure fact")
     elif fact is not None:
         raise ValueError("Unexpected public witness failure fact")
-    return {**result, "legacy_status": legacy, "missing_labels": missing, "fact": fact}
+    return {**result, "assertion_status": assertion_status, "missing_labels": missing, "fact": fact}
 
 
 def run_witness(workspace, code, timeout=_WITNESS_SECONDS, *, required_labels=None):

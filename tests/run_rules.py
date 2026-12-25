@@ -109,7 +109,8 @@ def prepare(cases):
         if digest("side/" + case.key)[0] < "8":
             left, right = right, left
             expected = "B"
-        language = archived_cards[HISTORY["rule_id"](case.key)]["language"]
+        key = case.key if case.key in archived_cards else HISTORY["PRE_EDIT_TASKS"].get(case.key, case.key)
+        language = archived_cards[HISTORY["rule_id"](key)]["language"]
         context = "" if language == "text" else f" ({language})"
         question = f"\n## {label}{context}\n\n{case.task}\n\nA. {left}\n\nB. {right}\n"
         packets[group] = packets.get(group, PROMPT) + question
@@ -197,9 +198,7 @@ def suite(tests, answers, selected=None):
         pass
 
     for number, (case, expected) in tests.items():
-        if selected and HISTORY["current_id"](selected) != HISTORY["current_id"](
-            case.key
-        ):
+        if selected and selected != case.key:
             continue
         test = decision_test(case, number, expected, answers[number])
         setattr(RuleDecisions, "test_" + case.key, test)

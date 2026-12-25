@@ -70,10 +70,8 @@ class ModelRepairTests(unittest.TestCase):
                         # A sentinel, deliberately not JSON. Must never be read by selection.
                         (folder/'result.json').write_text('official evaluator data')
                         repair.d.record(root/'banks'/repair.FAMILY/str(checkpoint)/'result.json',bank)
-                        repair.d.record(folder/'public-model.json',[{**witness,'status':'caught'}])
-                        if checkpoint==2:
-                            repair.d.record(folder/'final-public.json',{})
-                            repair.d.record(folder/'final-public-model.json',[{**witness,'status':'ok'}])
+                        status = 'ok' if checkpoint == 2 else 'caught'
+                        repair.d.record(folder/'final-public-model.json',[{**witness,'status':status}])
             _,cohort=repair.eligible(root,[task])
             self.assertEqual(len(cohort),36)
             self.assertEqual(sum(row['selected'] for row in cohort),27)

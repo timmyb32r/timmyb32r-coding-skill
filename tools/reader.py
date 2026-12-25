@@ -104,15 +104,7 @@ def render_text_example(key, text):
     return f"<{tag}>{body}</{tag}>"
 
 
-def old_links(key, aliases):
-    return "".join(
-        f'<span id="{old.lower()}" data-alias="{key.lower()}"></span>'
-        for old, target in aliases.items()
-        if target == key
-    )
-
-
-def render_example(example, note, aliases=None, *, language="ru"):
+def render_example(example, note, *, language="ru"):
     def side(label, kind, content):
         if example.language == "text":
             body = render_text_example(example.key, content)
@@ -142,16 +134,15 @@ def render_example(example, note, aliases=None, *, language="ru"):
     if not example.title:
         return body
     return f"""<div class="part" id="{example.key.lower()}">
-{old_links(example.key, aliases or {})}<h4>{inline(example.title)}</h4>
+<h4>{inline(example.title)}</h4>
 {body}</div>"""
 
 
-def article(card, notes, aliases=None, *, language="ru", cases=""):
-    aliases = aliases or {}
+def article(card, notes, *, language="ru", cases=""):
     key = card.key.lower()
     badge = card.key
     examples = "\n".join(
-        render_example(item, notes[item.key], aliases, language=language)
+        render_example(item, notes[item.key], language=language)
         for item in card.examples
     )
     lead = ""
@@ -163,7 +154,6 @@ def article(card, notes, aliases=None, *, language="ru", cases=""):
         lead += f'<div class="skill"><strong>{skill_label}</strong><blockquote>{inline(card.intro)}</blockquote></div>'
         lead = f'<div class="lead">{lead}</div>'
     return f"""<article id="{key}">
-{old_links(card.key, aliases)}
 <h3><a href="#{key}">{badge}</a> <span>{inline(card.title)}</span></h3>
 {lead}{examples}{cases}</article>"""
 
@@ -222,7 +212,7 @@ def english_card(card, translations):
 
 
 def render_sections(
-    profiles, cards, notes, aliases, *, language="ru", translations=None, cases=None
+    profiles, cards, notes, *, language="ru", translations=None, cases=None
 ):
     sections = {}
     for topic in profiles:
@@ -238,7 +228,7 @@ def render_sections(
         sections[first] = (
             label,
             [
-                article(cards[key], notes, aliases, language=language, cases=cases[key] if cases else "")
+                article(cards[key], notes, language=language, cases=cases[key] if cases else "")
                 for key in topic["ids"]
             ],
         )
@@ -264,8 +254,8 @@ def populate(layout, sections):
     return layout
 
 
-def render(profiles, cards, layout, notes, aliases=None, *, english=None, cases=None):
-    sections = render_sections(profiles, cards, notes, aliases)
+def render(profiles, cards, layout, notes, *, english=None, cases=None):
+    sections = render_sections(profiles, cards, notes)
     if english is None:
         return populate(layout, sections)
 
@@ -291,7 +281,6 @@ def render(profiles, cards, layout, notes, aliases=None, *, english=None, cases=
         profiles,
         english_cards,
         english_notes,
-        aliases,
         language="en",
         translations=translations,
         cases=cases,

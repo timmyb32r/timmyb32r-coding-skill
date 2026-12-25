@@ -150,7 +150,7 @@ D — исходный ответ на одном этапе. Три профи�
 
 ### Как запустить после реализации
 
-Выполняй команды из `benchmark/diagnostic`. `R2` — путь к исходному приватному прогону с прежним банком (для нового воспроизведения используй `--base-only --max-calls 21`), `R3` — к новому. Подготовка окружения описана в [README](README.md#setup-macos-docker).
+Выполняй команды из `benchmark/diagnostic`. `R2` — путь к исходному приватному прогону с прежним банком, `R3` — к новому. Подготовка окружения описана в [README](README.md#setup-macos-docker).
 
 ```sh
 python3 -B witness_compare.py plan --source "$R2" --output "$R3" --jobs 36 --container-jobs 4

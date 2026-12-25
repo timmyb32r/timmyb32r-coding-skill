@@ -25,7 +25,7 @@ def make_corpus():
 def make_run(root, corpus):
     manifest = {'arm': 'baseline', 'skill_sha': 'sha', 'skill_digest': 'digest',
                 'tasks': corpus['tasks'], 'model': corpus['model'], 'effort': corpus['effort'],
-                'scope': 'slop'}
+                'scope': 'slop', 'client': 'codex'}
     write(root / 'manifest.json', manifest)
     previous = {'main.py': 'starter'}
     for number, passed in [(1, 4), (2, 1), (3, 4)]:

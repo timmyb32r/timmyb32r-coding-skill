@@ -60,9 +60,7 @@ def eligible(source, tasks):
                     material['witness_digest'] != digest(bank['witnesses']) or
                     material['method_digest'] != digest(bank['method_witnesses'])):
                     raise ValueError('Source bank changed')
-                public_path = folder/('final-public-model.json' if (folder/'final-public.json').exists()
-                                      else 'public-model.json')
-                observations = d.read(public_path) if public_path.exists() else []
+                observations = d.read(folder/'final-public-model.json')
                 failures = caught_contracts(observations, bank['model_witnesses'])
                 if failures and not fi.has_program(candidate['files'], candidate['invalid']):
                     raise ValueError('Caught model contract requires an executable source candidate')
@@ -115,9 +113,7 @@ def evaluate(source, output, task, entry, profiles):
     candidate = d.read(source_folder/'final.json')
     material = d.read(source_folder/'input.json')
     bank = d.read(source/'banks'/FAMILY/str(entry['checkpoint'])/'result.json')
-    path = source_folder/('final-public-model.json' if (source_folder/'final-public.json').exists()
-                          else 'public-model.json')
-    observations = d.read(path)
+    observations = d.read(source_folder/'final-public-model.json')
     if (digest(candidate) != entry['candidate_sha256'] or digest(material) != entry['input_sha256']
         or digest(bank) != entry['bank_sha256'] or digest(observations) != entry['observation_sha256']):
         raise ValueError('Source changed after enrollment')

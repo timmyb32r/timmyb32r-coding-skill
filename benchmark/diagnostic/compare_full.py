@@ -31,7 +31,9 @@ def skill_identity(manifest):
 
 
 def provider_identity(manifest):
-    return manifest.get("client") or "codex", manifest["provenance"].get("endpoint")
+    if not manifest.get("client"):
+        raise ValueError("Missing client in run manifest")
+    return manifest["client"], manifest["provenance"].get("endpoint")
 
 
 def verify_full_manifests(roots, corpus):

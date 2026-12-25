@@ -28,9 +28,9 @@ def fact(observed, *, expected=None, phase="semantic", label="result", complete=
             "observed": observed, "complete": complete}
 
 
-def verdict(status, detail=None, *, missing=(), identifier="export", legacy=None):
+def verdict(status, detail=None, *, missing=(), identifier="export", assertion_status=None):
     return {"id": identifier, "status": status, "evidence": "same text",
-            "legacy_status": legacy or status, "missing_labels": list(missing), "fact": detail}
+            "assertion_status": assertion_status or status, "missing_labels": list(missing), "fact": detail}
 
 
 def receipt(result):
@@ -163,7 +163,7 @@ class GateCalibrationTest(unittest.TestCase):
 
     def test_missing_labels_timeout_and_infrastructure_are_separate(self):
         for result in (
-            verdict("inconclusive", missing=("result",), legacy="ok"),
+            verdict("inconclusive", missing=("result",), assertion_status="ok"),
             verdict("timeout", missing=("result",)),
             {"id": WITNESS["id"], "status": "infrastructure_error"},
         ):

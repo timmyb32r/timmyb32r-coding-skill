@@ -10,6 +10,14 @@ PRACTICE = runpy.run_path(str(ROOT / "bench/practice.py"))
 
 
 class PracticeTests(unittest.TestCase):
+    def test_go_fixture_uses_current_rule_examples(self):
+        verify = runpy.run_path(str(ROOT / "bench/verify_examples.py"))
+        fixture = verify["go_rules_test"]()
+        self.assertNotIn("// INSERT", fixture)
+        _, cards = runpy.run_path(str(ROOT / "tools/build.py"))["read_cards"](check_code=False)
+        for key in ("G42", "OUSTERHOUT23", "G34"):
+            self.assertIn(cards[key].examples[0].after, fixture)
+
     def test_published_tasks(self):
         rules = tomllib.loads((ROOT / "tools/rules.toml").read_text(encoding="utf-8"))
         all_ids = set()

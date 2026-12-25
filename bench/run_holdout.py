@@ -71,8 +71,8 @@ def run_review(directory, blind_id, instructions, model_name):
 
 def judge_reuse_error(metadata, model_name):
     """--judge-only must not mix clients, endpoints, efforts or models into an existing run."""
-    if model.legacy_client(metadata) != model.CLIENT:
-        return f"the original run used the {model.legacy_client(metadata)} client, current is {model.CLIENT}"
+    if metadata.get("client") != model.CLIENT:
+        return f"the original run used the {metadata.get('client')} client, current is {model.CLIENT}"
     if model.client_endpoint():
         if metadata.get("endpoint") != model.client_endpoint():
             return "the original run used a different endpoint"

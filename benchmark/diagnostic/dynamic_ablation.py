@@ -119,7 +119,16 @@ def author_for(guidance, catalog):
     return author
 
 
+def cohort_manifest(root):
+    manifest = d.read(root/'manifest.json')
+    if manifest.get('repair_acceptance') != 'strict':
+        raise ValueError('Cohort requires strict repair acceptance')
+    return manifest
+
+
 def compare(output, prior_root, winner):
+    cohort_manifest(prior_root)
+    cohort_manifest(output)
     rows = report.rows_at(output, ARMS)
     old = report.rows_at(prior_root, ARMS)
     if set(rows) != report.expected_keys(ARMS) or set(old) != report.expected_keys(ARMS):
@@ -130,17 +139,12 @@ def compare(output, prior_root, winner):
     def summarize(cohort):
         return {arm: {phase: report.group_scores(cohort, ids, arm, phase) for phase in report.PHASES}
                 | {'diagnostic': report.diagnostic(cohort, ids, arm)} for arm in ARMS}
-    acceptance = {label: d.read(root/'manifest.json').get('repair_acceptance', 'legacy')
-                  for label, root in (('v5', prior_root), ('confirmation', output))}
-    result = {'winner': winner, 'repair_acceptance': acceptance, 'v5': summarize(old), 'confirmation': summarize(rows),
+    result = {'winner': winner, 'repair_acceptance': 'strict', 'v5': summarize(old), 'confirmation': summarize(rows),
               'model_cost': report.costs(output)}
     d.record(output/'comparison.json', result)
     lines = ['# Dynamic Buffer profile confirmation', '',
              f'Profile {winner} selected exclusively by independent evaluation. Both cohorts use amended V5 requirements.', '',
-             f"Repair acceptance: V5 = {acceptance['v5']}; confirmation = {acceptance['confirmation']}.", '']
-    if acceptance['v5'] != acceptance['confirmation']:
-        lines += ['Repair acceptance changed between cohorts; differences measure both guidance and promotion policy.', '']
-    lines += [
+             'Both cohorts require strict repair acceptance.', '',
              '| Profile | Completed | Passed / expected | Macro | Green checkpoints |',
              '|---|---:|---:|---:|---:|']
     for cohort in ('v5', 'confirmation'):
@@ -156,12 +160,12 @@ def compare(output, prior_root, winner):
 def execute(args):
     if os.environ.get('TIMMY_SCB_CLARIFICATIONS') != 'v5':
         raise ValueError('V5 clarification required')
+    old = cohort_manifest(args.v5_output)
     guides, catalog, winner, selection = verify_selection(args.pilot_output, args.v5_output, args.design_output)
-    old = d.read(args.v5_output/'manifest.json')
     corpus = slop.verify_source()
     images = slop.pin_images(True, families={'dynamic_buffer'})
     task, = [item for item in slop.load_tasks() if item['id'] == report.TASK]
-    if (old['tasks'] != [task] or old['corpus'] != corpus or old['images'] != images
+    if (old.get('client') != d.model.CLIENT or old['tasks'] != [task] or old['corpus'] != corpus or old['images'] != images
             or old['policy'] != 'A' or old['repair_limit'] != previous.REPAIR_LIMIT['A']
             or old['repeats'] != list(previous.REPEATS) or task['stages'] != previous.CHECKPOINTS
             or (old['model'], old['effort']) != (d.model.MODEL, d.model.EFFORT)
@@ -186,7 +190,7 @@ def execute(args):
                 'repeats': list(previous.REPEATS), 'model': d.model.MODEL, 'effort': d.model.EFFORT, 'client': d.model.CLIENT,
                 'sources': {str(p.relative_to(run.REPO)): run.digest(p.read_text()) for p in deps},
                 'jobs': args.jobs, 'container_jobs': args.container_jobs, 'quota_limit': args.max_weekly_used,
-                'repair_acceptance': 'legacy' if args.legacy_repair else 'strict'}
+                'repair_acceptance': 'strict'}
     d.record(run.ROOT/'manifest.json', manifest)
     for arm, guidance in profiles.items():
         d.record(run.ROOT/'profiles'/f'{arm}.json', {'guidance': guidance})
@@ -195,7 +199,7 @@ def execute(args):
     work = [(arm, repeat) for arm in ARMS for repeat in previous.REPEATS]
     random.Random(42).shuffle(work)
     with ThreadPoolExecutor(max_workers=min(args.jobs,len(work))) as pool:
-        futures = {pool.submit(previous.chain, task, arm, repeat, profiles[arm], 'A', author_for(profiles[arm], catalog), strict=not args.legacy_repair): (arm, repeat)
+        futures = {pool.submit(previous.chain, task, arm, repeat, profiles[arm], 'A', author_for(profiles[arm], catalog)): (arm, repeat)
                    for arm, repeat in work}
         failures = []
         for future in as_completed(futures):
@@ -220,7 +224,7 @@ def main(argv=None):
     parser.add_argument('--jobs', type=int, default=24)
     parser.add_argument('--container-jobs', type=int, default=4)
     parser.add_argument('--max-weekly-used', type=int, default=92)
-    parser.add_argument('--legacy-repair', action='store_true', help='Use historical repair acceptance for comparative reproduction')
+
     args = parser.parse_args(argv)
     if min(args.jobs, args.container_jobs) < 1 or not 1 <= args.max_weekly_used <= 100:
         parser.error('Jobs must be positive and quota threshold must be 1..100')

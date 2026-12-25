@@ -3,6 +3,7 @@ from pathlib import Path
 import subprocess
 import tempfile
 import unittest
+from types import SimpleNamespace
 from unittest.mock import patch
 
 import dynamic_ablation as experiment
@@ -10,12 +11,27 @@ import profile_design as design
 
 
 class DynamicAblationTest(unittest.TestCase):
-    def test_comparison_identifies_changed_repair_acceptance(self):
+    def test_invalid_source_policy_stops_before_generation(self):
+        args = SimpleNamespace(v5_output=self.old, pilot_output=self.pilot,
+                               output=self.root/'output', design_output=None)
+        for manifest in ({}, {'repair_acceptance': 'historical'}):
+            self.write(self.old/'manifest.json', manifest)
+            with self.subTest(manifest=manifest), \
+                 patch.dict('os.environ', {'TIMMY_SCB_CLARIFICATIONS': 'v5'}), \
+                 patch.object(experiment, 'verify_selection') as select, \
+                 patch.object(experiment.run, 'sample') as sample:
+                with self.assertRaisesRegex(ValueError, 'repair acceptance'):
+                    experiment.execute(args)
+                select.assert_not_called()
+                sample.assert_not_called()
+                self.assertFalse(args.output.exists())
+
+    def test_comparison_reports_shared_repair_acceptance(self):
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)
             output, old = root/'new', root/'old'
             self.write(output/'manifest.json', {'repair_acceptance': 'strict'})
-            self.write(old/'manifest.json', {})
+            self.write(old/'manifest.json', {'repair_acceptance': 'strict'})
             ids = {stage: ['case'] for stage in experiment.report.CHECKPOINTS}
             with patch.object(experiment.report, 'rows_at', return_value={}), \
                  patch.object(experiment.report, 'expected_keys', return_value=set()), \
@@ -26,8 +42,8 @@ class DynamicAblationTest(unittest.TestCase):
                  patch.object(experiment.report, 'row_text', return_value='row'):
                 experiment.compare(output, old, 'B')
             result = experiment.d.read(output/'comparison.json')
-            self.assertEqual(result['repair_acceptance'], {'v5': 'legacy', 'confirmation': 'strict'})
-            self.assertIn('promotion policy', (output/'comparison.md').read_text())
+            self.assertEqual(result['repair_acceptance'], 'strict')
+            self.assertIn('strict repair acceptance', (output/'comparison.md').read_text())
 
     def setUp(self):
         self.temp = tempfile.TemporaryDirectory()
@@ -67,6 +83,48 @@ class DynamicAblationTest(unittest.TestCase):
     def write(path, value):
         path.parent.mkdir(parents=True, exist_ok=True)
         path.write_text(json.dumps(value), encoding='utf-8')
+
+    def test_v5_manifest_is_accepted_only_for_the_recorded_client(self):
+        previous = experiment.previous
+        args = SimpleNamespace(output=self.old, jobs=1, container_jobs=1, max_weekly_used=88,
+                               v2_profile=self.old/'profiles/baseline.json', observe_history=False)
+        task = {'id': experiment.report.TASK, 'stages': previous.CHECKPOINTS}
+        self.write(self.old/'pilot-v5/summary.json', {
+            'winner': 'A', 'completed_chains': 12, 'planned_chains': 12,
+            'totals': {'V2': {}, 'A': {'passed': 2}, 'B': {'passed': 1}},
+        })
+        self.write(self.old/'pilot-v5/manifest.json', {
+            'guidance_sha': experiment.run.digest({'V2': self.guides['A'], 'A': self.guides['B'], 'B': self.guides['B']}),
+            'model': experiment.d.model.MODEL, 'effort': experiment.d.model.EFFORT,
+        })
+        with patch.dict('os.environ', {'TIMMY_SCB_CLARIFICATIONS': 'v5'}), \
+             patch.object(experiment.slop, 'verify_source', return_value='corpus'), \
+             patch.object(experiment.slop, 'pin_images', return_value={}), \
+             patch.object(experiment.slop, 'load_tasks', return_value=[task]), \
+             patch.object(experiment.run, 'ROOT', self.old), \
+             patch.object(experiment.run, 'BANK_HASHES', {}), \
+             patch.object(experiment.run, 'freeze_banks', return_value={}), \
+             patch.object(experiment.run, 'frozen_profile', return_value=self.guides['B']), \
+             patch.object(experiment.run, 'quota'), patch.object(previous, 'chain'), \
+             patch.object(previous.subprocess, 'check_output', return_value='revision'), \
+             patch.object(experiment, 'freeze_bank', side_effect=RuntimeError('bank reached')) as freeze:
+            self.assertEqual(previous.execute(args), 0)
+            args = SimpleNamespace(v5_output=self.old, pilot_output=self.pilot,
+                                   output=self.root/'confirmation', design_output=None)
+            with self.assertRaisesRegex(RuntimeError, 'bank reached'):
+                experiment.execute(args)
+            freeze.assert_called_once()
+            manifest = experiment.d.read(self.old/'manifest.json')
+            for client in (None, 'dsh'):
+                changed = dict(manifest)
+                if client is None:
+                    changed.pop('client')
+                else:
+                    changed['client'] = client
+                self.write(self.old/'manifest.json', changed)
+                with self.assertRaisesRegex(ValueError, 'provenance'):
+                    experiment.execute(args)
+                freeze.assert_called_once()
 
     def test_selects_independent_winner_without_reading_dynamic_grades(self):
         # Prior Dynamic results deliberately do not exist; selection still succeeds.

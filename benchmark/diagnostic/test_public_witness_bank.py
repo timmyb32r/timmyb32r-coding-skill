@@ -1,5 +1,6 @@
 """Public witness generation and reference-validation regressions."""
 
+import json
 import tempfile
 from pathlib import Path
 import subprocess
@@ -302,7 +303,9 @@ class WitnessBankTest(unittest.TestCase):
         with tempfile.TemporaryDirectory() as tmp:
             path = Path(tmp) / "bank.json"
             entry = {"public_sha256": bank.digest(REQUIREMENTS), "witnesses": [witness()], "rejected": []}
-            data = {"provenance": {"version": 1}, "inputs": {"sample": {"2": entry}}}
+            selected = list(bank.methods.DEFAULT_METHODS)
+            entry.update(method_witnesses=[], method_rejections={name: "inconclusive" for name in selected})
+            data = {"provenance": {"version": 1}, "methods": selected, "inputs": {"sample": {"2": entry}}}
             bank.record(path, data)
             with (patch.object(bank, "provenance", return_value={"version": 1}),
                   patch.object(bank, "public_stages", return_value=[(TASK, 2, REQUIREMENTS)])):
@@ -310,6 +313,9 @@ class WitnessBankTest(unittest.TestCase):
                 with patch.object(bank, "public_stages", return_value=[(TASK, 2, ["changed"])]):
                     with self.assertRaisesRegex(ValueError, "input differs"):
                         bank.load_bank(path, {"sample": {"2": [1]}})
+                path.write_text(json.dumps({**data, "methods": []}))
+                with self.assertRaisesRegex(ValueError, "method selection"):
+                    bank.load_bank(path, {"sample": {"2": [1]}})
 
 
 if __name__ == "__main__":

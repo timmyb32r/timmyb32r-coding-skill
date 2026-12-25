@@ -39,7 +39,7 @@ func TestOusterhout23Palette(t *testing.T) {
 	drawChart := func(input *Settings) { chartSettings = input }
 	drawLegend := func(input *Settings) { legendSettings = input }
 
-	// INSERT OG02
+	// INSERT OUSTERHOUT23
 
 	if chartSettings != &draft || legendSettings != &draft {
 		t.Fatal("chart and legend must use the same prepared settings")

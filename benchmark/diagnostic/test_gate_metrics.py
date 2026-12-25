@@ -9,11 +9,12 @@ def draft(name):
 
 def signal(name, *, phase="semantic", step=1, observed=8):
     public = dict(step=step, property=name, expected=9, observed=observed)
-    return dict(id=metrics.evidence_id(public, phase), phase=phase, stable=True, public=public)
+    return dict(id=metrics.evidence_id(public, phase, "ordered"), phase=phase, stable=True,
+                public=public, contract_fingerprint="ordered")
 
 
 def rows(draft_name, component, *signals, applicable=True, check="one"):
-    plan = dict(draft(draft_name), source="base" if component == "B" else "extra",
+    plan = dict(draft(draft_name), contract_fingerprint="ordered", source="base" if component == "B" else "extra",
                 component=component, check=check, applicable=applicable)
     observation = dict(plan, observed=bool(signals), status="caught" if signals else "ok",
                        signals=list(signals), seconds=1, executions=1)
@@ -25,9 +26,10 @@ def report(pairs, *, green=(), unknown=(), overrides=None):
     names = {row["task_id"] for row in planned}
     grades = [dict(draft(name), grade=None if name in unknown else
                    dict(status="tested", passed=int(name in green), total=1)) for name in names]
-    verdicts = {s["id"]: dict(verdict="confirmed", phase=s["phase"])
+    verdicts = {s["id"]: dict(verdict="confirmed", phase=s["phase"], contract_fingerprint="ordered")
                 for row in observations for s in row["signals"]}
-    verdicts.update(overrides or {})
+    for key, fields in (overrides or {}).items():
+        verdicts[key].update(fields)
     return metrics.summarize(planned, observations, grades, verdicts)["datasets"]["pilot"]
 
 
@@ -144,15 +146,16 @@ class GateMetricsTest(unittest.TestCase):
         with self.assertRaises(ValueError):
             metrics.summarize(planned[1:], observations, [], {})
 
-    def test_reviewed_phase_and_budget(self):
-        first = signal("exit", observed="x" * 3800)
+    def test_semantic_feedback_precedes_execution_failure(self):
+        first = signal("exit", phase="execution", observed="x" * 3800)
         second = signal("result", step=2, observed="x" * 400)
-        result = report([rows("D2", "A", first, second)],
-                        overrides={first["id"]: {"verdict": "confirmed", "phase": "execution"}})
+        result = report([rows("D2", "A", first, second)])
         group = result["full"]["groups"]["red"]
         self.assertEqual(1, group["semantic"]["count"])
-        self.assertEqual(0, group["deliverable"]["count"])
-        self.assertEqual("method_already_selected", result["full"]["delivery"][0]["omissions"][0]["reason"])
+        self.assertEqual(1, group["deliverable"]["count"])
+        delivery, = result["full"]["delivery"]
+        self.assertEqual([second["id"]], delivery["selected"])
+        self.assertEqual("method_already_selected", delivery["omissions"][0]["reason"])
 
     def test_displacement_and_no_applicability(self):
         good = signal("value", step=2, observed="x" * 350)

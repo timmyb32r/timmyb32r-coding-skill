@@ -115,7 +115,7 @@ def recover_run(args):
         if (source['model'], source['effort'], source['skill_sha'], source['skill_digest']) != (
             diagnostic.model.MODEL, diagnostic.model.EFFORT, sha, diagnostic.skill_digest()):
             raise ValueError('Different model, effort or exact skill content')
-        if (source.get('client') or 'codex') != diagnostic.model.CLIENT:
+        if source.get('client') != diagnostic.model.CLIENT:
             raise ValueError('Different or unrecorded client')
         if (diagnostic.model.client_endpoint()
                 and source.get('provenance', {}).get('endpoint') != diagnostic.model.client_endpoint()):

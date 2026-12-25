@@ -80,7 +80,6 @@ pre:focus-visible{outline:2px solid currentColor;outline-offset:3px}
 .comment h5{font-size:1.08em;margin:1em 0 .45em}
 .comment pre{background:#edf1ee;border-radius:8px;padding:14px 18px;font:14px/1.48 ui-monospace,Menlo,Consolas,monospace}
 .comment pre code{font:inherit}
-[data-alias]{display:block;scroll-margin-top:20px}
 @media(max-width:540px){h3{flex-direction:column;gap:6px}.comment p,.comment li{font-size:18px}}
 
 .skill{border-left:3px solid #a4b9b1;padding-left:16px;color:#304449}
@@ -341,9 +340,8 @@ function configureGuide(view) {
   source.value = selectedSource;
   const total = chapters.reduce((sum, chapter) => sum + chapter.cards.length, 0);
   function filterCards() {
-    const raw = normalize(query.value.trim());
-    values.hidden = raw !== '' || source.value !== '';
-    const term = document.getElementById(raw)?.dataset.alias || raw;
+    const term = normalize(query.value.trim());
+    values.hidden = term !== '' || source.value !== '';
     const exactId = document.getElementById(term)?.matches('article, .part');
     const words = term.split(/\s+/);
     let count = 0;

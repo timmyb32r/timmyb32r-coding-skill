@@ -74,24 +74,6 @@ class GateInputsTest(unittest.TestCase):
             with self.assertRaisesRegex(ValueError, "Duplicate"):
                 gate_inputs.load_pairs(descriptor)
 
-    def test_historical_alias_mismatch(self):
-        pair = example_pair(1, {}, {"main.py": "pass"})
-        with tempfile.TemporaryDirectory() as root:
-            output = Path(root)
-            folder = feedback_run.pair_directory(output, feedback_run.key(pair))
-            folder.mkdir(parents=True)
-            aliases = {"D": "a" * 32, "A": "b" * 32, "B": "c" * 32}
-            pinned(folder, "aliases.json", aliases)
-            pinned(folder, "D-candidate.json", {
-                "files": pair["input"]["draft_files"], "invalid": False,
-                "files_sha256": feedback_run.fingerprint(pair["input"]["draft_files"])})
-            evaluations = folder / "evaluations"
-            evaluations.mkdir()
-            pinned(evaluations, aliases["D"] + ".json", {
-                "snapshot_id": aliases["A"], "grade": {"status": "tested", "passed": 1, "total": 1}})
-            with self.assertRaisesRegex(ValueError, "Mismatched"):
-                gate_inputs._historical_grades(output, [pair])
-
     def test_new_chain_can_inherit_accepted_or_restored_tree(self):
         for invalid in (False, True):
             with self.subTest(invalid=invalid), tempfile.TemporaryDirectory() as root:

@@ -16,37 +16,67 @@ class ReviewWorkflowTest(unittest.TestCase):
             witness={'id':'review-a','code':'check','description':'contract'}
             observation={'id':'review-a','status':'caught','code':'check'}
             review={'witnesses':[witness],'semantic_witnesses':[observation],'rejected':[]}
-            clean={'semantic_witnesses':[]}
+            clean={'semantic_witnesses':[{**observation, 'status': 'ok'}]}
             graded={'passed':1,'total':1,'status':'tested'}
             calls=[]
-            def public(folder,name,pair,policy,model_witnesses, *, strict=False):
+            def public(folder,name,pair,policy,model_witnesses):
                 calls.append((name,pair['witnesses'],policy,model_witnesses))
-                return clean
+                run.d.record(folder/(name+'-model.json'), [])
+                return clean if name == 'revision-public' else {'semantic_witnesses': []}
             with patch.object(run,'ROOT',Path(directory)), \
                  patch.object(run.slop,'stage',return_value={'requirement':'public'}), \
                  patch.object(run.slop,'_assets',return_value=[]), \
-                 patch.object(run,'wait_bank',return_value=([],[],[{'id':'model-x'}])), \
+                 patch.object(run,'wait_bank',return_value=([],[],[{'id':'model-contract-x'}])), \
                  patch.object(run,'sample',side_effect=[{},{}]), \
                  patch.object(run.fr,'candidate_from_sample',side_effect=[draft,fixed]), \
                  patch.object(run,'public_diagnostics',side_effect=public), \
                  patch.object(run,'independent_review',return_value=review), \
                  patch.object(run,'grade',return_value=graded):
-                run.chain(task,'vanilla',1,'','B',strict=False)
+                run.chain(task,'vanilla',1,'','B')
             result=run.d.read(Path(directory)/'runs/vanilla/1/example/1/result.json')
             self.assertTrue(result['repaired'])
-            self.assertEqual(calls,[('public',[],'B',[{'id':'model-x'}]),
-                                    ('final-public',[witness],'B',[{'id':'model-x'}])])
+            self.assertEqual(calls,[('public',[],'B',[{'id':'model-contract-x'}]),
+                                    ('revision-public',[witness],'B',[{'id':'model-contract-x'}])])
+
+    def test_final_observations_follow_the_promoted_candidate(self):
+        task = {'id': 'example', 'name': 'example', 'stages': 1}
+        draft = {'files': {'main.py': 'draft'}, 'invalid': None}
+        fixed = {'files': {'main.py': 'fixed'}, 'invalid': None}
+        witness = {'id': 'model-contract-x'}
+        initial = {'syntax': {'status': 'caught'}, 'import': {'status': 'ok'}}
+        passed = {'syntax': {'status': 'ok'}, 'import': {'status': 'ok'}}
+        regression = {'syntax': {'status': 'ok'}, 'import': {'status': 'caught'}}
+        uncertain = {'syntax': {'status': 'ok'}, 'import': {'status': 'timeout'}}
+        for outcome, checks, states, expected in (
+                ('accepted', [initial, passed], ['caught', 'ok'], 'ok'),
+                ('rejected', [initial, regression], ['caught', 'ok'], 'caught'),
+                ('retried', [initial, uncertain, initial, passed], ['caught', 'caught', 'caught', 'ok'], 'ok')):
+            with self.subTest(outcome=outcome), tempfile.TemporaryDirectory() as directory:
+                observations = [[{**witness, 'status': status}] for status in states]
+                with patch.object(run, 'ROOT', Path(directory)), \
+                     patch.object(run.slop, 'stage', return_value={'requirement': 'public'}), \
+                     patch.object(run.slop, '_assets', return_value=[]), \
+                     patch.object(run, 'wait_bank', return_value=([], [], [witness])), \
+                     patch.object(run, 'sample', return_value={}), \
+                     patch.object(run.fr, 'candidate_from_sample', side_effect=[draft, fixed]), \
+                     patch.object(run.fi, 'public_feedback', side_effect=checks), \
+                     patch.object(run.fi, 'evaluate_witnesses', side_effect=observations), \
+                     patch.object(run, 'grade', return_value={'passed': 1, 'total': 1}):
+                    run.chain(task, 'current', 1, '', 'A')
+                folder = Path(directory)/'runs/current/1/example/1'
+                self.assertEqual(run.d.read(folder/'final.json'), draft if outcome == 'rejected' else fixed)
+                self.assertEqual(run.d.read(folder/'final-public-model.json'), [{**witness, 'status': expected}])
 
     def test_model_checks_are_shadow_in_A_and_actionable_in_B(self):
         pair={'input':{'draft_files':{'main.py':'pass'},'draft_invalid':None},
               'method_witnesses':[]}
-        observation={'id':'model-x','status':'caught','description':'semantic'}
+        observation={'id':'model-contract-x','status':'caught','description':'semantic'}
         with tempfile.TemporaryDirectory() as directory:
             folder=Path(directory)
             with patch.object(run.fi,'public_feedback',return_value={'semantic_witnesses':[]}), \
                  patch.object(run.fi,'evaluate_witnesses',return_value=[observation]):
-                a=run.public_diagnostics(folder,'A',pair,'A',[{'id':'model-x'}])
-                b=run.public_diagnostics(folder,'B',pair,'B',[{'id':'model-x'}])
+                a=run.public_diagnostics(folder,'A',pair,'A',[{'id':'model-contract-x'}])
+                b=run.public_diagnostics(folder,'B',pair,'B',[{'id':'model-contract-x'}])
             self.assertFalse(run.fi.has_signal(a))
             self.assertTrue(run.fi.has_signal(b))
             self.assertEqual(run.d.read(folder/'A-model.json'),[observation])
@@ -67,17 +97,14 @@ class ReviewWorkflowTest(unittest.TestCase):
         with tempfile.TemporaryDirectory() as directory, patch.dict('os.environ', {'TIMMY_SCB_CLARIFICATIONS': 'v3'}), \
              patch.object(run.fi, 'public_feedback', return_value={'semantic_witnesses': []}), \
              patch.object(run.fi, 'evaluate_witnesses', return_value=[caught]):
-            historic = run.public_diagnostics(Path(directory), 'legacy', pair, 'B', [caught])
-            strict = run.public_diagnostics(Path(directory), 'strict', pair, 'B', [caught], strict=True)
-        self.assertTrue(run.fi.has_signal(historic))
+            strict = run.public_diagnostics(Path(directory), 'strict', pair, 'B', [caught])
         self.assertFalse(run.fi.has_signal(strict))
         self.assertEqual(strict['model_hypotheses'], [caught])
-        self.assertEqual(run.confirmed_targets(historic), [])
         self.assertEqual(run.confirmed_targets(strict), [])
         passed = {'semantic_witnesses': [{**caught, 'status': 'ok'}]}
-        self.assertFalse(run.repair_decision(historic, passed)['accepted'])
-        self.assertEqual(run.public_regressions(passed, historic), ['semantic_witnesses:model-hypothesis-alternative'])
-        self.assertEqual(run.repair_evidence(passed, historic)['regressions'], [])
+        self.assertFalse(run.repair_decision(strict, passed)['accepted'])
+        self.assertEqual(run.public_regressions(passed, strict), [])
+        self.assertEqual(run.repair_evidence(passed, strict)['regressions'], [])
 
     def test_strict_v3_chain_does_not_repair_hypothesis_alone(self):
         task = {'id': 'example', 'name': 'example', 'stages': 1}
@@ -104,8 +131,8 @@ class ReviewWorkflowTest(unittest.TestCase):
         with tempfile.TemporaryDirectory() as directory, patch.dict('os.environ', {'TIMMY_SCB_CLARIFICATIONS': 'v3'}), \
              patch.object(run.fi, 'public_feedback', return_value={}), \
              patch.object(run.fi, 'method_report', side_effect=[before, after]):
-            first = run.public_diagnostics(Path(directory), 'before', pair, 'B', [], strict=True)
-            second = run.public_diagnostics(Path(directory), 'after', pair, 'B', [], strict=True)
+            first = run.public_diagnostics(Path(directory), 'before', pair, 'B', [])
+            second = run.public_diagnostics(Path(directory), 'after', pair, 'B', [])
         self.assertEqual(run.confirmed_targets(first), ['method_checks:target'])
         decision = run.repair_decision(first, second)
         self.assertEqual(decision['fixed'], ['method_checks:target'])
@@ -192,7 +219,7 @@ class ReviewWorkflowTest(unittest.TestCase):
              patch.object(run, 'ROOT', Path(directory)), patch.object(run.slop, 'stage', return_value={'requirement': 'public'}), \
              patch.object(run.slop, '_assets', return_value=[]), patch.object(run, 'wait_bank', return_value=([], [], [])), \
              patch.object(run, 'sample', side_effect=[{}, {}]), patch.object(run.fr, 'candidate_from_sample', side_effect=[draft, proposed]), \
-             patch.object(run, 'public_diagnostics', side_effect=[before, after]), patch.object(run, 'independent_review', return_value=review), \
+             patch.object(run.fi, 'public_feedback', side_effect=[before, after]), patch.object(run, 'independent_review', return_value=review), \
              patch.object(run, 'grade', return_value={'passed': 1, 'total': 1}) as grade:
             run.chain(task, 'current', 1, '', 'B')
             folder = Path(directory)/'runs/current/1/example/1'
@@ -231,7 +258,7 @@ class ReviewWorkflowTest(unittest.TestCase):
              patch.object(run, 'ROOT', Path(directory)), patch.object(run.slop, 'stage', return_value={'requirement': 'public'}), \
              patch.object(run.slop, '_assets', return_value=[]), patch.object(run, 'wait_bank', return_value=([], [], [])), \
              patch.object(run, 'sample', side_effect=[{}, {}]), patch.object(run.fr, 'candidate_from_sample', side_effect=[draft, proposed]), \
-             patch.object(run, 'public_diagnostics', side_effect=[before, after]), patch.object(run, 'independent_review', return_value=review), \
+             patch.object(run.fi, 'public_feedback', side_effect=[before, after]), patch.object(run, 'independent_review', return_value=review), \
              patch.object(run, 'grade', return_value={'passed': 1, 'total': 1}) as grade:
             run.chain(task, 'current', 1, '', 'B')
             folder = Path(directory)/'runs/current/1/example/1'
@@ -250,7 +277,7 @@ class ReviewWorkflowTest(unittest.TestCase):
              patch.object(run, 'ROOT', Path(directory)), patch.object(run.slop, 'stage', return_value={'requirement': 'public'}), \
              patch.object(run.slop, '_assets', return_value=[]), patch.object(run, 'wait_bank', return_value=([], [], [])), \
              patch.object(run, 'sample', side_effect=[{}, {}]), patch.object(run.fr, 'candidate_from_sample', side_effect=[draft, proposed]), \
-             patch.object(run, 'public_diagnostics', side_effect=[before, after]), patch.object(run, 'independent_review', return_value=review), \
+             patch.object(run.fi, 'public_feedback', side_effect=[before, after]), patch.object(run, 'independent_review', return_value=review), \
              patch.object(run, 'grade', return_value={'passed': 1, 'total': 1}) as grade:
             run.chain(task, 'current', 1, '', 'B')
             folder = Path(directory)/'runs/current/1/example/1'

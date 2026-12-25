@@ -239,7 +239,7 @@ def preflight_source_error(prior, manifest, environment):
     for key in ("skill_sha", "skill_digest", "arm", "model", "effort", "tasks"):
         if prior.get(key) != manifest[key]:
             return "The supplied preflight source uses a different profile or model"
-    if model.legacy_client(prior) != model.legacy_client(manifest):
+    if not prior.get("client") or prior["client"] != manifest.get("client"):
         return "The supplied preflight source uses a different profile or model"
     if provenance.get("endpoint") != environment.get("endpoint"):
         return "The supplied preflight source uses a different endpoint"
@@ -252,7 +252,7 @@ def validate_author_source(source, destination):
     for key in ("skill_sha", "skill_digest", "arm", "model", "effort", "tasks"):
         if source.get(key) != destination[key]:
             raise ValueError(f"Author receipts use a different manifest field: {key}")
-    if model.legacy_client(source) != model.legacy_client(destination):
+    if not source.get("client") or source["client"] != destination.get("client"):
         raise ValueError("Author receipts use a different or unrecorded client")
     expected_endpoint = destination.get("provenance", {}).get("endpoint")
     if expected_endpoint and source.get("provenance", {}).get("endpoint") != expected_endpoint:

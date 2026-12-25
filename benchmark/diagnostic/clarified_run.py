@@ -159,7 +159,7 @@ def method_checks(report):
     ]
 
 
-def public_diagnostics(folder, name, pair, policy, model_witnesses, *, strict=False):
+def public_diagnostics(folder, name, pair, policy, model_witnesses):
     path=folder/(name+'.json')
     if path.exists():
         return d.read(path)
@@ -169,21 +169,17 @@ def public_diagnostics(folder, name, pair, policy, model_witnesses, *, strict=Fa
         if runnable and pair['method_witnesses']:
             report=fi.method_report(pair)
             d.record(folder/(name+'-methods.json'),report)
-            if strict or os.environ.get('TIMMY_SCB_CLARIFICATIONS') in ('v4', 'v5'):
-                public['method_checks'] = method_checks(report)
+            public['method_checks'] = method_checks(report)
             if report['text']:
                 public['method_feedback']=report['text']
+        additional = []
         if runnable and model_witnesses:
             additional=fi.evaluate_witnesses(pair,model_witnesses)
-            d.record(folder/(name+'-model.json'),additional)
             if policy in ('B','C'):
-                if strict or os.environ.get('TIMMY_SCB_CLARIFICATIONS') in ('v4', 'v5'):
-                    contracts = [row for row in additional if row['id'].startswith('model-contract-')]
-                    hypotheses = [row for row in additional if row['id'].startswith('model-hypothesis-') and row['status'] == 'caught']
-                    public['semantic_witnesses'] = [*public.get('semantic_witnesses', []), *compact_model_feedback(contracts)]
-                    public['model_hypotheses'] = compact_model_feedback(hypotheses)
-                else:
-                    public['semantic_witnesses']=[*public.get('semantic_witnesses',[]),*compact_model_feedback(additional)]
+                contracts = [row for row in additional if row['id'].startswith('model-contract-')]
+                hypotheses = [row for row in additional if row['id'].startswith('model-hypothesis-') and row['status'] == 'caught']
+                public['semantic_witnesses'] = [*public.get('semantic_witnesses', []), *compact_model_feedback(contracts)]
+                public['model_hypotheses'] = compact_model_feedback(hypotheses)
         if runnable and policy=='C':
             self_tests=self_test_feedback.evaluate(pair['input']['draft_files'],fi.draft_context(pair))
             d.record(folder/(name+'-self-tests.json'),self_tests)
@@ -192,6 +188,7 @@ def public_diagnostics(folder, name, pair, policy, model_witnesses, *, strict=Fa
                 public['semantic_witnesses']=[*public.get('semantic_witnesses',[]),
                     {**self_tests,'id':'candidate-self-tests',
                      'description':'Author self-test failed; verify its expectation against the public contract before repairing.'}]
+    d.record(folder/(name+'-model.json'),additional)
     return d.record(path,public)
 
 
@@ -230,14 +227,14 @@ def grade(folder,name,task,number,candidate):
             result={'status':'tested',**slop.grade(task,number,candidate['files'],include_cases=True)}
     return d.record(path,result)
 
-def public_statuses(feedback, *, strict=True):
+def public_statuses(feedback):
     """Stable identities for independently observed public checks."""
     results = {key: feedback.get(key, {}).get('status') for key in ('syntax', 'import')}
     for kind, field in (('static', 'file'), ('build', 'file'), ('semantic_witnesses', 'id'), ('method_checks', 'id')):
         for row in feedback.get(kind, []):
             identity = row.get(field)
             if (identity and identity != 'candidate-self-tests'
-                    and not (strict and kind == 'semantic_witnesses' and identity.startswith('model-hypothesis-'))):
+                    and not (kind == 'semantic_witnesses' and identity.startswith('model-hypothesis-'))):
                 results[f'{kind}:{identity}'] = row.get('status')
     for row in feedback.get('commands', []):
         results[f"command:{digest([row.get('argv'), row.get('expect')])}"] = row.get('status')
@@ -250,8 +247,8 @@ def public_statuses(feedback, *, strict=True):
 
 
 def public_regressions(before, after):
-    """Historical v4 comparison, also used to flag known cross-stage losses."""
-    original, observed = public_statuses(before, strict=False), public_statuses(after, strict=False)
+    """Identify confirmed regressions across stages."""
+    original, observed = public_statuses(before), public_statuses(after)
     return sorted(key for key, state in original.items()
                   if state == 'ok' and observed.get(key) == 'caught')
 
@@ -324,7 +321,7 @@ def review_eligible(public, draft):
     return all(public.get(key, {}).get('status') != 'caught' for key in ('syntax', 'import'))
 
 
-def chain(task,arm,repeat,profile,policy,strict=True):
+def chain(task,arm,repeat,profile,policy):
     prior={}
     requirements=[]
     for number in range(1,task['stages']+1):
@@ -353,7 +350,7 @@ def chain(task,arm,repeat,profile,policy,strict=True):
                 draft=d.record(folder/'draft.json',fr.candidate_from_sample(receipt,slop._assets(task['name'])))
         print('DRAFT',arm,repeat,task['id'],number,flush=True)
         pair=pair_for(task,number,list(requirements),prior,draft,witnesses,methods)
-        public=public_diagnostics(folder,'public',pair,policy,model_witnesses,strict=strict)
+        public=public_diagnostics(folder,'public',pair,policy,model_witnesses)
         if review_eligible(public, draft):
             pair['model_hypotheses'] = public.get('model_hypotheses', [])
             review=independent_review(folder,pair,model_witnesses if policy in ('B','C') else [])
@@ -363,7 +360,7 @@ def chain(task,arm,repeat,profile,policy,strict=True):
         d.record(folder/'combined-public.json',public)
         final=draft
         repaired=False
-        if (confirmed_targets(public) if strict else fi.has_signal(public)) and not (folder/'author-timeout.json').exists():
+        if confirmed_targets(public) and not (folder/'author-timeout.json').exists():
             if (folder/'revision-candidate.json').exists():
                 final=d.read(folder/'revision-candidate.json')
             elif (folder/'final.json').exists():
@@ -371,13 +368,7 @@ def chain(task,arm,repeat,profile,policy,strict=True):
             elif (folder/'revision-timeout.json').exists() or (folder/'invalid-revision.json').exists():
                 final=draft
             else:
-                prompt=fr.refinement_prompt(profile,pair['input'],public) + (
-                    '\nFor a model-derived test, distinguish an unconditional contract violation from a bounded hypothesis. '
-                    'Use public requirements, avoid sample-specific branches, and preserve other valid interpretations. '
-                    'For author self-test failures verify the expectation independently before making a change.'
-                )
-                if strict:
-                    prompt = localized_repair_prompt(profile, pair['input'], public)
+                prompt = localized_repair_prompt(profile, pair['input'], public)
                 try:
                     receipt=sample(folder,'revision',prompt)
                 except subprocess.TimeoutExpired:
@@ -390,38 +381,36 @@ def chain(task,arm,repeat,profile,policy,strict=True):
                 final=draft
                 repaired=False
         final_public = public
-        v4 = os.environ.get('TIMMY_SCB_CLARIFICATIONS') == 'v4'
-        if repaired and (v4 or strict):
+        final_check = 'public'
+        if repaired:
             d.record(folder/'revision-candidate.json', final)
 
             def recheck(name, proposal):
-                return public_diagnostics(folder, name, pair_for(task,number,list(requirements),prior,proposal,witnesses,methods),policy,model_witnesses,strict=strict)
+                return public_diagnostics(folder, name, pair_for(task,number,list(requirements),prior,proposal,witnesses,methods),policy,model_witnesses)
 
-            revised_public = recheck('revision-public', final)
-            if strict:
-                decision = repair_decision(public, revised_public)
-                if decision['unverified'] and not decision['regressions']:
-                    decision, revised_public = recheck_uncertain_repair(
-                        public, decision, lambda: (recheck('revision-retry-before', draft),
-                                                   recheck('revision-retry-after', final)))
-                d.record(folder/'revision-decision.json', decision)
-            else:
-                regressions = public_regressions(public, revised_public)
-                decision = {'accepted': not regressions, 'regressions': regressions}
+            revision_check = 'revision-public'
+            revised_public = recheck(revision_check, final)
+            decision = repair_decision(public, revised_public)
+            if decision['unverified'] and not decision['regressions']:
+                revision_check = 'revision-retry-after'
+                decision, revised_public = recheck_uncertain_repair(
+                    public, decision, lambda: (recheck('revision-retry-before', draft),
+                                               recheck(revision_check, final)))
+            d.record(folder/'revision-decision.json', decision)
             if not decision['accepted']:
                 d.record(folder/'revision-rejected.json', {'regressions': decision['regressions']})
                 final, repaired = draft, False
             else:
                 final_public = revised_public
+                final_check = revision_check
         d.record(folder/'final.json',final)
-        if repaired and not v4 and not strict:
-            final_public=public_diagnostics(folder,'final-public',pair_for(task,number,list(requirements),prior,final,witnesses,methods),policy,model_witnesses,strict=strict)
+        d.record(folder/'final-public-model.json', d.read(folder/(final_check+'-model.json')))
         # Official checks follow finalization and are never inserted into model prompts.
         first_grade=grade(folder,'draft-grade',task,number,draft)
         final_grade=grade(folder,'final-grade',task,number,final) if repaired else first_grade
         data={'profile':arm,'repeat':repeat,'task_id':task['id'],'checkpoint':number,
-              'first':first_grade,'final':final_grade,'signal':bool(confirmed_targets(public)) if strict else fi.has_signal(public),
-              'final_signal':bool(confirmed_targets(final_public)) if strict else fi.has_signal(final_public),'repaired':repaired,
+              'first':first_grade,'final':final_grade,'signal':bool(confirmed_targets(public)),
+              'final_signal':bool(confirmed_targets(final_public)),'repaired':repaired,
               'reviewed':(folder/'functional-review-result.json').exists(),
               'author_timeout':(folder/'author-timeout.json').exists(),
               'revision_timeout':(folder/'revision-timeout.json').exists(),
@@ -503,7 +492,7 @@ def main(argv=None):
     parser.add_argument('--container-jobs', type=int, default=4)
     parser.add_argument('--max-weekly-used', type=int, default=88)
     parser.add_argument('--policy', choices=('A', 'B', 'C'))
-    parser.add_argument('--legacy-repair', action='store_true', help='Use historical repair acceptance for comparative reproduction')
+
     args = parser.parse_args(argv)
     if args.jobs < 1 or args.container_jobs < 1 or not 1 <= args.max_weekly_used <= 100:
         parser.error('Jobs must be positive and quota threshold must be 1..100')
@@ -541,11 +530,11 @@ def execute_locked(args):
     for arm, guidance in profiles.items():
         d.record(ROOT/'profiles'/f'{arm}.json', {'guidance':guidance})
     manifest={'profiles':PROFILES,'guidance_sha256':digest(profiles),'corpus':corpus,'images':images,
-              'tasks':tasks,'bank_sha256':BANK_HASHES,'policy':policy,'pilot_sha256':digest(pilot) if pilot else None,'stress_sha256':digest(stress) if stress else None,'model':d.model.MODEL,'effort':d.model.EFFORT,
+              'tasks':tasks,'bank_sha256':BANK_HASHES,'policy':policy,'pilot_sha256':digest(pilot) if pilot else None,'stress_sha256':digest(stress) if stress else None,'model':d.model.MODEL,'effort':d.model.EFFORT,'client':d.model.CLIENT,
               'runner_sha256':d.model.digest(Path(__file__).read_text()),
               'repository':subprocess.check_output(['git','-C',str(REPO),'rev-parse','HEAD'],text=True).strip(),
               'selection':'explicit' if args.policy else 'pilot',
-              'repair_acceptance':'legacy' if args.legacy_repair else 'strict',
+              'repair_acceptance':'strict',
               'model_jobs':args.jobs,'container_jobs':args.container_jobs,'quota_limit':quota_limit,
               'protocol':'shared public checks; selected pilot policy; model-based checks in shadow for A; independent reviewer on eligible draft; at most one revision; carry revised files; no hidden grade feedback; no design judge'}
     manifest['workspace_diff_sha256'] = d.model.digest(subprocess.check_output(
@@ -564,7 +553,7 @@ def execute_locked(args):
     random.Random(42).shuffle(work)
     failures=[]
     with ThreadPoolExecutor(max_workers=36) as pool:
-        futures={pool.submit(chain,t,a,r,profiles[a],policy, not args.legacy_repair):(t['id'],a,r) for t,a,r in work}
+        futures={pool.submit(chain,t,a,r,profiles[a],policy):(t['id'],a,r) for t,a,r in work}
         for future in as_completed(futures):
             try:
                 future.result()

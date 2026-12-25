@@ -7,7 +7,7 @@ import re
 import runpy
 import sys
 from collections import Counter
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
@@ -62,6 +62,7 @@ class Case:
     task: str
     criterion: str
     path: Path
+    current_key: str | None = None
     language: str = field(init=False)
     code: str = field(init=False)
 
@@ -75,7 +76,8 @@ class Case:
 
     def report_link(self):
         # GitHub удаляет точку из якоря заголовка D11.2.
-        anchor = self.key.lower().replace(".", "")
+        key = self.current_key or self.key
+        anchor = key.lower().replace(".", "")
         target = f"{self.path.name}#{anchor}"
         if self.path.is_relative_to(ARCHIVE):
             source = self.path.relative_to(HERE).as_posix()
@@ -100,15 +102,6 @@ def read_case_files(directory, *, check_format=False):
             raise ValueError(f"{path.name} — заголовок или разделы")
         for section in sections:
             key, _, content = section.partition("\n\n")
-            former = HISTORY["historical_id"](key)
-            if former != key:
-                # Ссылки из отчётов ведут к прежнему якорю. Агент его не видит.
-                anchor = f'<a id="{former.lower()}"></a>\n\n'
-                if not content.startswith(anchor):
-                    raise ValueError(
-                        f"{path.name} — нужен старый якорь {former.lower()}"
-                    )
-                content = content.removeprefix(anchor)
             task, _, criterion = content.partition("\n\n**Критерий** ")
             case = Case(key, task, criterion, path)
             if (
@@ -158,13 +151,20 @@ def historical_cases(cases, selected=None, *, version="retest"):
             raise ValueError(f"{key} — проверь файл архивного задания")
         if key in saved:
             saved[key] = case
-    return saved
+    return {key: replace(case, current_key=HISTORY["PRE_EDIT_TASKS"].get(key, key))
+            for key, case in saved.items()}
 
 
 def batch(key):
-    # Не смешивай языки после перехода к общей нумерации Остерхаута.
-    original = HISTORY["historical_id"](key).partition(".")[0]
-    prefix, number = re.fullmatch(r"([A-Z]+)(\d+)", original).groups()
+    prefix, number = re.fullmatch(r"([A-Z]+)(\d+)", key.partition(".")[0]).groups()
+    if prefix == "OUSTERHOUT":
+        for last, group in ((21, 1), (25, 10), (29, 2), (43, 3)):
+            if int(number) <= last:
+                return group
+    if key == "D51.2":
+        return 4
+    if key == "I04.2":
+        return 6
     if prefix in ("O", "B", "L", "E"):
         return 1
     if prefix in ("C", "OC"):
@@ -627,8 +627,7 @@ def main():
         ) != report_table(groups, results, audit):
             raise ValueError("Проверь таблицу индивидуальных результатов")
         if args.id:
-            resolve = HISTORY["historical_id"] if archived else HISTORY["current_id"]
-            key = resolve(args.id)
+            key = HISTORY["historical_id"](args.id) if archived else args.id
             show_case(args.directory, groups, key)
             if args.require_full:
                 require_full_repairs({key: results[key]}, {key: audit[key]})
@@ -651,8 +650,9 @@ def show_case(directory, groups, key):
             if case.key != key:
                 continue
             if case.path.is_relative_to(ARCHIVE):
+                target = case.current_key.lower().replace(".", "")
                 print(
-                    f"Архив. Текущее задание см. в tests/repair/cases/{case.path.name}#{key.lower()}"
+                    f"Архив. Текущее задание см. в tests/repair/cases/{case.path.name}#{target}"
                 )
             print(f"{key} — {name}, № {number}\n\n{case.task}\n\n{case.criterion}")
             for arm in ARMS:

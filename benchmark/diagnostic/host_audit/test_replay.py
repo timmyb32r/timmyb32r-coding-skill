@@ -8,14 +8,15 @@ import replay
 
 
 class SelectedRootsTests(unittest.TestCase):
-    def test_selected_roots_reject_deepclaude_manifests(self):
+    def test_selected_roots_require_codex(self):
         import json
         from tempfile import TemporaryDirectory
         with TemporaryDirectory() as folder:
             root = Path(folder)
-            (root / "manifest.json").write_text(json.dumps({"client": "deepclaude"}))
-            with self.assertRaisesRegex(ValueError, f"Codex series: {root}"):
-                replay.selected_roots([root], {})
+            for manifest in ({}, {"client": "dsh"}):
+                (root / "manifest.json").write_text(json.dumps(manifest))
+                with self.assertRaisesRegex(ValueError, f"Codex series: {root}"):
+                    replay.selected_roots([root], {})
 
 
 class WitnessTests(unittest.TestCase):
@@ -104,6 +105,7 @@ class WitnessTests(unittest.TestCase):
             manifest = {
                 "tasks": [task],
                 "scope": "host",
+                "client": "codex",
                 "model": "model",
                 "effort": "medium",
             }

@@ -84,16 +84,11 @@ def read_snapshot(path):
     return json.loads(path.read_text(encoding="utf-8"), object_pairs_hook=unique_pairs)
 
 
-ALIASES = read_snapshot(BENCH.parent / "tools/aliases.json")
-# F01 остался номером правила. Только его прежнее задание переехало в D51.2.
-PRE_EDIT_TASKS = ALIASES | {"F01": "D51.2"}
+# Only the archived questionnaires use these historical task numbers.
+PRE_EDIT_TASKS = read_snapshot(BENCH / "pre_edit_tasks.json")
 FORMER_TASKS = {new: old for old, new in PRE_EDIT_TASKS.items()}
 EXTRA_CASES = {"D11.2", "D51.2", "I04.2"}
 CHOICE_FIELDS = {"task", "correct", "alternative", "reason"}
-
-
-def current_id(key):
-    return ALIASES.get(key, key)
 
 
 def historical_id(key):
@@ -101,7 +96,7 @@ def historical_id(key):
 
 
 def rule_id(key):
-    return current_id(key).partition(".")[0]
+    return key.partition(".")[0]
 
 
 def study_207():
@@ -206,7 +201,7 @@ def case_changes():
 def restore_case_ids(cases, selected, version):
     # Даже одна новая задача меняет номера остальных при перемешивании.
     keys = historical_ids(cases, skill_texts(version))
-    if current_id(selected) in cases and historical_id(selected) not in keys:
+    if selected in cases and historical_id(selected) not in keys:
         raise ValueError(f"{selected} — для этого правила нет сохранённого ответа")
     return {
         key: replace(cases[PRE_EDIT_TASKS.get(key, key)], key=key)

@@ -136,19 +136,15 @@ def quota_ceiling(required=False):
 
 # A series directory from before client.json existed: the only client was Codex,
 # with the module defaults of that era. Downloads under cache/ carry no series identity.
-LEGACY_PIN = {"client": "codex", "model": "gpt-6.2-sol", "effort": "low"}
-
-
 def pin_client(run):
     """One run directory is one series: client, endpoint, model and effort never change mid-run."""
     run.mkdir(parents=True, exist_ok=True)
     path = run / "client.json"
     pinned = {**model.client_identity(), "model": model.MODEL, "effort": model.EFFORT}
     if not path.exists():
-        if any(entry.name not in ("cache", "client.json") for entry in run.iterdir()) and pinned != LEGACY_PIN:
+        if any(entry.name not in ("cache", "client.json") for entry in run.iterdir()):
             raise RuntimeError(
-                f"{path.name} missing; the directory holds a legacy Codex series and "
-                "cannot switch client, endpoint, model or effort; use a fresh run directory"
+                f"{path.name} missing in an existing series; use a fresh run directory"
             )
         try:
             write_json_exclusive(path, pinned, indent=2)

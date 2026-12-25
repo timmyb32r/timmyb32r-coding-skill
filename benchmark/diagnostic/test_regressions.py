@@ -39,7 +39,7 @@ def sample_corpus():
 
 def write_manifest(root, corpus, scope, arm="current"):
     write(root / "manifest.json", {"tasks": corpus["tasks"], "arm": arm,
-                                  "model": corpus["model"], "effort": corpus["effort"],
+                                  "model": corpus["model"], "effort": corpus["effort"], "client": "codex",
                                   "skill_sha": "sha", "skill_digest": "digest", "scope": scope})
 
 

@@ -16,10 +16,7 @@ ROOT = TOOLS.parent
 check_format = runpy.run_path(str(TOOLS / "format_examples.py"))["check_document"]
 READER = runpy.run_path(str(TOOLS / "reader.py"))
 RULEBOOK = runpy.run_path(str(TOOLS / "rulebook.py"))
-ANCHOR = re.compile(r'^(?:<a name="[a-z]+\d+"></a>\n)*<a id="([a-z]+\d+)"></a>$', re.M)
-REDIRECT = re.compile(
-    r'<a name="[a-z]+\d+"></a> \[[A-Z]+\d+ → [A-Z]+\d+(?:\.\d+)?\]\([a-z]+\d+\.md#[a-z]+\d+\)\n\n$'
-)
+ANCHOR = re.compile(r'^<a id="([a-z]+\d+)"></a>$', re.M)
 PAIR = re.compile(
     r"([^\n]+)\n\n"
     r"\*\*Как не надо\*\*\n\n(.+?)\n\n\*\*Как надо\*\*\n\n(.+)",
@@ -136,7 +133,6 @@ def parse_examples(key, language, text):
 def parse_page_text(page, topic, text, check_code):
     heading, *parts = ANCHOR.split(text)
     keys = [key.upper() for key in parts[::2]]
-    heading = REDIRECT.sub("", heading)
     if heading != "# " + topic["topic"] + "\n\n" or keys != topic["ids"]:
         raise ValueError(f"{page.name} — сверь название и порядок ID с catalog.json")
     if check_code:
@@ -221,13 +217,9 @@ def from_source(root, *, check_code=True, records=None):
     topics = list(pages.values())
     if records is None:
         records = RULEBOOK["load"](root, topics)
-    aliases = RULEBOOK["read_aliases"](root)
-    pages_by_id = {key: page for page, topic in pages.items() for key in topic["ids"]}
     generated, notes = {}, {}
     for page, topic in pages.items():
-        generated[page], comments = RULEBOOK["render_topic"](
-            topic, records, aliases, pages_by_id
-        )
+        generated[page], comments = RULEBOOK["render_topic"](topic, records)
         notes.update(comments)
     cards = collect_cards(pages, check_code, generated)
     for key, note in notes.items():
@@ -423,9 +415,8 @@ def build(root=ROOT, *, write=False, guide=None, bilingual=True):
 def render_guide(topics, cards, root=ROOT, *, notes, bilingual=True):
     tools = root / "tools"
     layout = (tools / "layout.html").read_text(encoding="utf-8")
-    aliases = RULEBOOK["aliases"](root, cards)
     if not bilingual:
-        return READER["render"](topics, cards, layout, notes, aliases)
+        return READER["render"](topics, cards, layout, notes)
     results = json.loads((root / "benchmark/try01/results.json").read_text(encoding="utf-8"))
     render_leaderboard = runpy.run_path(str(tools / "leaderboard.py"))["render_leaderboard"]
     if layout.count("<!-- leaderboard -->") != 1:
@@ -434,7 +425,7 @@ def render_guide(topics, cards, root=ROOT, *, notes, bilingual=True):
     translations = json.loads((tools / "guide.en.json").read_text(encoding="utf-8"))
     english_layout = (tools / "layout.en.html").read_text(encoding="utf-8")
     return READER["render"](
-        topics, cards, layout, notes, aliases, english=(translations, english_layout),
+        topics, cards, layout, notes, english=(translations, english_layout),
         cases=runpy.run_path(str(tools / "guide_cases.py"))["render_cases"](root, cards),
     )
 
@@ -461,8 +452,7 @@ def main():
     args = parser.parse_args()
     if args.rule:
         _, cards, _, _ = from_source(ROOT, check_code=False)
-        key = args.rule.upper()
-        target = RULEBOOK["aliases"](ROOT, cards).get(key, key)
+        target = args.rule.upper()
         card = cards.get(target.partition(".")[0])
         if card and target != card.key:
             if not any(item.key == target for item in card.examples):

@@ -42,9 +42,9 @@ for name in $names; do
         [ -s "$source_dir/$name/$file" ] || fail "Неполная копия: $name/$file"
     done
     if [ "$client" = codex ] && [ "$#" -eq 0 ]; then
-        legacy=${CODEX_HOME:-"$HOME/.codex"}/skills/$name
-        if [ -e "$legacy" ] || [ -L "$legacy" ]; then
-            fail "Скилл уже есть в $legacy. Как обновить без дублей — см. docs/usage.md."
+        codex_path=${CODEX_HOME:-"$HOME/.codex"}/skills/$name
+        if [ -e "$codex_path" ] || [ -L "$codex_path" ]; then
+            fail "Скилл уже есть в $codex_path. Как обновить без дублей — см. docs/usage.md."
         fi
     fi
     target=$destination/$name

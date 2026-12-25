@@ -118,9 +118,8 @@ PROBE = """
     check(document.querySelector('#n01 .comment h5'), 'заголовок в N01');
     check(document.querySelector('#n01 .comment li code'), 'список в N01');
     check(document.querySelector('#n01 .comment em'), 'курсив в N01');
-    search('B02', 'ousterhout02');
     search('OUSTERHOUT02', 'ousterhout02');
-    search('D27', 'i04', ['i04.2']);
+    search('I04.2', 'i04', ['i04.2']);
     search('I04', 'i04', ['i04.1', 'i04.2']);
     search('D11', 'd11', ['d11.1', 'd11.2']);
     check(values.hidden, 'результаты поиска сразу под заголовком');
@@ -128,7 +127,7 @@ PROBE = """
     input.dispatchEvent(new Event('input'));
     check(visible().length === all.length, 'сброс');
     check(values.offsetHeight > 0, 'возврат списка ценностей после сброса');
-    search('D27', 'i04', ['i04.2']);
+    search('I04.2', 'i04', ['i04.2']);
     toggleLanguage(picker.querySelector('[lang="ru"]'), 'en');
     check(prompt.innerText === englishPrompt && criterion.innerText === englishCriterion,
           'Original English case restored');

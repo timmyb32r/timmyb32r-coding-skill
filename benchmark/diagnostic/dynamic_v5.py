@@ -148,7 +148,7 @@ def _history_decision(strict_decision, transitions):
 
 
 def replay_repair(protected, changes, checks, before, after, *, retry_before=None,
-                  retry_after=None, invalid=None, strict=True):
+                  retry_after=None, invalid=None):
     """Compare historical and proposed acceptance on saved public feedback.
 
     ``protected``, ``changes`` and ``checks`` carry Q3 IDs/fingerprints. Checks
@@ -162,13 +162,8 @@ def replay_repair(protected, changes, checks, before, after, *, retry_before=Non
     strict_decision = run.repair_decision(before, after)
     if invalid:
         strict_decision.update(accepted=False, reason=invalid)
-    if strict:
-        old = dict(strict_decision)
-    else:
-        regressions = run.public_regressions(before, after)
-        reason = invalid or ('confirmed regression' if regressions else '')
-        old = {'accepted': not bool(reason), 'reason': reason, 'regressions': regressions}
-    old_retry = strict and not invalid and bool(old['unverified']) and not old['regressions']
+    old = dict(strict_decision)
+    old_retry = not invalid and bool(old['unverified']) and not old['regressions']
     uncertain = (strict_decision['unverified'] or initial['before']['unverified']
                  or initial['after']['unverified'])
     new_retry = (not invalid and not strict_decision['regressions'] and not initial['after']['lost']
@@ -197,7 +192,7 @@ def replay_repair(protected, changes, checks, before, after, *, retry_before=Non
                                  old['reason'] if proposed['accepted'] and not old['accepted'] else ''}
 
 
-def chain(task, arm, repeat, profile, policy, author=None, strict=True, *, observe_history=False):
+def chain(task, arm, repeat, profile, policy, author=None, *, observe_history=False):
     prior = {}
     prior_public = {}
     reviewer_witnesses = []
@@ -232,7 +227,7 @@ def chain(task, arm, repeat, profile, policy, author=None, strict=True, *, obser
             return run.pair_for(task, number, list(requirements), prior, proposal, witnesses, methods)
 
         def public_for(name, proposal):
-            return run.public_diagnostics(folder, name, pair_for(proposal), 'B', model_witnesses, strict=strict)
+            return run.public_diagnostics(folder, name, pair_for(proposal), 'B', model_witnesses)
 
         public = public_for('public', draft)
         if run.review_eligible(public, draft):
@@ -251,49 +246,43 @@ def chain(task, arm, repeat, profile, policy, author=None, strict=True, *, obser
             accrued = draft_transition['next_protected']
             bank_sha = run.digest({'witnesses': witnesses, 'methods': methods, 'model_witnesses': model_witnesses})
             policy_sha = run.digest({'policy': policy, 'repair_limit': REPAIR_LIMIT[policy],
-                                     'strict': strict, 'observe_history': True})
+                                     'observe_history': True})
         final, final_public = draft, public
         repairs = []
         for attempt in range(1, REPAIR_LIMIT[policy]+1):
-            if not (run.confirmed_targets(final_public) if strict else fi.has_signal(final_public)) or (folder/'author-timeout.json').exists():
+            if not run.confirmed_targets(final_public) or (folder/'author-timeout.json').exists():
                 break
             name = f'revision-{attempt}'
             unresolved = run.public_regressions(prior_public, final_public)
             feedback = {**final_public, 'previously_passing_regressions': unresolved,
                         'rejected_repairs': repairs}
-            if strict:
-                prompt = run.localized_repair_prompt(profile, pair_for(final)['input'], feedback)
-            else:
-                prompt = fr.refinement_prompt(profile, pair_for(final)['input'], feedback) + (
-                    '\nPreserve every verified passing check, including previous stages. Fix confirmed public failures. '
-                    'Bounded hypotheses are clues, not proven defects; avoid sample-specific branches. '
-                    'Return the complete workspace, including previously supported behavior and new features.')
+            prompt = run.localized_repair_prompt(profile, pair_for(final)['input'], feedback)
             proposal = candidate(folder, name, prompt, task, author) if author else candidate(folder, name, prompt, task)
             observed = public_for(name+'-public', proposal) if not proposal['invalid'] else {}
             if observe_history:
                 pending = _remaining_additions(changes, accrued)
                 replay = replay_repair(accrued, pending, checks, final_public, observed,
-                                       invalid=proposal['invalid'], strict=strict)
+                                       invalid=proposal['invalid'])
                 retry_before = retry_after = None
                 if replay['retry_needed']:
                     retry_before = public_for(name+'-retry-before', final)
                     retry_after = public_for(name+'-retry-after', proposal)
                     replay = replay_repair(accrued, pending, checks, final_public, observed,
                                            retry_before=retry_before, retry_after=retry_after,
-                                           invalid=proposal['invalid'], strict=strict)
+                                           invalid=proposal['invalid'])
                 d.record(folder/(name+'-history.json'), {
                     **replay, 'task_id': task['id'], 'profile': arm, 'repeat': repeat,
                     'stage': number, 'attempt': attempt, 'protected': accrued, 'changes': pending,
                     'checks': checks, 'before': final_public, 'after': observed,
                     'retry_before': retry_before, 'retry_after': retry_after, 'invalid': proposal['invalid'],
-                    'strict': strict, 'input_sha256': run.digest({'requirements': requirements, 'prior': prior,
+                    'input_sha256': run.digest({'requirements': requirements, 'prior': prior,
                                                                'before': final, 'after': proposal}),
                     'bank_sha256': bank_sha, 'policy_sha256': policy_sha,
                 })
                 decision = dict(replay['old'])
                 if 'initial' in decision:
                     observed = retry_after
-            elif strict:
+            else:
                 decision = run.repair_decision(final_public, observed)
                 if proposal['invalid']:
                     decision.update(accepted=False, reason=proposal['invalid'])
@@ -304,10 +293,6 @@ def chain(task, arm, repeat, profile, policy, author=None, strict=True, *, obser
                         final_public, decision,
                         lambda: (public_for(name+'-retry-before', final),
                                  public_for(name+'-retry-after', proposal)))
-            else:
-                regressions = run.public_regressions(final_public, observed)
-                reason = proposal['invalid'] or ('confirmed regression' if regressions else '')
-                decision = {'accepted': not bool(reason), 'reason': reason, 'regressions': regressions}
             decision['attempt'] = attempt
             d.record(folder/(name+'-decision.json'), decision)
             repairs.append(decision)
@@ -347,8 +332,8 @@ def chain(task, arm, repeat, profile, policy, author=None, strict=True, *, obser
         first_grade = run.grade(folder, 'draft-grade', task, number, draft)
         final_grade = run.grade(folder, 'final-grade', task, number, final) if repaired else first_grade
         result = {'profile': arm, 'repeat': repeat, 'task_id': task['id'], 'checkpoint': number,
-                  'first': first_grade, 'final': final_grade, 'signal': bool(run.confirmed_targets(public)) if strict else fi.has_signal(public),
-                  'final_signal': bool(run.confirmed_targets(final_public)) if strict else fi.has_signal(final_public), 'repaired': repaired,
+                  'first': first_grade, 'final': final_grade, 'signal': bool(run.confirmed_targets(public)),
+                  'final_signal': bool(run.confirmed_targets(final_public)), 'repaired': repaired,
                   'reviewed': (folder/'functional-review-result.json').exists(), 'repairs': repairs,
                   'author_timeout': (folder/'author-timeout.json').exists(),
                   'revision_timeout': any(folder.glob('revision-*-timeout.json')),
@@ -401,13 +386,13 @@ def execute(args):
                 'tasks': [task], 'bank_sha256': run.BANK_HASHES, 'pilot_sha256': run.digest(pilot),
                 'pilot_registration_sha256': pilot_registration, 'stress_registration_sha256': stress_registration,
                 'stress_sha256': run.digest(stress) if stress else None, 'policy': policy, 'repair_limit': REPAIR_LIMIT[policy], 'model': d.model.MODEL,
-                'effort': d.model.EFFORT, 'repeats': list(REPEATS), 'runner_sha256': run.digest(Path(__file__).read_text()),
+                'effort': d.model.EFFORT, 'client': d.model.CLIENT, 'repeats': list(REPEATS), 'runner_sha256': run.digest(Path(__file__).read_text()),
                 'repository': subprocess.check_output(['git', '-C', str(run.REPO), 'rev-parse', 'HEAD'], text=True).strip(),
                 'model_jobs': args.jobs, 'container_jobs': args.container_jobs, 'quota_limit': run.quota_limit,
                 'diagnostic_source_sha256': {str(path.relative_to(run.REPO)): run.digest(path.read_text())
                                              for path in sorted([*sources.glob('*.py'), *sources.glob('slop_clarifications*.json')])},
                 'protocol': 'cumulative public checks; verified reviewer carry; bounded hypotheses clues; same pilot-selected repair limit; hidden grade after freeze',
-                'repair_acceptance': 'legacy' if args.legacy_repair else 'strict',
+                'repair_acceptance': 'strict',
                 'observe_history': args.observe_history}
     d.record(run.ROOT/'manifest.json', manifest)
     if d.model.MODEL != 'gpt-6.2-sol' or d.model.EFFORT != 'medium' or d.model.CLIENT != 'codex':
@@ -417,7 +402,7 @@ def execute(args):
     random.Random(42).shuffle(work)
     failures = []
     with ThreadPoolExecutor(max_workers=min(args.jobs,len(work))) as pool:
-        futures = {pool.submit(chain, task, arm, repeat, profiles[arm], policy, strict=not args.legacy_repair,
+        futures = {pool.submit(chain, task, arm, repeat, profiles[arm], policy,
                                observe_history=args.observe_history): (arm, repeat)
                    for arm, repeat in work}
         for future in as_completed(futures):
@@ -437,7 +422,7 @@ def main(argv=None):
     parser.add_argument('--jobs', type=int, default=24)
     parser.add_argument('--container-jobs', type=int, default=4)
     parser.add_argument('--max-weekly-used', type=int, default=88)
-    parser.add_argument('--legacy-repair', action='store_true', help='Use historical repair acceptance for comparative reproduction')
+
     parser.add_argument('--observe-history', action='store_true', help='Record proposed interstage repair acceptance without changing the historical output')
     args = parser.parse_args(argv)
     if args.jobs < 1 or args.container_jobs < 1 or not 1 <= args.max_weekly_used <= 100:

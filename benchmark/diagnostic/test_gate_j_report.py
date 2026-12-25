@@ -40,8 +40,7 @@ class FourthRoundTest(unittest.TestCase):
         self.assertEqual(["one"], report["stages"][2]["missing"])
 
     def test_unknown_family_explicitly_reports_missing_review(self):
-        proposals = gate_portfolio.propose("previously-unseen", 1, ["A new requirement."],
-                                           fourth_round=True)
+        proposals = gate_portfolio.propose("previously-unseen", 1, ["A new requirement."])
         self.assertEqual("inconclusive", proposals["J1.stage"][0]["status"])
         contract = gate_portfolio.contract("previously-unseen", 1, ["A new requirement."])
         inventory = gate_j_report.public_inventory({"contract": contract, "proposals": proposals})
@@ -62,8 +61,7 @@ class FourthRoundTest(unittest.TestCase):
             if stage == 3:
                 requirements.append("Further stage")
             stages.append({"contract": gate_portfolio.contract("scb-dynamic-buffer", stage, list(requirements)),
-                           "proposals": gate_portfolio.propose("scb-dynamic-buffer", stage, requirements,
-                                                                fourth_round=True)})
+                           "proposals": gate_portfolio.propose("scb-dynamic-buffer", stage, requirements)})
         results = gate_portfolio.carry_portfolio(stages)
         first, second, third = [stage["proposals"]["J6.inference"] for stage in results]
         self.assertEqual(1, len(first))
@@ -82,8 +80,7 @@ class FourthRoundTest(unittest.TestCase):
             if stage == 6:
                 requirements.append(gate_j_transitions._ENVIRONMENT)
             stages.append({"contract": gate_portfolio.contract("scb-execution-server", stage, list(requirements)),
-                           "proposals": gate_portfolio.propose("scb-execution-server", stage, requirements,
-                                                                fourth_round=True)})
+                           "proposals": gate_portfolio.propose("scb-execution-server", stage, requirements)})
         results = gate_portfolio.carry_portfolio(stages)
         final = results[-1]["proposals"]["J5.transitions"]
         self.assertEqual(1, len(final))
@@ -95,7 +92,7 @@ class FourthRoundTest(unittest.TestCase):
         witness = {"id": "public-probe", "requirement": "A rule.", "description": "Check result.",
                    "code": "check(True, 1, 1)"}
         stage = {"witnesses": [witness], "model_witnesses": [], "method_witnesses": [],
-                 "extras": {"G2.carry-control": [{"check": "previous", "kind": "legacy_witness",
+                 "extras": {"G2.carry-control": [{"check": "previous", "kind": "carried_witness",
                                                  "status": "accepted", "witness": witness,
                                                  "required_labels": ["public-result"]}],
                             "J2.state": []}}
