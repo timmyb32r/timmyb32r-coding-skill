@@ -3,6 +3,7 @@ import ipaddress
 import os
 import re
 import socket
+import stat
 import subprocess
 import tempfile
 import tomllib
@@ -25,11 +26,58 @@ PROFILE = """(version 1)
 (allow file-read-metadata (literal "/private") (literal "/private/tmp"))
 (allow process-exec file-read* file-map-executable (literal (param "binary")))
 (allow file-read* file-write* (subpath (param "home")))
-(allow network-outbound (remote ip (param "server")))
+"""
+NATIVE_PROFILE = """
+(system-network)
+(allow mach-lookup (global-name "com.apple.mDNSResponder"))
+(allow network-outbound (remote tcp "*:443") (remote unix-socket (path-literal "/private/var/run/mDNSResponder")))
+(allow file-read* (literal "/private/etc/hosts") (literal "/private/etc/resolv.conf"))
+(allow file-read* (subpath "/private/var/run/resolv.conf"))
+(allow file-read* (literal (param "ca")))
+(allow file-read* file-write* (subpath (param "account")))
 """
 
 
-def _run(home, binary, url, port, prompt):
+def _native(env, account):
+    if not account.is_absolute() or account.is_symlink() or not account.is_dir():
+        raise ValueError("expected a dedicated Codex login directory")
+    account = account.resolve(strict=True)
+    info = account.stat()
+    if (info.st_uid != os.getuid() or stat.S_IMODE(info.st_mode) != 0o700
+            or account.resolve() == Path(os.environ.get("CODEX_HOME", Path.home() / ".codex")).resolve()
+            or account.resolve() == Path.home().resolve() or account.resolve() == Path.cwd().resolve()):
+        raise ValueError("expected a private tester profile separate from the author")
+    ca = Path(os.environ["CODEX_CA_CERTIFICATE"])
+    if not ca.is_absolute() or not ca.is_file():
+        raise ValueError("expected the public CA certificate")
+    ca = ca.resolve(strict=True)
+    env.update(CODEX_HOME=str(account), CODEX_CA_CERTIFICATE=str(ca))
+    params = ["-D", f"account={account}", "-D", f"ca={ca}"]
+    # Codex resolves the login path before opening it. Grant metadata only on
+    # the exact ancestors, without allowing directory listings or file reads.
+    parents = set(account.parents) | set(ca.parents)
+    profile = NATIVE_PROFILE
+    for index, parent in enumerate(sorted(parents)):
+        name = f"ancestor{index}"
+        params.extend(["-D", f"{name}={parent}"])
+        profile += f'(allow file-read-metadata (literal (param "{name}")))\n'
+    flags = [
+        "--ignore-user-config", "--no-read-memories", "--sandbox", "read-only", "--disable", "code_mode_host",
+        "-c", 'approval_policy="never"', "-c", "features.shell_tool=false", "-c", "features.apps=false",
+        "-c", "features.plugins=false", "-c", "features.memories=false", "-c", "features.multi_agent_v2=false",
+        "-c", "features.request_permissions_tool=false", "--model", "gpt-6.2-sol", "--effort", "low",
+    ]
+    return profile, params, flags
+
+
+def _local(home, env, url):
+    match = re.fullmatch(r"http://localhost:([1-9][0-9]{0,4})/v1", url)
+    if not match or int(match[1]) > 65535:
+        raise ValueError("invalid isolated tester configuration")
+    host = ipaddress.IPv4Address(socket.gethostbyname("localhost"))
+    if not host.is_loopback:
+        raise ValueError("isolated tester needs a loopback address")
+    url = f"http://{host}:{match[1]}/v1"
     codex = home / ".codex"
     codex.mkdir()
     (codex / "config.toml").write_text(f"""model = "gpt-5.5"
@@ -48,11 +96,21 @@ name = "local"
 base_url = "{url}"
 wire_api = "responses"
 """)
-    env = {"HOME": str(home), "CODEX_HOME": str(codex), "TMPDIR": str(home), "PATH": "/usr/bin:/bin"}
+    env["CODEX_HOME"] = str(codex)
+    return '(allow network-outbound (remote ip (param "server")))', ["-D", f"server=localhost:{match[1]}"], []
+
+
+def _run(home, binary, prompt):
+    env = {"HOME": str(home), "TMPDIR": str(home), "PATH": "/usr/bin:/bin"}
+    account = os.environ.get("TIMMY_TESTER_CODEX_HOME")
+    url = os.environ.get("TIMMY_TESTER_BASE_URL")
+    if bool(account) == bool(url):
+        raise ValueError("select exactly one isolated tester provider")
+    profile, params, flags = _native(env, Path(account)) if account else _local(home, env, url)
     args = [
-        "/usr/bin/sandbox-exec", "-D", f"binary={binary}", "-D", f"home={home}",
-        "-D", f"server=localhost:{port}", "-p", PROFILE, str(binary), "exec",
-        "--json", "--ephemeral", "--skip-git-repo-check", "--no-subagents", "--web-search", "disabled", "-",
+        "/usr/bin/sandbox-exec", "-D", f"binary={binary}", "-D", f"home={home}", *params,
+        "-p", PROFILE + profile, str(binary), "exec", "--json", "--ephemeral", "--skip-git-repo-check",
+        "--no-subagents", "--web-search", "disabled", *flags, "-",
     ]
     try:
         result = subprocess.run(args, cwd=home, env=env, input=prompt, capture_output=True, timeout=60)
@@ -65,6 +123,14 @@ wire_api = "responses"
 
 def _packet(output):
     events = [decode(line) for line in output.splitlines()]
+    # The native CLI reports the deliberately disabled code host before turn.started.
+    if len(events) >= 3 and events[1].get("type") == "item.completed":
+        item = events[1]["item"]
+        if item.get("type") == "error" and item.get("message") == (
+            "Code Mode is unavailable because code-mode host is disabled. Code mode will fail closed; "
+            "enable `features.code_mode_host` and install `codex-code-mode-host`."
+        ):
+            del events[1]
     names = [event["type"] for event in events]
     if names[:2] != ["thread.started", "turn.started"] or names[-1] != "turn.completed":
         raise ValueError("incomplete isolated tester response")
@@ -86,19 +152,12 @@ def _packet(output):
 
 
 def generate(request: dict) -> dict:
-    """Start a fresh local-only session with the public request as its sole input."""
+    """Start a fresh session with the public request as its sole input."""
     binary = Path(os.environ.get("TIMMY_TESTER_CODEX", ""))
-    url = os.environ.get("TIMMY_TESTER_BASE_URL", "")
-    match = re.fullmatch(r"http://localhost:([1-9][0-9]{0,4})/v1", url)
-    if not binary.is_absolute() or not match or int(match[1]) > 65535:
+    if not binary.is_absolute():
         raise ValueError("invalid isolated tester configuration")
     binary = binary.resolve(strict=True)
-    # Resolve before entering the sandbox, which cannot use the DNS resolver.
-    host = ipaddress.IPv4Address(socket.gethostbyname("localhost"))
-    if not host.is_loopback:
-        raise ValueError("isolated tester needs a loopback address")
-    url = f"http://{host}:{match[1]}/v1"
     prompt = _instructions().encode() + b"\n" + canonical(request)
     # Resolve the macOS temporary directory symlink before passing the sandbox path.
     with tempfile.TemporaryDirectory(dir=Path("/tmp").resolve()) as directory:
-        return _packet(_run(Path(directory), binary, url, match[1], prompt))
+        return _packet(_run(Path(directory), binary, prompt))

@@ -5,6 +5,8 @@ import socket
 import subprocess
 import tomllib
 import unittest
+import tempfile
+from pathlib import Path
 from unittest.mock import patch
 
 from gate import isolated_tester
@@ -62,6 +64,54 @@ class TesterTests(unittest.TestCase):
                 self.assertEqual(isolated_tester.generate(REQUEST), PACKET)
         self.assertNotEqual(*homes)
         self.assertFalse(any(path.exists() for path in homes))
+
+    def test_native_provider_uses_only_the_separate_authenticated_profile(self):
+        with tempfile.TemporaryDirectory() as account:
+            os.environ.pop("TIMMY_TESTER_BASE_URL")
+            os.environ["TIMMY_TESTER_CODEX_HOME"] = account
+            os.environ["CODEX_CA_CERTIFICATE"] = str(Path(account) / "public.pem")
+            Path(os.environ["CODEX_CA_CERTIFICATE"]).write_text("public certificate fixture")
+
+            def run(args, *, cwd, env, input, **options):
+                self.assertEqual(env["CODEX_HOME"], str(Path(account).resolve()))
+                self.assertEqual(env["HOME"], str(cwd))
+                self.assertNotIn("INHERITED", env)
+                self.assertNotIn("model_provider", " ".join(args))
+                self.assertIn("--ignore-user-config", args)
+                self.assertIn("features.shell_tool=false", args)
+                self.assertIn("code_mode_host", args)
+                self.assertIn("gpt-6.2-sol", args)
+                self.assertEqual(decode(input.splitlines()[-1]), REQUEST)
+                return subprocess.CompletedProcess(args, 0, trace(self.message))
+
+            with patch("subprocess.run", side_effect=run):
+                self.assertEqual(isolated_tester.generate(REQUEST), PACKET)
+
+    def test_native_login_must_be_separate_and_private(self):
+        with tempfile.TemporaryDirectory() as account, patch("subprocess.run") as run:
+            os.environ.pop("TIMMY_TESTER_BASE_URL")
+            os.environ["TIMMY_TESTER_CODEX_HOME"] = account
+            os.environ["CODEX_HOME"] = account
+            with self.assertRaisesRegex(ValueError, "separate"):
+                isolated_tester.generate(REQUEST)
+            os.environ["CODEX_HOME"] = "/author/.codex"
+            Path(account).chmod(0o755)
+            with self.assertRaisesRegex(ValueError, "private"):
+                isolated_tester.generate(REQUEST)
+            run.assert_not_called()
+
+    def test_native_preamble_only_accepts_the_disabled_host_warning(self):
+        warning = {"type": "item.completed", "item": {"type": "error", "message": (
+            "Code Mode is unavailable because code-mode host is disabled. Code mode will fail closed; "
+            "enable `features.code_mode_host` and install `codex-code-mode-host`."
+        )}}
+        events = trace(self.message).splitlines()
+        events.insert(1, canonical(warning))
+        self.assertEqual(isolated_tester._packet(b"\n".join(events)), PACKET)
+        warning["item"]["message"] = "TLS error"
+        events[1] = canonical(warning)
+        with self.assertRaisesRegex(ValueError, "incomplete"):
+            isolated_tester._packet(b"\n".join(events))
 
     def test_tool_call_invalidates_even_a_valid_later_packet(self):
         output = trace({"type": "tool_call", "tool": "view_image"}, self.message)
