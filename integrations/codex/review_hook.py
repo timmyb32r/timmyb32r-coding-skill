@@ -300,7 +300,6 @@ class Check:
     reviewer: str = ""
     ticket: str = ""
     shell_agent: str = ""
-    waited: bool = False
 
     def accepts_candidate(self, agent: str) -> bool:
         # Only the agent that used the shell can vouch for those commands.
@@ -313,6 +312,7 @@ class Review:
     turn: str = ""
     prompt_cwd: str = ""
     idle_reminders: int = 0
+    completed_waits: list[str] = field(default_factory=list)
     rejected_rounds: int = 0
     pending_reminders: dict[str, int] = field(default_factory=dict)
     skip: bool = False
@@ -325,6 +325,8 @@ class Review:
     retry_offers: dict[str, str] = field(default_factory=dict)
     # Candidates can outlive a round. A late authenticated objection still counts.
     candidates: dict[str, str] = field(default_factory=dict)
+    # Reads can arrive before the start, between attempts or after a vote.
+    read_turns: dict[str, list[str]] = field(default_factory=dict)
     first_pass: dict[str, str] = field(default_factory=dict)
     checks: dict[str, Check] = field(default_factory=dict)
 
@@ -345,6 +347,7 @@ class Review:
         return FINAL if self.first_pass else INITIAL
 
     def discard_round(self):
+        self.completed_waits.clear()
         # Before SubagentStart we cannot distinguish a failed launch from a late one.
         for role, check in self.checks.items():
             if check.status == "ARMED":
@@ -403,6 +406,7 @@ class Review:
         self.retired_agents = self.retired()
         self.seen.clear()
         self.candidates.clear()
+        self.read_turns.clear()
         self.revoke()
         self.skip = True
         if self.gate:
@@ -421,6 +425,7 @@ class Review:
         if marker and digest(role + marker) == self.retry_offers.get(role):
             if role in self.cancelled_starts:
                 self.cancelled_starts.remove(role)
+            self.completed_waits.clear()
             self.checks[role] = Check("RECOVERING", ticket=self.retry_offers[role])
             self.retry_offers[role] = ""
             return {}
@@ -485,25 +490,40 @@ class Review:
         self.checks[role] = Check("ARMED")
         return {}
 
+    def missing_pair(self):
+        return (
+            not self.gate and self.checks.keys() == ROLES.keys()
+            and all(check.status == "RECOVERING" and check.ticket not in self.candidates.values()
+                    for check in self.checks.values())
+        )
+
+    def note_wait(self, event):
+        # wait_agent reports one completion with no role. Only diagnose a
+        # missing pair, never infer an individual verdict or agent identity.
+        if (event["hook_event_name"] != "PostToolUse" or event.get("agent_id")
+                or event.get("agent_type") or digest(event["turn_id"]) != self.turn
+                or not self.missing_pair() or len(self.completed_waits) >= len(ROLES)):
+            return
+        call = event.get("tool_use_id")
+        if not isinstance(call, str) or not call or digest(call) in self.completed_waits:
+            return
+        response = event.get("tool_response")
+        if isinstance(response, str):
+            try:
+                response = json.loads(response)
+            except (ValueError, RecursionError):
+                return
+        if isinstance(response, dict) and response.get("timed_out") is False:
+            self.completed_waits.append(digest(call))
+
     def record_tool_use(self, event: dict, tool: str) -> dict:
-        if (tool == "wait_agent" and event["hook_event_name"] == "PostToolUse"
-                and not event.get("agent_id") and not event.get("agent_type")
-                and digest(event["turn_id"]) == self.turn):
-            response = event.get("tool_response")
-            if isinstance(response, str):
-                try:
-                    response = json.loads(response)
-                except (ValueError, RecursionError):
-                    return {}
-            if isinstance(response, dict) and response.get("timed_out") is False:
-                for check in self.checks.values():
-                    if check.status == "RECOVERING":
-                        check.waited = True
+        if tool == "wait_agent":
+            self.note_wait(event)
+            return {}
         if tool in {
             "spawn_agent",
             "Agent",
             "wait",
-            "wait_agent",
             "close_agent",
             "list_agents",
             "update_plan",
@@ -520,11 +540,22 @@ class Review:
         if reviewer_read and role in ROLES and event.get("agent_id"):
             agent = digest(event["agent_id"])
             check = self.checks.get(role)
-            # A read may arrive before SubagentStart. Bind the reader without
-            # admitting its vote. Only start_reviewer can register a candidate.
-            retry = check and check.ticket and (
-                self.candidates.get(agent) == check.ticket or (not self.gate and agent not in self.seen)
-            )
+            # A read may arrive before SubagentStart. Only a shell call can
+            # change files, and only start_reviewer can register a candidate.
+            if not self.gate:
+                turn = digest(event["turn_id"])
+                history = self.read_turns.setdefault(agent, [])
+                if turn in history[:-1]:
+                    # An event from a superseded turn cannot reopen this review.
+                    return {}
+                if not history or history[-1] != turn:
+                    history.append(turn)
+            retry = check and check.ticket and self.candidates.get(agent) == check.ticket
+            pending = check and check.status in {"ARMED", "RECOVERING"} and agent not in self.seen
+            if not self.gate and (pending or retry):
+                if tool in READ_TOOLS:
+                    return {}
+                retry = True
             if not retry:
                 check = self.resume_check(role, agent)
             if check:
@@ -557,27 +588,31 @@ class Review:
         return {}
 
     def start_reviewer(self, role: str, agent: str) -> dict:
+        # A duplicate start cannot discharge a pending launch, including a
+        # cancelled one whose real start can still arrive after an edit.
+        if agent in self.seen or agent in self.retired_agents:
+            return context("SubagentStart", ROLES[role])
+        # Even rejected starts must never be reused by a later assignment.
+        self.seen[agent] = ""
         check = self.checks.get(role)
         if role in self.cancelled_starts:
             self.cancelled_starts.remove(role)
             self.retry_offers.pop(role, None)
-            self.seen.setdefault(agent, "")
         elif check and check.ticket:
             # A start has no tool_use_id. Bind only on a matching verdict.
-            if agent not in self.seen:
-                self.seen[agent] = ""
-                self.candidates[agent] = check.ticket
+            self.candidates[agent] = check.ticket
             return context(
                 "SubagentStart",
                 ROLES[role]
                 + " Если во второй строке задания есть review-id, повтори эту строку без изменений сразу под вердиктом.",
             )
-        elif check and check.status == "ARMED" and agent not in self.seen:
-            self.retry_offers.pop(role, None)
-            self.seen[agent] = role
-            self.checks[role] = Check("CHECKING", agent)
         elif check and check.status == "ARMED":
-            self.checks.pop(role)
+            if check.accepts_candidate(agent):
+                self.retry_offers.pop(role, None)
+                self.seen[agent] = role
+                self.checks[role] = Check("CHECKING", agent)
+            else:
+                self.discard_round()
         return context("SubagentStart", ROLES[role])
 
     def child(self, event: dict, name: str) -> dict:
@@ -611,6 +646,9 @@ class Review:
             return {}
         if self.gate and line == "PASS" and not self.gate.answers(role, message):
             line = "OPEN"
+        history = self.read_turns.get(agent)
+        if line == "PASS" and history and history[-1] != turn:
+            return {}
         if candidate:
             if not authenticated:
                 return {}
@@ -632,6 +670,8 @@ class Review:
             return {}
         check = self.resume_check(role, agent)
         if check:
+            if not self.gate and line == "PASS" and turn and not history:
+                self.read_turns[agent] = [turn]
             check.status = line if line in {"PASS", "CHANGES"} else "OPEN"
             if check.status != "PASS":
                 check.reviewer = ""
@@ -704,10 +744,7 @@ class Review:
             return {"systemMessage": DISPUTE_MESSAGE}
         # A marked retry is already the recovery for a missing start. Without
         # lifecycle events another pair cannot supply evidence for this one.
-        if not self.gate and any(
-            check.waited and check.ticket not in self.candidates.values()
-            for check in self.checks.values()
-        ):
+        if len(self.completed_waits) == len(ROLES) and self.missing_pair():
             return {"systemMessage": UNVERIFIED + " Нет SubagentStart после повторного запуска."}
         if self.idle_reminders >= MAX_IDLE_REMINDERS:
             return {"systemMessage": UNVERIFIED}

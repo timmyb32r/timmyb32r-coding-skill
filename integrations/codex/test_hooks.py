@@ -81,11 +81,11 @@ class HookTests(unittest.TestCase):
         self.finish(**second)
         return first, second
 
-    def start(self):
+    def start(self, agent=AGENT):
         # Exercise the original single-role edge cases on the last outstanding review.
         self.complete_pair("[review]")
         self.launch_architect()
-        return self.launch(AGENT, "[final-review]")
+        return self.launch(agent, "[final-review]")
 
     def launch_architect(self):
         architect = self.new_agent("timmy_architect")
@@ -347,10 +347,19 @@ class HookTests(unittest.TestCase):
         self.assertEqual(premature["hookSpecificOutput"]["permissionDecision"], "deny")
         self.assert_blocked()
         self.send("PreToolUse", tool_name="apply_patch")
-        previous, _ = self.complete_pair("[review]")
-        self.launch(previous, "[final-review]")
+        # The reused ID was never a valid start for the architect. A fresh
+        # launch must be marked because the original start could still arrive.
+        previous = self.new_agent(ROLES[0])
+        self.launch(previous)
         self.finish(**previous)
-        self.launch_architect()
+        for phase in ("[review]", "[final-review]"):
+            marker = self.retry(ROLES[1], phase)
+            other = self.new_agent(ROLES[1])
+            self.send("SubagentStart", **other)
+            self.finish("PASS\n" + marker, **other)
+            if phase == "[review]":
+                self.launch(previous, "[final-review]")
+                self.finish(**previous)
         self.assert_blocked()
 
     def test_repeated_fixes_do_not_exhaust_idle_reminders(self):
@@ -845,12 +854,13 @@ class HookTests(unittest.TestCase):
         for name in ("Bash", "apply_patch", "mcp__plugin__write"):
             for during in (True, False):
                 self.send("UserPromptSubmit", prompt="another task")
-                self.start()
+                reviewer = self.new_agent(ROLES[0])
+                self.start(reviewer)
                 if not during:
-                    self.finish()
+                    self.finish(**reviewer)
                 self.send("PostToolUse", tool_name=name, agent_type="worker")
                 if during:
-                    self.finish()
+                    self.finish(**reviewer)
                 self.assert_blocked()
 
     def test_joined_tool_names_and_opaque_messages(self):
@@ -939,13 +949,14 @@ class HookTests(unittest.TestCase):
                         "message": "[final-review]\nreview",
                     },
                 )
-                self.send("SubagentStart", **AGENT)
+                reviewer = self.new_agent(ROLES[0])
+                self.send("SubagentStart", **reviewer)
                 patch_name = "ns" + separator + "apply_patch"
-                result = self.send("PreToolUse", **AGENT, tool_name=patch_name)
+                result = self.send("PreToolUse", **reviewer, tool_name=patch_name)
                 self.assertEqual(
                     result["hookSpecificOutput"]["permissionDecision"], "deny"
                 )
-                self.finish()
+                self.finish(**reviewer)
                 self.assertEqual(self.send("Stop"), {})
                 self.send("PreToolUse", tool_name=patch_name)
                 self.assert_blocked()
@@ -978,8 +989,9 @@ class HookTests(unittest.TestCase):
         for tool in ("Bash", "apply_patch"):
             with self.subTest(tool=tool):
                 self.send("UserPromptSubmit", prompt="another task")
-                self.start()
-                self.finish()
+                reviewer = self.new_agent(ROLES[0])
+                self.start(reviewer)
+                self.finish(**reviewer)
                 self.assertEqual(self.send("PreToolUse", tool_name=tool), {})
                 self.assert_blocked()
 
@@ -1383,8 +1395,9 @@ class HookTests(unittest.TestCase):
                 self.send("PostToolUse", tool_name="collaborationwait_agent",
                           tool_response='{"message":"Wait timed out.","timed_out":true}')
                 self.assert_blocked()
-                self.send("PostToolUse", tool_name="collaborationwait_agent",
-                          tool_response='{"message":"Wait completed.","timed_out":false}')
+                for call in ("first", "second"):
+                    self.send("PostToolUse", tool_name="collaborationwait_agent", tool_use_id=call,
+                              tool_response='{"message":"Wait completed.","timed_out":false}')
                 result = self.send("Stop", stop_hook_active=True)
                 self.assertNotIn("decision", result)
                 self.assertIn("не подтверждено", result["systemMessage"])
@@ -1401,16 +1414,187 @@ class HookTests(unittest.TestCase):
                         self.finish("PASS\n" + marker, **agent)
                 self.assertEqual(self.send("Stop"), {})
 
+    def test_read_before_start_preserves_other_vote_without_admitting_reader(self):
+        for tool in ("read_file", "Bash"):
+            with self.subTest(tool=tool):
+                self.send("UserPromptSubmit", prompt="review this")
+                self.complete_pair("[review]")
+                self.launch_architect()
+                self.assertEqual(self.spawn(fork_turns="none"), {})
+                current = self.new_agent(ROLES[0])
+                self.send("PostToolUse", tool_name=tool, **current)
+                self.finish(**current)
+                self.assert_blocked()
+                self.send("SubagentStart", **current)
+                self.finish(**current)
+                self.assertEqual(self.send("Stop"), {})
+
+    def test_stale_read_cannot_claim_a_marked_retry(self):
+        self.complete_pair("[review]")
+        self.launch_architect()
+        self.assertEqual(self.spawn(fork_turns="none"), {})
+        marker = self.retry(ROLES[0], "[final-review]")
+        stale, current = [self.new_agent(ROLES[0]) for _ in range(2)]
+        self.send("PostToolUse", tool_name="read_file", **stale)
+        self.send("PostToolUse", tool_name="Bash", **current)
+        self.send("SubagentStart", **current)
+        self.finish("PASS\n" + marker, **current)
+        self.assertEqual(self.send("Stop"), {})
+
+    def test_unconfirmed_shell_user_cannot_be_replaced_by_another_start(self):
+        self.complete_pair("[review]")
+        self.launch_architect()
+        self.assertEqual(self.spawn(fork_turns="none"), {})
+        self.send("PreToolUse", tool_name="Bash", **AGENT)
+        other = self.new_agent(ROLES[0])
+        self.send("SubagentStart", **other)
+        self.finish(**other)
+        self.assert_blocked()
+
+    def test_duplicate_start_cannot_consume_an_unconfirmed_launch(self):
+        for tool in ("read_file", "Bash"):
+            with self.subTest(tool=tool):
+                self.root["session_id"] = tool
+                self.send("UserPromptSubmit", prompt="review this")
+                old, _ = self.complete_pair("[review]")
+                self.launch_architect()
+                self.assertEqual(self.spawn(fork_turns="none"), {})
+                stale = self.new_agent(ROLES[0])
+                self.send("PostToolUse", tool_name=tool, **stale)
+                self.send("SubagentStart", **old)
+                marker = self.retry(ROLES[0], "[final-review]")
+                self.send("SubagentStart", **stale)
+                self.finish(**stale)
+                self.assert_blocked()
+                fresh = self.new_agent(ROLES[0])
+                self.send("SubagentStart", **fresh)
+                self.finish("PASS\n" + marker, **fresh)
+                if tool == "Bash":
+                    self.assert_blocked()
+                    self.launch_architect()
+                self.assertEqual(self.send("Stop"), {})
+
+    def test_duplicate_start_cannot_release_cancelled_launch_after_edit(self):
+        old, _ = self.complete_pair("[review]")
+        self.assertEqual(self.spawn(fork_turns="none"), {})
+        self.send("PreToolUse", tool_name="apply_patch")
+        self.send("SubagentStart", **old)
+        marker = self.retry(ROLES[0], "[final-review]")
+        self.launch_architect()
+        stale = self.new_agent(ROLES[0])
+        self.send("SubagentStart", **stale)
+        self.finish(**stale)
+        self.assert_blocked()
+        fresh = self.new_agent(ROLES[0])
+        self.send("SubagentStart", **fresh)
+        self.finish("PASS\n" + marker, **fresh)
+        self.assertEqual(self.send("Stop"), {})
+
+    def test_resumed_review_requires_a_verdict_from_the_new_turn(self):
+        for phase in ("[review]", "[final-review]"):
+            with self.subTest(phase=phase):
+                self.root["session_id"] = phase
+                self.send("UserPromptSubmit", prompt="review this")
+                if phase == "[final-review]":
+                    self.complete_pair("[review]")
+                reviewer, other = self.launch_pair(phase)
+                self.send("PostToolUse", tool_name="read_file", **reviewer)
+                self.finish(**reviewer)
+                self.finish(**other)
+                resumed = {**reviewer, "turn_id": "resumed"}
+                self.send("PostToolUse", tool_name="read_file", **resumed)
+                self.send("PostToolUse", tool_name="read_file", **reviewer)
+                self.finish(**reviewer)
+                self.assert_blocked()
+                self.finish(**resumed)
+                if phase == "[review]":
+                    self.complete_pair("[final-review]")
+                self.send("PostToolUse", tool_name="read_file", **reviewer)
+                self.assertEqual(self.send("Stop"), {})
+
+    def test_marked_retry_requires_a_verdict_from_the_new_turn(self):
+        for tool in ("Read", "Bash"):
+            with self.subTest(tool=tool):
+                self.root["session_id"] = tool
+                self.send("UserPromptSubmit", prompt="review this")
+                self.complete_pair("[review]")
+                self.launch_architect()
+                self.assertEqual(self.spawn(fork_turns="none"), {})
+                marker = self.retry(ROLES[0], "[final-review]")
+                first = self.new_agent(ROLES[0])
+                resumed = {**first, "turn_id": "resumed"}
+                self.send("SubagentStart", **first)
+                self.send("PostToolUse", tool_name=tool, **resumed)
+                self.finish("PASS\n" + marker, **first)
+                self.assert_blocked()
+                self.finish("PASS\n" + marker, **resumed)
+                self.assertEqual(self.send("Stop"), {})
+
+    def test_read_before_start_binds_the_verdict_to_the_reader_turn(self):
+        for tool in ("read_file", "Bash"):
+            for marked in (True, False):
+                with self.subTest(tool=tool, marked=marked):
+                    self.root["session_id"] = f"{tool}-{marked}"
+                    self.send("UserPromptSubmit", prompt="review this")
+                    self.complete_pair("[review]")
+                    self.launch_architect()
+                    self.assertEqual(self.spawn(fork_turns="none"), {})
+                    verdict = "PASS"
+                    if marked:
+                        verdict += "\n" + self.retry(ROLES[0], "[final-review]")
+                    first = self.new_agent(ROLES[0])
+                    resumed = {**first, "turn_id": "resumed"}
+                    self.send("PostToolUse", tool_name=tool, **resumed)
+                    self.send("SubagentStart", **first)
+                    self.finish(verdict, **first)
+                    self.assert_blocked()
+                    self.finish(verdict, **resumed)
+                    self.assertEqual(self.send("Stop"), {})
+
+    def test_start_conflicting_with_shell_is_not_reusable(self):
+        self.complete_pair("[review]")
+        self.launch_architect()
+        self.assertEqual(self.spawn(fork_turns="none"), {})
+        self.send("PreToolUse", tool_name="Bash", **AGENT)
+        conflict = self.new_agent(ROLES[0])
+        self.send("SubagentStart", **conflict)
+        self.send("SubagentStart", **AGENT)
+        self.launch_architect()
+        self.assertEqual(self.spawn(fork_turns="none"), {})
+        self.send("SubagentStart", **conflict)
+        self.finish(**conflict)
+        self.assert_blocked()
+
+    def test_wait_for_one_reviewer_does_not_close_the_other(self):
+        self.complete_pair("[review]")
+        phase = "[final-review]"
+        for role in ROLES:
+            self.assertEqual(self.spawn(agent_type=role, message=phase, fork_turns="none"), {})
+        first, second = [self.new_agent(role) for role in ROLES]
+        first_marker, second_marker = [self.retry(role, phase) for role in ROLES]
+        self.send("SubagentStart", **first)
+        self.finish("PASS\n" + first_marker, **first)
+        self.send("PostToolUse", tool_name="collaborationwait_agent", tool_use_id="first",
+                  tool_response={"timed_out": False})
+        self.assert_blocked()
+        self.send("SubagentStart", **second)
+        self.finish("PASS\n" + second_marker, **second)
+        self.assertEqual(self.send("Stop"), {})
+
     def test_only_current_parent_wait_can_end_recovery(self):
         self.complete_pair("[review]")
         for role in ROLES:
             self.assertEqual(self.spawn(agent_type=role, message="[final-review]", fork_turns="none"), {})
             self.retry(role, "[final-review]")
         for sender in ({"agent_type": "worker", "agent_id": "helper"}, {"turn_id": "old"}):
-            self.send("PostToolUse", tool_name="collaborationwait_agent",
+            self.send("PostToolUse", tool_name="collaborationwait_agent", tool_use_id="foreign",
                       tool_response={"timed_out": False}, **sender)
-            self.assert_blocked()
-        self.send("PostToolUse", tool_name="collaborationwait_agent", tool_response={"timed_out": False})
+        for call in ("first", "first"):
+            self.send("PostToolUse", tool_name="collaborationwait_agent", tool_use_id=call,
+                      tool_response={"timed_out": False})
+        self.assert_blocked()
+        self.send("PostToolUse", tool_name="collaborationwait_agent", tool_use_id="second",
+                  tool_response={"timed_out": False})
         self.assertIn("SubagentStart", self.send("Stop")["systemMessage"])
 
     def test_marked_pair_with_both_verdicts_can_finish(self):
