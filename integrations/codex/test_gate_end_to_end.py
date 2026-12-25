@@ -94,7 +94,7 @@ class EndToEnd(unittest.TestCase):
         requirements = [dict(c, stage="now", proof="process") for c in REQUIREMENTS]
         call = self.start_write("Bash")
         ticket = self.cli("begin", requirements=requirements)["ticket"]
-        self.send("PostToolUse", **call)
+        self.send("PostToolUse", **call, tool_response={"exit_code": 0})
         packet = dict(assignment=ticket, gaps=[], questions=[],
                       cases=[dict(c, adapter="report", fixture="ids") for c in CASES])
         self.assertEqual(self.spawn("timmy_tester", "tester_" + ticket, ticket), {})
@@ -104,7 +104,7 @@ class EndToEnd(unittest.TestCase):
         call = self.start_write("Bash")
         self.assertEqual(self.cli("freeze", packet=packet, requirements=requirements)["status"], "PASS")
         self.regressions = packet["cases"]
-        self.send("PostToolUse", **call)
+        self.send("PostToolUse", **call, tool_response={"exit_code": 0})
 
     def check(self, source):
         write = self.start_write("apply_patch")
@@ -114,7 +114,7 @@ class EndToEnd(unittest.TestCase):
         self.send("PostToolUse", **write)
         call = self.start_write("Bash")
         result = self.cli("check")
-        self.send("PostToolUse", **call)
+        self.send("PostToolUse", **call, tool_response={"exit_code": int(result["status"] != "PASS")})
         return result
 
     def review_pair(self, phase):

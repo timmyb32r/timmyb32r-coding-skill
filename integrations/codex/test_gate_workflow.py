@@ -346,7 +346,7 @@ class Workflow(unittest.TestCase):
         self.assertEqual(self.store.read(self.run_id)["failed_ticket"], ticket)
         hook.start_write(turn, "retry", "author", "Bash")
         fresh = self.cli("begin", requirements=self.requirements, replace_ticket=ticket, reason="truncated")
-        hook.finish_write(turn, "retry", "author", "Bash", {})
+        hook.finish_write(turn, "retry", "author", "Bash", {"exit_code": 0})
         self.assertNotEqual(fresh["ticket"], ticket)
         hook.start_tester(turn, {"task_name": "tester_" + fresh["ticket"], "fork_turns": "none"}, "retry-2")
         hook.tester_event(turn, True, "second", "")

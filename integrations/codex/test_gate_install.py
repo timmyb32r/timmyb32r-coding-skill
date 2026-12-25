@@ -6,6 +6,7 @@ import shutil
 import subprocess
 import sys
 import tempfile
+import tomllib
 import unittest
 import venv
 from pathlib import Path
@@ -50,6 +51,8 @@ class InstallationTests(unittest.TestCase):
                     self.assertIn(sys.executable, handler["command"])
         self.assertEqual({p.stem for p in (directory / "agents").iterdir()},
                          {"timmy_reviewer", "timmy_architect", "timmy_tester"})
+        tester = tomllib.loads((directory / "agents/timmy_tester.toml").read_text())
+        self.assertIs(tester["features"]["shell_tool"], False)
         self.assertEqual((self.state / "profile.json").stat().st_mode & 0o777, 0o600)
         self.assertEqual(self.command.stat().st_mode & 0o777, 0o700)
         # A project module must never shadow the installed modules.
@@ -107,9 +110,7 @@ cp "$src/review_hook.py" "$scripts/review_hook.py"
         self.assertFalse(self.hook.exists())
         self.assertFalse(self.command.exists())
 
-    def test_doctor_from_clean_profile(self):
-        if not shutil.which("docker"):
-            self.skipTest("requires the Docker CLI")
+    def install_for_doctor(self, server_reply):
         try:
             import yaml
         except ImportError:
@@ -123,10 +124,29 @@ cp "$src/review_hook.py" "$scripts/review_hook.py"
         shutil.copytree(Path(yaml.__file__).parent, Path(site.decode().strip()) / "yaml",
                         ignore=shutil.ignore_patterns("__pycache__"))
         self.install(python)
+        docker = self.command.with_name("docker")
+        docker.write_text(
+            "#!/bin/sh\n"
+            'test "$#" = 3 && test "$1" = version && test "$2" = --format || exit 1\n'
+            'test "$3" = "{{.Server.Version}}" || exit 1\n'
+            f"{server_reply}\n"
+        )
+        docker.chmod(0o700)
+        self.env["PATH"] = f"{docker.parent}{os.pathsep}{self.env['PATH']}"
+        return yaml.__version__
+
+    def test_doctor_blocks_without_a_reachable_docker_server(self):
+        self.install_for_doctor("exit 1")
+        result = self.invoke(self.command, "doctor", check=False)
+        self.assertEqual(result.returncode, 2)
+        self.assertEqual(json.loads(result.stdout), {"status": "BLOCKED", "reason": "Docker server unavailable"})
+
+    def test_doctor_from_clean_profile(self):
+        version = self.install_for_doctor("echo 28.0.0")
         result = json.loads(self.invoke(self.command, "doctor").stdout)
         self.assertEqual(result["status"], "PASS")
-        self.assertEqual(result["yaml"], yaml.__version__)
-        self.assertEqual(result["docker"], shutil.which("docker"))
+        self.assertEqual(result["yaml"], version)
+        self.assertEqual(result["docker"], str(self.command.with_name("docker")))
         self.assertIn("events", result["unverified"])
 
 

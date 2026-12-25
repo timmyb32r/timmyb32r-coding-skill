@@ -658,7 +658,9 @@ class Review:
                     return {}
                 if self.gate.admission:
                     hook.admit(self.gate)
-                elif self.gate.busy() or self.gate.lost:
+                elif self.gate.loss_reason:
+                    problem = self.gate.loss_reason
+                elif self.gate.busy():
                     problem = "Проверь завершение всех операций и доставку событий."
                 else:
                     problem = f"Проверь состояние через timmy-gate status --run {self.gate.run}."
@@ -698,7 +700,7 @@ class Review:
             hook.tester_event(self.gate, start, agent, event.get("last_assistant_message") or "")
         elif start:
             if not self.gate.worker_start or self.gate.worker_start != role or agent in self.seen:
-                self.gate.lost = True
+                self.gate.lose_events()
                 self.revoke()
             else:
                 self.gate.worker_start = ""
@@ -723,9 +725,16 @@ class Review:
                 return deny("Роль не может запускать эту операцию.")
             if role in ROLES:
                 return self.record_tool_use(event, tool)
-            return {}
+            if tool in READ_TOOLS and actor in self.retired_agents:
+                return {}
+            # Some tools, including view_image, have only a PostToolUse event.
+            self.gate.lose_events("Тестировщик вызвал инструмент. Независимость проверки не подтверждена.")
+            self.revoke()
+            return {"systemMessage": self.gate.loss_reason}
         if not pre and call in self.gate.pending:
             hook.finish_write(self.gate, call, actor, tool, event.get("tool_response"))
+            if self.gate.loss_reason:
+                return {"systemMessage": self.gate.loss_reason}
             return {}
         if spawn and (target in ROLES or target == TESTER):
             if not pre:
@@ -756,7 +765,7 @@ class Review:
         self.revoke()
         self.skip = False
         if not pre:
-            self.gate.lost = True
+            self.gate.lose_events()
             return {}
         if self.disputed or (actor and self.gate.workers.get(actor) != [role, turn]) or (not actor and turn != self.turn):
             return deny("Нет действующего разрешения на запись.")

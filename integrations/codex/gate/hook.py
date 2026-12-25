@@ -1,7 +1,6 @@
 """Task binding for the local turn guard. The guard owns all review votes."""
 
 import os
-import re
 import stat
 from dataclasses import dataclass, field
 from pathlib import Path
@@ -38,7 +37,7 @@ class Turn:
     run: str
     root: str
     pending: dict = field(default_factory=dict)
-    lost: bool = False
+    loss_reason: str = ""
     admission: list = field(default_factory=list)
     inspection: dict = field(default_factory=dict)
     tester_ticket: str = ""
@@ -84,6 +83,13 @@ class Turn:
     def invalidate(self):
         self.admission.clear()
         self.inspection.clear()
+
+    def lose_events(self, reason="Проверь завершение всех операций и доставку событий."):
+        self.loss_reason = self.loss_reason or reason
+
+    def require_events(self):
+        if self.loss_reason:
+            raise ValueError(self.loss_reason)
 
     def busy(self):
         return self.pending or self.workers or self.worker_start or self.tester_ticket
@@ -146,7 +152,8 @@ class Hook:
         return candidate
 
     def start_write(self, turn, call, actor, tool, worker=""):
-        if not isinstance(call, str) or not call or call in turn.pending or turn.lost:
+        turn.require_events()
+        if not isinstance(call, str) or not call or call in turn.pending:
             raise ValueError("Нет уникального ID операции. Проверь события клиента.")
         if turn.tester_ticket or (worker and turn.worker_start):
             raise ValueError("Дождись завершения запуска агента.")
@@ -163,7 +170,7 @@ class Hook:
 
     def finish_write(self, turn, call, actor, tool, result):
         if not call or turn.pending.get(call) != [actor, tool]:
-            turn.lost = True
+            turn.lose_events()
             return
 
         del turn.pending[call]
@@ -173,21 +180,20 @@ class Hook:
         code = None
         if isinstance(result, dict):
             if result.get("session_id") or result.get("status") in ("running", "pending"):
-                turn.lost = True
+                turn.lose_events()
             code = result.get("exit_code", result.get("exitCode"))
-        elif isinstance(result, str):
-            if "running with session id" in result.casefold():
-                turn.lost = True
-            match = re.search(r"(?im)^(?:process exited with code|exit code:)\s*(-?\d+)\b", result)
-            if match:
-                code = match[1]
-        if tool_failed(result) or code not in (None, 0, "0"):
+        failed = tool_failed(result) or code not in (None, 0)
+        # A shell response may contain only stdout, including a partial or empty stream.
+        if tool == "Bash" and type(code) is not int:
+            turn.lose_events("Клиент не передал код завершения Bash в PostToolUse. Допуск отозван.")
+        if failed or turn.loss_reason:
             store, state = self._state(turn)
             if state["result"] and state["result"]["status"] == "PASS":
                 store.revoke(turn.run, state["revision"])
 
     def admit(self, turn):
-        if turn.lost or turn.busy():
+        turn.require_events()
+        if turn.busy():
             raise ValueError("Дождись завершения всех операций и проверь доставку событий.")
         store, state = self._state(turn)
         if state["pause"]:
@@ -216,7 +222,8 @@ class Hook:
         pause = state["pause"]
         if not pause:
             return False
-        if turn.lost or turn.busy() or turn.reviewers or state["continued_by"]:
+        turn.require_events()
+        if turn.busy() or turn.reviewers or state["continued_by"]:
             raise ValueError("Пауза не подтверждена.")
         if pause["tree"] != self._current_tree(store, state):
             raise ValueError("STALE. Дерево изменилось после паузы.")
@@ -227,11 +234,12 @@ class Hook:
         return True
 
     def start_tester(self, turn, args, call):
+        turn.require_events()
         if not isinstance(call, str) or not call.strip():
             raise ValueError("Для запуска тестировщика нужен tool_use_id.")
         store, state = self._state(turn)
         ticket = state.get("ticket")
-        if (not ticket or turn.busy() or turn.lost or state["pause"] or state.get("packet_hash")
+        if (not ticket or turn.busy() or state["pause"] or state.get("packet_hash")
                 or state.get("failed_ticket") == ticket or args.get("task_name") != "tester_" + ticket
                 or args.get("fork_turns") != "none" or "fork_context" in args):
             raise ValueError("Запусти timmy_tester без истории с действующим билетом из begin.")
@@ -267,6 +275,9 @@ class Hook:
             turn.tester_seen.append(agent)
             return
         if not turn.tester_agent or agent != turn.tester_agent:
+            return
+        if turn.loss_reason:
+            self._finish_assignment(turn, {"failed_ticket": turn.tester_ticket})
             return
         try:
             if len(message.encode()) > 16384:

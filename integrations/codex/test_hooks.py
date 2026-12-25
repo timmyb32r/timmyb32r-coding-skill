@@ -1626,6 +1626,8 @@ class GateHookTests(unittest.TestCase):
         return re.search("R=([a-f0-9]{32})", message)[1]
 
     def write(self, name="PreToolUse", **fields):
+        if name == "PostToolUse":
+            fields.setdefault("tool_response", {"exit_code": 0})
         return self.send(name, tool_name="exec_command", tool_use_id="check",
                          tool_input={"command": "timmy-gate check"}, **fields)
 
@@ -1761,9 +1763,22 @@ class GateHookTests(unittest.TestCase):
         self.assertEqual(self.send("Stop")["decision"], "block")
         self.denied(self.launch(ROLES[0], "[final-review]"))
 
+    def test_shell_output_alone_is_not_proof_of_process_completion(self):
+        for response in ("", "partial output\n", "Process exited with code 0", None, {"stdout": ""},
+                         "Process exited with code 137", "Error: denied", {"exit_code": "1"},
+                         {"status": "error", "error": "execution failed"}, {"success": False}):
+            with self.subTest(response=response):
+                self.run_id = self.submit()
+                self.publish()
+                reply = self.write("PostToolUse", tool_response=response)
+                self.assertIn("код завершения Bash", reply["systemMessage"])
+                self.denied(self.launch(ROLES[0]))
+                self.denied(self.write())
+                self.assertEqual(self.send("Stop")["decision"], "block")
+                self.assertIsNone(self.store.read(self.run_id)["result"])
+
     def test_failed_command_cannot_admit_published_pass(self):
-        for response in ({"exit_code": 137}, "Process exited with code 137",
-                         {"status": "error", "error": "execution failed"}, {"success": False}, "Error: denied"):
+        for response in ({"exit_code": 137}, {"exitCode": 1}):
             with self.subTest(response=response):
                 self.publish()
                 self.write("PostToolUse", tool_response=response)
@@ -1833,7 +1848,7 @@ class GateHookTests(unittest.TestCase):
         self.denied(self.send("PreToolUse", **pause))
         self.finish(second)
         self.assertEqual(self.send("PreToolUse", **pause), {})
-        self.send("PostToolUse", **pause)
+        self.send("PostToolUse", **pause, tool_response={"exit_code": 0})
         self.denied(self.launch(ROLES[0], "[final-review]"))
         self.pair()
         self.pair("[final-review]")
@@ -2160,6 +2175,30 @@ class GateHookTests(unittest.TestCase):
         self.finish(tester, packet)
         self.assertEqual(self.store.read(self.run_id), accepted)
         self.assertEqual(self.write(), {})
+
+    def test_retired_tester_read_does_not_invalidate_next_turn(self):
+        tester = self.start_tester()
+        self.event["turn_id"] = "next"
+        self.run_id = self.submit()
+        self.publish()
+        self.write("PostToolUse")
+        self.send("PostToolUse", **tester, tool_name="view_image", tool_use_id="image",
+                  tool_input={"path": "sample.png"}, tool_response="image")
+        self.pair()
+        self.pair("[final-review]")
+        self.assertEqual(self.send("Stop"), {})
+
+    def test_tester_post_only_access_rejects_the_packet(self):
+        tester = self.start_tester()
+        reply = self.send("PostToolUse", **tester, tool_name="view_image", tool_use_id="image",
+                          tool_input={"path": "sample.png"}, tool_response="image")
+        self.assertIn("Тестировщик вызвал инструмент", reply["systemMessage"])
+        self.finish(tester, json.dumps({"assignment": "token", "cases": []}))
+        state = self.store.read(self.run_id)
+        self.assertFalse(state.get("packet_hash"))
+        self.assertEqual(state["failed_ticket"], "token")
+        self.denied(self.write())
+        self.assertEqual(self.send("Stop")["decision"], "block")
 
     def test_tester_only_trusted_packet_hash(self):
         tester = self.start_tester()

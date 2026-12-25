@@ -11,6 +11,7 @@ developer_instructions = """
 Максимум 24 случая и 16 КиБ на пакет.
 """
 [features]
+shell_tool = false
 apps = false
 plugins = false
 memories = false

@@ -3,6 +3,7 @@ import argparse
 import os
 import secrets
 import shutil
+import subprocess
 import sys
 import re
 from pathlib import Path
@@ -432,6 +433,13 @@ def execute(directory, root, action, run_id, data):
         docker = shutil.which("docker")
         if not docker:
             raise ValueError("Docker CLI unavailable")
+        try:
+            server = subprocess.run([docker, "version", "--format", "{{.Server.Version}}"],
+                                    stdin=subprocess.DEVNULL, capture_output=True, timeout=5)
+        except (OSError, subprocess.TimeoutExpired) as error:
+            raise ValueError("Docker server unavailable") from error
+        if server.returncode or not server.stdout.strip():
+            raise ValueError("Docker server unavailable")
         return {"status": "PASS", "profile": digest(profile), "yaml": yaml.__version__,
                 "docker": docker, "scope": "local configuration only",
                 "unverified": ["events", "agent isolation", "image availability"]}
