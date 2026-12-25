@@ -30,10 +30,12 @@ def trace(*items):
 
 class TesterTests(unittest.TestCase):
     def setUp(self):
+        author = tempfile.TemporaryDirectory()
+        self.addCleanup(author.cleanup)
         env = {
             "TIMMY_TESTER_CODEX": "/usr/bin/true",
             "TIMMY_TESTER_BASE_URL": "http://localhost:8081/v1",
-            "HOME": "/author", "CODEX_HOME": "/author/.codex", "INHERITED": "private",
+            "HOME": author.name, "CODEX_HOME": author.name, "INHERITED": "private",
         }
         settings = patch.dict(os.environ, env, clear=True)
         settings.start()
@@ -55,7 +57,7 @@ class TesterTests(unittest.TestCase):
             self.assertFalse(config["features"]["shell_tool"])
             self.assertEqual(config["model_providers"]["local"]["base_url"],
                              f"http://{socket.gethostbyname('localhost')}:8081/v1")
-            self.assertNotIn(b"/author", input)
+            self.assertNotIn(os.environ["HOME"].encode(), input)
             self.assertEqual(decode(input.splitlines()[-1]), REQUEST)
             return subprocess.CompletedProcess(args, 0, trace({"type": "reasoning"}, self.message))
 
@@ -94,10 +96,56 @@ class TesterTests(unittest.TestCase):
             os.environ["CODEX_HOME"] = account
             with self.assertRaisesRegex(ValueError, "separate"):
                 isolated_tester.generate(REQUEST)
-            os.environ["CODEX_HOME"] = "/author/.codex"
+            os.environ["CODEX_HOME"] = os.environ["HOME"]
             Path(account).chmod(0o755)
             with self.assertRaisesRegex(ValueError, "private"):
                 isolated_tester.generate(REQUEST)
+            run.assert_not_called()
+
+    def test_native_account_rejects_overlapping_directories(self):
+        with tempfile.TemporaryDirectory() as tmp, patch("subprocess.run") as run:
+            account = Path(tmp).resolve()
+            project = account / "project"
+            author = account / "author"
+            for directory in (project, author):
+                directory.mkdir(mode=0o700)
+            os.environ.pop("TIMMY_TESTER_BASE_URL")
+            os.environ["CODEX_CA_CERTIFICATE"] = str(account / "public.pem")
+            Path(os.environ["CODEX_CA_CERTIFICATE"]).write_text("public certificate fixture")
+            for login, cwd, profile in (
+                (account, project, os.environ["HOME"]),
+                (project, account, os.environ["HOME"]),
+                (account, Path.cwd(), author),
+                (author, Path.cwd(), account),
+            ):
+                with self.subTest(login=login, project=cwd, profile=profile):
+                    os.environ["TIMMY_TESTER_CODEX_HOME"] = str(login)
+                    os.environ["CODEX_HOME"] = str(profile)
+                    with patch("pathlib.Path.cwd", return_value=Path(cwd)):
+                        with self.assertRaisesRegex(ValueError, "separate"):
+                            isolated_tester.generate(REQUEST)
+            run.assert_not_called()
+
+    def test_native_rejects_case_aliases_and_missing_author_profile(self):
+        with tempfile.TemporaryDirectory() as tmp, patch("subprocess.run") as run:
+            account = Path(tmp).resolve() / "Tester"
+            account.mkdir(mode=0o700)
+            os.environ.pop("TIMMY_TESTER_BASE_URL")
+            os.environ["TIMMY_TESTER_CODEX_HOME"] = str(account)
+            os.environ["CODEX_CA_CERTIFICATE"] = str(account / "public.pem")
+            Path(os.environ["CODEX_CA_CERTIFICATE"]).write_text("public certificate fixture")
+            for profile in (None, "relative"):
+                if profile is None:
+                    os.environ.pop("CODEX_HOME")
+                else:
+                    os.environ["CODEX_HOME"] = profile
+                with self.assertRaisesRegex(ValueError, "CODEX_HOME"):
+                    isolated_tester.generate(REQUEST)
+            alias = account.with_name("tester")
+            if alias.exists():
+                os.environ["CODEX_HOME"] = str(alias)
+                with self.assertRaisesRegex(ValueError, "separate"):
+                    isolated_tester.generate(REQUEST)
             run.assert_not_called()
 
     def test_native_preamble_only_accepts_the_disabled_host_warning(self):

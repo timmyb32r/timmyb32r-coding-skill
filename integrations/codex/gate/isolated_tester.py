@@ -38,15 +38,26 @@ NATIVE_PROFILE = """
 """
 
 
+def _contains(directory, path):
+    return directory.samefile(path) or any(directory.samefile(parent) for parent in path.parents)
+
+
 def _native(env, account):
     if not account.is_absolute() or account.is_symlink() or not account.is_dir():
         raise ValueError("expected a dedicated Codex login directory")
     account = account.resolve(strict=True)
     info = account.stat()
+    author = Path(os.environ.get("CODEX_HOME", ""))
+    if not author.is_absolute() or not author.is_dir():
+        raise ValueError("expected an absolute CODEX_HOME for the author")
+    author = author.resolve(strict=True)
+    project = Path.cwd().resolve(strict=True)
+    # Compare directory identities on case-insensitive volumes. The tester
+    # normally lives under HOME, but it must never contain HOME itself.
     if (info.st_uid != os.getuid() or stat.S_IMODE(info.st_mode) != 0o700
-            or account.resolve() == Path(os.environ.get("CODEX_HOME", Path.home() / ".codex")).resolve()
-            or account.resolve() == Path.home().resolve() or account.resolve() == Path.cwd().resolve()):
-        raise ValueError("expected a private tester profile separate from the author")
+            or _contains(account, Path.home().resolve())
+            or any(_contains(account, path) or _contains(path, account) for path in (author, project))):
+        raise ValueError("expected a private tester profile separate from the author and project")
     ca = Path(os.environ["CODEX_CA_CERTIFICATE"])
     if not ca.is_absolute() or not ca.is_file():
         raise ValueError("expected the public CA certificate")
