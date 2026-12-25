@@ -82,6 +82,8 @@ def environment_hash(profile):
         yaml_version = None
     package = Path(__file__).resolve().parent
     modules = [*package.glob("*.py"), package.parent / "timmy_gate.py", package.parent / "review_hook.py"]
+    if profile.get("transport") == "mcp":
+        modules.append(package.parent / "gate_mcp.py")
     versions = {path.name: hashlib.sha256(path.read_bytes()).hexdigest() for path in modules}
     return digest([profile, versions, sys.version, yaml_version])
 

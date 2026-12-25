@@ -14,7 +14,8 @@ from dataclasses import asdict, dataclass, field
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from gate.hook import Hook, TESTER, Turn
+from gate.contracts import digest as argument_digest
+from gate.hook import Hook, MCP, TESTER, Turn
 from gate.store import Store
 
 REVIEWER_ROLE = "timmy_reviewer"
@@ -405,7 +406,7 @@ class Review:
         self.skip = True
         if self.gate:
             hook.close(self.gate)
-        self.gate = hook.open(event["cwd"])
+        self.gate = hook.open(event["cwd"], prompt)
         message = START
         if self.gate:
             message += " " + hook.instruction(self.gate)
@@ -663,7 +664,7 @@ class Review:
                 elif self.gate.busy():
                     problem = "Проверь завершение всех операций и доставку событий."
                 else:
-                    problem = f"Проверь состояние через timmy-gate status --run {self.gate.run}."
+                    problem = f"Проверь состояние через {self.gate.command('status')}."
                 if problem:
                     self.revoke()
             except (OSError, ValueError, KeyError, TypeError) as cause:
@@ -720,6 +721,23 @@ class Review:
         spawn = tool in {"spawn_agent", "Agent"}
         target = args.get("agent_type", "default") if spawn else ""
         reading = tool in READ_TOOLS or tool == "Bash" and read_only_shell(args.get("command"))
+        if tool == MCP:
+            if not self.gate.prompt_hash or actor or role or turn != self.turn:
+                return deny("Quality Gate доступен только родителю текущей задачи.") if pre else {}
+            if args.get("action") in ("doctor", "status"):
+                return {}
+            if not pre:
+                hook.finish_mcp(self.gate, call, args, event.get("tool_response"))
+                return {"systemMessage": self.gate.loss_reason} if self.gate.loss_reason else {}
+            if self.checks or self.disputed:
+                return deny("Заверши текущий раунд ревью.")
+            try:
+                hook.start_mcp(self.gate, call, args)
+            except (OSError, ValueError, KeyError, TypeError) as cause:
+                return deny(str(cause))
+            self.revoke()
+            self.skip = False
+            return {}
         if role in ROLES or role == TESTER:
             if pre and (role == TESTER or not (reading or tool == "send_message")):
                 return deny("Роль не может запускать эту операцию.")
@@ -736,6 +754,8 @@ class Review:
             if self.gate.loss_reason:
                 return {"systemMessage": self.gate.loss_reason}
             return {}
+        if pre and self.gate.prompt_hash and target == TESTER:
+            return deny("Тестировщика запускает изолированный исполнитель Quality Gate.")
         if spawn and (target in ROLES or target == TESTER):
             if not pre:
                 if target == TESTER and not actor and not role and turn == self.turn:
@@ -759,6 +779,8 @@ class Review:
             return {}
         if tool in READ_TOOLS or tool in {"wait", "wait_agent", "close_agent", "list_agents", "update_plan"}:
             return {}
+        if pre and self.gate.prompt_hash and (tool != "apply_patch" or actor or role):
+            return deny("В этом профиле правки разрешены только через apply_patch. Проверяй через MCP.")
         if pre and (self.gate.reviewers or any(check.status in {"ARMED", "CHECKING", "RECOVERING"}
                                                for check in self.checks.values())):
             return deny("Дождись завершения ревьюеров перед записью.")
@@ -798,6 +820,26 @@ class Review:
         if name == "PostToolUse":
             return self.record_tool_use(event, tool)
         return {}
+
+
+def claim_mcp_call(directory, state, arguments):
+    # The server runs outside the client sandbox. Only a matching parent PreToolUse
+    # can authorize a mutation of this run, even if a caller knows the run ID.
+    database = directory / "turns.sqlite3"
+    with closing(sqlite3.connect(database.as_uri() + "?mode=rw", uri=True, timeout=2)) as db, db:
+        row = db.execute("SELECT data FROM reviews WHERE key=?", (state["session"],)).fetchone()
+        if not row:
+            raise ValueError("No current turn")
+        review = Review.load(row[0])
+        turn = review.gate
+        if (not turn or turn.run != state["run"] or not turn.prompt_hash or turn.loss_reason
+                or turn.mcp_call.get("claimed") or turn.mcp_call.get("arguments") != argument_digest(arguments)):
+            raise ValueError("No matching MCP authorization")
+        turn.mcp_call["claimed"] = True
+        updated = db.execute("UPDATE reviews SET data=? WHERE key=? AND data=?",
+                             (json.dumps(asdict(review)), state["session"], row[0]))
+        if not updated.rowcount:
+            raise ValueError("Concurrent review events")
 
 
 def handle_event(event: dict, directory: Path, *, tool_context: bool = True) -> dict:

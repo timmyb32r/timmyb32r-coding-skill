@@ -9,6 +9,7 @@ from . import contracts, snapshot
 from .store import MissingRun, Store
 
 TESTER = "timmy_tester"
+MCP = "mcp__timmy__gate"
 
 
 def _profile(directory):
@@ -36,6 +37,8 @@ class Turn:
 
     run: str
     root: str
+    prompt_hash: str = ""
+    mcp_call: dict = field(default_factory=dict)
     pending: dict = field(default_factory=dict)
     loss_reason: str = ""
     admission: list = field(default_factory=list)
@@ -87,12 +90,17 @@ class Turn:
     def lose_events(self, reason="Проверь завершение всех операций и доставку событий."):
         self.loss_reason = self.loss_reason or reason
 
+    def command(self, action):
+        if self.prompt_hash:
+            return f"{MCP} с action={action} и run={self.run}"
+        return f"timmy-gate {action} --run {self.run}"
+
     def require_events(self):
         if self.loss_reason:
             raise ValueError(self.loss_reason)
 
     def busy(self):
-        return self.pending or self.workers or self.worker_start or self.tester_ticket
+        return self.pending or self.mcp_call or self.workers or self.worker_start or self.tester_ticket
 
     def answers(self, role, message):
         lines = message.splitlines()[1:]
@@ -113,7 +121,7 @@ class Hook:
         self.directory = directory
         self.session = session
 
-    def open(self, cwd):
+    def open(self, cwd, prompt):
         profile = _profile(self.directory)
         if not profile or str(Path(cwd).resolve()) != profile["root"]:
             return None
@@ -121,9 +129,16 @@ class Hook:
         root = profile["root"]
         run = store.create(self.session, root)
         store.update(run, 0, {"environment": contracts.environment_hash(profile)})
-        return Turn(run, root)
+        prompt_hash = contracts.digest(prompt) if profile.get("transport") == "mcp" else ""
+        return Turn(run, root, prompt_hash=prompt_hash)
 
     def instruction(self, turn):
+        if turn.prompt_hash:
+            return (f"Quality Gate R={turn.run}. До правок вызови mcp__timmy__gate с action=begin, run=R "
+                    "и data с буквальным запросом request и массивом requirements. Исполнитель сам "
+                    "запустит независимого тестировщика. Вызови freeze с тем же run. Правь через "
+                    "apply_patch. Перед ревью вызови check и передай обеим парам снимки и сводку. "
+                    "На каждый назначенный inspection ответь строкой «ID: основание».")
         paused = Store(self.directory).paused(self.session, turn.root)
         resume = f" Для продолжения добавь в JSON поле continue_from={paused[0]}." if len(paused) == 1 else ""
         return (f"Quality Gate R={turn.run}. До правок выполни timmy-gate begin --run {turn.run} "
@@ -151,6 +166,34 @@ class Hook:
             raise ValueError("Задача изменилась во время проверки.")
         return candidate
 
+    def start_mcp(self, turn, call, args):
+        turn.require_events()
+        if not isinstance(call, str) or not call or turn.busy() or turn.reviewers:
+            raise ValueError("Нужен уникальный ID и завершение предыдущих операций.")
+        action = args["action"]
+        if args.get("run") != turn.run or action not in ("begin", "freeze", "check"):
+            raise ValueError("Нужен текущий R и действие begin, freeze или check.")
+        if action == "begin" and contracts.digest(args["data"]["request"]) != turn.prompt_hash:
+            raise ValueError("Передай исходный запрос дословно.")
+        store, state = self._state(turn)
+        if state["pause"]:
+            raise ValueError("Задача приостановлена.")
+        if not state["baseline"]:
+            if action != "begin":
+                raise ValueError("Сначала выполни begin.")
+            store.bind_baseline(turn.run, state["revision"], snapshot.fingerprint(Path(turn.root)))
+        turn.mcp_call = {"id": call, "arguments": contracts.digest(args)}
+
+    def finish_mcp(self, turn, call, args, response):
+        expected = {"id": call, "arguments": contracts.digest(args), "claimed": True}
+        result = response.get("structuredContent") if isinstance(response, dict) else None
+        if (turn.mcp_call != expected or not isinstance(result, dict)
+                or result.get("status") not in ("PASS", "FAIL", "BLOCKED", "STALE")
+                or response.get("isError")):
+            turn.lose_events("Не подтверждено завершение вызова Quality Gate.")
+            return
+        turn.mcp_call.clear()
+
     def start_write(self, turn, call, actor, tool, worker=""):
         turn.require_events()
         if not isinstance(call, str) or not call or call in turn.pending:
@@ -160,6 +203,8 @@ class Hook:
         store, state = self._state(turn)
         if state["pause"]:
             raise ValueError("Задача приостановлена.")
+        if turn.prompt_hash and (turn.busy() or not state.get("frozen")):
+            raise ValueError("Дождись завершения freeze до редактирования.")
         if not state["baseline"]:
             baseline = snapshot.fingerprint(Path(turn.root))
             store.bind_baseline(turn.run, state["revision"], baseline)
@@ -199,10 +244,10 @@ class Hook:
         if state["pause"]:
             raise ValueError("Задача приостановлена.")
         if not state["result"]:
-            raise ValueError(f"Выполни timmy-gate check --run {turn.run}.")
+            raise ValueError(f"Выполни {turn.command('check')}.")
         candidate = self._current_tree(store, state)
         if not contracts.accepted(state, candidate, state["environment"]):
-            raise ValueError(f"Проверка устарела или не прошла. Повтори check --run {turn.run}.")
+            raise ValueError(f"Проверка устарела или не прошла. Повтори {turn.command('check')}.")
         if not store.review_current(state):
             raise ValueError("Снимок ревью изменился.")
         binding = [state["attempt"], state["key"]]

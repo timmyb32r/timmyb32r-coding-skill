@@ -25,7 +25,7 @@
     ],
     "PreToolUse": [
       {
-        "matcher": "(^|[.:/])((collaboration)?(spawn_agent|send_message)|Agent|Bash|exec_command|execcommand|apply_patch|Edit|Write)$",
+        "matcher": "(^|[.:/])((collaboration)?(spawn_agent|send_message)|Agent|Bash|exec_command|execcommand|apply_patch|Edit|Write|mcp__timmy__gate)$",
         "hooks": [
           {
             "type": "command",

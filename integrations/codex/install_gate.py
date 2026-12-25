@@ -23,6 +23,8 @@ def install(profile: Path | None):
     files = {
         scripts / "review_hook.py": SOURCE / "review_hook.py",
         scripts / "timmy_gate.py": SOURCE / "timmy_gate.py",
+        scripts / "gate_mcp.py": SOURCE / "gate_mcp.py",
+        scripts / "timmy_tester.toml": SOURCE / "timmy_tester.toml",
         codex / "hooks.json": SOURCE / "hooks.json",
     }
     for role in ("timmy_reviewer", "timmy_architect", "timmy_tester"):

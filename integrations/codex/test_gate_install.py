@@ -66,6 +66,25 @@ class InstallationTests(unittest.TestCase):
         status = self.invoke(self.command, "status", "--run", run, check=False)
         self.assertEqual(json.loads(status.stdout), {"status": "BLOCKED", "next": "begin"})
 
+    def test_installed_mcp_has_instructions_and_exclusive_write_access(self):
+        profile = json.loads(self.profile.read_bytes())
+        profile.update(transport="mcp", public_interface="report export --id 7")
+        self.profile.write_text(json.dumps(profile))
+        self.install(sys.executable)
+        scripts = self.hook.parent
+        self.assertEqual((scripts / "timmy_tester.toml").read_bytes(), (HERE / "timmy_tester.toml").read_bytes())
+        hooks = json.loads((Path(self.env["CODEX_HOME"]) / "hooks.json").read_bytes())
+        self.assertIn("mcp__timmy__gate", hooks["hooks"]["PreToolUse"][0]["matcher"])
+        # The process launched by Codex may omit CODEX_HOME.
+        del self.env["CODEX_HOME"]
+        request = {"jsonrpc": "2.0", "id": 1, "method": "tools/list"}
+        server = self.invoke(sys.executable, "-I", "-B", scripts / "gate_mcp.py",
+                             data=json.dumps(request).encode() + b"\n")
+        self.assertEqual(json.loads(server.stdout)["result"]["tools"][0]["name"], "gate")
+        direct = self.invoke(self.command, "begin", "--run", "a" * 32, data=b"{}", check=False)
+        self.assertEqual(direct.returncode, 2)
+        self.assertIn("MCP", json.loads(direct.stdout)["reason"])
+
     def test_documented_hook_update_without_a_pilot_profile(self):
         self.hook.parent.mkdir(parents=True)
         self.hook.write_text("# Old standalone hook\n")

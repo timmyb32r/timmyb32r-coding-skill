@@ -71,6 +71,10 @@ def project_requirements(request, profile):
         elif canonical(existing) != canonical(question):
             raise ValueError("unapproved inspection")
     validate_requirements(requirements, profile)
+    if profile.get("transport") == "mcp":
+        # MCP binds cases by source, so no later covers argument can disambiguate them.
+        process_requirements(requirements)
+        planned_regressions(requirements, profile)
     return requirements
 
 
@@ -138,16 +142,21 @@ def replace_assignment(store, state, root, data, requirements):
         raise ValueError("cannot drop established requirements")
     previous = state.get("replaced", []) + [{"packet": state.get("packet_hash"), "reason": data["reason"]}]
     ticket = secrets.token_hex(16)
-    store.update(state["run"], state["revision"], dict(ticket=ticket, packet_hash=None,
+    store.update(state["run"], state["revision"], dict(ticket=ticket, packet_hash=None, tester_packet=None,
                  packet_agent=None, requirements=requirements, replaced=previous, frozen=None, failed_ticket=None))
     return {"ticket": ticket, "reuse_packet": False}
 
 
-def coverage(requirements, checks, links):
+def process_requirements(requirements, links=None):
     process = [c for c in requirements if c.get("proof") == "process"]
+    if links is None and len({c["source"] for c in process}) != len(process):
+        raise ValueError("ambiguous sources: use a distinct source for each process requirement or supply explicit covers")
+    return process
+
+
+def coverage(requirements, checks, links):
+    process = process_requirements(requirements, links)
     if links is None:
-        if len({c["source"] for c in process}) != len(process):
-            raise ValueError("ambiguous sources require explicit covers")
         links = {c["id"]: [case["case"] for case in checks if case["source"] == c["source"]]
                  for c in process}
     if set(links) != {item["id"] for item in process}:
@@ -182,6 +191,20 @@ def check_baseline(state, profile, frozen, store=None):
         revision = store.update(state["run"], state["revision"], {"freeze_history": history})["revision"]
         if any("first_observation" in row for row in before):
             raise ValueError("baseline observations disagree")
+    # Decide on the whole packet before reporting any individual blocked check.
+    if store is not None and state.get("tester_packet") and not state.get("frozen"):
+        failed = sorted(
+            name
+            for item in requirements
+            if item["kind"] == "keep" and item["stage"] == "now" and item["proof"] == "process" and not item.get("bugfix")
+            for name in frozen["covers"][item["id"]]
+            if history[key].get(name, {}).get("status") == "FAIL"
+        )
+        if failed:
+            reason = "retained guarantee not established on baseline: " + ", ".join(failed)
+            replace_assignment(store, {**state, "revision": revision}, Path(state["root"]),
+                               {"replace_ticket": state["ticket"], "reason": reason}, requirements)
+            raise ValueError(reason + ". Repeat begin for a fresh packet.")
     observed = {r["id"]: r for r in before}
     if observed["build"]["status"] != "PASS":
         raise ValueError("baseline build unavailable")
@@ -202,15 +225,7 @@ def check_baseline(state, profile, frozen, store=None):
     return before, revision
 
 
-def freeze(store, state, root, profile, data):
-    packet = data["packet"]
-    if digest(packet) != state["packet_hash"]:
-        raise ValueError("tester response differs from recorded response")
-    requirements = project_requirements(data["requirements"], profile)
-    replacements(Path(state["base_path"]), requirements)
-    if snapshot.fingerprint(root) != state["start_tree"]:
-        raise Conflict("freeze before editing the project")
-    checks = cases.validate(packet, state["ticket"], requirements, profile)
+def planned_regressions(requirements, profile):
     deferred = []
     for item in requirements:
         if item["stage"] != "now":
@@ -221,6 +236,19 @@ def freeze(store, state, root, profile, data):
         elif item["kind"] != "retire" and item["proof"] != "inspection":
             if item.get("regression") not in profile["required_tests"]:
                 raise ValueError("missing permanent regression in profile")
+    return deferred
+
+
+def freeze(store, state, root, profile, data):
+    packet = data["packet"]
+    if digest(packet) != state["packet_hash"]:
+        raise ValueError("tester response differs from recorded response")
+    requirements = project_requirements(data["requirements"], profile)
+    replacements(Path(state["base_path"]), requirements)
+    if snapshot.fingerprint(root) != state["start_tree"]:
+        raise Conflict("freeze before editing the project")
+    checks = cases.validate(packet, state["ticket"], requirements, profile)
+    deferred = planned_regressions(requirements, profile)
     covers = coverage(requirements, checks, data.get("covers"))
     frozen = {"requirements": requirements, "packet": packet, "covers": covers, "deferred": deferred}
     old = state.get("frozen") or state.get("previous_frozen")
@@ -456,7 +484,9 @@ def execute(directory, root, action, run_id, data):
                     or not store.review_current(state)):
                 raise Conflict("candidate or review material changed")
             return state["result"]
-        return {"status": "BLOCKED", "next": "check" if state.get("frozen") else "freeze" if state.get("ticket") else "begin"}
+        if state.get("frozen"):
+            return {"status": "BLOCKED", "next": "check"}
+        return {"status": "BLOCKED", "next": "freeze" if state.get("packet_hash") else "begin"}
     if action == "begin":
         return {"status": "PASS", **begin(store, state, root, data)}
     if action == "freeze":
@@ -483,7 +513,11 @@ def main():
         if len(raw) > 65536:
             raise ValueError("input too large")
         data = decode(raw)
-        result = execute(Path.home() / ".cache/timmy-review", Path.cwd(), args.action, args.run, data)
+        directory = Path.home() / ".cache/timmy-review"
+        root = Path.cwd()
+        if args.action not in ("doctor", "status") and profile_for(directory, root).get("transport") == "mcp":
+            raise ValueError("This profile requires the Quality Gate MCP tool")
+        result = execute(directory, root, args.action, args.run, data)
     except Conflict as error:
         result = {"status": "STALE", "reason": str(error)}
     except (ValueError, KeyError, TypeError, AttributeError, OSError, ImportError, RecursionError) as error:
