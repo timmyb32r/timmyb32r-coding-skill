@@ -2,6 +2,7 @@
 
 import json
 import os
+import re
 import shutil
 import subprocess
 import sys
@@ -64,7 +65,70 @@ class InstallationTests(unittest.TestCase):
         run = message.split("Quality Gate R=")[1].split(".")[0]
         self.assertEqual(len(run), 32)
         status = self.invoke(self.command, "status", "--run", run, check=False)
-        self.assertEqual(json.loads(status.stdout), {"status": "BLOCKED", "next": "begin"})
+        result = json.loads(status.stdout)
+        review = result.pop("review")
+        self.assertEqual((review["run"], review["stage"], review["initial"], review["final"]),
+                         (run, "question", 0, 0))
+        contract = result.pop("contract")
+        self.assertEqual(result, {"status": "BLOCKED", "next": "begin"})
+        self.assertEqual(contract["required_tests"], json.loads(self.profile.read_bytes())["required_tests"])
+        self.assertNotIn("root", contract)
+        self.assertIn("status --run " + run, message)
+
+    def test_installed_pre_tool_hook_denies_tester_calls(self):
+        self.install(sys.executable)
+        hooks = json.loads((Path(self.env["CODEX_HOME"]) / "hooks.json").read_bytes())["hooks"]
+        event = dict(session_id="test", turn_id="parent", cwd=str(self.root))
+
+        def send(name, **fields):
+            group, = hooks[name]
+            if "matcher" in group and not re.search(group["matcher"], fields["tool_name"]):
+                return {}
+            handler, = group["hooks"]
+            data = dict(event, hook_event_name=name, **fields)
+            result = self.invoke("sh", "-c", handler["command"], data=json.dumps(data).encode())
+            return json.loads(result.stdout)
+
+        send("UserPromptSubmit", prompt="Check the report.")
+        for tool, args in (
+            ("view_image", {"path": "sample.png"}),
+            ("close_agent", {"id": "other"}),
+            ("functions.view_image", {"path": "sample.png"}),
+            ("collaboration.close_agent", {"id": "other"}),
+            ("mcp__timmy__gate", {"action": "status"}),
+            ("unknown", {}),
+        ):
+            with self.subTest(tool=tool):
+                reply = send("PreToolUse", agent_type="timmy_tester", agent_id="child", turn_id="child-turn",
+                             tool_name=tool, tool_use_id=tool, tool_input=args)
+                self.assertEqual(reply.get("hookSpecificOutput", {}).get("permissionDecision"), "deny")
+                self.assertIn("Роль", reply["hookSpecificOutput"]["permissionDecisionReason"])
+
+    def test_missing_registry_and_outside_patch_cannot_bypass_gate(self):
+        self.install(sys.executable)
+        event = dict(session_id="test", turn_id="parent", cwd=str(self.root.parent))
+        def send(name, **args):
+            data = dict(event, hook_event_name=name, **args)
+            process = self.invoke(sys.executable, "-I", "-B", self.hook, data=json.dumps(data).encode())
+            return json.loads(process.stdout)
+
+        send("UserPromptSubmit", prompt="review")
+        response = send("PreToolUse", tool_name="Bash", tool_input={"command": "python3 -B edit.py"})
+        self.assertEqual(response["hookSpecificOutput"]["permissionDecision"], "deny")
+        for tool in ("Edit", "Write"):
+            for path in (str(self.root / "main.go"), None):
+                response = send("PreToolUse", tool_name=tool, tool_input={"file_path": path})
+                self.assertEqual(response["hookSpecificOutput"]["permissionDecision"], "deny")
+        for relative in ("outside.go", "report/main.go"):
+            patch = "*** Begin Patch\n*** Add File: " + relative + "\n+package main\n*** End Patch"
+            response = send("PreToolUse", tool_name="apply_patch", tool_input={"command": patch})
+            self.assertEqual(response.get("hookSpecificOutput", {}).get("permissionDecision"),
+                             "deny" if relative.startswith("report/") else None)
+        (self.state / "profile.json").unlink()
+        event.update(cwd=str(self.root), session_id="new")
+        send("UserPromptSubmit", prompt="review")
+        result = send("PreToolUse", tool_name="apply_patch", tool_input={"command": patch})
+        self.assertEqual(result["hookSpecificOutput"]["permissionDecision"], "deny")
 
     def test_installed_mcp_has_instructions_and_exclusive_write_access(self):
         profile = json.loads(self.profile.read_bytes())
@@ -74,7 +138,7 @@ class InstallationTests(unittest.TestCase):
         scripts = self.hook.parent
         self.assertEqual((scripts / "timmy_tester.toml").read_bytes(), (HERE / "timmy_tester.toml").read_bytes())
         hooks = json.loads((Path(self.env["CODEX_HOME"]) / "hooks.json").read_bytes())
-        self.assertIn("mcp__timmy__gate", hooks["hooks"]["PreToolUse"][0]["matcher"])
+        self.assertNotIn("matcher", hooks["hooks"]["PreToolUse"][0])
         # The process launched by Codex may omit CODEX_HOME.
         del self.env["CODEX_HOME"]
         request = {"jsonrpc": "2.0", "id": 1, "method": "tools/list"}
@@ -162,11 +226,30 @@ cp "$src/review_hook.py" "$scripts/review_hook.py"
 
     def test_doctor_from_clean_profile(self):
         version = self.install_for_doctor("echo 28.0.0")
+        before = set(self.state.iterdir())
         result = json.loads(self.invoke(self.command, "doctor").stdout)
         self.assertEqual(result["status"], "PASS")
         self.assertEqual(result["yaml"], version)
         self.assertEqual(result["docker"], str(self.command.with_name("docker")))
         self.assertIn("events", result["unverified"])
+        self.assertEqual(set(self.state.iterdir()), before)
+
+    def test_doctor_checks_existing_private_database_without_repairing_it(self):
+        from gate.store import Store
+
+        self.install_for_doctor("echo 28.0.0")
+        store = Store(self.state)
+        store.create("session", self.root)
+        self.assertEqual(json.loads(self.invoke(self.command, "doctor").stdout)["status"], "PASS")
+        for mode, contents in ((0o644, store.database.read_bytes()), (0o600, b"broken database"), (0o600, b"")):
+            with self.subTest(mode=mode, size=len(contents)):
+                store.database.write_bytes(contents)
+                store.database.chmod(mode)
+                result = self.invoke(self.command, "doctor", check=False)
+                self.assertEqual(result.returncode, 2)
+                self.assertEqual(json.loads(result.stdout)["status"], "BLOCKED")
+                self.assertEqual(store.database.read_bytes(), contents)
+                self.assertEqual(store.database.stat().st_mode & 0o777, mode)
 
 
 if __name__ == "__main__":

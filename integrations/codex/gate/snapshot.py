@@ -32,6 +32,13 @@ def fingerprint(root: Path) -> str:
     return _read_project(root)[0]
 
 
+def file_versions(root: Path):
+    """Compare content without treating a change of Git index as a fix."""
+    _, tree = _read_project(root)
+    entries = _entries(tree)
+    return digest(entries), {entry[0]: entry[1:] for entry in entries}
+
+
 def capture(root: Path, destination: Path) -> str:
     """Create a private copy outside the project, or discard it on failure."""
     source = root.resolve(strict=True)

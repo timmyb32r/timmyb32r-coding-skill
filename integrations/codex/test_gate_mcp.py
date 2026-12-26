@@ -8,7 +8,8 @@ import unittest
 from pathlib import Path
 from unittest.mock import patch
 
-from gate.contracts import canonical, observation
+from gate.contracts import canonical, decode, observation
+from gate.persistence import receipt
 from gate.store import Store
 from gate_mcp import dispatch
 from review_hook import handle_event
@@ -16,26 +17,25 @@ from test_gate_end_to_end import CASES, FIXTURE, REQUIREMENTS
 
 
 class GateMcpTests(unittest.TestCase):
-    def setUp(self):
+    def setUp(self, *, transport="mcp"):
         workspace = tempfile.TemporaryDirectory()
         self.addCleanup(workspace.cleanup)
         base = Path(workspace.name).resolve()
         self.root = base / "report"
         shutil.copytree(FIXTURE, self.root)
         subprocess.run(["git", "init", "-q", str(self.root)], check=True)
-        self.directory = base / "private"
-        self.directory.mkdir(mode=0o700)
+        self.directory = base / ".cache/timmy-review"
         self.store = Store(self.directory)
         self.case = dict(CASES[0], adapter="report", fixture="ids")
         self.requirement = dict(REQUIREMENTS[0], stage="now", proof="process")
         profile = dict(
             root=str(self.root), entry=".", language="go", image="sha256:" + "a" * 64,
             adapter="report", fixture="ids", allowed_args=[self.case["args"]],
-            required_tests=[self.requirement["regression"]], transport="mcp",
+            required_tests=[self.requirement["regression"]], transport=transport,
             public_interface="report export --id 9",
         )
         path = self.directory / "profile.json"
-        path.write_bytes(canonical(profile))
+        path.write_bytes(canonical([profile]))
         path.chmod(0o600)
         self.event = dict(session_id="test", turn_id="parent", cwd=str(self.root))
         self.prompt = "Keep the default JSON output for the requested ID."
@@ -89,6 +89,50 @@ class GateMcpTests(unittest.TestCase):
         args = dict(agent_type="timmy_reviewer", task_name="review_first", message="[review]",
                     fork_turns="none")
         return self.send("PreToolUse", **self.call(args, "spawn_agent"))
+
+    def test_lost_client_binding_cannot_be_restored_mid_review(self):
+        from gate.client import binding
+        from gate.contracts import digest
+        from review_hook import digest as session_key
+        import time
+
+        config = {"files": {}, "hooks": {}}
+        path = self.directory / "installation.json"
+        path.write_bytes(canonical(config))
+        binding(self.directory, session_key("test")).write_bytes(canonical(
+            dict(root=str(self.root), installation=digest(config), expires=time.time() + 60, hooks="verified")))
+        path.write_bytes(canonical(dict(config, version=2)))
+        self.denied(self.review())
+        path.write_bytes(canonical(config))
+        self.denied(self.review())
+
+    def test_tester_cannot_publish_after_installation_changed(self):
+        from gate.client import binding
+        from gate.contracts import digest
+        from review_hook import digest as session_key
+        import time
+
+        config = {"files": {}, "hooks": {}}
+        path = self.directory / "installation.json"
+        path.write_bytes(canonical(config))
+        binding(self.directory, session_key("test")).write_bytes(canonical(
+            dict(root=str(self.root), installation=digest(config), expires=time.time() + 60, hooks="verified")))
+        def generate(request):
+            path.write_bytes(canonical(dict(config, version=2)))
+            return self.generate(request)
+
+        self.tester.side_effect = generate
+        self.assertEqual(self.invoke(self.begin)["status"], "BLOCKED")
+        self.assertNotIn("packet_hash", self.store.read(self.run_id))
+        path.write_bytes(canonical(config))
+        self.denied(self.send("PreToolUse", **self.call(dict(action="freeze", run=self.run_id))))
+
+    def test_server_uses_registered_run_root_not_its_working_directory(self):
+        call = self.call(self.begin)
+        self.assertEqual(self.send("PreToolUse", **call), {})
+        result = dispatch(self.directory, self.directory.parent, self.begin)
+        self.assertEqual(result["status"], "PASS")
+        self.assertEqual(self.store.read(self.run_id)["root"], str(self.root))
 
     def test_only_parent_can_authorize_the_exact_request(self):
         call = self.call(self.begin)
@@ -145,6 +189,21 @@ class GateMcpTests(unittest.TestCase):
         self.denied(self.send("PreToolUse", **shell))
         self.assertEqual(self.send("PreToolUse", **edit), {})
 
+    def test_duplicate_post_after_recovery_preserves_the_next_call(self):
+        original = self.call(self.begin)
+        self.assertEqual(self.send("PreToolUse", **original), {})
+        result = dispatch(self.directory, self.root, self.begin)
+        post = dict(original, tool_response={"structuredContent": result})
+        self.send("PostToolUse", **post)
+        self.denied(self.send("PreToolUse", **original))
+        freeze = self.call(dict(action="freeze", run=self.run_id))
+        self.assertEqual(self.send("PreToolUse", **freeze), {})
+        self.send("PostToolUse", **post)
+        frozen = dispatch(self.directory, self.root, freeze["tool_input"])
+        self.assertEqual(frozen["status"], "PASS")
+        self.send("PostToolUse", **freeze, tool_response={"structuredContent": frozen})
+        self.tester.assert_called_once()
+
     def test_repeated_begin_reuses_the_recorded_packet(self):
         first = self.invoke(self.begin)
         self.assertEqual(first["status"], "PASS")
@@ -161,6 +220,71 @@ class GateMcpTests(unittest.TestCase):
         forged = dict(action="freeze", run=self.run_id, data={"packet": packet})
         self.assertEqual(self.invoke(forged)["status"], "BLOCKED")
         self.assertFalse(self.store.read(self.run_id).get("frozen"))
+
+    def test_missing_requirements_are_visible_and_stop_without_review(self):
+        self.tester.side_effect = lambda request: dict(self.generate(request), questions=["Which format?"])
+        result = self.invoke(self.begin)
+        self.assertEqual(result["status"], "BLOCKED")
+        self.assertEqual(result["questions"], ["Which format?"])
+        self.assertNotIn("packet_hash", self.store.read(self.run_id))
+        self.assertEqual(self.invoke(dict(action="freeze", run=self.run_id))["status"], "BLOCKED")
+        self.assertIn("begin", self.send("Stop")["systemMessage"])
+        self.assertEqual(self.tester.call_count, 1)
+        self.denied(self.review())
+
+    def test_start_from_the_public_contract_of_this_run(self):
+        path = self.directory / "profile.json"
+        current, = decode(path.read_bytes())
+        other = self.root.parent / "other"
+        other.mkdir()
+        foreign = dict(current, root=str(other), required_tests=["other-only"], public_interface="unrelated")
+        path.write_bytes(canonical([foreign, current]))
+        message = self.send("SessionStart", source="compact")["hookSpecificOutput"]["additionalContext"]
+        self.assertIn("references/gate.md", message)
+        self.assertLess(message.index("action=status"), message.index("action=begin"))
+        self.assertIn("Quality Gate R=" + self.run_id, message)
+        query = dict(action="status", run=self.run_id)
+        before = self.store.read(self.run_id)
+        status = dispatch(self.directory, other, query)
+        self.assertEqual(status["next"], "begin")
+        contract = status["contract"]
+        self.assertEqual(contract, {key: current[key] for key in
+                                   ("language", "adapter", "fixture", "public_interface", "allowed_args", "required_tests")})
+        self.assertNotIn("other-only", canonical(status).decode())
+        self.assertEqual(self.store.read(self.run_id), before)
+        self.tester.assert_not_called()
+        requirement = dict(self.requirement, regression=contract["required_tests"][0])
+        begin = dict(action="begin", run=self.run_id, data=dict(request=self.prompt, requirements=[requirement]))
+        self.assertEqual(self.invoke(begin)["status"], "PASS")
+        self.assertEqual(self.invoke(query)["next"], "freeze")
+        frozen = self.invoke(dict(action="freeze", run=self.run_id))
+        self.assertEqual(frozen["status"], "PASS")
+        self.assertEqual(self.invoke(query)["cases"], frozen["cases"])
+        self.tester.assert_called_once()
+
+    def test_status_separates_deferred_checks_and_automatic_inspections(self):
+        path = self.directory / "profile.json"
+        profile, = decode(path.read_bytes())
+        inspection = dict(id="design", source="policy", kind="add", when="export", expect="single owner",
+                          proof="inspection", role="timmy_reviewer", stage="now")
+        profile.update(deferred={"stress": {"stage": "release", "delay_ms": 1500}}, inspections=[inspection])
+        path.write_bytes(canonical([profile]))
+        context = self.send("UserPromptSubmit", prompt=self.prompt)["hookSpecificOutput"]["additionalContext"]
+        run = re.search(r"Quality Gate R=(\w+)", context)[1]
+        contract = self.invoke(dict(action="status", run=run))["contract"]
+        self.assertEqual(contract["inspections"], [inspection])
+        self.assertNotIn("stress", contract["required_tests"])
+        transfer = dict(id="load", source="policy", kind="add", when="load", expect="bounded", proof="project",
+                        regression="stress", stage=contract["deferred"]["stress"]["stage"])
+        data = dict(request=self.prompt, requirements=[self.requirement, transfer])
+        self.assertEqual(self.invoke(dict(action="begin", run=run, data=data))["status"], "PASS")
+        frozen = self.invoke(dict(action="freeze", run=run))
+        self.assertEqual(frozen["status"], "PASS")
+        (self.root / "timmy_regressions.json").write_bytes(canonical(frozen["cases"]))
+        result = self.invoke(dict(action="check", run=run))
+        self.assertEqual(result["status"], "PASS")
+        self.assertEqual(result["inspection"], [inspection])
+        self.assertEqual(result["deferred"], [{"test": "stress", "stage": "release", "delay_ms": 1500}])
 
     def test_status_retries_tester_before_offering_freeze(self):
         status = dict(action="status", run=self.run_id)
@@ -292,7 +416,772 @@ class GateMcpTests(unittest.TestCase):
         for _ in range(2):
             self.send("PostToolUse", **foreign)
         self.denied(self.review())
+        stop = self.send("Stop")
+        self.assertNotIn("decision", stop)
+        self.assertIn("Не подтверждено завершение вызова Quality Gate", stop["systemMessage"])
+        self.assertEqual(self.send("Stop"), stop)
+
+    def bind_client(self):
+        from gate.client import binding
+        from gate.contracts import digest
+        from review_hook import digest as session_key
+        import time
+
+        config = {"files": {}, "hooks": {}}
+        (self.directory / "installation.json").write_bytes(canonical(config))
+        path = binding(self.directory, session_key(self.event["session_id"]))
+        path.write_bytes(canonical(dict(root=str(self.root), installation=digest(config),
+                                        expires=time.time() + 60, hooks="verified")))
+        return path
+
+    def client_event(self, kind, *, hooks="verified", **fields):
+        from review_hook import digest, record_client_event
+
+        record_client_event(self.directory, digest(self.event["session_id"]), hooks, dict(kind=kind, **fields))
+
+    def confirm(self, response, child=None, *, hooks="verified", request=1):
+        self.assertNotEqual(response.get("decision"), "block")
+        self.assertRegex(response["systemMessage"], r"\Atimmy-stop/1 [0-9a-f]{32}\Z")
+        self.client_event("stop", agent=child["agent_id"] if child else "same-thread",
+                          turn=(child or self.event)["turn_id"], parent=child is None, hooks=hooks,
+                          **({} if child else {"request": request}),
+                          marker=response["systemMessage"].split(" ")[1])
+
+    def run_client(self, run, *, answer=None):
+        from gate.client import run_session
+
+        config = {"files": {}, "hooks": {}}
+        (self.directory / "installation.json").write_bytes(canonical(config))
+        with patch("gate.client.subprocess"), patch("gate.client.Client") as factory:
+            client = factory.return_value
+            client.start.return_value = ("same-thread", self.event["session_id"])
+            client.bind.return_value = "verified"
+            client.run.side_effect = run
+            return run_session(self.directory, self.root, "/codex", self.prompt, answer=answer)
+
+    def test_client_rejects_missing_events_and_changed_hooks_after_stop(self):
+
+        def finish(thread, prompt, *, continue_from):
+            context = self.send("UserPromptSubmit", prompt=prompt)["hookSpecificOutput"]["additionalContext"]
+            self.run_id = re.search(r"Quality Gate R=(\w+)", context)[1]
+            self.begin.update(run=self.run_id)
+            self.assertEqual(self.invoke(self.submit_candidate())["status"], "PASS")
+            missing = "final_review_timmy_architect" if fault == "child" else None
+            self.approve_reviews(client=True, missing=missing)
+            stop = self.send("Stop")
+            self.assertEqual(receipt(self.directory, self.root, self.run_id)["status"], "BLOCKED")
+            if fault == "child":
+                self.assertEqual(stop["decision"], "block")
+            elif fault != "parent":
+                self.confirm(stop, hooks="changed" if fault == "hooks" else "verified")
+            return ["done"]
+
+        for fault in ("hooks", "child", "parent", "none"):
+            with self.subTest(fault=fault):
+                self.event.update(turn_id="turn-" + fault, session_id="session-" + fault)
+                expected = "PASS" if fault == "none" else "BLOCKED"
+                if fault == "hooks":
+                    with self.assertRaises(ValueError):
+                        self.run_client(finish)
+                else:
+                    self.assertEqual(self.run_client(finish)["status"], expected)
+                self.assertEqual(receipt(self.directory, self.root, self.run_id)["status"], expected)
+                (self.root / "timmy_regressions.json").unlink()
+
+    def test_read_only_review_cannot_hide_objections_as_an_answer(self):
+        def run(thread, prompt, *, continue_from):
+            context = self.send("UserPromptSubmit", prompt=prompt)["hookSpecificOutput"]["additionalContext"]
+            self.run_id = re.search(r"Quality Gate R=(\w+)", context)[1]
+            if verdict != "CHANGES":
+                if verdict != "ANSWER":
+                    self.approve_reviews(client=True)
+                stop = self.send("Stop")
+                if confirm_parent:
+                    self.confirm(stop)
+            if verdict in ("CHANGES", "DISPUTED"):
+                for role in ("timmy_reviewer", "timmy_architect"):
+                    name = "review_" + role
+                    child = dict(agent_type=role, agent_id=name, turn_id=name)
+                    if verdict == "CHANGES":
+                        args = dict(agent_type=role, task_name=name, message="[review]", fork_turns="none")
+                        call = self.call(args, "spawn_agent")
+                        self.assertEqual(self.send("PreToolUse", **call), {})
+                        self.client_event("launch", call=call["tool_use_id"], agent=name,
+                                          parent_turn=self.event["turn_id"])
+                        self.send("SubagentStart", **child)
+                        self.send("PostToolUse", **call, tool_response={"agent_id": name})
+                    self.confirm(self.send("SubagentStop", **child, last_assistant_message=verdict), child)
+                self.send("Stop")
+            return []
+
+        for verdict in ("ANSWER", "REVIEWED", "CHANGES", "DISPUTED"):
+            for confirm_parent in (False, True):
+                with self.subTest(verdict=verdict, confirmed=confirm_parent):
+                    self.event["session_id"] = f"{verdict}-{confirm_parent}"
+                    expected = verdict if confirm_parent and verdict in ("ANSWER", "REVIEWED") else "BLOCKED"
+                    self.assertEqual(self.run_client(run)["status"], expected)
+
+    def test_pause_must_be_confirmed_before_reading_the_answer(self):
+        question = "Should the default remain JSON?"
+
+        def run(thread, prompt, *, continue_from):
+            context = self.send("UserPromptSubmit", prompt=prompt)["hookSpecificOutput"]["additionalContext"]
+            self.run_id = re.search(r"Quality Gate R=(\w+)", context)[1]
+            self.begin.update(run=self.run_id)
+            self.invoke(self.submit_candidate())
+            pause = dict(action="pause", run=self.run_id, data={"requirement": "C1", "question": question})
+            self.assertEqual(self.invoke(pause)["status"], "PAUSED")
+            stop = self.send("Stop", last_assistant_message=question)
+            self.assertIn("systemMessage", stop)
+            self.assertFalse(self.store.read(self.run_id)["pause_confirmed"])
+            return [question]
+
+        result = self.run_client(run, answer=lambda _: self.fail("unconfirmed pause"))
+        self.assertEqual(result["status"], "BLOCKED")
+
+    def test_client_resumes_paused_request_in_the_same_thread(self):
+        question = "Should the default remain JSON?"
+        replies = []
+
+        def run(thread, prompt, *, continue_from):
+            self.assertEqual(thread, "same-thread")
+            replies.append(prompt)
+            self.event["turn_id"] = str(len(replies))
+            context = self.send("UserPromptSubmit", prompt=prompt)["hookSpecificOutput"]["additionalContext"]
+            previous = self.run_id
+            self.run_id = re.search(r"Quality Gate R=(\w+)", context)[1]
+            self.begin.update(run=self.run_id)
+            if len(replies) == 1:
+                self.invoke(self.submit_candidate())
+                pause = dict(action="pause", run=self.run_id, data={"requirement": "C1", "question": question})
+                self.assertEqual(self.invoke(pause)["status"], "PAUSED")
+                self.confirm(self.send("Stop", last_assistant_message=question))
+                return [question]
+            self.assertEqual(continue_from, previous)
+            self.assertIn("continue_from=" + previous, context)
+            for invalid in (None, "other"):
+                args = dict(self.begin, data=dict(self.begin["data"], continue_from=invalid))
+                self.denied(self.send("PreToolUse", **self.call(args)))
+                self.assertIsNone(self.store.read(self.run_id)["baseline"])
+            self.begin["data"].update(request=prompt, continue_from=previous)
+            self.assertEqual(self.invoke(self.begin)["status"], "PASS")
+            self.assertEqual(self.invoke(dict(action="freeze", run=self.run_id))["cases"], [self.case])
+            self.assertEqual(self.store.read(self.run_id)["baseline"], self.store.read(previous)["baseline"])
+            self.assertEqual(self.invoke(dict(action="check", run=self.run_id))["status"], "PASS")
+            self.approve_reviews(client=True)
+            self.confirm(self.send("Stop"), request=2)
+            return ["done"]
+
+        self.event["session_id"] = "resume"
+        result = self.run_client(run, answer=lambda q: self.prompt)
+        self.assertEqual(replies, [self.prompt, self.prompt])
+        self.assertEqual(result["status"], "PASS")
+        self.assertEqual(result["messages"], [question, "done"])
+        self.tester.assert_called_once()
+
+    def test_pause_keeps_objections_and_progress_only_for_the_successor(self):
+        first, second = self.reported_defects()
+        answer = f"PASS\n{first}: checked CLI\n{second}: checked exit code"
+        self.strict_vote("[review]", "timmy_architect", answer)
         self.assertEqual(self.send("Stop")["decision"], "block")
+        self.client_event("resume", agent="same-thread", parent=True, turn=self.event["turn_id"])
+
+        previous = self.run_id
+        question = "Should the default remain JSON?"
+        pause = dict(action="pause", run=previous, data={"requirement": "C1", "question": question})
+        self.assertEqual(self.invoke(pause)["status"], "PAUSED")
+        self.confirm(self.send("Stop", last_assistant_message=question))
+        self.bind_client()
+        self.event["turn_id"] = "resume"
+        context = self.send("UserPromptSubmit", prompt="Yes")["hookSpecificOutput"]["additionalContext"]
+        self.run_id = re.search(r"Quality Gate R=(\w+)", context)[1]
+        status = dict(action="status", run=self.run_id)
+        self.assertEqual(self.invoke(status)["review"]["findings"], [])
+        args = dict(self.begin, run=self.run_id, data=dict(self.begin["data"], request="Yes", continue_from=previous))
+        self.assertEqual(self.invoke(args)["status"], "PASS")
+        self.assertEqual(self.invoke(dict(action="freeze", run=self.run_id))["status"], "PASS")
+        check = dict(action="check", run=self.run_id)
+        self.assertEqual(self.invoke(check)["status"], "PASS")
+        review = self.invoke(status)["review"]
+        self.assertEqual((review["initial"], review["final"]), (0, 0))
+        self.strict_vote("[review]", "timmy_reviewer", "PASS")
+        self.assertEqual(self.invoke(status)["review"]["initial"], 0)
+        self.assertEqual(review["findings"], [first, second])
+        self.assertEqual(review["reminders"], 1)
+
+        self.assertEqual(self.invoke(check)["status"], "PASS")
+        for phase in ("[review]", "[final-review]"):
+            for role in ("timmy_reviewer", "timmy_architect"):
+                context = self.strict_vote(phase, role, answer)
+                self.assertIn(first, context)
+                self.assertIn(second, context)
+        self.confirm(self.send("Stop"), request=2)
+        self.assertEqual(receipt(self.directory, self.root, self.run_id)["status"], "PASS")
+
+        self.event["turn_id"] = "unrelated"
+        context = self.send("UserPromptSubmit", prompt="Other task")["hookSpecificOutput"]["additionalContext"]
+        other = re.search(r"Quality Gate R=(\w+)", context)[1]
+        review = self.invoke(dict(action="status", run=other))["review"]
+        self.assertEqual((review["findings"], review["initial"], review["final"]), ([], 0, 0))
+
+    def test_pause_resume_reuses_packet_and_original_baseline(self):
+        self.invoke(self.submit_candidate())
+        before = self.store.read(self.run_id)
+        question = "Should the default remain JSON?"
+        pause = dict(action="pause", run=self.run_id, data={"requirement": "C1", "question": question})
+        self.assertEqual(self.invoke(pause)["status"], "PAUSED")
+        self.assertEqual(self.send("Stop", last_assistant_message=question), {})
+        self.event["turn_id"] = "next"
+        context = self.send("UserPromptSubmit", prompt=self.prompt)["hookSpecificOutput"]["additionalContext"]
+        self.assertIn("continue_from=" + self.run_id, context)
+        self.run_id = re.search(r"Quality Gate R=(\w+)", context)[1]
+        args = dict(self.begin, run=self.run_id, data=dict(self.begin["data"], continue_from=before["run"]))
+        self.assertEqual(self.invoke(args)["status"], "PASS")
+        self.assertEqual(self.invoke(dict(action="freeze", run=self.run_id))["cases"], [self.case])
+        self.assertEqual(self.store.read(self.run_id)["baseline"], before["baseline"])
+        self.tester.assert_called_once()
+
+    def approve_candidate(self):
+        self.assertEqual(self.invoke(self.submit_candidate())["status"], "PASS")
+
+        self.approve_reviews()
+
+    def approve_reviews(self, *, client=False, missing=None):
+        for phase in ("[review]", "[final-review]"):
+            for role in ("timmy_reviewer", "timmy_architect"):
+                name = phase.strip("[]").replace("-", "_") + "_" + role
+                args = dict(agent_type=role, task_name=name, message=phase, fork_turns="none")
+                call = self.call(args, "spawn_agent")
+                self.assertEqual(self.send("PreToolUse", **call), {})
+                child = dict(agent_id=name, agent_type=role, turn_id=name)
+                if client:
+                    self.client_event("launch", call=call["tool_use_id"], agent=name,
+                                      parent_turn=self.event["turn_id"])
+                self.send("SubagentStart", **child)
+                self.send("PostToolUse", **call, tool_response={"agent_id": name})
+                stop = self.send("SubagentStop", **child, last_assistant_message="PASS")
+                if client and name != missing:
+                    self.confirm(stop, child)
+        status = self.invoke(dict(action="status", run=self.run_id))["review"]
+        self.assertEqual(status["final"], 1 if missing else 2)
+
+    def test_app_server_correlates_task_name_with_the_actual_agent(self):
+        self.bind_client()
+        for role in ("timmy_reviewer", "timmy_architect"):
+            name = "review_" + role
+            args = dict(agent_type=role, task_name=name, message="[review]", fork_turns="none")
+            call = self.call(args, "spawn_agent")
+            self.assertEqual(self.send("PreToolUse", **call), {})
+            self.client_event("launch", call=call["tool_use_id"], agent=name, parent_turn="parent")
+            child = dict(agent_id=name, agent_type=role, turn_id=name)
+            if role == "timmy_reviewer":
+                self.send("SubagentStart", **child)
+            self.send("PostToolUse", **call, tool_response={"task_name": "/team/" + name})
+            if role == "timmy_architect":
+                self.send("SubagentStart", **child)
+            stop = self.send("SubagentStop", **child, last_assistant_message="PASS")
+            before = self.invoke(dict(action="status", run=self.run_id))["review"]
+            self.assertEqual(before["initial"], 0 if role == "timmy_reviewer" else 1)
+            self.confirm(stop, child)
+        status = self.invoke(dict(action="status", run=self.run_id))["review"]
+        self.assertEqual(status["initial"], 2)
+
+    def test_client_confirmation_and_explicit_launch_response_must_agree(self):
+        from review_hook import digest, review_status
+        for first in ("client", "post"):
+            with self.subTest(first=first):
+                self.event["session_id"] = first
+                self.bind_client()
+                self.send("UserPromptSubmit", prompt=self.prompt)
+                args = dict(agent_type="timmy_reviewer", task_name="review_first",
+                            message="[review]", fork_turns="none")
+                call = self.call(args, "spawn_agent")
+                self.assertEqual(self.send("PreToolUse", **call), {})
+
+                def confirm_launch():
+                    self.client_event("launch", call=call["tool_use_id"], agent="actual", parent_turn="parent")
+
+                if first == "client":
+                    confirm_launch()
+                self.send("PostToolUse", **call, tool_response={"agent_id": "different"})
+                if first == "post":
+                    with self.assertRaises(ValueError):
+                        confirm_launch()
+                status = review_status(self.directory, digest(first))
+                self.assertTrue(status["closed"])
+                self.assertEqual(status["initial"], 0)
+
+    def strict_vote(self, phase, role, message):
+        name = phase.strip("[]").replace("-", "_") + "_" + str(self.sequence)
+        args = dict(agent_type=role, task_name=name, message=phase, fork_turns="none")
+        call = self.call(args, "spawn_agent")
+        self.assertEqual(self.send("PreToolUse", **call), {})
+        self.client_event("launch", call=call["tool_use_id"], agent=name, parent_turn=self.event["turn_id"])
+        child = dict(agent_id=name, agent_type=role, turn_id=name)
+        context = self.send("SubagentStart", **child)["hookSpecificOutput"]["additionalContext"]
+        self.send("PostToolUse", **call, tool_response={"agent_id": name})
+        self.confirm(self.send("SubagentStop", **child, last_assistant_message=message), child)
+        return context
+
+    def reported_defects(self):
+        self.bind_client()
+        self.assertEqual(self.invoke(self.submit_candidate())["status"], "PASS")
+        self.strict_vote("[review]", "timmy_reviewer", "CHANGES\nMissing check\nWrong return")
+        self.strict_vote("[review]", "timmy_architect", "PASS")
+        status = self.invoke(dict(action="status", run=self.run_id))["review"]
+        self.assertEqual(status["initial"], 0)
+        self.assertEqual(len(status.get("findings", [])), 2)
+        return status["findings"]
+
+    def test_new_check_carries_an_objection_from_an_incomplete_pair(self):
+        self.bind_client()
+        request = self.submit_candidate()
+        self.assertEqual(self.invoke(request)["status"], "PASS")
+        self.strict_vote("[review]", "timmy_reviewer", "CHANGES\nMissing check")
+        self.assertEqual(self.invoke(request)["status"], "PASS")
+        status = self.invoke(dict(action="status", run=self.run_id))["review"]
+        self.assertEqual(len(status["findings"]), 1)
+        context = self.strict_vote("[review]", "timmy_reviewer", "PASS")
+        self.assertIn(status["findings"][0], context)
+        status = self.invoke(dict(action="status", run=self.run_id))["review"]
+        self.assertEqual(status["initial"], 0)
+        self.assertEqual(self.send("Stop")["decision"], "block")
+
+    def test_cancelling_the_second_role_preserves_the_objection(self):
+        self.bind_client()
+        request = self.submit_candidate()
+        self.assertEqual(self.invoke(request)["status"], "PASS")
+        self.strict_vote("[review]", "timmy_reviewer", "CHANGES\nMissing check")
+        name = "review_cancel"
+        args = dict(agent_type="timmy_architect", task_name=name, message="[review]", fork_turns="none")
+        call = self.call(args, "spawn_agent")
+        self.assertEqual(self.send("PreToolUse", **call), {})
+        self.client_event("launch", call=call["tool_use_id"], agent=name, parent_turn="parent")
+        self.send("SubagentStart", agent_type="timmy_architect", agent_id=name, turn_id=name)
+        self.send("PostToolUse", **call, tool_response={"agent_id": name})
+        self.send("PostToolUse", **self.call(dict(id=name), "close_agent"), tool_response={"status": "closed"})
+        self.assertEqual(self.invoke(request)["status"], "PASS")
+        status = self.invoke(dict(action="status", run=self.run_id))["review"]
+        self.assertEqual(len(status["findings"]), 1)
+        self.assertIn(status["findings"][0], self.strict_vote("[review]", "timmy_reviewer", "PASS"))
+
+    def test_skill_activation_lines_are_not_findings(self):
+        self.bind_client()
+        self.assertEqual(self.invoke(self.submit_candidate())["status"], "PASS")
+        message = ("CHANGES\nusing timmy-code-style sha256=123456abcdef\nusing timmy-posd sha256=unknown\n"
+                   "using timmy-ui sha256=abcdef123456\nMissing flag\nusing timmy-posd failed")
+        self.strict_vote("[review]", "timmy_reviewer", message)
+        self.strict_vote("[review]", "timmy_architect", "PASS")
+        report = self.invoke(dict(action="status", run=self.run_id))["review"]
+        self.assertEqual(len(report["findings"]), 2)
+
+    def test_strict_verdict_needs_a_check_for_each_objection(self):
+        first, second = self.reported_defects()
+        context = self.strict_vote("[review]", "timmy_reviewer", "PASS")
+        self.assertIn(first, context)
+        self.assertIn(second, context)
+        self.strict_vote("[review]", "timmy_architect", f"PASS\n{first}: verified the CLI")
+        status = self.invoke(dict(action="status", run=self.run_id))["review"]
+        self.assertEqual(status["initial"], 0)
+        self.assertEqual(self.send("Stop")["decision"], "block")
+
+    def test_strict_reconsideration_on_unchanged_version_needs_two_fresh_pairs(self):
+        first, second = self.reported_defects()
+        for phase in ("[review]", "[final-review]"):
+            for role in ("timmy_reviewer", "timmy_architect"):
+                self.strict_vote(phase, role, f"PASS\n{first}: checked CLI\n{second}: checked exit code")
+        self.confirm(self.send("Stop"))
+        self.assertEqual(receipt(self.directory, self.root, self.run_id)["status"], "PASS")
+
+    def edit_and_recheck(self, name, before, after):
+        source = self.root / name
+        contents = source.read_text()
+        self.assertIn(before, contents)
+        patch = f"*** Begin Patch\n*** Update File: {name}\n@@\n-{before}\n+{after}\n*** End Patch"
+        edit = self.call({"command": patch}, "apply_patch")
+        self.assertEqual(self.send("PreToolUse", **edit), {})
+        source.write_text(contents.replace(before, after, 1))
+        self.send("PostToolUse", **edit, tool_response={"status": "completed"})
+        self.assertEqual(self.invoke(dict(action="check", run=self.run_id))["status"], "PASS")
+
+    def test_strict_unrelated_green_checks_cannot_extend_a_stalled_review(self):
+        self.bind_client()
+        self.assertEqual(self.invoke(self.submit_candidate())["status"], "PASS")
+        status = dict(action="status", run=self.run_id)
+        self.assertEqual(self.send("Stop")["decision"], "block")
+        answer = "PASS"
+        before = "module example.org/report"
+        for attempt in range(3):
+            self.strict_vote("[review]", "timmy_reviewer", "CHANGES\n--id help omits allowed values")
+            self.assertEqual(self.invoke(status)["review"]["reminders"], attempt)
+            self.strict_vote("[review]", "timmy_architect", answer)
+            finding, = self.invoke(status)["review"]["findings"]
+            answer = f"PASS\n{finding}: checked the flag description"
+            if attempt < 2:
+                self.assertEqual(self.send("Stop")["decision"], "block")
+            after = f"module example.org/report // unrelated comment {attempt}"
+            self.edit_and_recheck("go.mod", before, after)
+            before = after
+        from timmy_gate import run_status
+        before = self.invoke(status)
+        self.assertEqual(before, run_status(self.directory, self.root, self.run_id))
+        self.assertEqual(before["review"]["completion"], "BLOCKED")
+        self.assertIn("DISPUTED", before["review"]["reason"])
+        self.assertNotIn("next", before)
+        refusal = self.review()
+        self.denied(refusal)
+        self.assertIn("DISPUTED", refusal["hookSpecificOutput"]["permissionDecisionReason"])
+        self.assertEqual(self.invoke(status), before)
+        self.assertEqual(self.invoke(status)["review"]["reminders"], 2)
+
+    def test_strict_correction_needs_both_answers_and_counts_only_once(self):
+        self.bind_client()
+        self.assertEqual(self.invoke(self.submit_candidate())["status"], "PASS")
+        status = dict(action="status", run=self.run_id)
+        objection = "CHANGES\n--id help omits allowed values"
+        self.strict_vote("[review]", "timmy_reviewer", "PASS")
+        self.strict_vote("[review]", "timmy_architect", "PASS")
+        self.strict_vote("[final-review]", "timmy_reviewer", objection)
+        self.strict_vote("[final-review]", "timmy_architect", "PASS")
+        finding, = self.invoke(status)["review"]["findings"]
+        self.assertEqual(self.send("Stop")["decision"], "block")
+        self.edit_and_recheck("main.go", '\tid := flags.Int("id", 0, "report id")',
+                              '\tid := flags.Int("id", 0, "report id (7 or 9)")')
+
+        answer = f"PASS\n{finding}: --id help now lists 7 and 9"
+        for attempt in range(3):
+            self.strict_vote("[review]", "timmy_reviewer", answer)
+            self.assertEqual(self.invoke(status)["review"]["reminders"], 1)
+            self.strict_vote("[review]", "timmy_architect", answer)
+            if attempt == 0:
+                self.assertEqual(self.invoke(status)["review"]["reminders"], 0)
+                self.assertEqual(self.send("Stop")["decision"], "block")
+            self.strict_vote("[final-review]", "timmy_reviewer", objection)
+            self.strict_vote("[final-review]", "timmy_architect", answer)
+        self.denied(self.review())
+
+    def test_redelivered_block_does_not_remove_a_newer_approval(self):
+        self.bind_client()
+        self.assertEqual(self.invoke(self.submit_candidate())["status"], "PASS")
+        before = self.send("Stop", hook_run_id="first")
+        self.assertEqual(before["decision"], "block")
+        self.approve_reviews(client=True)
+        self.confirm(self.send("Stop", hook_run_id="second"))
+        approved = receipt(self.directory, self.root, self.run_id)
+        self.assertEqual(approved["status"], "PASS")
+        duplicate = self.send("Stop", hook_run_id="first")
+        self.assertEqual(duplicate["decision"], "block")
+        self.assertEqual(duplicate["reason"], before["reason"])
+        self.assertNotEqual(duplicate["systemMessage"], before["systemMessage"])
+        self.assertEqual(receipt(self.directory, self.root, self.run_id), approved)
+        current = self.invoke(dict(action="status", run=self.run_id))["review"]
+        self.assertTrue(current["parent_confirmed"])
+
+    def test_public_status_reports_completion_boundary(self):
+        self.approve_candidate()
+        status = dict(action="status", run=self.run_id)
+        self.assertEqual(self.invoke(status)["review"]["completion"], "READY")
+        self.assertEqual(self.send("Stop"), {})
+        self.assertEqual(self.invoke(status)["review"]["completion"], "PASS")
+
+    def test_status_distinguishes_a_new_attempt_from_the_reviewed_one(self):
+        self.approve_candidate()
+        state = self.store.read(self.run_id)
+        self.store.begin(self.run_id, state["revision"], state["key"])
+        report = self.invoke(dict(action="status", run=self.run_id))
+        self.assertEqual(report["next"], "check")
+        self.assertEqual(report["review"]["completion"], "STALE")
+        self.assertEqual(report["review"]["historical"], "READY")
+
+    def test_replacing_the_attempt_during_status_cannot_combine_two_revisions(self):
+        from gate.persistence import review_status
+
+        self.approve_candidate()
+
+        def supersede(*args):
+            review = review_status(*args)
+            state = self.store.read(self.run_id)
+            self.store.begin(self.run_id, state["revision"], state["key"])
+            return review
+
+        with patch("gate.persistence.review_status", side_effect=supersede):
+            report = self.invoke(dict(action="status", run=self.run_id))
+        self.assertEqual(report["status"], "STALE")
+        self.assertNotIn("review", report)
+
+    def test_receipt_requires_stop_and_survives_session_end(self):
+        self.approve_candidate()
+        self.assertEqual(receipt(self.directory, self.root, self.run_id)["status"], "BLOCKED")
+        self.assertEqual(self.send("Stop"), {})
+        self.send("SessionEnd")
+        result = receipt(self.directory, self.root, self.run_id)
+        self.assertEqual(result["status"], "PASS")
+        self.assertEqual(len(set(result["reviewers"])), 4)
+        (self.root / "main.go").write_text("package main\n")
+        self.assertEqual(receipt(self.directory, self.root, self.run_id)["status"], "STALE")
+
+    def test_receipt_cannot_outlive_a_replaced_attempt(self):
+        self.approve_candidate()
+        self.assertEqual(self.send("Stop"), {})
+        state = self.store.read(self.run_id)
+        self.store.begin(self.run_id, state["revision"], state["key"])
+        self.assertEqual(receipt(self.directory, self.root, self.run_id)["status"], "STALE")
+        self.send("SessionEnd")
+        self.assertEqual(receipt(self.directory, self.root, self.run_id)["status"], "STALE")
+
+    def test_confirmed_receipt_and_review_status_follow_both_active_copies(self):
+        self.bind_client()
+        result = self.invoke(self.submit_candidate())
+        self.assertEqual(result["status"], "PASS")
+        self.approve_reviews(client=True)
+        self.confirm(self.send("Stop"))
+        approved = receipt(self.directory, self.root, self.run_id)
+        self.assertEqual(approved["status"], "PASS")
+        status = dict(action="status", run=self.run_id)
+        copies = [Path(result[key]) for key in ("baseline_path", "candidate_path")]
+        for path in copies:
+            source = path / "main.go"
+            original = source.read_bytes()
+            source.write_bytes(original + b"\n")
+            with self.subTest(path=path):
+                current = dispatch(self.directory, self.root, status)
+                self.assertEqual(current["status"], "STALE")
+                verdict = receipt(self.directory, self.root, self.run_id)
+                self.assertEqual((current["review"]["completion"], verdict["status"]), ("STALE", "STALE"))
+                self.assertEqual(current["review"]["historical"], "PASS")
+            source.write_bytes(original)
+            self.assertEqual(receipt(self.directory, self.root, self.run_id), approved)
+        self.send("SessionEnd")
+        self.assertFalse(any(path.exists() for path in copies))
+        self.assertEqual(receipt(self.directory, self.root, self.run_id), approved)
+
+    def test_session_end_cannot_restore_pass_after_review_copy_disappears(self):
+        self.approve_candidate()
+        self.assertEqual(self.send("Stop"), {})
+        self.assertEqual(receipt(self.directory, self.root, self.run_id)["status"], "PASS")
+        result = self.store.read(self.run_id)["result"]
+        shutil.rmtree(result["candidate_path"])
+        current = dispatch(self.directory, self.root, dict(action="status", run=self.run_id))
+        self.assertEqual((current["status"], current["review"]["completion"]), ("STALE", "STALE"))
+        self.assertEqual(receipt(self.directory, self.root, self.run_id)["status"], "STALE")
+        self.send("SessionEnd")
+        self.assertEqual(receipt(self.directory, self.root, self.run_id)["status"], "STALE")
+
+    def test_receipt_rechecks_stop_after_reading_the_copies(self):
+        self.bind_client()
+        self.assertEqual(self.invoke(self.submit_candidate())["status"], "PASS")
+        self.approve_reviews(client=True)
+        self.confirm(self.send("Stop"))
+        self.assertEqual(receipt(self.directory, self.root, self.run_id)["status"], "PASS")
+
+        def resume(state):
+            self.client_event("resume", agent="same-thread", turn=self.event["turn_id"], parent=True)
+            return True
+
+        with patch("gate.snapshot.review_copies_match", side_effect=resume):
+            self.assertEqual(receipt(self.directory, self.root, self.run_id)["status"], "STALE")
+        self.assertEqual(receipt(self.directory, self.root, self.run_id)["status"], "BLOCKED")
+
+    def test_client_cannot_confirm_stop_after_candidate_copy_changed(self):
+        self.assert_changed_copy_blocks_confirmation("candidate_path")
+
+    def test_client_cannot_confirm_stop_after_baseline_copy_changed(self):
+        self.assert_changed_copy_blocks_confirmation("baseline_path")
+
+    def assert_changed_copy_blocks_confirmation(self, path_key):
+        self.bind_client()
+        result = self.invoke(self.submit_candidate())
+        self.assertEqual(result["status"], "PASS")
+        self.approve_reviews(client=True)
+        stop = self.send("Stop", hook_run_id="parent-stop")
+        status = dict(action="status", run=self.run_id)
+        self.assertEqual(dispatch(self.directory, self.root, status)["review"]["completion"], "PENDING")
+
+        copy = Path(result[path_key]) / "main.go"
+        original = copy.read_bytes()
+        copy.write_bytes(original + b"\n")
+        self.assertEqual(dispatch(self.directory, self.root, status)["status"], "STALE")
+        with self.assertRaisesRegex(ValueError, "Снимок ревью изменился"):
+            self.confirm(stop)
+        copy.write_bytes(original)
+        with self.assertRaises(ValueError):
+            self.confirm(stop)
+        self.assertEqual(receipt(self.directory, self.root, self.run_id)["status"], "BLOCKED")
+        self.send("SessionEnd")
+        self.assertEqual(receipt(self.directory, self.root, self.run_id)["status"], "BLOCKED")
+
+    def test_client_must_confirm_stop_before_receipt_is_visible(self):
+
+        path = self.bind_client()
+        self.assertEqual(self.invoke(self.submit_candidate())["status"], "PASS")
+        self.approve_reviews(client=True)
+        name = "final_review_timmy_architect"
+        resumed = dict(agent_type="timmy_architect", agent_id=name, turn_id="new-turn")
+        self.client_event("resume", agent=name, turn="new-turn", parent=False)
+        self.send("SubagentStart", **resumed)
+        verdict = dict(resumed, last_assistant_message="PASS", hook_run_id="verdict")
+        child_stop = self.send("SubagentStop", **verdict)
+        self.assertEqual(self.send("Stop")["decision"], "block")
+        self.assertEqual(receipt(self.directory, self.root, self.run_id)["status"], "BLOCKED")
+        self.confirm(child_stop, resumed)
+        stop = self.send("Stop", hook_run_id="parent-stop")
+        self.assertEqual(receipt(self.directory, self.root, self.run_id)["status"], "BLOCKED")
+        with self.assertRaises(ValueError):
+            self.confirm(stop, hooks="different")
+        self.assertEqual(receipt(self.directory, self.root, self.run_id)["status"], "BLOCKED")
+        self.confirm(stop)
+        self.assertEqual(receipt(self.directory, self.root, self.run_id)["status"], "PASS")
+        path.unlink()
+        self.send("SubagentStop", **verdict)
+        self.assertEqual(receipt(self.directory, self.root, self.run_id)["status"], "PASS")
+        self.send("Stop", hook_run_id="parent-stop")
+        self.assertEqual(receipt(self.directory, self.root, self.run_id)["status"], "PASS")
+        self.send("SessionEnd")
+        self.assertEqual(receipt(self.directory, self.root, self.run_id)["status"], "PASS")
+        (self.directory / "installation.json").write_bytes(canonical({"files": {}, "hooks": {}, "version": 2}))
+        self.assertEqual(receipt(self.directory, self.root, self.run_id)["status"], "STALE")
+
+    def test_client_can_observe_resumption_after_the_new_stop_hook(self):
+        self.bind_client()
+        self.assertEqual(self.invoke(self.submit_candidate())["status"], "PASS")
+        self.approve_reviews(client=True)
+        name = "final_review_timmy_architect"
+        resumed = dict(agent_type="timmy_architect", agent_id=name, turn_id="new-turn")
+        self.send("SubagentStart", **resumed)
+        latest = self.send("SubagentStop", **resumed, last_assistant_message="PASS")
+        self.client_event("resume", agent=name, turn="new-turn", parent=False)
+        self.assertEqual(self.send("Stop")["decision"], "block")
+        self.confirm(latest, resumed)
+        self.confirm(self.send("Stop"))
+        self.assertEqual(receipt(self.directory, self.root, self.run_id)["status"], "PASS")
+
+    def test_previous_parent_marker_cannot_replace_the_final_stop(self):
+
+        self.bind_client()
+        self.assertEqual(self.invoke(self.submit_candidate())["status"], "PASS")
+        self.approve_reviews(client=True)
+        previous = self.send("Stop")
+        current = self.send("Stop")
+        self.assertNotEqual(current["systemMessage"], previous["systemMessage"])
+        with self.assertRaises(ValueError):
+            self.confirm(previous)
+        self.assertEqual(receipt(self.directory, self.root, self.run_id)["status"], "BLOCKED")
+
+    def test_old_turn_and_stale_child_marker_cannot_confirm_pass(self):
+        for fault in ("turn", "marker", "agent", "none"):
+            with self.subTest(fault=fault):
+                self.event["session_id"] = "case-" + fault
+                self.bind_client()
+                context = self.send("UserPromptSubmit", prompt=self.prompt)["hookSpecificOutput"]["additionalContext"]
+                self.run_id = re.search(r"Quality Gate R=(\w+)", context)[1]
+                role = "timmy_reviewer"
+                child = dict(agent_type=role, agent_id="review_first", turn_id="reviewer-turn")
+                args = dict(agent_type=role, task_name="review_first", message="[review]", fork_turns="none")
+                call = self.call(args, "spawn_agent")
+                self.assertEqual(self.send("PreToolUse", **call), {})
+                self.send("SubagentStart", **child)
+                self.client_event("launch", call=call["tool_use_id"], agent="review_first", parent_turn="parent")
+                previous = self.send("SubagentStop", **child, last_assistant_message="PASS")
+                current = self.send("SubagentStop", **child, last_assistant_message="PASS")
+                self.assertNotEqual(current["systemMessage"], previous["systemMessage"])
+                if fault == "none":
+                    self.confirm(current, child)
+                else:
+                    target = dict(child)
+                    if fault == "turn":
+                        target["turn_id"] = "old"
+                    if fault == "agent":
+                        target["agent_id"] = "foreign"
+                    with self.assertRaises(ValueError):
+                        self.confirm(previous if fault == "marker" else current, target)
+                self.send("PostToolUse", **call, tool_response={"task_name": "/team/review_first"})
+                status = self.invoke(dict(action="status", run=self.run_id))["review"]
+                self.assertEqual(status["initial"], 1 if fault == "none" else 0)
+
+    def test_new_start_after_stop_invalidates_receipt_before_confirmation(self):
+
+        self.approve_candidate()
+        self.assertEqual(self.send("Stop"), {})
+        self.send("SubagentStart", agent_type="timmy_reviewer", agent_id="late", turn_id="late")
+        self.assertEqual(receipt(self.directory, self.root, self.run_id)["status"], "BLOCKED")
+
+    def test_stale_status_keeps_both_pairs_without_granting_approval(self):
+        from review_hook import digest, review_status
+
+        self.approve_candidate()
+        session = digest(self.event["session_id"])
+        self.assertEqual(review_status(self.directory, session)["completion"], "READY")
+        (self.root / "main.go").write_text("package main\n")
+        direct = review_status(self.directory, session)
+        self.assertEqual(direct["completion"], "STALE")
+        self.assertEqual(direct["historical"], "READY")
+        result = self.invoke(dict(action="status", run=self.run_id))
+        self.assertEqual(result["status"], "STALE")
+        self.assertEqual(result["next"], "check")
+        self.assertEqual(result["review"]["completion"], "STALE")
+        self.assertEqual(result["review"]["historical"], "READY")
+        self.assertEqual((result["review"]["initial"], result["review"]["final"]), (2, 2))
+        self.assertEqual(self.send("Stop")["decision"], "block")
+
+    def test_lost_binding_on_child_start_preserves_the_failure_after_restoration(self):
+        path = self.bind_client()
+        self.assertEqual(self.review(), {})
+        original = path.read_bytes()
+        path.unlink()
+        child = dict(agent_type="timmy_reviewer", agent_id="first", turn_id="first")
+        self.assertIn("конфигурация", self.send("SubagentStart", **child)["systemMessage"])
+        path.write_bytes(original)
+        self.denied(self.review())
+        stop = self.send("Stop")
+        self.assertIn("конфигурация", stop["systemMessage"])
+        self.assertEqual(self.send("Stop"), stop)
+
+    def test_close_after_changed_configuration_invalidates_approval(self):
+        from gate.client import binding
+        from gate.contracts import digest
+        from review_hook import digest as session_key
+        import time
+
+        config = {"files": {}, "hooks": {}}
+        path = self.directory / "installation.json"
+        path.write_bytes(canonical(config))
+        binding(self.directory, session_key("test")).write_bytes(canonical(
+            dict(root=str(self.root), installation=digest(config), expires=time.time() + 60, hooks="verified")))
+        self.assertEqual(self.invoke(self.submit_candidate())["status"], "PASS")
+        self.assertEqual(self.review(), {})
+        child = dict(agent_type="timmy_reviewer", agent_id="first", turn_id="first")
+        self.send("SubagentStart", **child)
+        path.write_bytes(canonical(dict(config, version=2)))
+        self.send("PostToolUse", **self.call({"id": "first"}, "close_agent"), tool_response={"status": "closed"})
+        path.write_bytes(canonical(config))
+        self.denied(self.review())
+        stop = self.send("Stop")
+        self.assertNotIn("decision", stop)
+        self.assertIn("конфигурация", stop["systemMessage"])
+        self.assertEqual(self.send("Stop"), stop)
+
+    def test_corrupt_receipt_cannot_be_accepted(self):
+
+        self.approve_candidate()
+        self.assertEqual(self.send("Stop"), {})
+        with self.store._transaction(write=True) as db:
+            row = db.execute("SELECT * FROM receipts").fetchone()
+        for mutation in ("expires=expires+86400", "data=replace(data, 'PASS', 'PENDING')"):
+            with self.store._transaction(write=True) as db:
+                db.execute("INSERT OR REPLACE INTO receipts VALUES (?, ?, ?, ?)", row)
+                db.execute("UPDATE receipts SET " + mutation)
+            with self.assertRaises(ValueError):
+                receipt(self.directory, self.root, self.run_id)
+
+    def test_redelivery_preserves_receipt_but_late_objection_revokes_it(self):
+        self.approve_candidate()
+        self.assertEqual(self.send("Stop"), {})
+        name = "final_review_timmy_reviewer"
+        child = dict(agent_id=name, agent_type="timmy_reviewer", turn_id=name)
+        self.send("SubagentStop", **child, last_assistant_message="PASS")
+        self.assertEqual(receipt(self.directory, self.root, self.run_id)["status"], "PASS")
+        self.send("SubagentStop", **child, last_assistant_message="CHANGES")
+        self.assertEqual(receipt(self.directory, self.root, self.run_id)["status"], "BLOCKED")
 
     def test_external_change_invalidates_the_pass(self):
         self.assertEqual(self.invoke(self.submit_candidate())["status"], "PASS")

@@ -27,6 +27,7 @@ def routes(skills=SKILLS):
     ui_root = skills / "timmy-ui"
     entries = [main / "SKILL.md", design / "SKILL.md"]
     review = main / "references/review.md"
+    gate = main / "references/gate.md"
     walkthrough = main / "references/behavior.md"
     ui = ui_root / "SKILL.md"
     indexes = [main / "references" / (name + ".md") for name in ("design", "naming")]
@@ -35,7 +36,7 @@ def routes(skills=SKILLS):
     profiles = {
         path.stem: path
         for link in links
-        if (path := (main / link).resolve()) not in [*entries, *indexes, review, walkthrough, ui]
+        if (path := (main / link).resolve()) not in [*entries, *indexes, review, walkthrough, gate, ui]
     }
     if not {"go", "cpp", "python", "java", "rust", "other"}.issubset(profiles):
         raise ValueError("Проверь ссылки на языковые профили")
@@ -44,6 +45,7 @@ def routes(skills=SKILLS):
     # Для веб-задач без отдельного профиля языка остаются и его общие рекомендации.
     frontend = [*entries, profiles["other"], ui]
     yield "ui", joined(frontend), 6500 + INDEX_CHARS + CORE_CUE_CHARS, 1820 + INDEX_TOKENS + CORE_CUE_TOKENS
+    yield "gate", joined([gate]), 3900, 1050
     yield "review", joined([review]), 3900, 1050
     architecture = main / "references/architecture-review.md"
     common = [review, walkthrough, *indexes]

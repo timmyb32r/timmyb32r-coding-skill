@@ -1,4 +1,4 @@
 interface:
   display_name: "Timmy Code Style"
-  short_description: "Архитектура, именование и независимое ревью"
-  default_prompt: "Примени $timmy-code-style к задаче и проверь весь результат."
+  short_description: "Архитектура, Quality Gate и независимое ревью"
+  default_prompt: "Примени $timmy-code-style. При правках начни с Quality Gate и проверь результат на ревью."

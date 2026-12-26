@@ -11,15 +11,14 @@ from pathlib import Path
 from gate import cases, snapshot
 from gate.contracts import accepted, canonical, check_key, decode, digest, environment_hash
 from gate.contracts import baseline_identity, baseline_observation, measured, remember_baseline
+from gate.session import ROLES
 from gate.store import Conflict, Store
 
 
 def profile_for(directory, root):
-    path = directory / "profile.json"
-    if path.is_symlink() or path.stat().st_mode & 0o077:
-        raise ValueError("private profile required")
-    profile = decode(path.read_bytes())
-    if profile["root"] != str(root) or not profile["required_tests"]:
+    from gate.hook import _profile
+    profile = _profile(directory, root)
+    if not profile or profile["root"] != str(root) or not profile["required_tests"]:
         raise ValueError("project or mandatory tests not configured")
     return profile
 
@@ -52,7 +51,7 @@ def validate_requirements(requirements, profile=None):
                 and (item["kind"] in ("add", "change") or item.get("bugfix"))):
             raise ValueError("new behavior needs an independent process case in this pilot")
         if item["proof"] == "inspection":
-            if item["role"] not in ("timmy_reviewer", "timmy_architect"):
+            if item["role"] not in ROLES:
                 raise ValueError("unknown inspection role")
             approved = (profile or {}).get("inspections", [])
             if not any(canonical(item) == canonical(question) for question in approved):
@@ -82,10 +81,13 @@ def begin(store, state, root, data):
     requirements = project_requirements(data["requirements"], profile_for(store.database.parent, root))
     run = state["run"]
     previous = data.get("continue_from")
+    store.require_continuation(state, previous)
     if state.get("ticket"):
         replacements(Path(state["base_path"]), requirements)
         if data.get("replace_ticket"):
             return replace_assignment(store, state, root, data, requirements)
+        if state.get("failed_ticket") == state["ticket"]:
+            raise ValueError("tester ticket failed, use replace_ticket and reason from status")
         if canonical(state["requirements"]) != canonical(requirements) or previous != state["continue_from"]:
             raise ValueError("requirements already registered")
         return {"ticket": state["ticket"], "reuse_packet": bool(state.get("packet_hash"))}
@@ -120,6 +122,8 @@ def begin(store, state, root, data):
     if prior and canonical(prior["requirements"]) == canonical(requirements):
         packet = prior["packet"]
         fields.update(ticket=packet["assignment"], packet_hash=digest(packet))
+        if parent.get("tester_packet"):
+            fields["tester_packet"] = packet
     if previous:
         store.continue_from(previous, state["session"], root, fields["start_tree"], run=run, fields=fields)
     else:
@@ -453,11 +457,39 @@ def check(store, state, root, profile):
     return completed["result"]
 
 
+def cli_registration_step(state):
+    """Return only the inputs for the next CLI operation on this assignment."""
+    ticket = state.get("ticket")
+    if not ticket:
+        return {"next": "begin"}
+    # A fresh tester leaves only a hash. A continuation can reuse a frozen packet.
+    packet_hash = state.get("packet_hash")
+    if packet_hash and not state.get("packet_agent"):
+        previous = state.get("previous_frozen")
+        if (not state["continue_from"] or not previous or digest(previous["packet"]) != packet_hash
+                or previous["packet"]["assignment"] != ticket
+                or canonical(previous["requirements"]) != canonical(state["requirements"])):
+            return {"reason": "Previous packet does not match the current registration"}
+        return {"next": "freeze", "data": {key: previous[key] for key in ("packet", "requirements", "covers")}}
+
+    inputs = {"requirements": state["requirements"]}
+    if state["continue_from"]:
+        inputs["continue_from"] = state["continue_from"]
+    if state.get("failed_ticket") == ticket:
+        inputs.update(replace_ticket=ticket, reason="Тестировщик не вернул пакет по выданному билету.")
+        return {"next": "replace_ticket", "data": inputs}
+    return {"next": "freeze" if packet_hash else "spawn_tester", "ticket": ticket, **inputs}
+
+
 def execute(directory, root, action, run_id, data):
-    store = Store(directory)
     profile = profile_for(directory, root)
     if action == "doctor":
         import yaml
+        from gate.client import verify_files
+        Store.check_existing(directory)
+        manifest = directory / "installation.json"
+        if manifest.is_file():
+            verify_files(decode(manifest.read_bytes()))
         docker = shutil.which("docker")
         if not docker:
             raise ValueError("Docker CLI unavailable")
@@ -473,6 +505,10 @@ def execute(directory, root, action, run_id, data):
                 "unverified": ["events", "agent isolation", "image availability"]}
     if not re.fullmatch("[0-9a-f]{32}", run_id or ""):
         raise ValueError("invalid run identifier")
+    if action == "receipt":
+        from gate.persistence import receipt
+        return receipt(directory, root, run_id)
+    store = Store(directory, create=False)
     state = store.read(run_id)
     if state["root"] != str(root) or state["environment"] != environment_hash(profile):
         raise Conflict("wrong project or profile")
@@ -485,8 +521,17 @@ def execute(directory, root, action, run_id, data):
                 raise Conflict("candidate or review material changed")
             return state["result"]
         if state.get("frozen"):
-            return {"status": "BLOCKED", "next": "check"}
-        return {"status": "BLOCKED", "next": "freeze" if state.get("packet_hash") else "begin"}
+            return {"status": "BLOCKED", "next": "check", "cases": state["frozen"]["packet"]["cases"]}
+        # Show only this run's public inputs. Other registry entries and local
+        # configuration are not part of the task given to the author.
+        fields = ("language", "adapter", "fixture", "public_interface", "allowed_args",
+                  "required_tests", "deferred", "inspections")
+        contract = {name: profile[name] for name in fields if name in profile}
+        if profile.get("transport") == "mcp":
+            step = {"next": "freeze" if state.get("packet_hash") else "begin"}
+        else:
+            step = cli_registration_step(state)
+        return {"status": "BLOCKED", "contract": contract, **step}
     if action == "begin":
         return {"status": "PASS", **begin(store, state, root, data)}
     if action == "freeze":
@@ -502,22 +547,74 @@ def execute(directory, root, action, run_id, data):
     return check(store, state, root, profile)
 
 
+def run_status(directory, root, run):
+    """Report the check and its review together in both the CLI and MCP."""
+    from gate.persistence import review_status
+
+    store = Store(directory, create=False)
+    state = store.read(run)
+    if state["root"] != str(root):
+        raise Conflict("wrong project")
+    review = review_status(directory, state["session"], run)
+    if review["completion"] == "READY" and state["result"]:
+        # READY already verified the live inputs for this exact revision.
+        result = state["result"]
+    else:
+        try:
+            result = execute(directory, root, "status", run, {})
+        except Conflict as error:
+            result = {"status": "STALE", "reason": str(error)[:240], "next": "check"}
+    if state["revision"] != store.read(run)["revision"]:
+        raise Conflict("attempt changed while reading status")
+    blocked = review["completion"] in {"BLOCKED", "DISPUTED"}
+    if blocked or review["busy"] or review["completion"] == "PENDING":
+        if "contract" in result:
+            # Withhold the entire registration step until the caller can act on it.
+            result = {"status": result["status"], "contract": result["contract"]}
+        result.pop("next", None)
+        if not blocked:
+            result["next"] = "wait"
+    return {**result, "review": review}
+
+
+def answer_question(question):
+    with open("/dev/tty", "r+") as terminal:
+        print(question, file=terminal, flush=True)
+        return terminal.readline(65537)
+
+
 def main():
     os.umask(0o077)
     parser = argparse.ArgumentParser()
-    parser.add_argument("action", choices=["doctor", "begin", "freeze", "check", "pause", "status"])
+    parser.add_argument("action", choices=["client", "doctor", "begin", "freeze", "check", "pause", "status", "receipt"])
     parser.add_argument("--run")
+    parser.add_argument("--codex")
+    parser.add_argument("--interactive", action="store_true")
     args = parser.parse_args()
+    if args.interactive and args.action != "client":
+        parser.error("--interactive requires client")
     try:
+        if args.action == "client":
+            from gate.client import run_session
+            prompt = sys.stdin.buffer.read(65537)
+            if len(prompt) > 65536 or not args.codex or args.run:
+                raise ValueError("Expected --codex and a bounded request")
+            result = run_session(Path.home() / ".cache/timmy-review", Path.cwd(), args.codex, prompt.decode(),
+                                 answer=answer_question if args.interactive else None)
+            print(canonical(result).decode())
+            return {"PASS": 0, "ANSWER": 0, "REVIEWED": 0, "PAUSED": 5}.get(result["status"], 2)
         raw = sys.stdin.buffer.read(65537) if args.action in ("begin", "freeze", "pause") else b"{}"
         if len(raw) > 65536:
             raise ValueError("input too large")
         data = decode(raw)
         directory = Path.home() / ".cache/timmy-review"
         root = Path.cwd()
-        if args.action not in ("doctor", "status") and profile_for(directory, root).get("transport") == "mcp":
+        if args.action not in ("doctor", "status", "receipt") and profile_for(directory, root).get("transport") == "mcp":
             raise ValueError("This profile requires the Quality Gate MCP tool")
-        result = execute(directory, root, args.action, args.run, data)
+        if args.action == "status":
+            result = run_status(directory, root, args.run)
+        else:
+            result = execute(directory, root, args.action, args.run, data)
     except Conflict as error:
         result = {"status": "STALE", "reason": str(error)}
     except (ValueError, KeyError, TypeError, AttributeError, OSError, ImportError, RecursionError) as error:

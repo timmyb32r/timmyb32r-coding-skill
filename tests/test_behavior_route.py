@@ -7,6 +7,34 @@ ROOT = Path(__file__).resolve().parents[1]
 
 
 class WalkthroughTest(unittest.TestCase):
+    def test_gate_connects_preparation_to_both_review_phases(self):
+        for skills in (ROOT / "skills", ROOT / "variants/deepseek/skills"):
+            with self.subTest(skills=skills):
+                routes = runpy.run_path(str(ROOT / "tools/size.py"))["routes"](skills)
+                texts = {name: content for name, content, *_ in routes}
+                entry = texts["core"].split("## Index", 1)[0]
+                self.assertLess(entry.index("[Quality Gate](references/gate.md)"), entry.index("прогони тесты"))
+                protocol = texts["review"]
+                self.assertLess(protocol.index("(gate.md)"), protocol.index("[review]"))
+                self.assertIn("Quality Gate", protocol.split("## Проверка", 1)[1])
+                gate = (skills / "timmy-code-style/references/gate.md").read_text().strip()
+                self.assertEqual(texts["gate"], gate)
+                self.assertNotIn(gate, texts["core"])
+                self.assertNotIn(gate, texts["python"])
+                self.assertIn("Обычные проверки", gate)
+                self.assertIn("Quality Gate R=", gate)
+                self.assertLess(gate.index("`freeze`"), gate.index("`check`"))
+                self.assertIn("next=wait", gate)
+                self.assertIn("timmy-gate receipt", gate)
+
+    def test_gate_distinguishes_current_tests_transfers_and_project_questions(self):
+        for skills in (ROOT / "skills", ROOT / "variants/deepseek/skills"):
+            with self.subTest(skills=skills):
+                guide = (skills / "timmy-code-style/references/gate.md").read_text(encoding="utf-8")
+                self.assertRegex(guide, r"`stage=now`.*`process`.*`project`.*`regression`.*`contract.required_tests`")
+                self.assertRegex(guide, r"`proof=project`.*`regression`.*`stage`.*`contract.deferred`")
+                self.assertRegex(guide, r"`contract.inspections`.*добав[а-я]+ сам")
+
     def test_behavior_is_review_material_and_not_a_language(self):
         routes = runpy.run_path(str(ROOT / "tools/size.py"))["routes"]()
         texts = {name: content for name, content, *_ in routes}

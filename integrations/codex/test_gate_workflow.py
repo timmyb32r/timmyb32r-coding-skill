@@ -8,6 +8,7 @@ from unittest.mock import patch
 
 from gate import snapshot
 from gate.contracts import accepted, canonical, digest, observation, environment_hash
+from gate.hook import Hook, Turn
 from gate.store import Conflict, Store
 from timmy_gate import execute
 
@@ -24,11 +25,12 @@ class Workflow(unittest.TestCase):
         shutil.copytree(FIXTURE, self.root)
         subprocess.run(["git", "init", "-q", str(self.root)], check=True)
         self.store = Store(self.directory)
+        self.hook = Hook(self.directory, "session", self.store)
         self.profile = dict(root=str(self.root), entry=".", language="go", image=IMAGE,
                             adapter="report", fixture="ids", required_tests=["example.org/report:TestDefaultJSON", "example.org/report:TestInvalidFormat", "example.org/report:TestYAML"],
                             allowed_args=[["export", "--id", "7", "--format", "yaml"]])
         path = self.directory / "profile.json"
-        path.write_bytes(canonical(self.profile))
+        path.write_bytes(canonical([self.profile]))
         path.chmod(0o600)
         self.new_run()
         self.requirements = [dict(id="C1", source="request#1", kind="add", when="id 7",
@@ -80,7 +82,7 @@ class Workflow(unittest.TestCase):
         from gate import python_cli, runner
 
         self.profile.update(language="python", entry="report.py", required_tests=["test_report.Export.test_default"])
-        (self.directory / "profile.json").write_bytes(canonical(self.profile))
+        (self.directory / "profile.json").write_bytes(canonical([self.profile]))
         self.new_run()
         case = dict(case="yaml", source="request#1", adapter="report", fixture="ids",
                     args=self.profile["allowed_args"][0], reason="missing format",
@@ -116,8 +118,9 @@ class Workflow(unittest.TestCase):
 
     def test_approved_transfer_is_visible(self):
         self.profile["deferred"] = {"stress": {"stage": "release", "delay_ms": 1500}}
-        (self.directory / "profile.json").write_bytes(canonical(self.profile))
+        (self.directory / "profile.json").write_bytes(canonical([self.profile]))
         self.new_run()
+        self.assertEqual(self.cli("status")["contract"]["deferred"], self.profile["deferred"])
         self.requirements.append(dict(id="C2", source="request#2", kind="add", when="load",
                                       expect="bounded", proof="project", stage="release", regression="stress"))
         self.freeze()
@@ -130,14 +133,13 @@ class Workflow(unittest.TestCase):
         question = dict(id="C2", source="request#2", kind="add", when="export",
                         expect="one owner for format selection", proof="inspection", role="timmy_architect", stage="now")
         self.profile["inspections"] = [question]
-        (self.directory / "profile.json").write_bytes(canonical(self.profile))
+        (self.directory / "profile.json").write_bytes(canonical([self.profile]))
         self.new_run()
         return question
 
     def test_project_inspections_remain_mandatory_after_cleanup(self):
-        from gate.hook import Hook, Turn
-
         inspection = self.approve_inspection()
+        self.assertEqual(self.cli("status")["contract"]["inspections"], [inspection])
         good = [observation("build", "PASS", "ok"), observation("tests", "PASS", {"discovered": ["a"]}),
                 observation("yaml", "PASS", "ok")]
         with patch("gate.runner.run", return_value=good):
@@ -146,11 +148,19 @@ class Workflow(unittest.TestCase):
                 result = self.cli("check")
                 self.assertEqual(result["inspection"], [inspection])
                 turn = Turn(self.run_id, str(self.root))
-                Hook(self.directory, "session").admit(turn)
+                self.hook.admit(turn)
                 self.assertFalse(turn.answers("timmy_architect", "PASS"))
                 self.assertTrue(turn.answers("timmy_architect", "PASS\nC2: format selection has one owner"))
                 self.store.cleanup("session")
                 self.new_run()
+
+    def test_project_question_must_be_assigned_to_a_reviewer(self):
+        inspection = self.approve_inspection()
+        self.profile["inspections"] = [dict(inspection, role="worker")]
+        (self.directory / "profile.json").write_bytes(canonical([self.profile]))
+        self.new_run()
+        with self.assertRaisesRegex(ValueError, "unknown inspection role"):
+            self.cli("begin", requirements=self.requirements)
 
     def test_project_and_inspection_without_process_cases(self):
         item = dict(self.requirements[0], kind="keep", proof="project")
@@ -335,28 +345,27 @@ class Workflow(unittest.TestCase):
         self.assertEqual(list(self.directory.glob("base-*")), [base])
 
     def test_truncated_tester_response_allows_a_fresh_assignment(self):
-        from gate.hook import Hook, Turn
-
-        hook = Hook(self.directory, "session")
         turn = Turn(self.run_id, str(self.root))
         ticket = self.cli("begin", requirements=self.requirements)["ticket"]
-        hook.start_tester(turn, {"task_name": "tester_" + ticket, "fork_turns": "none"}, "call")
-        hook.tester_event(turn, True, "first", "")
-        hook.tester_event(turn, False, "first", '{"assignment":')
+        self.hook.start_tester(turn, {"task_name": "tester_" + ticket, "fork_turns": "none"}, "call", "parent")
+        self.hook.tester_event(turn, True, "first", "first-turn", "")
+        self.hook.tester_event(turn, False, "first", "first-turn", '{"assignment":')
         self.assertEqual(self.store.read(self.run_id)["failed_ticket"], ticket)
-        hook.start_write(turn, "retry", "author", "Bash")
+        self.hook.start_write(turn, "retry")
         fresh = self.cli("begin", requirements=self.requirements, replace_ticket=ticket, reason="truncated")
-        hook.finish_write(turn, "retry", "author", "Bash", {"exit_code": 0})
+        self.hook.finish_write(turn, "Bash", {"exit_code": 0})
         self.assertNotEqual(fresh["ticket"], ticket)
-        hook.start_tester(turn, {"task_name": "tester_" + fresh["ticket"], "fork_turns": "none"}, "retry-2")
-        hook.tester_event(turn, True, "second", "")
+        self.hook.start_tester(turn, {"task_name": "tester_" + fresh["ticket"], "fork_turns": "none"}, "retry-2", "parent")
+        self.hook.tester_event(turn, True, "second", "second-turn", "")
         case = dict(case="yaml", source="request#1", adapter="report", fixture="ids",
                     args=self.profile["allowed_args"][0], reason="preserve type",
                     expect={"exit": 0, "stdout": {"op": "yaml", "value": {"id": 7}}})
         packet = dict(assignment=fresh["ticket"], cases=[case], gaps=[], questions=[])
         old = dict(packet, assignment=ticket)
-        hook.tester_event(turn, False, "first", canonical(old).decode())
-        hook.tester_event(turn, False, "second", canonical(packet).decode())
+        self.hook.tester_event(turn, False, "first", "first-turn", canonical(old).decode())
+        self.hook.tester_event(turn, False, "second", "first-turn", canonical(packet).decode())
+        self.assertIsNone(self.store.read(self.run_id)["packet_hash"])
+        self.hook.tester_event(turn, False, "second", "second-turn", canonical(packet).decode())
         with self.assertRaisesRegex(ValueError, "recorded response"):
             self.cli("freeze", packet=old, requirements=self.requirements)
         self.cli("freeze", packet=packet, requirements=self.requirements)
@@ -375,13 +384,11 @@ class Workflow(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "freeze before check"):
             self.cli("check")
         self.assertEqual(state["replaced"][0]["packet"], old["packet_hash"])
-        from gate.hook import Hook, Turn
-        hook = Hook(self.directory, "session")
         turn = Turn(self.run_id, str(self.root))
-        hook.start_tester(turn, {"task_name": "tester_" + new["ticket"], "fork_turns": "none"}, "call")
-        hook.tester_event(turn, True, "agent", "")
+        self.hook.start_tester(turn, {"task_name": "tester_" + new["ticket"], "fork_turns": "none"}, "call", "parent")
+        self.hook.tester_event(turn, True, "agent", "turn", "")
         packet = dict(old["frozen"]["packet"], assignment=new["ticket"])
-        hook.tester_event(turn, False, "agent", canonical(packet).decode())
+        self.hook.tester_event(turn, False, "agent", "turn", canonical(packet).decode())
         self.cli("freeze", packet=packet, requirements=data["requirements"])
         self.assertIn(extra, self.store.read(self.run_id)["frozen"]["requirements"])
         (self.root / "other").write_text("edited")
@@ -441,9 +448,8 @@ class Workflow(unittest.TestCase):
                     self.assertEqual(second["status"], expected)
                     if expected == "BLOCKED":
                         self.assertEqual(second["prior_failure"], first)
-                        from gate.hook import Hook, Turn
                         with self.assertRaises(ValueError):
-                            Hook(self.directory, "session").admit(Turn(self.run_id, str(self.root)))
+                            self.hook.admit(Turn(self.run_id, str(self.root)))
                 self.new_run()
                 self.freeze()
 
@@ -582,7 +588,7 @@ class Workflow(unittest.TestCase):
         from gate import python_cli
 
         self.profile.update(language="python", entry="report.py", required_tests=["test_report.Export.test_default"])
-        (self.directory / "profile.json").write_bytes(canonical(self.profile))
+        (self.directory / "profile.json").write_bytes(canonical([self.profile]))
         (self.root / "test_report.py").write_text(
             "import unittest\nclass Export(unittest.TestCase):\n    def test_default(self): pass\n")
         self.new_run()
@@ -621,7 +627,7 @@ class Workflow(unittest.TestCase):
         from gate import python_cli
 
         self.profile.update(language="python", entry="report.py", required_tests=["test_report.Export.test_default"])
-        (self.directory / "profile.json").write_bytes(canonical(self.profile))
+        (self.directory / "profile.json").write_bytes(canonical([self.profile]))
         (self.root / "test_report.py").write_text(
             "import unittest\nclass Export(unittest.TestCase):\n    def test_default(self): pass\n")
         self.new_run()
@@ -702,7 +708,7 @@ class Export(unittest.TestCase):
         from gate import python_cli
 
         self.profile.update(language="python", entry="report.py", required_tests=["test_report.Export.test_default"])
-        (self.directory / "profile.json").write_bytes(canonical(self.profile))
+        (self.directory / "profile.json").write_bytes(canonical([self.profile]))
         self.requirements[0].update(kind="keep", proof="project", regression=self.profile["required_tests"][0])
         package = self.root / "tests"
         package.mkdir()
@@ -743,7 +749,7 @@ class Export(unittest.TestCase):
         from gate import python_cli
 
         self.profile.update(language="python", entry="report.py", required_tests=["test_report.Export.test_default"])
-        (self.directory / "profile.json").write_bytes(canonical(self.profile))
+        (self.directory / "profile.json").write_bytes(canonical([self.profile]))
         self.new_run()
         self.requirements[0].update(kind="keep", proof="project", regression=self.profile["required_tests"][0])
         ticket = self.cli("begin", requirements=self.requirements)["ticket"]
@@ -987,12 +993,9 @@ class Export(unittest.TestCase):
             self.assertIsNone(self.store.read(self.run_id)["result"])
 
     def test_new_attempt_during_copy_verification_invalidates_every_reader(self):
-        from gate.hook import Hook, Turn
-
         self.freeze()
         good = [observation("build", "PASS", "ok"), observation("tests", "PASS", {"discovered": ["a"]}),
                 observation("yaml", "PASS", "ok")]
-        hook = Hook(self.directory, "session")
         turn = Turn(self.run_id, str(self.root))
         original = snapshot.review_copies_match
 
@@ -1002,7 +1005,7 @@ class Export(unittest.TestCase):
             return True
 
         with patch("gate.runner.run", return_value=good):
-            for read in (lambda: self.cli("status"), lambda: self.cli("check"), lambda: hook.admit(turn)):
+            for read in (lambda: self.cli("status"), lambda: self.cli("check"), lambda: self.hook.admit(turn)):
                 with self.subTest(read=read):
                     self.assertEqual(self.cli("check")["status"], "PASS")
                     with patch("gate.snapshot.review_copies_match", side_effect=supersede):
@@ -1044,8 +1047,7 @@ class Export(unittest.TestCase):
             self.cli("pause", requirement="C99", question="Which format?")
         self.assertIsNone(self.store.read(self.run_id)["pause"])
         self.cli("pause", requirement="C1", question="Which format?")
-        from gate.hook import Hook, Turn
-        Hook(self.directory, "session").pause(Turn(self.run_id, str(self.root)), "Which format?")
+        self.hook.pause(Turn(self.run_id, str(self.root)), "Which format?")
         previous = self.run_id
         self.new_run()
         with self.assertRaisesRegex(ValueError, "isolated tester"):
@@ -1071,7 +1073,7 @@ class Export(unittest.TestCase):
             result = self.cli("check")
         self.assertEqual(result["inspection"], [inspection])
         turn = Turn(self.run_id, str(self.root))
-        Hook(self.directory, "session").admit(turn)
+        self.hook.admit(turn)
         self.assertFalse(turn.answers("timmy_architect", "PASS"))
         self.assertTrue(turn.answers("timmy_architect", "PASS\nC2: one owner"))
 

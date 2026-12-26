@@ -1,915 +1,912 @@
 """Optional local Codex turn guard. Read one event from stdin. Never parse transcripts."""
 
 import argparse
-import hashlib
 import json
 import os
 import re
 import secrets
-import shlex
 import sqlite3
 import sys
-from contextlib import closing
-from dataclasses import asdict, dataclass, field
+import time
+from dataclasses import asdict
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from gate.contracts import digest as argument_digest
-from gate.hook import Hook, MCP, TESTER, Turn
-from gate.store import Store
-
-REVIEWER_ROLE = "timmy_reviewer"
-ARCHITECT_ROLE = "timmy_architect"
-INITIAL = "[review]"
-FINAL = "[final-review]"
-TASK_PREFIX = {INITIAL: "review_", FINAL: "final_review_"}
-MAX_IDLE_REMINDERS = 2
-UI_SKILL = (
-    "Только для задач по UI или фронтенду заново открой и примени timmy-ui/SKILL.md."
-)
-START = (
-    "Если только отвечаешь, читаешь или ищешь, не запускай автоматическое ревью. "
-    "Перед изменением кода открой timmy-code-style/SKILL.md и timmy-posd/SKILL.md. "
-    "После чтения сообщи об использовании скиллов и их хешах по SKILL.md. "
-    "После правок обязательно выполни протокол ревью. "
-    "Явную просьбу пользователя провести ревью выполни."
-)
-REMINDER = (
-    "Для кода заново открой и примени timmy-code-style/SKILL.md и timmy-posd/SKILL.md. "
-    f"{UI_SKILL} Заверши правки и дождись исполнителей. "
-    "Для каждой фичи нужны автотест на результат (D51) и успешный прогон на итоговой версии. "
-    "По умолчанию — green trunk. Выполни недостающие проверки сразу. "
-    "При быстром прекоммите не повторяй на старте релиза обязательные проверки, "
-    "уже прошедшие на той же версии в тех же значимых условиях. "
-    "При смене версии, кода после слияния или значимых условий перепроверь затронутое. "
-    "Переноси дорогие тесты только при измеримом замедлении обратной связи и "
-    "по явному плану проекта на обязательный этап до выпуска (D52). "
-    "Выполни проверки текущего этапа. Назови ревьюеру и пользователю "
-    "отложенный тест и этап запуска. "
-    "Устрани причину сбоя, не ослабляя тест. "
-    "Открой timmy-code-style/references/review.md. "
-    "Запусти параллельно двух независимых ревьюеров. "
-    "Для корректности укажи agent_type=timmy_reviewer, для архитектуры agent_type=timmy_architect. "
-    "Для каждого вызови spawn_agent без истории "
-    "с fork_turns=none. "
-    "Всегда начинай новый task_name с review_ на первом этапе "
-    "и с final_review_ на финальном. Например, review_correctness_1, "
-    "review_architecture_1, final_review_correctness_1, final_review_architecture_1. "
-    "Автору: заверши тесты и уборку артефактов до финальной пары. "
-    "После финальных PASS заверши ход без команд, способных изменить файлы. "
-    "До старта каждой пары заверши свои команды. Пока идёт раунд, "
-    "дождись обоих ответов без обращений к оболочке. "
-    "Ревьюерам разрешено и нужно читать инструкции и файлы через оболочку. "
-    f"Начни каждое message строкой {INITIAL}. Передай задачу, ограничения, все изменения, "
-    "имена тестов и итоги запуска либо причину блокировки. Дождись обоих ответов. "
-    "Исправь подтверждённое, повтори тесты и проверь новой парой до двух PASS на одной версии. "
-    "Отдельно рассмотри упрощение, сохрани поведение и повтори тесты после правок. "
-    f"Даже без упрощения вызови новую пару с первой строкой {FINAL}. "
-    "При замечаниях повтори цикл. После двух раундов одной причины или трёх CHANGES "
-    "сравни архитектуры и устрани общий источник. При отсутствии проверяемого прогресса "
-    "заверши ход первой строкой DISPUTED, затем назови спор и риск. "
-    "Без agent_type сообщи, что хук не может подтвердить ревью."
-)
-FOLLOWUP = {
-    INITIAL: REMINDER + f" Текущий этап — {INITIAL}.",
-    FINAL: REMINDER + f" Текущий этап — {FINAL}. Нужны два свежих PASS.",
-}
-UNVERIFIED = "Ревью не подтверждено. Автоповторы остановлены. Нужна ручная проверка."
-DISPUTE_MESSAGE = (
-    "Ревью не завершено. Сообщи пользователю предмет спора или помеху "
-    "и что осталось непроверенным."
-)
-REVIEW_INSTRUCTIONS = (
-    "Проверяй только чтением. Заново открой timmy-code-style/SKILL.md, "
-    "timmy-posd/SKILL.md и timmy-code-style/references/review.md. "
-    f"{UI_SKILL} Не делегируй. "
-    "Избегай создания временных файлов (например, используй python3 -B). "
-    "Первая строка ответа без разметки — PASS, CHANGES или DISPUTED."
-)
-ROLES = {
-    REVIEWER_ROLE: REVIEW_INSTRUCTIONS,
-    ARCHITECT_ROLE: REVIEW_INSTRUCTIONS
-    + " Следуй timmy-code-style/references/architecture-review.md. "
-    "Отдели дефекты от предложений по упрощению.",
-}
+from gate import contracts
+from gate.hook import CLIENT_ERROR, Hook, TESTER, registry, select_project, tool_failed
+from gate.messages import (CHECK_INSTRUCTIONS, FOLLOWUP, REMINDER, ROLE_INSTRUCTIONS, START, TASK_PREFIX,
+                           assignment_marker, context, deny, matches_phase, retry_marker)
+from gate.persistence import review_status, update_session
+from gate.progress import review_checks
+from gate.session import DISPUTE_MESSAGE, ROLES, UNVERIFIED, Observation, StopDecision, digest
+from gate.tools import ToolEffect, patch_in_project, patch_paths, tool_effect, tool_name
+from gate.turn import MCP
 
 
-# Recognize common inspections, never execute a command or scan the worktree.
-READ_TOOLS = {
-    "Read",
-    "Glob",
-    "Grep",
-    "read_file",
-    "list_dir",
-    "grep_files",
-    "view_image",
-    "web_search",
-    "web_search_preview",
-    "list_mcp_resources",
-    "list_mcp_resource_templates",
-    "read_mcp_resource",
-}
+def _hashed(value):
+    return digest(value) if isinstance(value, str) and value else ""
 
 
-GIT_INSPECTIONS = frozenset(
-    "status log diff show grep ls-files ls-tree rev-parse blame shortlog".split()
-)
-GIT_FLAGS = frozenset(
-    (
-        "-- --short --branch --porcelain --porcelain=v1 --porcelain=v2 --oneline --stat --name-only --name-status "
-        "--cached --staged --no-color --check --numstat --show-toplevel --abbrev-ref "
-        "--all --graph --no-patch --no-renames --no-ext-diff"
-    ).split()
-)
-FIND_FLAGS = frozenset(
-    "-name -iname -path -ipath -type -maxdepth -mindepth -print -print0 -o -a -not -prune -size".split()
-)
-RG_FLAGS = frozenset(
-    (
-        "-- --files --files-with-matches --hidden --no-ignore --no-heading --heading "
-        "--fixed-strings --line-number --ignore-case --smart-case --count --stats "
-        "--glob --type --type-not --max-count --context --color --no-config"
-    ).split()
-)
-SIMPLE_INSPECTIONS = frozenset(
-    (
-        "pwd cd ls cat head tail nl wc grep cut stat du df which uname basename "
-        "dirname readlink echo true false tr test sha256sum shasum"
-    ).split()
-)
+def _result(value):
+    if isinstance(value, str):
+        try:
+            value = json.loads(value)
+        except (ValueError, RecursionError):
+            return {}
+    return value if isinstance(value, dict) else {}
 
 
-def git_inspection(args: list[str]) -> bool:
-    while args and args[0] in {"-C", "--no-pager"}:
-        args = args[2:] if args[0] == "-C" else args[1:]
-    if not args or args[0] not in GIT_INSPECTIONS:
-        return False
-    # Git accepts abbreviated long options and bundled short options, including
-    # options that write files or launch a pager. Recognize only known forms.
-    return all(
-        not arg.startswith("-")
-        or arg in GIT_FLAGS
-        or re.fullmatch(r"-(?:[sbnpirElwF]+|[nUABC]?[0-9]+)", arg)
-        for arg in args[1:]
-    )
+def _in_progress(result):
+    return result.get("status") in ("running", "pending")
 
 
-def inspection(words: list[str]) -> bool:
-    if not words:
-        return False
-    name, *args = words
-    if "/" in name:
-        folder, _, name = name.rpartition("/")
-        if folder not in {"/usr/bin", "/bin"}:
-            return False
-    if name == "git":
-        return git_inspection(args)
-    if name == "sed":
-        return (
-            len(args) >= 2
-            and args[0] == "-n"
-            and bool(
-                re.fullmatch(r"\d+(?:,(?:\d+|\$))?p(?:;\d+(?:,(?:\d+|\$))?p)*", args[1])
-            )
-            and not any(arg.startswith("-") for arg in args[2:])
-        )
-    if name == "find":
-        return all(not arg.startswith("-") or arg in FIND_FLAGS for arg in args)
-    if name == "rg":
-        return all(
-            not arg.startswith("-")
-            or arg.partition("=")[0] in RG_FLAGS
-            or re.fullmatch(r"-([niwlsSvFHhcutTgUoeP]+|[ABCm][0-9]*)", arg)
-            for arg in args
-        )
-    if name == "sort":
-        return all(not arg.startswith("-") or arg in {"-r", "-u", "-n"} for arg in args)
-    return name in SIMPLE_INSPECTIONS
+def _findings(role, message, marker):
+    """Refer to the objection lines without recording a reviewer's message."""
+    activation = r"using timmy-(?:code-style|posd|ui) sha256=(?:[a-f0-9]{12}|unknown)"
+    lines = [line for line in map(str.strip, message.splitlines()[1:])
+             if line and line != marker and not re.fullmatch(activation, line)]
+    report = contracts.digest([role, lines])[:12]
+    return lines, tuple(f"review-{report}-{i+1}" for i in range(max(1, len(lines))))
 
 
-def read_only_shell(command: str) -> bool:
-    if not isinstance(command, str) or not command.strip() or len(command) > 16384:
-        return False
-    try:
-        # Unwrap only literal scripts. Double quotes allow outer substitutions.
-        wrapper = re.fullmatch(r"(?:/bin/)?(?:ba|z)?sh\s+-l?c\s+'([^']*)'", command)
-        if wrapper:
-            command = wrapper[1]
-        # shlex strips quotes. A quoted or escaped separator is an argument.
-        if re.search(r"""['"][;&|]+['"]|\\[;&|]""", command):
-            return False
-        command = re.sub(r"(?<!\S)2>/dev/null(?=\s|$)", "", command)
-        # Treat single-quoted patterns as data in simple commands. Otherwise
-        # stay conservative about substitutions, globbing and redirection.
-        syntax = command
-        if '"' not in command and "\\'" not in command:
-            syntax = re.sub(r"'[^']*'", "literal", command)
-        if re.search(r"[<>()`{}$*?\[\x00]", syntax):
-            return False
-        for line in command.split("\n"):
-            if not line.strip():
-                continue
-            lexer = shlex.shlex(line, posix=True, punctuation_chars=";&|")
-            lexer.whitespace_split = True
-            lexer.commenters = ""
-            words = []
-            for token in lexer:
-                if token in {";", "&&", "||", "|", "&"}:
-                    if not inspection(words):
-                        return False
-                    words = []
-                elif token and not token.strip(";&|"):
-                    return False
-                else:
-                    words.append(token)
-            if words and not inspection(words):
-                return False
-    except ValueError:
-        return False
-    return True
+def _delivery_key(name, owner, turn, identifier):
+    return contracts.digest([name, owner or None, turn, identifier])
 
 
-def tool_name(raw: str) -> str:
-    # Some Codex clients join the namespace and function without a separator.
-    tool = re.split(r"[.:/]", raw)[-1]
-    if tool in {"exec_command", "execcommand"}:
-        return "Bash"
-    action = tool.removeprefix("collaboration")
-    if action in {"spawn_agent", "wait_agent", "list_agents", "close_agent", "send_message"}:
-        return action
-    return tool
+def _process_handle(data):
+    handle = data.get("session_id")
+    return str(handle) if type(handle) in (str, int) else ""
 
 
-def opaque_message(message: str) -> bool:
-    return bool(re.fullmatch(r"gAAAA[A-Za-z0-9_-]{80,}={0,2}", message))
+def _process(agent, data):
+    handle = _process_handle(data)
+    return "process/" + contracts.digest([agent, handle]) if handle else ""
 
 
-def matches_phase(args: dict, phase: str) -> bool:
-    message = args.get("message")
-    if not isinstance(message, str):
-        return False
-    # In some v2 clients the hook receives an opaque envelope instead of text.
-    # The task name carries the stage. The role and verdict come from events.
-    if args.get("fork_turns") == "none" and opaque_message(message):
-        name = args.get("task_name")
-        return isinstance(name, str) and name.startswith(TASK_PREFIX[phase])
-    return message.partition("\n")[0].strip() == phase
+def _continuation(text):
+    """Desktop can echo a Stop response inside a hook_prompt element."""
+    if text.startswith("<hook_prompt ") and text.endswith("</hook_prompt>"):
+        return text.partition(">")[2].removesuffix("</hook_prompt>")
+    return text
 
 
-def retry_marker(text: str) -> str:
-    """Only the assignment and its verdict share this line, never SubagentStart."""
-    line = text.partition("\n")[2].partition("\n")[0].strip()
-    return line if re.fullmatch(r"review-id: [0-9a-f]{16}", line) else ""
+class Hooks:
+    """Translate Codex deliveries and observations from the project into session facts."""
 
+    def __init__(self, session, hook):
+        self.session = session
+        self.hook = hook
+        self.now = time.time()
 
-def assignment_marker(args: dict, prefix: str) -> str:
-    message = args["message"]
-    task = args.get("task_name")
-    if not isinstance(task, str) or not task.startswith(prefix):
-        return ""
-    # When v2 hides the assignment, SubagentStop still has to echo its ID.
-    marker = "review-id: " + task.removeprefix(prefix)
-    return marker if opaque_message(message) or retry_marker(message) == marker else ""
+    def handle(self, event):
+        name = event["hook_event_name"]
+        session = self.session
+        if name == "SessionStart":
+            return self.instructions(name)
+        if name == "Interrupt":
+            if event.get("agent_id") or event.get("agent_type") or not session.turn:
+                return {}
+            if "turn_id" in event and _hashed(event["turn_id"]) != session.turn:
+                return {}
+            if self._duplicate(event):
+                return {}
+            if session.gate:
+                self.hook.close(session.gate)
+            session.reset()
+            return {}
+        session.closed = session.refusal(self.now)
+        if name == "UserPromptSubmit":
+            return self.submit(event)
+        if name == "Stop":
+            return self.stop(event)
+        if name == "PreToolUse" and event.get("agent_type") == TESTER:
+            return deny("Роль не может запускать эту операцию.")
+        if name == "PreToolUse" and (session.closed or session.disputed):
+            if tool_name(event["tool_name"]) == MCP and (event.get("tool_input") or {}).get("action") in ("status", "doctor"):
+                self._duplicate(event)
+                return {}
+            return deny(DISPUTE_MESSAGE if session.disputed else session.closed)
+        # A refusal seals the decision. An open dispute still collects
+        # stop confirmations for the rest of the pair.
+        if session.closed and name != "PostToolUse" and not session.busy:
+            return {}
+        if name in ("SubagentStart", "SubagentStop"):
+            return self.child(event)
+        if name in ("PreToolUse", "PostToolUse"):
+            if name == "PostToolUse" and self._duplicate(event):
+                return {}
+            return self.tool(event)
+        return {}
 
-
-def digest(value: str) -> str:
-    if not isinstance(value, str) or not value:
-        raise ValueError("Missing id")
-    return hashlib.sha256(value.encode()).hexdigest()
-
-
-def context(event: str, message: str) -> dict:
-    return {
-        "hookSpecificOutput": {"hookEventName": event, "additionalContext": message}
-    }
-
-
-def deny(reason: str) -> dict:
-    return {
-        "hookSpecificOutput": {
-            "hookEventName": "PreToolUse",
-            "permissionDecision": "deny",
-            "permissionDecisionReason": reason,
-        }
-    }
-
-
-@dataclass
-class Check:
-    status: str = "OPEN"
-    reviewer: str = ""
-    ticket: str = ""
-    shell_agent: str = ""
-
-    def accepts_candidate(self, agent: str) -> bool:
-        # Only the agent that used the shell can vouch for those commands.
-        return not self.shell_agent or self.shell_agent == agent
-
-
-@dataclass
-class Review:
-    gate: Turn | None = None
-    turn: str = ""
-    prompt_cwd: str = ""
-    idle_reminders: int = 0
-    completed_waits: list[str] = field(default_factory=list)
-    rejected_rounds: int = 0
-    pending_reminders: dict[str, int] = field(default_factory=dict)
-    skip: bool = False
-    disputed: bool = False
-    seen: dict[str, str] = field(default_factory=dict)
-    retired_agents: list[str] = field(default_factory=list)
-    cancelled_starts: list[str] = field(default_factory=list)
-    # Once starts overlap, a late arrival can belong to either launch. Require
-    # a new assignment ID for that role until SessionEnd, even across Interrupt.
-    retry_offers: dict[str, str] = field(default_factory=dict)
-    # Candidates can outlive a round. A late authenticated objection still counts.
-    candidates: dict[str, str] = field(default_factory=dict)
-    # Reads can arrive before the start, between attempts or after a vote.
-    read_turns: dict[str, list[str]] = field(default_factory=dict)
-    first_pass: dict[str, str] = field(default_factory=dict)
-    checks: dict[str, Check] = field(default_factory=dict)
-
-    @classmethod
-    def load(cls, data: str):
-        saved = json.loads(data)
-        if saved["first_pass"] and saved["first_pass"].keys() != ROLES.keys():
-            raise ValueError("Incomplete review pair")
-        checks = saved.pop("checks")
-        if saved.get("gate"):
-            saved["gate"] = Turn(**saved["gate"])
-        return cls(
-            **saved, checks={role: Check(**item) for role, item in checks.items()}
-        )
-
-    @property
-    def phase(self):
-        return FINAL if self.first_pass else INITIAL
-
-    def discard_round(self):
-        self.completed_waits.clear()
-        # Before SubagentStart we cannot distinguish a failed launch from a late one.
-        for role, check in self.checks.items():
-            if check.status == "ARMED":
-                self.cancelled_starts.append(role)
-            if check.status == "CHANGES":
-                self.first_pass.clear()
-        self.checks.clear()
-
-    def revoke(self):
-        self.discard_round()
-        self.first_pass.clear()
-        if self.gate:
-            self.gate.invalidate()
-
-    def resume_check(self, role: str, agent: str) -> Check | None:
-        if self.first_pass.get(role) == agent:
-            # Final approvals depend on the initial pair still agreeing.
-            self.discard_round()
-            self.checks = {
-                name: Check("PASS", reviewer)
-                for name, reviewer in self.first_pass.items()
-            }
-            self.first_pass.clear()
-        check = self.checks.get(role)
-        if check and check.reviewer == agent:
-            return check
-        return None
-
-    def retired(self):
-        agents = set(self.retired_agents) | self.seen.keys()
-        if self.gate:
-            agents.update(self.gate.reviewer_turns)
-            agents.update(self.gate.tester_seen)
-        return sorted(agents)
-
-    def submit(self, event: dict, turn: str, hook: Hook) -> dict:
+    def submit(self, event):
         if event.get("agent_id") or event.get("agent_type"):
             return {}
+        session = self.session
+        turn = digest(event["turn_id"])
+        cwd = digest(event["cwd"])
         prompt = event.get("prompt") or ""
-        self.turn = turn
-        prompt_cwd = digest(event["cwd"])
-        # A client can resubmit Stop's reason after a reviewer changed the phase.
-        if self.prompt_cwd == prompt_cwd:
-            for marker, count in self.pending_reminders.items():
-                if count and prompt and digest(prompt) == marker:
-                    self.pending_reminders[marker] -= 1
-                    message = DISPUTE_MESSAGE if self.disputed else FOLLOWUP[self.phase]
-                    if self.gate and not self.disputed:
-                        message += " " + hook.instruction(self.gate)
-                    return context("UserPromptSubmit", message)
-        self.pending_reminders.clear()
-        self.prompt_cwd = prompt_cwd
-        self.idle_reminders = 0
-        self.rejected_rounds = 0
-        self.disputed = False
-        self.retired_agents = self.retired()
-        self.seen.clear()
-        self.candidates.clear()
-        self.read_turns.clear()
-        self.revoke()
-        self.skip = True
-        if self.gate:
-            hook.close(self.gate)
-        self.gate = hook.open(event["cwd"], prompt)
-        message = START
-        if self.gate:
-            message += " " + hook.instruction(self.gate)
-        return context("UserPromptSubmit", message)
+        if self._duplicate(event):
+            return self.instructions("UserPromptSubmit") if session.turn == turn else {}
+        reminder = _hashed(_continuation(prompt))
+        if session.resume_prompt(cwd, turn, reminder):
+            if session.disputed or session.closed:
+                return context("UserPromptSubmit", DISPUTE_MESSAGE if session.disputed else session.closed)
+            message = FOLLOWUP[session.phase]
+            if session.skip and not session.requested:
+                message = session.missing() or START
+            if session.gate:
+                message += " " + self.hook.instruction(session.gate)
+            return context("UserPromptSubmit", message)
+        if session.gate:
+            self.hook.close(session.gate)
+        session.reset()
+        session.requests += 1
+        session.turn = turn
+        session.prompt_cwd = cwd
+        session.gate = self.hook.open(event["cwd"], prompt)
+        return self.instructions("UserPromptSubmit")
 
-    def retry_start(self, role: str, args: dict) -> dict:
-        prefix = TASK_PREFIX[self.phase] + "retry_"
-        if not self.gate:
-            self.skip = False
-        marker = assignment_marker(args, prefix)
-        if marker and digest(role + marker) == self.retry_offers.get(role):
-            if role in self.cancelled_starts:
-                self.cancelled_starts.remove(role)
-            self.completed_waits.clear()
-            self.checks[role] = Check("RECOVERING", ticket=self.retry_offers[role])
-            self.retry_offers[role] = ""
-            return {}
+    def instructions(self, name):
+        session = self.session
+        message = START if session.skip and not session.requested else FOLLOWUP[session.phase]
+        if session.gate:
+            message += " " + self.hook.instruction(session.gate)
+        return context(name, session.closed or message)
 
-        token = secrets.token_hex(8)
-        marker = "review-id: " + token
-        self.retry_offers[role] = digest(role + marker)
-        return deny(
-            f"Запуск {role} требует подтверждения. Повтори spawn_agent без истории. "
-            f"Укажи task_name={prefix}{token}. "
-            f"В message первая строка {self.phase}, вторая строка ровно «{marker}». "
-            "Попроси ревьюера повторить вторую строку сразу под вердиктом."
-        )
-
-    def before_tool(self, event: dict, turn: str, tool: str) -> dict:
-        if event.get("agent_type") in ROLES and tool in {
-            "spawn_agent",
-            "Agent",
-            "apply_patch",
-            "Edit",
-            "Write",
-        }:
-            return deny(ROLES[event["agent_type"]])
-        # A long-running command can change files before PostToolUse arrives.
-        if tool in {"Bash", "apply_patch", "Edit", "Write"}:
-            return self.record_tool_use(event, tool)
-        if tool not in {"spawn_agent", "Agent"}:
-            return {}
-        args = event.get("tool_input")
-        if not isinstance(args, dict) or args.get("agent_type") not in ROLES:
-            return {}
-        if event.get("agent_id") or event.get("agent_type") or self.turn != turn:
-            return deny("Ревью запрашивает основной агент текущего хода.")
+    def launch(self, args, call, fingerprint):
+        session = self.session
+        role = args["agent_type"]
         if args.get("fork_turns") != "none" or "fork_context" in args:
             return deny("Запусти без истории. Задай только fork_turns=none.")
-        if not matches_phase(args, self.phase):
-            return deny(
-                f"Начни message строкой {self.phase}, а task_name "
-                f"с {TASK_PREFIX[self.phase]}. Используй новую пару."
-            )
-        if self.gate and not str(args.get("task_name", "")).startswith(TASK_PREFIX[self.phase]):
-            return deny(f"Укажи task_name с префиксом {TASK_PREFIX[self.phase]}.")
-        role = args["agent_type"]
-        if self.disputed:
-            return deny("Остановись и сообщи пользователю о споре или помехе.")
-        check = self.checks.get(role, Check())
-        if check.status not in {"OPEN", "ARMED", "RECOVERING"}:
-            return deny("Эта роль уже участвует в раунде. Дождись обоих ответов.")
-        if check.shell_agent:
-            # Replacing an unconfirmed shell user invalidates the other vote.
-            self.discard_round()
-            if not matches_phase(args, self.phase):
-                return deny(f"Начни новую пару с {self.phase}.")
-        if (
-            check.status == "ARMED"
-            or role in self.cancelled_starts
-            or role in self.retry_offers
-        ):
-            return self.retry_start(role, args)
-        if not self.gate:
-            self.skip = False
-        self.checks[role] = Check("ARMED")
+        if not matches_phase(args, session.phase):
+            return deny(f"Начни message строкой {session.phase}, а task_name с {TASK_PREFIX[session.phase]}. Используй новую пару.")
+        if session.gate and not str(args.get("task_name", "")).startswith(TASK_PREFIX[session.phase]):
+            return deny(f"Укажи task_name с префиксом {TASK_PREFIX[session.phase]}.")
+        if session.gate and (session.gate.managed or session.gate.client) and not call:
+            return deny("Нужен идентификатор вызова spawn_agent.")
+        if not session.gate:
+            session.skip = False
+        if reason := session.can_launch(role):
+            return deny(reason)
+        ticket = ""
+        if role in session.retry_offers:
+            prefix = TASK_PREFIX[session.phase] + "retry_"
+            marker = assignment_marker(args, prefix)
+            ticket = session.retry_offers[role]
+            if not marker or not ticket or digest(role + marker) != ticket:
+                token = secrets.token_hex(8)
+                marker = "review-id: " + token
+                session.retry_offers[role] = digest(role + marker)
+                return deny(
+                    f"Запуск {role} требует подтверждения. Повтори spawn_agent без истории. "
+                    f"Укажи task_name={prefix}{token}. "
+                    f"В message первая строка {session.phase}, вторая строка ровно «{marker}». "
+                    "Попроси ревьюера повторить вторую строку сразу под вердиктом."
+                )
+            session.retry_offers[role] = ""
+        session.launch(role, call, ticket, self.now, fingerprint=fingerprint)
         return {}
 
-    def missing_pair(self):
-        return (
-            not self.gate and self.checks.keys() == ROLES.keys()
-            and all(check.status == "RECOVERING" and check.ticket not in self.candidates.values()
-                    for check in self.checks.values())
-        )
+    def participant_client(self, launch):
+        """A child keeps its original trust requirement across parent interrupts."""
+        if launch:
+            return self.hook.verify_client(launch) if launch.client else ""
+        gate = self.session.gate
+        if gate:
+            self.hook.require_client(gate)
+            return gate.client
+        return ""
 
-    def note_wait(self, event):
-        # wait_agent reports one completion with no role. Only diagnose a
-        # missing pair, never infer an individual verdict or agent identity.
-        if (event["hook_event_name"] != "PostToolUse" or event.get("agent_id")
-                or event.get("agent_type") or digest(event["turn_id"]) != self.turn
-                or not self.missing_pair() or len(self.completed_waits) >= len(ROLES)):
-            return
-        call = event.get("tool_use_id")
-        if not isinstance(call, str) or not call or digest(call) in self.completed_waits:
-            return
-        response = event.get("tool_response")
-        if isinstance(response, str):
-            try:
-                response = json.loads(response)
-            except (ValueError, RecursionError):
-                return
-        if isinstance(response, dict) and response.get("timed_out") is False:
-            self.completed_waits.append(digest(call))
+    def reject_client(self):
+        session = self.session
+        session.revoke()
+        session.fail(CLIENT_ERROR)
+        if session.gate:
+            session.gate.lose_events(CLIENT_ERROR)
 
-    def record_tool_use(self, event: dict, tool: str) -> dict:
-        if tool == "wait_agent":
-            self.note_wait(event)
-            return {}
-        if tool in {
-            "spawn_agent",
-            "Agent",
-            "wait",
-            "close_agent",
-            "list_agents",
-            "update_plan",
-        }:
-            return {}
-        if self.disputed:
-            return {}
-        role = event.get("agent_type")
-        if tool == "send_message" and role in ROLES and event.get("agent_id"):
-            # Reviewer progress messages do not modify the workspace. A parent
-            # or worker message may assign new work, so it remains conservative.
-            return {}
-        reviewer_read = tool == "Bash" or tool in READ_TOOLS
-        if reviewer_read and role in ROLES and event.get("agent_id"):
-            agent = digest(event["agent_id"])
-            check = self.checks.get(role)
-            # A read may arrive before SubagentStart. Only a shell call can
-            # change files, and only start_reviewer can register a candidate.
-            if not self.gate:
-                turn = digest(event["turn_id"])
-                history = self.read_turns.setdefault(agent, [])
-                if turn in history[:-1]:
-                    # An event from a superseded turn cannot reopen this review.
-                    return {}
-                if not history or history[-1] != turn:
-                    history.append(turn)
-            retry = check and check.ticket and self.candidates.get(agent) == check.ticket
-            pending = check and check.status in {"ARMED", "RECOVERING"} and agent not in self.seen
-            if not self.gate and pending:
-                retry = True
-            if not retry:
-                check = self.resume_check(role, agent)
-            # Pure reads from an unconfirmed or superseded agent do not affect
-            # the pair. A shell call can still invalidate the whole round.
-            if not self.gate and tool in READ_TOOLS and (retry or not check):
-                return {}
-            if check:
-                if self.gate and not self.gate.resume_read(agent, role, digest(event["turn_id"])):
-                    # The client reused a finished turn. Only a new pair can vote.
-                    self.revoke()
-                elif retry:
-                    if check.accepts_candidate(agent):
-                        check.shell_agent = agent
-                    else:
-                        self.discard_round()
-                else:
-                    check.status = "CHECKING"
-                return {}
-        if self.skip:
-            args = event.get("tool_input")
-            if tool in READ_TOOLS or (
-                tool == "Bash"
-                and isinstance(args, dict)
-                and read_only_shell(args.get("command"))
-            ):
-                return {}
-            self.skip = False
-            if not event.get("agent_id") and not role:
-                return context(event["hook_event_name"], REMINDER)
-        if self.gate:
-            self.revoke()
-        else:
-            self.discard_round()
-        return {}
-
-    def start_reviewer(self, role: str, agent: str) -> dict:
-        # A duplicate start cannot discharge a pending launch, including a
-        # cancelled one whose real start can still arrive after an edit.
-        if agent in self.seen or agent in self.retired_agents:
-            return context("SubagentStart", ROLES[role])
-        # Even rejected starts must never be reused by a later assignment.
-        self.seen[agent] = ""
-        check = self.checks.get(role)
-        if role in self.cancelled_starts:
-            self.cancelled_starts.remove(role)
-            self.retry_offers.pop(role, None)
-        elif check and check.ticket:
-            # A start has no tool_use_id. Bind only on a matching verdict.
-            self.candidates[agent] = check.ticket
-            return context(
-                "SubagentStart",
-                ROLES[role]
-                + " Если во второй строке задания есть review-id, повтори эту строку без изменений сразу под вердиктом.",
-            )
-        elif check and check.status == "ARMED":
-            if check.accepts_candidate(agent):
-                self.retry_offers.pop(role, None)
-                self.seen[agent] = role
-                self.checks[role] = Check("CHECKING", agent)
-            else:
-                self.discard_round()
-        return context("SubagentStart", ROLES[role])
-
-    def child(self, event: dict, name: str) -> dict:
-        role = event.get("agent_type")
-        if role not in ROLES:
-            return {}
-        agent = digest(event["agent_id"])
-        check = self.checks.get(role)
-        child_turn = event.get("turn_id")
-        turn = digest(child_turn) if isinstance(child_turn, str) and child_turn else ""
-        if name == "SubagentStart":
-            if not self.gate and turn and agent not in self.seen:
-                # The start precedes all reads, even if it is delivered later.
-                history = self.read_turns.setdefault(agent, [])
-                if turn in history:
-                    history.remove(turn)
-                history.insert(0, turn)
-            if self.gate:
-                self.gate.start_reviewer(agent, role, turn)
-                resumed = self.resume_check(role, agent)
-                if resumed:
-                    resumed.status = "CHECKING"
-                    return context(name, ROLES[role])
-            return self.start_reviewer(role, agent)
-        message = event.get("last_assistant_message") or ""
-        line = message.partition("\n")[0].strip()
-        candidate = self.candidates.get(agent)
-        marker = retry_marker(message) if candidate else ""
-        authenticated = bool(marker and digest(role + marker) == candidate)
-        if self.gate and not self.gate.finish_reviewer(agent, role, turn):
-            # A late objection remains relevant, but can never finish the new turn.
-            if (self.seen.get(agent) == role or authenticated) and turn in self.gate.reviewer_turns.get(agent, []):
-                if line == "DISPUTED":
-                    self.disputed = True
-                elif line == "CHANGES":
-                    self.revoke()
-            return {}
-        if self.gate and line == "PASS" and not self.gate.answers(role, message):
-            line = "OPEN"
-        history = self.read_turns.get(agent)
-        if line == "PASS" and history and history[-1] != turn:
-            return {}
-        if candidate:
-            if not authenticated:
-                return {}
-            ticket = self.candidates.pop(agent)
-            self.seen[agent] = role
-            if check and check.ticket == ticket:
-                if check.accepts_candidate(agent):
-                    self.checks[role] = Check("CHECKING", agent)
-                else:
-                    self.discard_round()
-        # A dispute concerns the whole task. Invalidating approvals or changing
-        # phases cannot resolve it. Only a new user request can do that.
-        if self.disputed or self.seen.get(agent) != role:
-            return {}
-        if line == "DISPUTED":
-            self.disputed = True
-            return {}
-        if line == "PASS" and self.first_pass.get(role) == agent:
-            return {}
-        check = self.resume_check(role, agent)
-        if check:
-            if not self.gate and line == "PASS" and turn and not history:
-                self.read_turns[agent] = [turn]
-            check.status = line if line in {"PASS", "CHANGES"} else "OPEN"
-            if check.status != "PASS":
-                check.reviewer = ""
-            self.complete_round()
-        elif line == "CHANGES":
-            # A reviewer from a superseded pair may still report a defect.
-            # Only a fresh initial pair can approve the correction.
-            self.discard_round()
-            self.first_pass.clear()
-        return {}
-
-    def complete_round(self):
-        if self.checks.keys() != ROLES.keys():
-            return
-        statuses = {check.status for check in self.checks.values()}
-        if not statuses <= {"PASS", "CHANGES"}:
-            return
-        self.idle_reminders = 0
-        if "CHANGES" in statuses:
-            self.rejected_rounds += 1
-            self.discard_round()
-        elif self.phase == INITIAL:
-            self.first_pass = {
-                role: check.reviewer for role, check in self.checks.items()
-            }
-            self.discard_round()
-
-    def stop(self, event: dict, turn: str, hook: Hook) -> dict:
-        if event.get("agent_id") or event.get("agent_type"):
-            return {}
-        if self.turn != turn or self.prompt_cwd != digest(event["cwd"]):
-            return {"systemMessage": UNVERIFIED}
-        if self.disputed:
-            return {"systemMessage": DISPUTE_MESSAGE}
-        if self.skip and not (self.gate and self.gate.reviewers):
-            return {}
-        problem = ""
-        if self.gate:
-            try:
-                if hook.pause(self.gate, event.get("last_assistant_message") or ""):
-                    self.revoke()
-                    self.pending_reminders.clear()
-                    return {}
-                if self.gate.admission:
-                    hook.admit(self.gate)
-                elif self.gate.loss_reason:
-                    problem = self.gate.loss_reason
-                elif self.gate.busy():
-                    problem = "Проверь завершение всех операций и доставку событий."
-                else:
-                    problem = f"Проверь состояние через {self.gate.command('status')}."
-                if problem:
-                    self.revoke()
-            except (OSError, ValueError, KeyError, TypeError) as cause:
-                self.revoke()
-                problem = str(cause)
-        statuses = {check.status for check in self.checks.values()}
-        if (
-            not (self.gate and self.gate.reviewers)
-            and self.phase == FINAL
-            and self.checks.keys() == ROLES.keys()
-            and statuses == {"PASS"}
-        ):
-            self.pending_reminders.clear()
-            return {}
-        verdict, _, explanation = (event.get("last_assistant_message") or "").partition("\n")
-        if (self.rejected_rounds >= 2 and not self.checks
-                and verdict.strip() == "DISPUTED" and explanation.strip()):
-            self.disputed = True
-            return {"systemMessage": DISPUTE_MESSAGE}
-        # A marked retry is already the recovery for a missing start. Without
-        # lifecycle events another pair cannot supply evidence for this one.
-        if len(self.completed_waits) == len(ROLES) and self.missing_pair():
-            return {"systemMessage": UNVERIFIED + " Нет SubagentStart после повторного запуска."}
-        if self.idle_reminders >= MAX_IDLE_REMINDERS:
-            return {"systemMessage": UNVERIFIED}
-        self.idle_reminders += 1
-        phase = self.phase
-        reason = FOLLOWUP[phase] + (" " + problem if problem else "")
-        marker = digest(reason)
-        self.pending_reminders[marker] = self.pending_reminders.get(marker, 0) + 1
-        return {"decision": "block", "reason": reason}
-
-    def gate_child(self, event, hook):
-        agent = digest(event["agent_id"])
+    def child(self, event):
+        session = self.session
         role = event.get("agent_type")
         start = event["hook_event_name"] == "SubagentStart"
+        agent = digest(event["agent_id"])
+        turn = _hashed(event.get("turn_id"))
+        message = event.get("last_assistant_message") or ""
+        gate = session.gate
+        if self._duplicate(event):
+            pending = session.pending.get(agent, {}).get(turn)
+            if not start and not session.closed and pending and pending.get("delivery") == contracts.digest(event):
+                return self.pending(agent, pending)
+            return {}
+        if session.workers.ignores(role, agent, turn, start):
+            return {}
+        if (agent in session.retired_agents and not session.assignment(role, agent)
+                and agent not in session.workers.agents and not session.workers.assignment(agent)):
+            return {}
+        launch = session.participant(agent, role=role)
+        if launch and launch.role != role:
+            return {}
+        try:
+            client = self.participant_client(launch)
+        except (ValueError, KeyError, OSError):
+            self.reject_client()
+            return {"systemMessage": session.closed}
+        if role not in ROLES and not client and (not gate or launch and not launch.run):
+            session.worker_event(role, agent, turn, start)
+            return {}
+        if start:
+            if role in ROLES:
+                session.apply(Observation("start", role, agent, turn))
+                text = ROLE_INSTRUCTIONS[role]
+                if not gate:
+                    text += CHECK_INSTRUCTIONS
+                if questions := session.review_questions():
+                    text += (" Проверь каждое замечание на текущей версии. Для PASS укажи для каждого "
+                             "из следующих ID отдельную строку «ID: как проверено и что получилось». "
+                             + ", ".join(questions))
+                if role in session.retry_offers:
+                    text += " Если во второй строке задания есть review-id, повтори эту строку без изменений сразу под вердиктом."
+                return context("SubagentStart", text)
+            return self.participant(role, agent, turn)
+        if role not in ROLES:
+            if not client:
+                return self.participant(role, agent, turn, message)
+            observation = dict(role=role, agent=agent, turn=turn)
+            if role == TESTER:
+                observation["packet"] = self.hook.tester_result(gate, message)
+        else:
+            verdict = message.partition("\n")[0].strip()
+            if verdict not in {"PASS", "CHANGES", "DISPUTED"} or (
+                    verdict == "PASS" and gate and not gate.answers(role, message, session.review_questions())):
+                verdict = "OPEN"
+            marker = retry_marker(message)
+            lines, findings = _findings(role, message, marker) if verdict == "CHANGES" else ([], ())
+            observation = asdict(Observation("finish", role, agent, turn, verdict,
+                                             digest(role + marker) if marker else "", finding=findings))
+            if not client:
+                if self._repeat_effect(event, ["verdict", observation, message]):
+                    return {}
+                if not gate and lines:
+                    observation["checks"] = review_checks(event["cwd"], lines, findings)
+                session.apply(Observation(**observation))
+                return {}
+            session.outcome.clear()
+        observation["delivery"] = contracts.digest(event)
+        return self.pending(agent, observation)
+
+    def _repeat_effect(self, event, effect):
+        """Index all weaker identities too. A replay may lack a call or delivery ID."""
+        deliveries = self.session.deliveries
+        key = contracts.digest([effect, "turn", event.get("turn_id")])
+        repeated = key in deliveries
+        deliveries[key] = "effect"
+        if delivery := event.get("hook_run_id"):
+            key = contracts.digest([effect, "delivery", delivery])
+            repeated = key in deliveries
+            deliveries[key] = "effect"
+        return repeated and not event.get("tool_use_id")
+
+    @staticmethod
+    def _operation_key(event, call):
+        if not call and event.get("hook_run_id"):
+            return "delivery/" + digest(event["hook_run_id"])
+        return call
+
+    def _delivery(self, event):
+        post_tool = tool_name(event["tool_name"]) if event["hook_event_name"] == "PostToolUse" else ""
+        raw = event.get("tool_response")
+        if post_tool in ("spawn_agent", "Agent") and (tool_failed(raw) or tool_failed(_result(raw))):
+            refusal = ["refusal", post_tool, event.get("agent_id"), event.get("agent_type"), event.get("tool_input")]
+            if self._repeat_effect(event, refusal):
+                return "", "", True
+        identifier = event.get("hook_run_id")
+        if event["hook_event_name"] in ("PreToolUse", "PostToolUse") and event.get("tool_use_id"):
+            identifier = ["tool_use_id", event["tool_use_id"]]
+            event = {k: v for k, v in event.items() if k != "hook_run_id"}
+        if not identifier:
+            return "", "", False
+        key = _delivery_key(event["hook_event_name"], event.get("agent_id"), event.get("turn_id"), identifier)
+        if post_tool == "close_agent" and event.get("tool_use_id") and _in_progress(_result(raw)):
+            # Once the call has a final reply, late progress must not start another close.
+            if key in self.session.deliveries:
+                return "", "", True
+            key = contracts.digest([key, "progress", raw])
+        if post_tool in ("Bash", "write_stdin"):
+            result = _result(raw)
+            running, exited = self._command_status(result)
+            if not exited and not _process_handle(result):
+                call = self._operation_key(event, _hashed(event.get("tool_use_id")))
+                operation = self.session.operations.get(call)
+                # Output can be replayed after the exit. Reserve the call key for its final result.
+                update = contracts.digest([key, "progress", raw])
+                if running or update in self.session.deliveries or (operation and operation.phase == "RUNNING"):
+                    key = update
+        content = contracts.digest(event)
+        previous = self.session.deliveries.get(key)
+        original = previous["event"] if isinstance(previous, dict) else previous
+        if original and original != content:
+            self.session.fail("Повтор события с другими данными.")
+        if self.session.gate and event.get("tool_use_id") and event.get("tool_name"):
+            content = dict(event=content, operation=contracts.digest([self.session.gate.run, tool_name(event["tool_name"])]))
+        return key, content, bool(previous)
+
+    def missing_tool_event(self, operations):
+        """Use the accepted deliveries from this run, including commands of closed children."""
+        for owner, turn, call, tool in operations:
+            expected = contracts.digest([self.session.gate.run, tool])
+            for name in ("PreToolUse", "PostToolUse"):
+                key = _delivery_key(name, owner, turn, ["tool_use_id", call])
+                proof = self.session.deliveries.get(key)
+                if not isinstance(proof, dict) or proof["operation"] != expected:
+                    return f"Нет подтверждения {name} операции Codex."
+        return ""
+
+    def _duplicate(self, event):
+        key, content, repeated = self._delivery(event)
+        if key and not repeated:
+            self.session.deliveries[key] = content
+        return repeated
+
+    def participant(self, role, agent, turn, message=None):
+        session = self.session
+        gate = session.gate
         if role == TESTER:
-            hook.tester_event(self.gate, start, agent, event.get("last_assistant_message") or "")
-        elif start:
-            if not self.gate.worker_start or self.gate.worker_start != role or agent in self.seen:
-                self.gate.lose_events()
-                self.revoke()
-            else:
-                self.gate.worker_start = ""
-                self.gate.worker_call = ""
-                self.gate.workers[agent] = [role, digest(event["turn_id"])]
-                self.seen[agent] = role
-        elif agent in self.gate.workers and self.gate.workers[agent] == [role, digest(event["turn_id"])]:
-            del self.gate.workers[agent]
+            self.hook.tester_event(gate, message is None, agent, turn, message)
+        elif not session.worker_event(role, agent, turn, message is None) and message is None:
+            gate.lose_events("Нет соответствующего запуска исполнителя.")
         return {}
 
-    def gate_tool(self, event, turn, tool, hook):
+    def pending(self, owner, observation):
+        token = secrets.token_hex(16)
+        if not owner:
+            self.session.pending.pop(owner, None)
+        self.session.pending.setdefault(owner, {})[observation["turn"]] = dict(observation, marker=digest(token))
+        return {"systemMessage": "timmy-stop/1 " + token}
+
+    def tool(self, event):
+        session = self.session
+        tool = tool_name(event["tool_name"])
+        args = event.get("tool_input") or {}
+        role = event.get("agent_type")
+        gate = session.gate
+        status = gate.command("status") if gate and not (gate.prompt_hash or role or event.get("agent_id")) else ""
+        effect = tool_effect(tool, args, status_command=status)
+        pre = event["hook_event_name"] == "PreToolUse"
+        # A reviewer's or tester's call is never a receipt for the parent's operation.
+        agent = _hashed(event.get("agent_id"))
+        if role == TESTER and session.gate:
+            if session.closed or (effect == ToolEffect.READ and agent in session.retired_agents):
+                return {}
+            session.gate.lose_events("Тестировщик вызвал инструмент. Независимость проверки не подтверждена.")
+            session.revoke()
+            return {"systemMessage": session.gate.loss_reason}
+        if role and agent and role != TESTER:
+            turn = _hashed(event.get("turn_id"))
+            if role in ROLES and not session.closed and (effect == ToolEffect.READ or tool == "send_message"):
+                if pre and self._duplicate(event):
+                    return {}
+                if tool == "send_message":
+                    session.apply(Observation("tool", role, agent, turn))
+                else:
+                    session.apply(Observation("read", role, agent, digest(event["turn_id"]), shell=tool == "Bash"))
+                return {}
+            if not pre and role not in ROLES and effect == ToolEffect.MAY_WRITE:
+                # The operation owns this reply. A mismatched turn cannot establish a resume.
+                if self._operation_key(event, _hashed(event.get("tool_use_id"))) in session.operations:
+                    turn = ""
+            session.apply(Observation("tool", role, agent, turn))
+        if role in ROLES:
+            if session.closed:
+                return {}
+            if pre:
+                return deny(ROLE_INSTRUCTIONS[role])
+            if effect != ToolEffect.CONTROL:
+                self.unobserved_write()
+            return {}
+        action = effect == ToolEffect.MAY_WRITE or tool in {"Bash", "spawn_agent", "Agent", "close_agent"}
+        if pre and not action and gate and event.get("tool_use_id"):
+            self._duplicate(event)
+        if not pre or not action:
+            return self._apply_tool(event, tool, args, effect)
+        if not role and not event.get("agent_id") and digest(event["turn_id"]) != session.turn:
+            return deny("Запрос операции относится к другому ходу.")
+        key, content, repeated = self._delivery(event)
+        if repeated:
+            return deny("Операция уже зарегистрирована.")
+        response = self._apply_tool(event, tool, args, effect)
+        # A refusal grants no permission. The same call may become valid after freeze.
+        if key and response.get("hookSpecificOutput", {}).get("permissionDecision") != "deny":
+            session.deliveries[key] = content
+        return response
+
+    def _apply_tool(self, event, tool, args, effect):
+        session = self.session
+        pre = event["hook_event_name"] == "PreToolUse"
+        call = _hashed(event.get("tool_use_id"))
+        role = event.get("agent_type")
+        agent = _hashed(event.get("agent_id"))
+        turn = digest(event["turn_id"])
+        gate = session.gate
+        parent = not agent and not role and turn == session.turn
+        spawn = tool in {"spawn_agent", "Agent"}
+        actor = contracts.digest([role, agent])
+        polled = _process(actor, args) if tool == "write_stdin" else ""
+        owner = contracts.digest([actor, turn, tool, polled])
+        fingerprint = ""
+        if spawn and not call:
+            fingerprint = owner = contracts.digest([owner, args])
+        key = self._operation_key(event, call)
+        if tool == "close_agent":
+            if not role and not agent:
+                return self.cancel(event, pre, owner, call, parent)
+            return {}
+        operation = session.operations.get(key)
+        if not pre and operation:
+            if operation.phase == "FINISHED":
+                if operation.owner != owner and effect == ToolEffect.MAY_WRITE and not session.closed:
+                    self.unobserved_write()
+                return {}
+            if operation.owner != owner:
+                return {}
+            self.command_result(event, tool, key, owner, actor, polled)
+            if gate and operation.run == gate.run and not session.closed:
+                self.hook.finish_write(gate, tool, event.get("tool_response"))
+                return {"systemMessage": gate.loss_reason} if gate.loss_reason else {}
+            if operation.run or gate or session.closed:
+                return {}
+        target = args.get("agent_type", "") if spawn else ""
+        if not pre and spawn and call and not target:
+            target = next((entry.role for entry in session.assignments if entry.call == call), "")
+        tester = gate and call and call == gate.tester_call
+        if not pre and spawn and (tester or target in ROLES):
+            if role or agent:
+                return {}
+            raw = event.get("tool_response")
+            result = _result(raw)
+            child = _hashed(result.get("agent_id"))
+            failed = tool_failed(raw) or tool_failed(result)
+            # In a managed session only app-server binds a name to its actual thread.
+            if tester:
+                self.hook.tester_launch_result(gate, turn, child, failed=failed)
+                if gate.loss_reason:
+                    session.fail(gate.loss_reason)
+            else:
+                session.response(call, turn, target, child, failed=failed, origin=_hashed(result.get("turn_id")),
+                                 observation_only=True, fingerprint=fingerprint)
+            return {}
+        if not pre and spawn and target not in ROLES and self.worker_response(event, owner, call, target):
+            return {}
+        if session.closed:
+            return {}
+        if target in ROLES:
+            if not pre:
+                return {}
+            if not parent:
+                return deny("Ревью запрашивает основной агент текущего хода.")
+            if gate:
+                try:
+                    if not session.skip:
+                        self.hook.admit(gate)
+                        session.progress("admission")
+                    else:
+                        gate.require_events()
+                        self.hook.require_client(gate)
+                except (OSError, ValueError, KeyError, TypeError) as cause:
+                    session.revoke()
+                    return deny(str(cause))
+            if session.used(call):
+                return deny("Запуск уже зарегистрирован.")
+            return self.launch(args, call, fingerprint)
+        if tool == "wait_agent":
+            if not pre and parent and call and _result(event.get("tool_response")).get("timed_out") is False:
+                session.wait(call)
+            return {}
+        if pre and spawn and args.get("agent_type", "default") not in ("worker", "explorer", "default", TESTER):
+            return deny("Неизвестная роль исполнителя. Проверь регистрацию событий.")
+        if gate:
+            return self.gate_tool(event, turn, tool, effect, parent, owner)
+        if spawn:
+            if session.used(call):
+                return deny("Запуск уже зарегистрирован.")
+            session.launch_worker(target or "default", owner, call, turn)
+            return {}
+        if effect == ToolEffect.CONTROL:
+            return {}
+        if effect == ToolEffect.READ and (tool != "Bash" or session.skip):
+            return {}
+        if pre:
+            if session.used(key):
+                return deny("Операция уже зарегистрирована.")
+            profiles = registry(self.hook.directory)
+            if profiles and effect != ToolEffect.READ:
+                paths = patch_paths(args.get("command", args.get("patch", "")), event["cwd"]) if tool == "apply_patch" else []
+                if not paths or any(select_project(profiles, path) for path in paths):
+                    return deny("Открой подключённый проект через timmy-gate client.")
+            session.start_operation(key, owner)
+        elif not operation:
+            self.command_result(event, tool, key, owner, actor, polled)
+        if parent and session.rejected_rounds:
+            if version := session.fix.observe(event, tool, call):
+                session.correction(version)
+        session.revoke()
+        if session.skip:
+            session.skip = False
+            if not agent and not role:
+                return context(event["hook_event_name"], REMINDER)
+        return {}
+
+    def worker_response(self, event, owner, call, target):
+        """Settle an admitted launch even if its parent has been interrupted or refused."""
+        session = self.session
+        gate = session.gate
+        raw = event.get("tool_response")
+        result = _result(raw)
+        agent = _hashed(result.get("agent_id"))
+        launch = session.workers.reservation(owner, call, agent)
+        if launch:
+            if owner != launch.owner or target and target != launch.role:
+                return True
+        elif agent and agent in session.retired_agents:
+            return True
+        elif gate or session.closed:
+            return False
+        elif not (event.get("tool_input") or call):
+            # An unidentified response with no arguments may belong to a reviewer.
+            if session.ready:
+                session.revoke()
+            return True
+        role = target or "default"
+        failed = tool_failed(raw) or tool_failed(result)
+        if session.workers.response(launch, role, owner, call, agent, _hashed(result.get("turn_id")), failed):
+            session.revoke()
+        if gate and launch and launch.run == gate.run and not session.closed:
+            self.hook.finish_write(gate, event["tool_name"], raw)
+        return True
+
+    def unobserved_write(self):
+        session = self.session
+        session.revoke()
+        session.skip = False
+        if session.gate:
+            session.gate.lose_events()
+
+    @staticmethod
+    def _command_status(result):
+        code = result.get("exit_code", result.get("exitCode"))
+        running = _in_progress(result)
+        return running, not running and type(code) is int
+
+    def command_result(self, event, tool, call, owner, actor, polled):
+        result = _result(event.get("tool_response"))
+        process = _process(actor, result) if tool in ("Bash", "write_stdin") else ""
+        running, exited = self._command_status(result)
+        self.session.command_result(call, owner, process=process, running=running, polled=polled,
+                                    exited=exited and not process)
+
+    def cancel(self, event, pre, owner, call, current):
+        target = (event.get("tool_input") or {}).get("id")
+        agent = _hashed(target)
+        if not agent:
+            return {}
+        session = self.session
+        request = contracts.digest([owner, call, None if call else agent])
+        # A previous parent may finish only its own identified request.
+        if not current and (pre or not call or request not in session.close_requests):
+            return {}
+        if call and session.deliveries.setdefault("close/" + call, owner) != owner:
+            return deny("ID отмены уже использован в другом ходе.") if pre else {}
+        if request not in session.close_requests:
+            # A reply missing the request's ID cannot authorize a fresh snapshot.
+            if not session.request_close(request, owner, agent, call, standalone=not pre):
+                return deny("Дождись ответа на предыдущую отмену этого агента.") if pre else {}
+        elif pre:
+            return deny("Отмена уже зарегистрирована.")
+        if pre:
+            return {}
+        result = _result(event.get("tool_response"))
+        if _in_progress(result):
+            return {}
+        closed = result.get("status") == "closed" and result.get("agent_id", target) == target
+        if closed:
+            try:
+                if session.gate:
+                    self.hook.require_client(session.gate)
+                for launch in session.closing_launches(request):
+                    self.participant_client(launch)
+            except (OSError, ValueError, KeyError):
+                self.reject_client()
+                closed = False
+        if closed and self._repeat_effect(event, ["close", agent]):
+            closed = False
+        session.confirm_close(request, agent if closed else "")
+        return {}
+
+    def gate_tool(self, event, turn, tool, effect, parent, owner):
+        session = self.session
+        gate = session.gate
+        hook = self.hook
         pre = event["hook_event_name"] == "PreToolUse"
         args = event.get("tool_input") or {}
         role = event.get("agent_type")
-        actor = digest(event["agent_id"]) if event.get("agent_id") else ""
+        actor = _hashed(event.get("agent_id"))
         call = event.get("tool_use_id")
         spawn = tool in {"spawn_agent", "Agent"}
         target = args.get("agent_type", "default") if spawn else ""
-        reading = tool in READ_TOOLS or tool == "Bash" and read_only_shell(args.get("command"))
         if tool == MCP:
-            if not self.gate.prompt_hash or actor or role or turn != self.turn:
+            if not gate.prompt_hash or (pre and not parent):
                 return deny("Quality Gate доступен только родителю текущей задачи.") if pre else {}
             if args.get("action") in ("doctor", "status"):
                 return {}
             if not pre:
-                hook.finish_mcp(self.gate, call, args, event.get("tool_response"))
-                return {"systemMessage": self.gate.loss_reason} if self.gate.loss_reason else {}
-            if self.checks or self.disputed:
-                return deny("Заверши текущий раунд ревью.")
-            try:
-                hook.start_mcp(self.gate, call, args)
-            except (OSError, ValueError, KeyError, TypeError) as cause:
-                return deny(str(cause))
-            self.revoke()
-            self.skip = False
-            return {}
-        if role in ROLES or role == TESTER:
-            if pre and (role == TESTER or not (reading or tool == "send_message")):
-                return deny("Роль не может запускать эту операцию.")
-            if role in ROLES:
-                return self.record_tool_use(event, tool)
-            if tool in READ_TOOLS and actor in self.retired_agents:
-                return {}
-            # Some tools, including view_image, have only a PostToolUse event.
-            self.gate.lose_events("Тестировщик вызвал инструмент. Независимость проверки не подтверждена.")
-            self.revoke()
-            return {"systemMessage": self.gate.loss_reason}
-        if not pre and call in self.gate.pending:
-            hook.finish_write(self.gate, call, actor, tool, event.get("tool_response"))
-            if self.gate.loss_reason:
-                return {"systemMessage": self.gate.loss_reason}
-            return {}
-        if pre and self.gate.prompt_hash and target == TESTER:
-            return deny("Тестировщика запускает изолированный исполнитель Quality Gate.")
-        if spawn and (target in ROLES or target == TESTER):
-            if not pre:
-                if target == TESTER and not actor and not role and turn == self.turn:
-                    hook.tester_launch_result(self.gate, call, event.get("tool_response"))
-                return {}
-            if actor or role or turn != self.turn:
-                return deny("Запуск разрешён только родителю текущего хода.")
-            try:
-                if target == TESTER:
-                    hook.start_tester(self.gate, args, call)
+                # A blocked Stop can change the parent turn while the original call is in flight.
+                if role or actor or turn != gate.mcp_call.get("parent", session.turn):
                     return {}
-                # Read-only review can run before any writing tool. Its votes
-                # are revoked by the first write, before the baseline is bound.
-                if not self.skip:
-                    hook.admit(self.gate)
-            except (OSError, ValueError, KeyError, TypeError) as cause:
-                self.revoke()
-                return deny(str(cause))
-            return self.before_tool(event, turn, tool)
-        if reading and tool == "Bash":
+                if args.get("run", gate.run) != gate.run:
+                    return {}
+                try:
+                    hook.require_client(gate)
+                except ValueError:
+                    session.revoke()
+                    return {"systemMessage": gate.loss_reason}
+                hook.finish_mcp(gate, call, args, event.get("tool_response"))
+                if not gate.loss_reason and not gate.blocked_action and args.get("action") in ("begin", "freeze"):
+                    session.progress(args["action"])
+                return {"systemMessage": gate.loss_reason} if gate.loss_reason else {}
+            if session.busy or session.disputed:
+                return deny("Заверши текущий раунд ревью.")
+            return self.reserve(call, hook.start_mcp, gate, call, args, turn)
+        if target == TESTER:
+            if not pre:
+                return {}
+            if gate.prompt_hash:
+                return deny("Тестировщика запускает изолированный исполнитель Quality Gate.")
+            if not parent or session.busy:
+                return deny("Запуск разрешён только родителю текущего хода.")
+            return self.reserve(call, hook.start_tester, gate, args, call, turn)
+        if not spawn and effect != ToolEffect.MAY_WRITE:
             return {}
-        if tool in READ_TOOLS or tool in {"wait", "wait_agent", "close_agent", "list_agents", "update_plan"}:
-            return {}
-        if pre and self.gate.prompt_hash and (tool != "apply_patch" or actor or role):
+        if pre and tool == "apply_patch" and gate.managed:
+            patch = args.get("command")
+            if not isinstance(patch, str) or not patch_in_project(patch, event["cwd"], gate.root):
+                return deny("Нужна однозначная правка внутри подключённого проекта.")
+        if pre and gate.prompt_hash and (tool != "apply_patch" or not parent):
             return deny("В этом профиле правки разрешены только через apply_patch. Проверяй через MCP.")
-        if pre and (self.gate.reviewers or any(check.status in {"ARMED", "CHECKING", "RECOVERING"}
-                                               for check in self.checks.values())):
+        if pre and (session.reviewing or gate.prompt_hash and session.busy):
             return deny("Дождись завершения ревьюеров перед записью.")
-        self.revoke()
-        self.skip = False
         if not pre:
-            self.gate.lose_events()
+            self.unobserved_write()
             return {}
-        if self.disputed or (actor and self.gate.workers.get(actor) != [role, turn]) or (not actor and turn != self.turn):
+        worker = actor and session.workers.authorized(actor, role, turn, gate.client, run=gate.run)
+        if session.disputed or not (parent or worker):
             return deny("Нет действующего разрешения на запись.")
-        if spawn and target not in ("worker", "explorer", "default"):
-            return deny("Неизвестная роль исполнителя. Проверь регистрацию событий.")
+        if spawn and session.workers.awaiting_start():
+            return deny("Дождись завершения запуска агента.")
+        return self.reserve(call, hook.start_write, gate, call, owner=owner, worker=target, turn=turn)
+
+    def reserve(self, call, operation, *args, owner="", worker="", turn=""):
+        session = self.session
+        key = _hashed(call)
+        if session.used(key):
+            return deny("Операция уже зарегистрирована.")
         try:
-            hook.start_write(self.gate, call, actor, tool, target)
+            operation(*args)
         except (OSError, ValueError, KeyError, TypeError) as cause:
             return deny(str(cause))
+        if worker:
+            session.launch_worker(worker, owner, key, turn)
+        else:
+            if owner:
+                session.start_operation(key, owner)
+            else:
+                session.issued.append(key)
+            session.revoke()
+        session.skip = False
         return {}
 
-    def handle(self, event: dict, hook: Hook) -> dict:
-        name = event["hook_event_name"]
-        if name in {"SubagentStart", "SubagentStop"}:
-            if self.gate and digest(event["agent_id"]) in self.retired_agents:
-                return {}
-            if self.gate and event.get("agent_type") not in ROLES:
-                return self.gate_child(event, hook)
-            return self.child(event, name)
-        turn = digest(event["turn_id"])
-        if name == "UserPromptSubmit":
-            return self.submit(event, turn, hook)
-        if name == "Stop":
-            return self.stop(event, turn, hook)
-        tool = tool_name(event["tool_name"])
-        if self.gate:
-            return self.gate_tool(event, turn, tool, hook)
-        if name == "PreToolUse":
-            return self.before_tool(event, turn, tool)
-        if name == "PostToolUse":
-            return self.record_tool_use(event, tool)
-        return {}
+    def stop(self, event):
+        session = self.session
+        if event.get("agent_id") or event.get("agent_type"):
+            return {}
+        if session.turn != digest(event["turn_id"]) or session.prompt_cwd != digest(event["cwd"]):
+            return {"systemMessage": UNVERIFIED}
+        # Keep every identified delivery for the session, including questions
+        # and terminal refusals. Only this request owns the decision itself.
+        key = contracts.digest(event) if event.get("hook_run_id") else ""
+        repeated = self._duplicate(event)
+        if session.disputed or session.closed:
+            decision = StopDecision()
+        elif repeated:
+            decision = session.replay_stop(key) or self.reminder(
+                "Подтверди актуальное состояние новой остановкой.", stale=key not in session.stops)
+        else:
+            decision = self.decide_stop(event)
+        session.record_stop(key, decision)
+        return self.finish_parent(decision)
+
+    def decide_stop(self, event):
+        session = self.session
+        gate = session.gate
+        session.parent_confirmed = False
+        message = event.get("last_assistant_message") or ""
+        if gate and not gate.loss_reason:
+            try:
+                self.hook.require_client(gate)
+            except ValueError:
+                session.revoke()
+        if gate and gate.loss_reason:
+            session.fail(gate.loss_reason)
+            return StopDecision()
+        if session.question:
+            return StopDecision()
+        first, _, body = message.partition("\n")
+        if session.rejected_rounds >= 2 and not session.busy and first.strip() == "DISPUTED" and body.strip():
+            session.disputed = True
+            return StopDecision()
+        evidence, problem = {}, ""
+        if gate and not session.skip:
+            try:
+                if gate.blocked_action in ("begin", "freeze") and not gate.busy():
+                    session.fail(f"{gate.blocked_action} заблокирован. Уточни требования или проверь стенд.")
+                    return StopDecision()
+                if not session.busy and (pause := self.hook.pause(gate, message)):
+                    session.revoke()
+                    return StopDecision(pause=pause)
+                if gate.admission:
+                    state = self.hook.admit(gate)
+                    evidence = self.evidence(state)
+                elif gate.busy():
+                    problem = "Проверь завершение всех операций и доставку событий."
+                else:
+                    problem = f"Проверь состояние через {gate.command('status')}."
+            except (OSError, ValueError, KeyError, TypeError) as cause:
+                problem = str(cause)
+            if problem:
+                session.revoke()
+        stop = secrets.token_hex(32)
+        problem = session.stop(evidence, problem, stop)
+        if session.final:
+            return StopDecision(approval=stop)
+        if session.skip and not session.requested:
+            reason = problem or "Дождись завершения исполнителей."
+        else:
+            reason = FOLLOWUP[session.phase] + (" " + problem if problem else "")
+        return self.reminder(reason, problem)
+
+    def reminder(self, reason, problem="", *, stale=False):
+        session = self.session
+        if not session.idle_reminders and "SubagentStart" in problem:
+            reason += " Проверь доверие к хукам. Если события не приходят, полностью перезагрузи беседу."
+        return session.offer_reminder(reason + " Запрос " + secrets.token_hex(8), problem, stale=stale)
+
+    def evidence(self, state):
+        gate = self.session.gate
+        info = dict(revision=state["revision"], attempt=state["attempt"], key=state["key"],
+                    candidate=state["result"]["inputs"]["candidate"], environment=state["environment"],
+                    checks=contracts.digest(state["result"]), root=digest(gate.root),
+                    deferred=bool(state["result"].get("deferred")), client=gate.client)
+        if gate.client:
+            info["installation"] = contracts.digest(
+                contracts.decode((self.hook.directory / "installation.json").read_bytes()))
+        return info
+
+    def finish_parent(self, decision):
+        """A redelivery keeps the decision but only the latest marker can confirm it."""
+        reminder = decision.reminder
+        session = self.session
+        gate = session.gate
+        rejection = DISPUTE_MESSAGE if session.disputed else session.closed
+        result = {"decision": "block", "reason": reminder} if reminder else {}
+        if gate and gate.client and not gate.loss_reason:
+            result.update(self.pending("", dict(turn=session.turn, stop=session.final.get("stop"), pause=decision.pause,
+                                                reminder=_hashed(reminder), rejected=bool(rejection))))
+        elif rejection:
+            session.pending.pop("", None)
+            result["systemMessage"] = rejection
+        return result
+
+    def client_event(self, hooks, event):
+        session = self.session
+        gate = session.gate
+        parent_stop = event["kind"] == "stop" and event["parent"]
+        rejected = bool(session.closed or session.disputed)
+        agent = digest(event["agent"])
+        participant_stop = event["kind"] == "stop" and (agent in session.workers.agents or agent in session.pending)
+        call = digest(event["call"]) if event["kind"] == "launch" else ""
+        launch = None if event.get("parent") else session.participant(agent, call=call)
+        if not hooks or (session.closed and not (parent_stop or participant_stop)):
+            raise ValueError("Нет проверенного клиента для этого запуска.")
+        if self.participant_client(launch) != hooks:
+            raise ValueError("Нет проверенного клиента для этого запуска.")
+        if not rejected and (expired := session.expire(self.now)):
+            session.fail(expired)
+            return
+        if event["kind"] == "launch":
+            parent = digest(event["parent_turn"])
+            if launch := session.workers.by_call(call):
+                if not session.workers.confirm(launch, hooks, parent, agent):
+                    session.fail("Исполнитель не совпадает с запущенным агентом.")
+            elif gate and call == gate.tester_call:
+                gate.confirm_tester_launch(parent, agent)
+                if gate.loss_reason:
+                    session.fail(gate.loss_reason)
+            elif not session.response(call, parent, "", agent):
+                session.fail("Неизвестный вызов запуска агента.")
+            return
+        turn = digest(event["turn"])
+        owner = "" if event["parent"] else agent
+        if event["kind"] == "resume":
+            session.outcome.clear()
+            session.parent_confirmed = False
+            role = launch.role if launch else session.seen.get(agent)
+            if not owner:
+                session.pending.pop(owner, None)
+                return
+            if role in ROLES:
+                session.apply(Observation("resume", role, agent, turn))
+            else:
+                session.fail("Участник возобновлён после завершения.")
+            return
+        pending = session.take_stop(owner, turn)
+        if (event["kind"] != "stop" or not pending or pending["turn"] != turn
+                or pending.pop("marker") != digest(event["marker"])):
+            session.fail("Нет подтверждения последней остановки.")
+            return
+        if not owner:
+            turn_changes = [[digest(old), digest(marker), digest(new)]
+                            for old, marker, new in event.get("turn_changes", ())]
+            if event["request"] != session.requests or turn_changes != gate.turn_changes:
+                session.fail("Не подтверждено продолжение по напоминанию Stop.")
+                return
+            for child, call in event.get("unstarted", {}).items():
+                if not session.closed_before_start(digest(call), digest(child)):
+                    session.fail(f"Нет подтверждения отмены потока {digest(child)[:8]} до старта.")
+                    return
+            if (session.turn != turn or pending["reminder"] or pending.get("rejected") != rejected
+                    or (session.pending and not rejected) or pending["stop"] != session.final.get("stop")):
+                session.fail("Изменились условия завершения.")
+                return
+            previous = event.get("continue_from")
+            if previous and not self.hook.continues(gate, previous):
+                session.fail("Не подтверждено продолжение исходной задачи")
+                return
+            if missing := self.missing_tool_event(event.get("operations", ())):
+                session.fail(missing)
+                return
+            if pending.get("pause"):
+                self.hook.confirm_pause(gate, pending["pause"], session.pause_obligations())
+            if pending.get("stop") and not session.skip:
+                try:
+                    self.hook.admit(gate)
+                except (OSError, ValueError, KeyError, TypeError) as cause:
+                    session.fail(str(cause))
+                    return
+            session.parent_confirmed = True
+            if session.final:
+                session.outcome["status"] = "PASS"
+            return rejected
+        if pending["role"] in ROLES:
+            pending.pop("delivery", None)
+            session.apply(Observation(**pending))
+            return rejected
+        elif pending["role"] == TESTER:
+            if gate.tester_expected == agent:
+                self.hook.confirm_tester(gate, agent, turn, pending["packet"])
+            else:
+                session.fail("Не подтверждён запуск тестировщика.")
+        elif not session.workers.accepts_stop(agent, pending["role"], turn, hooks):
+            session.fail("Не подтверждён запуск исполнителя.")
+        else:
+            self.participant(pending["role"], agent, turn, "")
+            return rejected
 
 
-def claim_mcp_call(directory, state, arguments):
-    # The server runs outside the client sandbox. Only a matching parent PreToolUse
-    # can authorize a mutation of this run, even if a caller knows the run ID.
-    database = directory / "turns.sqlite3"
-    with closing(sqlite3.connect(database.as_uri() + "?mode=rw", uri=True, timeout=2)) as db, db:
-        row = db.execute("SELECT data FROM reviews WHERE key=?", (state["session"],)).fetchone()
-        if not row:
-            raise ValueError("No current turn")
-        review = Review.load(row[0])
-        turn = review.gate
-        if (not turn or turn.run != state["run"] or not turn.prompt_hash or turn.loss_reason
-                or turn.mcp_call.get("claimed") or turn.mcp_call.get("arguments") != argument_digest(arguments)):
-            raise ValueError("No matching MCP authorization")
-        turn.mcp_call["claimed"] = True
-        updated = db.execute("UPDATE reviews SET data=? WHERE key=? AND data=?",
-                             (json.dumps(asdict(review)), state["session"], row[0]))
-        if not updated.rowcount:
-            raise ValueError("Concurrent review events")
+def record_client_event(directory, session, hooks, event):
+    def record(review, store):
+        boundary = Hooks(review, Hook(directory, session, store))
+        confirmed = boundary.client_event(hooks, event)
+        return "" if confirmed else review.closed
+    error = update_session(directory, session, record)
+    if error:
+        raise ValueError(error)
 
 
 def handle_event(event: dict, directory: Path, *, tool_context: bool = True) -> dict:
@@ -918,77 +915,32 @@ def handle_event(event: dict, directory: Path, *, tool_context: bool = True) -> 
         if event.get("source") != "compact":
             return {}
         if event.get("agent_type") in ROLES:
-            return context(name, ROLES[event["agent_type"]])
-    # Tool events can report the command's cwd instead of the prompt's cwd.
+            return context(name, ROLE_INSTRUCTIONS[event["agent_type"]])
     key = digest(event["session_id"])
-    directory.mkdir(mode=0o700, parents=True, exist_ok=True)
-    if directory.is_symlink() or directory.stat().st_mode & 0o077:
-        raise ValueError("Private directory required")
-    database = directory / "turns.sqlite3"
-    if database.is_symlink():
-        raise ValueError("Unexpected link")
-    hook = Hook(directory, key)
-    with closing(sqlite3.connect(database, timeout=2)) as db:
-        db.execute(
-            "CREATE TABLE IF NOT EXISTS reviews (key TEXT PRIMARY KEY, data TEXT)"
-        )
-        if name == "SessionEnd":
-            with db:
-                db.execute("DELETE FROM reviews WHERE key=?", (key,))
-            if (directory / "gate.sqlite3").exists():
-                Store(directory).cleanup(key)
-            return {}
-        for _ in range(3):
-            row = db.execute("SELECT data FROM reviews WHERE key=?", (key,)).fetchone()
-            review = Review.load(row[0]) if row else Review()
-            if name == "SessionStart":
-                message = START if review.skip or not review.turn else REMINDER
-                if review.gate:
-                    message += " " + hook.instruction(review.gate)
-                return context(name, message)
-            if name == "Interrupt":
-                # A requested subagent can still start after its parent turn ends.
-                review.discard_round()
-                if review.gate:
-                    hook.close(review.gate)
-                review = Review(
-                    retired_agents=review.retired(),
-                    cancelled_starts=review.cancelled_starts,
-                    retry_offers=review.retry_offers,
-                )
-                result = {}
-            else:
-                result = review.handle(event, hook)
-            # Never keep a writer lock during filesystem checks. Publish only
-            # against the same turn state, including all intervening votes.
-            data = json.dumps(asdict(review))
-            with db:
-                if row:
-                    saved = db.execute("UPDATE reviews SET data=? WHERE key=? AND data=?",
-                                       (data, key, row[0]))
-                else:
-                    saved = db.execute("INSERT OR IGNORE INTO reviews VALUES (?, ?)", (key, data))
-            if saved.rowcount:
-                break
-        else:
-            raise ValueError("Concurrent review events")
-        # Some Responses API providers reject context inserted between a tool
-        # call and its result. Preserve decisions and the persisted review state.
-        if not tool_context and name in {"PreToolUse", "PostToolUse"}:
-            output = result.get("hookSpecificOutput", {})
-            output.pop("additionalContext", None)
-            if output.keys() == {"hookEventName"}:
-                del result["hookSpecificOutput"]
-        return result
+
+    def apply(session, store):
+        return Hooks(session, Hook(directory, key, store)).handle(event)
+
+    result = update_session(directory, key, apply, end=name == "SessionEnd")
+    if not tool_context and name in {"PreToolUse", "PostToolUse"}:
+        output = result.get("hookSpecificOutput", {})
+        output.pop("additionalContext", None)
+        if output.keys() == {"hookEventName"}:
+            del result["hookSpecificOutput"]
+    return result
 
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--without-tool-context", action="store_true")
+    parser.add_argument("--status", metavar="SESSION_ID")
     args = parser.parse_args()
     os.umask(0o077)
     event = None
     try:
+        if args.status:
+            print(json.dumps(review_status(Path.home() / ".cache/timmy-review", digest(args.status)), ensure_ascii=False))
+            return
         event = json.load(sys.stdin)
         result = handle_event(
             event, Path.home() / ".cache" / "timmy-review",

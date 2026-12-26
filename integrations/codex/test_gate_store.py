@@ -2,6 +2,7 @@
 
 import sqlite3
 import tempfile
+import time
 import unittest
 from concurrent.futures import ThreadPoolExecutor
 from contextlib import closing
@@ -9,7 +10,7 @@ from pathlib import Path
 from threading import Barrier
 from unittest.mock import patch
 
-from gate.store import Conflict, Store, StoreError
+from gate.store import Conflict, MissingRun, Store, StoreError
 
 
 class StoreTests(unittest.TestCase):
@@ -129,6 +130,18 @@ class StoreTests(unittest.TestCase):
             self.store.finish(self.run_id, 5, 2, "K", "PASS")
         self.assertEqual(self.store.read(self.run_id)["frozen"], {"cases": [1]})
 
+    def test_failed_write_can_only_revoke_a_matching_approval(self):
+        self.store.update(self.run_id, 0, {"environment": "profile"})
+        self.store.begin(self.run_id, 1, "key")
+        passed = self.store.finish(self.run_id, 2, 1, "key", {"status": "PASS"})
+        for binding in [("other", "/project", "profile"), ("s", "/other", "profile"), ("s", "/project", "changed")]:
+            with self.subTest(binding=binding), self.assertRaises(Conflict):
+                self.store.revoke_approval(self.run_id, *binding)
+        self.assertEqual(self.store.read(self.run_id), passed)
+        for _ in range(2):
+            self.store.revoke_approval(self.run_id, "s", "/project", "profile")
+            self.assertEqual(self.store.read(self.run_id), dict(passed, result=None, key=None, revision=4))
+
     def test_pause_and_continue_from_hook_binding(self):
         fields = {"ticket": "t", "frozen": {"id": 7}, "votes": ["PASS"]}
         self.store.update(self.run_id, 0, fields)
@@ -223,6 +236,20 @@ class StoreTests(unittest.TestCase):
         with self.assertRaises(StoreError):
             self.store.finish(run, 1, 1, "K", "PASS")
         self.assertEqual(self.store.paused("s", "/project"), [self.run_id])
+
+    def test_discard_and_identifier_reuse_cannot_inherit_an_approval(self):
+        for action in ("discard", "reuse"):
+            with self.subTest(action=action):
+                run = self.store.create(action, "/project", "B")
+                with self.store._transaction(write=True) as db:
+                    self.store.save_receipt(db, run, time.time() + 60, {"status": "PASS"})
+                if action == "discard":
+                    self.store.discard(run, 0)
+                else:
+                    self.store.cleanup(action)
+                    self.store.create("new", "/project", "B", run=run)
+                with self.store._transaction() as db:
+                    self.assertEqual(self.store.read_receipt(db, run)[1]["status"], "STALE")
 
     def test_only_one_concurrent_successor(self):
         pause = self.store.pause(self.run_id, 0, "C1", "Which format?", "S")
@@ -336,6 +363,17 @@ class StoreTests(unittest.TestCase):
             self.store.read(self.run_id)
         with self.assertRaises(StoreError):
             Store(self.directory)
+
+    def test_read_only_access_never_initializes_storage(self):
+        missing = self.directory / "missing"
+        with self.assertRaises(MissingRun):
+            Store(missing, create=False).read(self.run_id)
+        self.assertFalse(missing.exists())
+        missing.mkdir(mode=0o700)
+        with self.assertRaises(MissingRun):
+            Store(missing, create=False).read(self.run_id)
+        self.assertEqual(list(missing.iterdir()), [])
+        self.assertEqual(Store(self.directory, create=False).read(self.run_id), self.store.read(self.run_id))
 
 
 if __name__ == "__main__":

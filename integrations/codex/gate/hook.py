@@ -1,22 +1,31 @@
 """Task binding for the local turn guard. The guard owns all review votes."""
 
+import hashlib
 import os
 import stat
-from dataclasses import dataclass, field
 from pathlib import Path
 
-from . import contracts, snapshot
-from .store import MissingRun, Store
+from . import contracts, snapshot, client
+from .session import digest
+from .store import MissingRun
+from .turn import Turn
 
 TESTER = "timmy_tester"
-MCP = "mcp__timmy__gate"
+CLIENT_ERROR = "Не подтверждена конфигурация Codex. Проверь hooks/list и timmy-gate client."
 
 
-def _profile(directory):
+def registry(directory):
+    path = directory / "profile.json"
+    manifest = directory / "installation.json"
+    expected = None
+    if manifest.exists():
+        expected = contracts.decode(manifest.read_bytes())["files"].get(str(path))
     try:
-        descriptor = os.open(directory / "profile.json", os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK)
+        descriptor = os.open(path, os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK)
     except FileNotFoundError:
-        return None
+        if expected:
+            raise ValueError("Отсутствует реестр проектов")
+        return []
     with os.fdopen(descriptor, "rb") as stream:
         info = os.fstat(descriptor)
         if not stat.S_ISREG(info.st_mode) or info.st_uid != os.getuid() or info.st_mode & 0o077:
@@ -24,181 +33,155 @@ def _profile(directory):
         raw = stream.read(65537)
         if len(raw) > 65536:
             raise ValueError("Слишком большой профиль.")
-        profile = contracts.decode(raw)
-    root = Path(profile["root"])
-    if not root.is_absolute() or root.resolve() != root:
-        raise ValueError("Нужен абсолютный путь к проекту.")
-    return profile
+        if expected and hashlib.sha256(raw).hexdigest() != expected:
+            raise ValueError("Изменился реестр проектов")
+        return contracts.decode(raw)
 
 
-@dataclass
-class Turn:
-    """Only identifiers and pending operations persist with the votes."""
+def _profile(directory, cwd):
+    profiles = registry(directory)
+    return select_project(profiles, cwd) if profiles else None
 
-    run: str
-    root: str
-    prompt_hash: str = ""
-    mcp_call: dict = field(default_factory=dict)
-    pending: dict = field(default_factory=dict)
-    loss_reason: str = ""
-    admission: list = field(default_factory=list)
-    inspection: dict = field(default_factory=dict)
-    tester_ticket: str = ""
-    tester_call: str = ""
-    tester_agent: str = ""
-    tester_seen: list = field(default_factory=list)
-    worker_start: str = ""
-    worker_call: str = ""
-    workers: dict = field(default_factory=dict)
-    reviewers: dict = field(default_factory=dict)
-    reviewer_turns: dict = field(default_factory=dict)
 
-    def start_reviewer(self, agent, role, turn):
-        # A repeated start needs a fresh turn. An ambiguous launch stays
-        # active, but no old response can close it or restore its vote.
-        history = self.reviewer_turns.setdefault(agent, [])
-        if not turn or turn in history:
-            turn = ""
-        else:
-            history.append(turn)
-        self.reviewers[agent] = [role, turn]
+def select_project(profiles, cwd):
+    if not isinstance(profiles, list) or not profiles:
+        raise ValueError("Нужен непустой список проектов.")
+    roots = []
+    selected = None
+    target = Path(cwd).resolve()
+    for profile in profiles:
+        root = Path(profile["root"])
+        if not root.is_absolute() or root.resolve() != root:
+            raise ValueError("Нужен абсолютный путь к проекту.")
+        if any(root.is_relative_to(other) or other.is_relative_to(root) for other in roots):
+            raise ValueError("Пересекающиеся проекты в профиле.")
+        roots.append(root)
+        if target.is_relative_to(root):
+            selected = profile
+    return selected
 
-    def resume_read(self, agent, role, turn):
-        """Bind resumed work to a fresh turn. An old Stop cannot approve it."""
-        if self.reviewers.get(agent) == [role, turn] and turn:
-            return True
-        if not turn or turn in self.reviewer_turns.get(agent, []):
-            return False
-        self.start_reviewer(agent, role, turn)
-        return True
 
-    def finish_reviewer(self, agent, role, turn):
-        if not turn or self.reviewer_turns.get(agent, [])[-1:] != [turn]:
-            return False
-        if agent not in self.reviewers:
-            # A reviewer may update a verdict after reading without a new start.
-            return True
-        if self.reviewers[agent] != [role, turn]:
-            return False
-        del self.reviewers[agent]
-        return True
-
-    def invalidate(self):
-        self.admission.clear()
-        self.inspection.clear()
-
-    def lose_events(self, reason="Проверь завершение всех операций и доставку событий."):
-        self.loss_reason = self.loss_reason or reason
-
-    def command(self, action):
-        if self.prompt_hash:
-            return f"{MCP} с action={action} и run={self.run}"
-        return f"timmy-gate {action} --run {self.run}"
-
-    def require_events(self):
-        if self.loss_reason:
-            raise ValueError(self.loss_reason)
-
-    def busy(self):
-        return self.pending or self.mcp_call or self.workers or self.worker_start or self.tester_ticket
-
-    def answers(self, role, message):
-        lines = message.splitlines()[1:]
-        if lines and lines[0].startswith("review-id: "):
-            lines = lines[1:]
-        answers = set()
-        for line in lines:
-            name, _, reason = line.partition(":")
-            if reason.strip():
-                answers.add(name.strip())
-        return all(name in answers for name in self.inspection.get(role, []))
+def review_binding(state):
+    return [state["revision"], state["attempt"], state["key"], contracts.digest(state["result"])]
 
 
 class Hook:
     """Read the selected run, verify the live tree, then recheck its revision."""
 
-    def __init__(self, directory, session):
+    def __init__(self, directory, session, store):
+        self.store = store
         self.directory = directory
         self.session = session
 
     def open(self, cwd, prompt):
-        profile = _profile(self.directory)
-        if not profile or str(Path(cwd).resolve()) != profile["root"]:
+        profile = _profile(self.directory, cwd)
+        if not profile:
             return None
-        store = Store(self.directory)
+        store = self.store
         root = profile["root"]
         run = store.create(self.session, root)
         store.update(run, 0, {"environment": contracts.environment_hash(profile)})
         prompt_hash = contracts.digest(prompt) if profile.get("transport") == "mcp" else ""
-        return Turn(run, root, prompt_hash=prompt_hash)
+        return Turn(run, root, prompt_hash=prompt_hash, managed=profile.get("managed", False))
 
     def instruction(self, turn):
+        paused = self.store.paused(self.session, turn.root)
+        resume = f" Для продолжения добавь в JSON поле continue_from={paused[0]}." if len(paused) == 1 else ""
         if turn.prompt_hash:
-            return (f"Quality Gate R={turn.run}. До правок вызови mcp__timmy__gate с action=begin, run=R "
-                    "и data с буквальным запросом request и массивом requirements. Исполнитель сам "
+            return (f"Quality Gate R={turn.run}. Для правок вызови mcp__timmy__gate с action=status, run=R. "
+                    "Сверь contract и next. Для action=begin передай run=R и data с буквальным "
+                    "запросом request и массивом requirements. Исполнитель сам "
                     "запустит независимого тестировщика. Вызови freeze с тем же run. Правь через "
                     "apply_patch. Перед ревью вызови check и передай обеим парам снимки и сводку. "
-                    "На каждый назначенный inspection ответь строкой «ID: основание».")
-        paused = Store(self.directory).paused(self.session, turn.root)
-        resume = f" Для продолжения добавь в JSON поле continue_from={paused[0]}." if len(paused) == 1 else ""
-        return (f"Quality Gate R={turn.run}. До правок выполни timmy-gate begin --run {turn.run} "
-                f"с JSON requirements через stdin.{resume} Для нового пакета запусти timmy_tester "
-                "с fork_turns=none и task_name=tester_<ticket> из begin. Передай ему требования "
-                "и билет assignment. Передай пакет и requirements через stdin в freeze. "
+                    "На каждый назначенный inspection ответь строкой «ID: основание»." + resume)
+        return (f"Quality Gate R={turn.run}. Для правок выполни {turn.command('status')}. "
+                f"Сверь contract и next. При next=begin выполни timmy-gate begin --run {turn.run} "
+                f"с JSON requirements через stdin.{resume} При next=replace_ticket передай data из status "
+                "через stdin в begin. При next=spawn_tester запусти timmy_tester с fork_turns=none "
+                "и task_name=tester_<ticket>. Передай требования и ticket из status как assignment. "
+                "При next=freeze передай через stdin в freeze объект data из status, "
+                "а если его нет, то исходный packet и requirements. "
                 "До ревью реализации выполни check. Передай обеим парам снимки и сводку. "
                 "На каждый назначенный inspection ответь строкой «ID: основание».")
 
+    def verify_client(self, owner, *, required=True):
+        current = client.require_client(self.directory, self.session, owner.root, required=required)
+        if owner.client and current != owner.client:
+            raise ValueError("Изменились хуки текущего сеанса")
+        return current
+
+    def require_client(self, turn):
+        try:
+            turn.client = self.verify_client(turn, required=turn.managed)
+        except (ValueError, KeyError, OSError) as cause:
+            turn.lose_events(CLIENT_ERROR)
+            raise ValueError(turn.loss_reason) from cause
+
     def _state(self, turn):
-        store = Store(self.directory)
+        store = self.store
         state = store.read(turn.run)
         if state["session"] != self.session or state["root"] != turn.root:
             raise ValueError("Чужая задача.")
-        profile = _profile(self.directory)
-        if not profile or contracts.environment_hash(profile) != state["environment"]:
+        if self._environment(turn) != state["environment"]:
             raise ValueError("Профиль изменён.")
+        self.require_client(turn)
         return store, state
+
+    def _environment(self, turn):
+        profile = _profile(self.directory, turn.root)
+        if not profile or profile["root"] != turn.root:
+            raise ValueError("Профиль изменён.")
+        return contracts.environment_hash(profile)
 
     def _current_tree(self, store, state):
         candidate = snapshot.fingerprint(Path(state["root"]))
-        profile = _profile(self.directory)
-        if (not profile or contracts.environment_hash(profile) != state["environment"]
+        profile = _profile(self.directory, state["root"])
+        if (not profile or profile["root"] != state["root"] or contracts.environment_hash(profile) != state["environment"]
                 or store.read(state["run"])["revision"] != state["revision"]):
             raise ValueError("Задача изменилась во время проверки.")
         return candidate
 
-    def start_mcp(self, turn, call, args):
+    def start_mcp(self, turn, call, args, parent):
         turn.require_events()
-        if not isinstance(call, str) or not call or turn.busy() or turn.reviewers:
+        if not isinstance(call, str) or not call or turn.busy():
             raise ValueError("Нужен уникальный ID и завершение предыдущих операций.")
         action = args["action"]
-        if args.get("run") != turn.run or action not in ("begin", "freeze", "check"):
+        if args.get("run") != turn.run or action not in ("begin", "freeze", "check", "pause"):
             raise ValueError("Нужен текущий R и действие begin, freeze или check.")
         if action == "begin" and contracts.digest(args["data"]["request"]) != turn.prompt_hash:
             raise ValueError("Передай исходный запрос дословно.")
         store, state = self._state(turn)
         if state["pause"]:
             raise ValueError("Задача приостановлена.")
+        if action == "begin":
+            store.require_continuation(state, args["data"].get("continue_from"))
         if not state["baseline"]:
             if action != "begin":
                 raise ValueError("Сначала выполни begin.")
-            store.bind_baseline(turn.run, state["revision"], snapshot.fingerprint(Path(turn.root)))
-        turn.mcp_call = {"id": call, "arguments": contracts.digest(args)}
+            state = store.bind_baseline(turn.run, state["revision"], snapshot.fingerprint(Path(turn.root)))
+        turn.mcp_call = {"id": call, "parent": parent, "action": action,
+                         "arguments": contracts.digest(args), "revision": state["revision"]}
 
     def finish_mcp(self, turn, call, args, response):
-        expected = {"id": call, "arguments": contracts.digest(args), "claimed": True}
+        expected = {"id": call, "parent": turn.mcp_call.get("parent"), "action": args.get("action"),
+                    "arguments": contracts.digest(args), "claimed": True, "revision": turn.mcp_call.get("revision")}
         result = response.get("structuredContent") if isinstance(response, dict) else None
         if (turn.mcp_call != expected or not isinstance(result, dict)
-                or result.get("status") not in ("PASS", "FAIL", "BLOCKED", "STALE")
+                or result.get("status") not in ("PASS", "FAIL", "BLOCKED", "STALE", "PAUSED")
                 or response.get("isError")):
             turn.lose_events("Не подтверждено завершение вызова Quality Gate.")
             return
+        if result["status"] in ("BLOCKED", "STALE"):
+            turn.blocked_action = turn.blocked_action or args["action"]
+        elif result["status"] in ("PASS", "PAUSED"):
+            turn.blocked_action = ""
         turn.mcp_call.clear()
 
-    def start_write(self, turn, call, actor, tool, worker=""):
+    def start_write(self, turn, call):
         turn.require_events()
-        if not isinstance(call, str) or not call or call in turn.pending:
+        if not isinstance(call, str) or not call:
             raise ValueError("Нет уникального ID операции. Проверь события клиента.")
-        if turn.tester_ticket or (worker and turn.worker_start):
+        if turn.tester_ticket:
             raise ValueError("Дождись завершения запуска агента.")
         store, state = self._state(turn)
         if state["pause"]:
@@ -208,20 +191,8 @@ class Hook:
         if not state["baseline"]:
             baseline = snapshot.fingerprint(Path(turn.root))
             store.bind_baseline(turn.run, state["revision"], baseline)
-        turn.pending[call] = [actor, tool]
-        if worker:
-            turn.worker_start = worker
-            turn.worker_call = call
 
-    def finish_write(self, turn, call, actor, tool, result):
-        if not call or turn.pending.get(call) != [actor, tool]:
-            turn.lose_events()
-            return
-
-        del turn.pending[call]
-        if turn.worker_call == call and tool_failed(result):
-            turn.worker_start = ""
-            turn.worker_call = ""
+    def finish_write(self, turn, tool, result):
         code = None
         if isinstance(result, dict):
             if result.get("session_id") or result.get("status") in ("running", "pending"):
@@ -232,9 +203,8 @@ class Hook:
         if tool == "Bash" and type(code) is not int:
             turn.lose_events("Клиент не передал код завершения Bash в PostToolUse. Допуск отозван.")
         if failed or turn.loss_reason:
-            store, state = self._state(turn)
-            if state["result"] and state["result"]["status"] == "PASS":
-                store.revoke(turn.run, state["revision"])
+            self.require_client(turn)
+            self.store.revoke_approval(turn.run, self.session, turn.root, self._environment(turn))
 
     def admit(self, turn):
         turn.require_events()
@@ -243,6 +213,7 @@ class Hook:
         store, state = self._state(turn)
         if state["pause"]:
             raise ValueError("Задача приостановлена.")
+        store.require_continuation(state)
         if not state["result"]:
             raise ValueError(f"Выполни {turn.command('check')}.")
         candidate = self._current_tree(store, state)
@@ -250,7 +221,7 @@ class Hook:
             raise ValueError(f"Проверка устарела или не прошла. Повтори {turn.command('check')}.")
         if not store.review_current(state):
             raise ValueError("Снимок ревью изменился.")
-        binding = [state["attempt"], state["key"]]
+        binding = review_binding(state)
         if turn.admission and turn.admission != binding:
             raise ValueError("Новая попытка. Начни с [review].")
         inspection = {}
@@ -261,6 +232,7 @@ class Hook:
             inspection.setdefault(question["role"], []).append(question["id"])
         turn.inspection = inspection
         turn.admission = binding
+        return state
 
     def pause(self, turn, message):
         store, state = self._state(turn)
@@ -268,17 +240,30 @@ class Hook:
         if not pause:
             return False
         turn.require_events()
-        if turn.busy() or turn.reviewers or state["continued_by"]:
+        if turn.busy() or state["continued_by"]:
             raise ValueError("Пауза не подтверждена.")
         if pause["tree"] != self._current_tree(store, state):
             raise ValueError("STALE. Дерево изменилось после паузы.")
         lines = [line.strip() for line in message.splitlines() if line.strip()]
         if not lines or lines[-1] != pause["question"]:
             raise ValueError("Заверши сообщение дословным вопросом из pause.")
-        store.confirm_pause(turn.run, state["revision"])
-        return True
+        if not turn.client:
+            store.confirm_pause(turn.run, state["revision"])
+        return state["revision"]
 
-    def start_tester(self, turn, args, call):
+    def continues(self, turn, previous):
+        """Check the client's answer against the run claiming its pause."""
+        return self.store.read(turn.run)["continue_from"] == previous
+
+    def confirm_pause(self, turn, revision, obligations):
+        store, state = self._state(turn)
+        turn.require_events()
+        if (state["revision"] != revision or not state["pause"] or turn.busy()
+                or state["pause"]["tree"] != self._current_tree(store, state)):
+            raise ValueError("Устаревшая пауза.")
+        store.confirm_pause(turn.run, revision, obligations=obligations)
+
+    def start_tester(self, turn, args, call, parent):
         turn.require_events()
         if not isinstance(call, str) or not call.strip():
             raise ValueError("Для запуска тестировщика нужен tool_use_id.")
@@ -291,14 +276,28 @@ class Hook:
         if state["baseline"] != self._current_tree(store, state):
             raise ValueError("Для тестировщика нужен исходный снимок без правок.")
         turn.tester_ticket = ticket
-        turn.tester_call = contracts.digest(call)
+        turn.tester_call = digest(call)
+        turn.tester_parent = parent
+        turn.tester_expected = ""
+        turn.tester_observed = ""
 
-    def tester_launch_result(self, turn, call, response):
-        if not call or contracts.digest(call) != turn.tester_call or turn.tester_agent:
+    def tester_launch_result(self, turn, parent, agent, *, failed):
+        if parent != turn.tester_parent:
             return
-        if not tool_failed(response):
+        if failed and not (turn.tester_agent or turn.tester_expected):
+            self._finish_assignment(turn, {"failed_ticket": turn.tester_ticket})
             return
-        self._finish_assignment(turn, {"failed_ticket": turn.tester_ticket})
+        if not turn.client:
+            return
+        if failed:
+            turn.lose_events("Противоречивый результат запуска тестировщика.")
+        elif agent:
+            turn.confirm_tester_launch(parent, agent, observation_only=True)
+        if turn.loss_reason and not turn.tester_ticket:
+            store, state = self._state(turn)
+            if state.get("ticket") and state.get("packet_agent") == turn.tester_expected:
+                store.update(turn.run, state["revision"], dict(
+                    packet_hash=None, packet_agent=None, frozen=None, failed_ticket=state["ticket"]))
 
     def _finish_assignment(self, turn, fields):
         store, state = self._state(turn)
@@ -309,34 +308,49 @@ class Hook:
                 raise ValueError("Билет тестировщика уже использован.")
         else:
             store.update(turn.run, state["revision"], fields)
+        turn.tester_turn = ""
         turn.tester_agent = ""
         turn.tester_ticket = ""
-        turn.tester_call = ""
+        # A client-confirmed packet can still receive a contradictory PostToolUse.
+        if not turn.tester_expected:
+            turn.tester_call = ""
+            turn.tester_parent = ""
 
-    def tester_event(self, turn, start, agent, message):
+    def tester_event(self, turn, start, agent, child_turn, message):
         if start:
+            if turn.client and (not turn.tester_ticket or turn.tester_agent or not turn.matches_tester(agent)):
+                turn.lose_events("Нет соответствующего запуска тестировщика.")
+                return
             if turn.tester_ticket and not turn.tester_agent and agent not in turn.tester_seen:
+                turn.tester_turn = child_turn
                 turn.tester_agent = agent
             turn.tester_seen.append(agent)
             return
-        if not turn.tester_agent or agent != turn.tester_agent:
+        if not turn.tester_agent or agent != turn.tester_agent or not child_turn or child_turn != turn.tester_turn:
             return
-        if turn.loss_reason:
+        self.confirm_tester(turn, agent, child_turn, self.tester_result(turn, message))
+
+    def tester_result(self, turn, message):
+        if not turn.loss_reason:
+            try:
+                if len(message.encode()) <= 16384:
+                    packet = contracts.decode(message)
+                    if packet["assignment"] == turn.tester_ticket:
+                        return contracts.digest(packet)
+            except (ValueError, KeyError, TypeError, RecursionError):
+                pass
+        return ""
+
+    def confirm_tester(self, turn, agent, child_turn, packet):
+        if agent != turn.tester_agent or not child_turn or child_turn != turn.tester_turn:
+            raise ValueError("Нет подтверждения тестировщика.")
+        if packet and not turn.loss_reason:
+            self._finish_assignment(turn, {"packet_hash": packet, "packet_agent": agent})
+        else:
             self._finish_assignment(turn, {"failed_ticket": turn.tester_ticket})
-            return
-        try:
-            if len(message.encode()) > 16384:
-                raise ValueError("Слишком большой пакет тестировщика.")
-            packet = contracts.decode(message)
-            if packet["assignment"] != turn.tester_ticket:
-                raise ValueError("Чужой билет тестировщика.")
-        except (ValueError, KeyError, TypeError, RecursionError):
-            self._finish_assignment(turn, {"failed_ticket": turn.tester_ticket})
-            return
-        self._finish_assignment(turn, {"packet_hash": contracts.digest(packet), "packet_agent": agent})
 
     def close(self, turn):
-        store = Store(self.directory)
+        store = self.store
         try:
             state = store.read(turn.run)
             if not state["pause"]:

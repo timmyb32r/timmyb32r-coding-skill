@@ -11,7 +11,9 @@ from pathlib import Path
 from gate import runner, snapshot
 from gate.contracts import canonical
 from gate.store import Conflict
-from review_hook import FINAL, INITIAL, TASK_PREFIX, handle_event
+from gate.session import FINAL, INITIAL
+from gate.messages import TASK_PREFIX
+from review_hook import handle_event
 from timmy_gate import execute
 
 IMAGE = os.environ.get("TIMMY_GATE_GO_IMAGE")
@@ -65,7 +67,7 @@ class EndToEnd(unittest.TestCase):
             required_tests=[c["regression"] for c in REQUIREMENTS],
         )
         path = self.directory / "profile.json"
-        path.write_bytes(canonical(self.profile))
+        path.write_bytes(canonical([self.profile]))
         path.chmod(0o600)
         self.sequence = 0
 
@@ -124,6 +126,8 @@ class EndToEnd(unittest.TestCase):
             self.assertEqual(self.spawn(role, name, phase + "\nCheck the candidate."), {})
             agent = dict(agent_type=role, agent_id=name)
             self.send("SubagentStart", **agent)
+            self.send("PostToolUse", tool_name="spawn_agent", tool_use_id="spawn-" + name,
+                      tool_input={"agent_type": role}, tool_response={"agent_id": name})
             pair.append(agent)
         for agent in pair:
             self.send("SubagentStop", **agent, last_assistant_message="PASS")

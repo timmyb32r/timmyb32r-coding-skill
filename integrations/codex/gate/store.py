@@ -1,9 +1,10 @@
-"""Private task bindings and the latest attempt, shared by the hook and CLI."""
+"""Private review sessions, attempts and completion records shared by the hook and CLI."""
 
+import fcntl
 import os
+import re
 import secrets
 import shutil
-import re
 import sqlite3
 import stat
 import time
@@ -12,6 +13,7 @@ from pathlib import Path
 
 from . import snapshot
 from .contracts import canonical, decode, digest, measured, remember_baseline
+from .session import ReviewSession
 
 
 class StoreError(ValueError):
@@ -33,6 +35,7 @@ _INITIAL = {
     "result": None,
     "pause": None,
     "pause_confirmed": False,
+    "pause_obligations": None,
     "continue_from": None,
     "continued_by": None,
 }
@@ -61,23 +64,64 @@ class Store:
     Runs expire after ttl_seconds without a write. Cleanup also removes orphaned snapshots.
     """
 
-    def __init__(self, directory: Path, *, ttl_seconds: int = 86400):
-        self.database = directory / "gate.sqlite3"
+    def __init__(self, directory: Path, *, ttl_seconds: int = 86400, create=True):
+        self.database = directory / "review.sqlite3"
         self.ttl_seconds = ttl_seconds
         try:
+            if not create:
+                self._check_storage()
+                return
             directory.mkdir(mode=0o700, parents=True, exist_ok=True)
             self._check_private(directory, stat.S_ISDIR, 0o700)
-            flags = os.O_CREAT | os.O_RDWR | os.O_NOFOLLOW
-            os.close(os.open(self.database, flags, 0o600))
-            with self._transaction() as db:
-                db.execute("""
-                    CREATE TABLE IF NOT EXISTS runs (
-                        run TEXT PRIMARY KEY, session TEXT NOT NULL,
-                        expires REAL NOT NULL, data TEXT NOT NULL, checksum TEXT NOT NULL
-                    )
-                """)
+            # Closing a second descriptor for an open SQLite file can release
+            # the process's locks. Open a raw descriptor only for a new file.
+            try:
+                flags = os.O_CREAT | os.O_EXCL | os.O_RDWR | os.O_NOFOLLOW
+                os.close(os.open(self.database, flags, 0o600))
+            except FileExistsError:
+                pass
+            with self._transaction(write=True) as db:
+                self._schema(db)
+        except FileNotFoundError as cause:
+            raise MissingRun("Gate storage missing") from cause
         except OSError as cause:
             raise StoreError("Cannot open private gate storage") from cause
+
+    @staticmethod
+    def _schema(db):
+        db.execute("""
+            CREATE TABLE IF NOT EXISTS runs (
+                run TEXT PRIMARY KEY, session TEXT NOT NULL,
+                expires REAL NOT NULL, data TEXT NOT NULL, checksum TEXT NOT NULL
+            )
+        """)
+        db.execute("CREATE INDEX IF NOT EXISTS session_runs ON runs(session)")
+        db.execute("""
+            CREATE TABLE IF NOT EXISTS receipts (
+                run TEXT PRIMARY KEY, expires REAL NOT NULL, data TEXT NOT NULL,
+                checksum TEXT NOT NULL
+            )
+        """)
+        db.execute("""
+            CREATE TABLE IF NOT EXISTS reviews (
+                key TEXT PRIMARY KEY, data TEXT NOT NULL, checksum TEXT NOT NULL
+            )
+        """)
+
+    @classmethod
+    def check_existing(cls, directory):
+        """Check storage before a pilot starts, without creating or repairing it."""
+        try:
+            store = cls(directory, create=False)
+        except MissingRun:
+            return
+        with store._transaction() as db:
+            if db.execute("PRAGMA quick_check(1)").fetchone() != ("ok",):
+                raise StoreError("Corrupt gate database")
+            # An empty file passes quick_check, but cannot serve any operation.
+            db.execute("SELECT run, session, expires, data, checksum FROM runs LIMIT 0")
+            db.execute("SELECT run, expires, data, checksum FROM receipts LIMIT 0")
+            db.execute("SELECT key, data, checksum FROM reviews LIMIT 0")
 
     def create(self, session, root, baseline=None, *, run=None) -> str:
         """Allocate a fresh run. The hook may defer the snapshot until the first write."""
@@ -86,19 +130,70 @@ class Store:
             expired = self._expire(db)
             self._insert(db, state)
         if expired:
-            self.clean_snapshots()
+            self._collect_files()
         return state["run"]
 
     def read(self, run) -> dict:
         with self._transaction() as db:
             return self._read(db, run)
 
+    @contextmanager
+    def prepare(self, key):
+        """Stage a single event. Only commit() makes its changes visible.
+
+        Snapshot this session's runs in memory so the hook can use the normal
+        Store API, including reads of its own writes, during slow file checks.
+        No SQLite lock on the live database is held across the callback.
+        """
+        with self._session_lock(key), closing(sqlite3.connect(":memory:")) as staging:
+            with self._transaction() as db:
+                review = self.read_review(db, key)
+                runs = self._runs(db, key)
+            draft = _Draft(self, key, review, runs, staging)
+            yield draft
+        if draft.collect:
+            self._collect_files()
+
+    @staticmethod
+    def read_review(db, key):
+        row = db.execute("SELECT data, checksum FROM reviews WHERE key=?", (key,)).fetchone()
+        if not row:
+            return None
+        raw, checksum = row
+        if digest([key, raw]) != checksum:
+            raise StoreError("Corrupt review record")
+        return raw
+
+    @staticmethod
+    def _save_review(db, key, data):
+        db.execute("INSERT OR REPLACE INTO reviews VALUES (?, ?, ?)", (key, data, digest([key, data])))
+
+    @staticmethod
+    def _runs(db, key):
+        return {row[0]: row for row in db.execute("SELECT * FROM runs WHERE session=?", (key,))}
+
     def review_current(self, state) -> bool:
         """Recheck the revision last, after all slow reads of review material."""
-        match = "base_path" not in state or snapshot.review_copies_match(state)
+        try:
+            match = "base_path" not in state or snapshot.review_copies_match(state)
+        except (OSError, ValueError):
+            match = False
         if self.read(state["run"])["revision"] != state["revision"]:
             raise Conflict("review superseded during verification")
         return match
+
+    def receipt_copies_match(self, run, verdict):
+        """Only SessionEnd may retain an approval without its run and copies."""
+        try:
+            state = self.read(run)
+        except MissingRun:
+            return True
+        if state["revision"] != verdict.get("revision") or digest(state["result"]) != verdict.get("checks"):
+            return False
+        try:
+            return self.review_current(state)
+        except (Conflict, MissingRun):
+            return False
 
     def bind_baseline(self, run, revision, baseline) -> dict:
         """Capture the original project fingerprint exactly once."""
@@ -181,6 +276,18 @@ class Store:
             state = self._active(db, run, revision)
             return self._save(db, state, key=None, result=None)
 
+    def revoke_approval(self, run, session, root, environment):
+        """A failed command invalidates only the approval it observed."""
+        with self._transaction(write=True) as db:
+            self._revoke_approval(db, run, session, root, environment)
+
+    def _revoke_approval(self, db, run, session, root, environment):
+        state = self._read(db, run)
+        if state["session"] != session or state["root"] != root or state["environment"] != environment:
+            raise Conflict("Изменились задача или профиль")
+        if state["result"] and state["result"]["status"] == "PASS":
+            self._save(db, state, key=None, result=None)
+
     def pause(self, run, revision, requirement, question, tree) -> dict:
         """Revoke attempts and tickets. Repeating the same pause is harmless."""
         if not all(isinstance(value, str) and value.strip()
@@ -202,7 +309,7 @@ class Store:
             state.pop("tickets", None)
             return self._save(db, state, key=None, result=None, pause=pause)
 
-    def confirm_pause(self, run, revision):
+    def confirm_pause(self, run, revision, *, obligations=None):
         """Only a successful Stop with the exact question can authorize continuation."""
         with self._transaction(write=True) as db:
             state = self._read(db, run)
@@ -210,7 +317,7 @@ class Store:
                 raise Conflict("Expected current unclaimed pause")
             if state["pause_confirmed"]:
                 return state
-            return self._save(db, state, pause_confirmed=True)
+            return self._save(db, state, pause_confirmed=True, pause_obligations=obligations)
 
     def paused(self, session, root) -> list[str]:
         """Return unclaimed pauses in this session and project."""
@@ -223,13 +330,20 @@ class Store:
         return [state["run"] for state in states
                 if state["root"] == str(root) and state["pause_confirmed"] and not state["continued_by"]]
 
+    def require_continuation(self, state, previous=None):
+        """A confirmed pause must be claimed before starting a new review."""
+        paused = self.paused(state["session"], state["root"])
+        if paused and paused != [previous]:
+            raise StoreError("Укажи continue_from для подтверждённой паузы.")
+
     def continue_from(self, previous, session, root, tree, *, run=None, fields=None) -> str:
         """Claim a pause and publish the successor's application fields together."""
         if fields is None:
             fields = {}
         if not isinstance(fields, dict) or (_RESERVED | {"environment"}).intersection(fields):
             raise StoreError("Expected continuation application fields only")
-        with self._transaction(write=True) as db:
+        # A continuation can change both the active review and its run.
+        with self._session_lock(session), self._transaction(write=True) as db:
             parent = self._read(db, previous)
             pause = parent["pause"]
             if (parent["session"] != session or parent["root"] != str(root)
@@ -244,12 +358,22 @@ class Store:
                 raise Conflict("No matching unclaimed pause")
             child = self._successor(db, parent, tree, run)
             child.update(fields)
+            if parent["pause_obligations"] is not None:
+                self._resume_review(db, session, child["run"], parent["pause_obligations"])
             self._save(db, parent, continued_by=child["run"])
             if run is None:
                 self._insert(db, child)
             else:
                 self._save(db, child)
         return child["run"]
+
+    def _resume_review(self, db, session, run, obligations):
+        data = self.read_review(db, session)
+        review = ReviewSession.load(data) if data else None
+        if not review or not review.gate or review.gate.run != run:
+            raise Conflict("Expected the active successor of a paused review")
+        review.resume_obligations(obligations)
+        self._save_review(db, session, review.dump())
 
     def _successor(self, db, parent, tree, run):
         session, root = parent["session"], parent["root"]
@@ -286,15 +410,32 @@ class Store:
         """Close a superseded active run without deleting any paused work."""
         with self._transaction(write=True) as db:
             self._active(db, run, revision)
+            self.supersede(db, run)
             db.execute("DELETE FROM runs WHERE run=?", (run,))
-        self.clean_snapshots()
+        self._collect_files()
 
     def cleanup(self, session) -> None:
-        with self._transaction(write=True) as db:
-            db.execute("DELETE FROM runs WHERE session=?", (session,))
-        self.clean_snapshots()
+        """Check approved copies one last time before removing them."""
+        with self._session_lock(session):
+            stale = self._stale_approvals(session)
+            with self._transaction(write=True) as db:
+                for run, row in stale:
+                    if self.read_receipt(db, run) == row:
+                        self.save_receipt(db, run, row[0], {"status": "STALE", "reason": "Снимок ревью изменился."})
+                db.execute("DELETE FROM reviews WHERE key=?", (session,))
+                db.execute("DELETE FROM runs WHERE session=?", (session,))
+                self._expire(db)
+        self._collect_files()
 
-    def clean_snapshots(self):
+    def _stale_approvals(self, session):
+        # File checks must not hold a SQLite lock against other sessions.
+        with self._transaction() as db:
+            runs = db.execute("SELECT run FROM runs WHERE session=?", (session,))
+            receipts = [(run, self.read_receipt(db, run)) for (run,) in runs]
+        return [(run, row) for run, row in receipts if row and row[1]["status"] == "PASS"
+                and not self.receipt_copies_match(run, row[1])]
+
+    def _collect_files(self):
         # List candidates first so a newly created snapshot cannot race the lookup.
         candidates = list(self.database.parent.iterdir())
         with self._transaction() as db:
@@ -302,6 +443,10 @@ class Store:
         runs = {state["run"] for state in states}
         referenced = {Path(state["base_path"]).name for state in states if state.get("base_path")}
         for path in candidates:
+            if re.fullmatch(r"review-[0-9a-f]{64}\.lock", path.name):
+                # Acquiring and releasing an abandoned lock removes its file.
+                with self._try_lock(path, create=False):
+                    continue
             match = re.fullmatch(r"(?:base|review)-([0-9a-f]{32})(?:-\d+|-[0-9a-f]{32})?", path.name)
             if not match or match[1] in runs or path.name in referenced:
                 continue
@@ -315,11 +460,12 @@ class Store:
     def expire(self) -> int:
         with self._transaction(write=True) as db:
             count = self._expire(db)
-        self.clean_snapshots()
+        self._collect_files()
         return count
 
     @staticmethod
     def _expire(db):
+        db.execute("DELETE FROM receipts WHERE expires<=?", (time.time(),))
         return db.execute("DELETE FROM runs WHERE expires<=?", (time.time(),)).rowcount
 
     @staticmethod
@@ -353,17 +499,68 @@ class Store:
             raise StoreError("Unexpected link in gate storage")
 
     @contextmanager
+    def _session_lock(self, key):
+        """Serialize hook events for one session without locking the database."""
+        path = self.database.with_name(f"review-{digest(key)}.lock")
+        deadline = time.monotonic() + 2
+        while time.monotonic() < deadline:
+            with self._try_lock(path, create=True) as acquired:
+                if acquired:
+                    yield
+                    return
+            time.sleep(0.01)
+        raise Conflict("Timed out waiting for another review event")
+
+    @contextmanager
+    def _try_lock(self, path, *, create):
+        flags = os.O_RDWR | os.O_NOFOLLOW | os.O_NONBLOCK
+        if create:
+            flags |= os.O_CREAT
+        try:
+            descriptor = os.open(path, flags, 0o600)
+        except FileNotFoundError:
+            yield False
+            return
+        with os.fdopen(descriptor, "rb") as lock:
+            try:
+                fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
+            except BlockingIOError:
+                yield False
+                return
+            # The preceding owner may have unlinked this inode between
+            # open and flock. Retry by name instead of entering on a stale fd.
+            if not os.fstat(descriptor).st_nlink:
+                yield False
+                return
+            self._check_private(path, stat.S_ISREG, 0o600)
+            try:
+                yield True
+            finally:
+                path.unlink(missing_ok=True)
+
+    def _check_storage(self):
+        self._check_private(self.database.parent, stat.S_ISDIR, 0o700)
+        self._check_private(self.database, stat.S_ISREG, 0o600)
+        for suffix in ("-journal", "-wal", "-shm"):
+            sidecar = self.database.with_name(self.database.name + suffix)
+            try:
+                self._check_private(sidecar, stat.S_ISREG, 0o600)
+            except FileNotFoundError:
+                continue
+
+    @contextmanager
+    def _connection(self, write):
+        self._check_storage()
+        mode = "rw" if write else "ro"
+        uri = self.database.absolute().as_uri() + "?mode=" + mode
+        with closing(sqlite3.connect(uri, uri=True, timeout=0.25)) as db:
+            yield db
+
+    @contextmanager
     def _transaction(self, *, write=False):
         try:
-            self._check_private(self.database.parent, stat.S_ISDIR, 0o700)
-            self._check_private(self.database, stat.S_ISREG, 0o600)
-            for suffix in ("-journal", "-wal", "-shm"):
-                sidecar = self.database.with_name(self.database.name + suffix)
-                if sidecar.is_symlink():
-                    raise StoreError("Unexpected link in gate storage")
-            with closing(sqlite3.connect(self.database, timeout=0.25)) as db, db:
-                if write:
-                    db.execute("BEGIN IMMEDIATE")
+            with self._connection(write) as db, db:
+                db.execute("BEGIN IMMEDIATE" if write else "BEGIN")
                 yield db
         except StoreError:
             raise
@@ -392,9 +589,120 @@ class Store:
         return run, session, expires, data, digest([run, session, expires, data])
 
     def _insert(self, db, state):
+        self.supersede(db, state["run"])
         db.execute("INSERT INTO runs VALUES (?, ?, ?, ?, ?)", self._record(state))
+
+    @staticmethod
+    def read_receipt(db, run):
+        row = db.execute("SELECT expires, data, checksum FROM receipts WHERE run=? AND expires>?",
+                         (run, time.time())).fetchone()
+        if not row:
+            return None
+        expires, raw, checksum = row
+        if digest([run, expires, raw]) != checksum:
+            raise StoreError("Повреждённая запись о завершении")
+        return expires, decode(raw)
+
+    @staticmethod
+    def save_receipt(db, run, expires, data):
+        expires = float(expires)
+        raw = canonical(data).decode()
+        checksum = digest([run, expires, raw])
+        db.execute("INSERT OR REPLACE INTO receipts VALUES (?, ?, ?, ?)", (run, expires, raw, checksum))
+
+    def supersede(self, db, run):
+        # A later cleanup must never turn a superseded attempt into an approval.
+        receipt = self.read_receipt(db, run)
+        if receipt:
+            self.save_receipt(db, run, receipt[0], {"status": "STALE", "reason": "Проверка заменена"})
+
+    def publish(self, db, key, run, data, previous_stop):
+        """Bind a decision to its live attempt without extending it on redelivery."""
+        now = time.time()
+        row = db.execute("SELECT session, expires FROM runs WHERE run=?", (run,)).fetchone()
+        if not row or row[0] != key:
+            raise Conflict("Нет привязки запуска к сессии")
+        if not data:
+            db.execute("DELETE FROM receipts WHERE run=?", (run,))
+            return
+        expires = now + self.ttl_seconds
+        current = self.read_receipt(db, run)
+        if data.get("stop"):
+            expires = min(expires, row[1])
+            if expires <= now:
+                raise Conflict("Срок действия попытки истёк")
+            if data["stop"] == previous_stop:
+                if not current or current[1].get("stop") != previous_stop:
+                    raise Conflict("Нет действующего подтверждения Stop")
+                expires = current[0]
+        if not current or current[1] != data:
+            self.save_receipt(db, run, expires, data)
 
     def _save(self, db, state, **changes):
         state.update(changes, revision=state["revision"] + 1)
+        self.supersede(db, state["run"])
         db.execute("REPLACE INTO runs VALUES (?, ?, ?, ?, ?)", self._record(state))
         return state
+
+
+class _Draft(Store):
+    """Unpublished run changes for one review event."""
+
+    def __init__(self, store, key, review, runs, db):
+        self.database = store.database
+        self.ttl_seconds = store.ttl_seconds
+        self.live = store
+        self.key = key
+        self.review = review
+        self.original = runs
+        self.collect = False
+        self.depends_on_runs = False
+        self.staging = db
+        with db:
+            self._schema(db)
+            db.executemany("INSERT INTO runs VALUES (?, ?, ?, ?, ?)", runs.values())
+
+    @contextmanager
+    def _connection(self, write):
+        self.depends_on_runs = True
+        yield self.staging
+
+    def revoke_approval(self, run, session, root, environment):
+        # A concurrent check supersedes this revocation, never the fact that
+        # the command ended. Keep this conditional change out of the read set.
+        with self.staging:
+            self._revoke_approval(self.staging, run, session, root, environment)
+
+    def _collect_files(self):
+        # A rollback may still need the old snapshot.
+        self.collect = True
+
+    @contextmanager
+    def commit(self, data):
+        """Publish the session, its attempts and its verdict in one transaction."""
+        runs = self._runs(self.staging, self.key)
+        if self.staging.execute("SELECT 1 FROM runs WHERE session!=?", (self.key,)).fetchone():
+            raise Conflict("Чужая задача")
+        changed = {run for run in runs.keys() | self.original.keys()
+                   if runs.get(run) != self.original.get(run)}
+        with self.live._transaction(write=True) as db:
+            if self.read_review(db, self.key) != self.review:
+                raise Conflict("Задача изменилась во время обработки события")
+            # Session-only facts (notably PostToolUse) can commit against a
+            # newer attempt. Decisions based on a run still require that run.
+            if self.depends_on_runs or changed:
+                current = self._runs(db, self.key)
+                if self.depends_on_runs and current != self.original:
+                    raise Conflict("Попытка изменилась во время обработки события")
+                changed = {run for run in changed if current.get(run) == self.original.get(run)}
+            for run in changed:
+                self.live.supersede(db, run)
+                if run in self.original:
+                    db.execute("DELETE FROM runs WHERE run=?", (run,))
+                if run in runs:
+                    db.execute("INSERT INTO runs VALUES (?, ?, ?, ?, ?)", runs[run])
+            if changed and self._expire(db):
+                self.collect = True
+            if data != self.review:
+                self._save_review(db, self.key, data)
+            yield db
