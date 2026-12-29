@@ -11,7 +11,7 @@ from collections import deque
 from pathlib import Path
 from unittest.mock import Mock, patch
 
-from gate.client import Client, binding, check_hooks, require_client, run_session
+from gate.client import Client, UnpairedHook, binding, check_hooks, require_client, run_session
 from gate.contracts import canonical, decode, digest
 from review_hook import digest as session_key, handle_event, record_client_event, review_status
 
@@ -170,6 +170,64 @@ class ClientTests(unittest.TestCase):
         self.assertEqual(self.run_events(*child_events, start, stop, finish()), [])
         self.assertEqual(self.events, [*expected, dict(kind="stop", request=1, agent="parent", turn="turn",
                                                      parent=True, marker="1" * 32)])
+
+    def test_delayed_tool_hook_starts_match_across_interleaved_threads(self):
+        pre, pre_done = self.hook("preToolUse")
+        post, post_done = self.hook("postToolUse")
+        self.run_events(pre_done, launch(), post_done, *self.child(), pre, post, *self.hook(), finish())
+        self.assertEqual([event["kind"] for event in self.events], ["launch", "stop", "stop"])
+
+    def test_tool_hook_crossing_a_second_keeps_its_unique_run_identity(self):
+        for delayed in (False, True):
+            with self.subTest(delayed=delayed):
+                start, done = self.hook("postToolUse")
+                done["params"]["run"]["startedAt"] += 1
+                pair = (done, start) if delayed else (start, done)
+                self.run_events(*pair, *self.hook(), finish())
+                self.assertEqual([event["kind"] for event in self.events], ["stop"])
+
+    def test_duplicate_tool_hook_id_with_changed_timestamp_cannot_confirm_a_turn(self):
+        start, done = self.hook("postToolUse")
+        repeated = copy.deepcopy(start)
+        repeated["params"]["run"]["startedAt"] += 1
+        with self.assertRaises(ValueError):
+            self.run_events(start, repeated, done, *self.hook(), finish())
+        self.assertEqual(self.events, [])
+
+    def test_unmatched_tool_hook_cannot_cross_a_stop_or_turn_boundary(self):
+        start, done = self.hook("preToolUse")
+        for change in (dict(id="other"), dict(startedAt=100), dict(startedAt=done["params"]["run"]["startedAt"] + 1),
+                       dict(scope="thread")):
+            with self.subTest(change=change):
+                other = copy.deepcopy(start)
+                other["params"]["run"].update(change)
+                with self.assertRaises(UnpairedHook):
+                    self.run_events(done, other, *self.hook(), finish())
+                self.assertEqual(self.events, [])
+        for boundary in (self.hook()[0], finish(), dict(method="turn/started", params=finish()["params"])):
+            with self.subTest(boundary=boundary):
+                with self.assertRaises(UnpairedHook):
+                    self.run_events(done, boundary, start, *self.hook(), finish())
+                self.assertEqual(self.events, [])
+        child_start, child_done = self.hook("postToolUse", "child", "child-turn")
+        with self.assertRaises(UnpairedHook):
+            self.run_events(launch(), child_done, *self.hook(), finish(), child_start)
+        self.assertEqual([event["kind"] for event in self.events], ["launch"])
+
+    def test_duplicate_or_late_tool_hook_cannot_confirm_a_turn(self):
+        start, done = self.hook("preToolUse")
+        for events in ([start, done, start, done], [done, done, start], [done, start, start, done],
+                       [done, start, done]):
+            with self.subTest(events=events):
+                with self.assertRaises(ValueError):
+                    self.run_events(*events, *self.hook(), finish())
+                self.assertEqual(self.events, [])
+        with self.assertRaises(ValueError):
+            self.run_events(*self.hook(), finish(), done, start)
+        self.assertEqual(self.events, [])
+        with self.assertRaises(ValueError):
+            self.run_events(*self.hook(), finish(), start, done)
+        self.assertEqual(self.events, [])
 
     def test_foreign_stop_cannot_complete_a_verified_thread(self):
         for index in (0, 1):

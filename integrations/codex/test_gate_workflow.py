@@ -120,6 +120,12 @@ class Workflow(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "existing test changed"):
             self.cli("check")
 
+    def test_renaming_an_original_test_file_still_blocks_the_same_test_names(self):
+        self.freeze()
+        (self.root / "main_test.go").rename(self.root / "renamed_test.go")
+        with self.assertRaisesRegex(ValueError, "existing test changed.*main_test.go"):
+            self.cli("check")
+
     def test_approved_transfer_is_visible(self):
         self.profile["deferred"] = {"stress": {"stage": "release", "delay_ms": 1500}}
         (self.directory / "profile.json").write_bytes(canonical([self.profile]))

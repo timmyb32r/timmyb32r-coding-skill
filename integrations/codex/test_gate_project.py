@@ -195,7 +195,7 @@ print(result.stdout.decode().strip())
                 self.assertNotIn(caches[-1], removed)
             else:
                 self.assertNotIn("/go-cache", volumes[name])
-            stdout = b"/project/pkg/price\n" if command[0] == "go" and command[2] == "list" else b"9"
+            stdout = b"/project/pkg/price\tprice\texample.org/rates/pkg/price\n" if command[0] == "go" and command[2] == "list" else b"9"
             return CompletedProcess(argv, 0, stdout, b"")
 
         with tempfile.TemporaryDirectory() as work, patch("gate.runner._control", side_effect=control), \
@@ -426,6 +426,30 @@ func TestTotal(t *testing.T) {
         self.assertEqual(set(proof["missing_declarations"][name]), {"Total"})
 
     @unittest.skipUnless(GO_IMAGE, "requires TIMMY_GATE_GO_IMAGE")
+    def test_undefined_client_name_does_not_hide_an_existing_go_function(self):
+        profile = dict(PROFILE, language="go", entry="pkg/price", image=GO_IMAGE, required_tests=[],
+                       public_interface="example.org/rates/pkg/price.Total(value int) int")
+        (self.before / "go.mod").write_text("module example.org/rates\n\ngo 1.24\n")
+        package = self.before / "pkg/price"
+        package.mkdir(parents=True)
+        (package / "price.go").write_text("package price\nfunc Total(value int) int { return value + 2 }\n")
+        (package / "price_test.go").write_text('package price\nimport "testing"\nfunc TestTotal(t *testing.T) {}\n')
+        bad = client(GO_CLIENT["args"][0].replace("price.Total(7)", "price.Total(7), Total(7)"))
+        aliased = dict(bad, case="alias", args=['''package main
+import (
+    price "fmt"
+    real "example.org/rates/pkg/price"
+)
+func main() {
+    price.Print(real.Total(7), price.Total(7))
+}
+'''])
+        for row in runner.run(self.before, profile, [bad, aliased])[-2:]:
+            self.assertEqual(row["status"], "FAIL", row)
+            self.assertEqual(row["evidence"]["missing_symbols"], ["Total"])
+            self.assertNotIn("absent_symbols", row["evidence"])
+
+    @unittest.skipUnless(GO_IMAGE, "requires TIMMY_GATE_GO_IMAGE")
     def test_go_library_and_missing_declaration_on_original(self):
         name = "example.org/rates/pkg/price:TestTotal"
         profile = dict(PROFILE, language="go", entry="pkg/price", image=GO_IMAGE, required_tests=[name],
@@ -452,6 +476,7 @@ func TestTotal(t *testing.T) {
         before = runner.run(self.before, dict(profile, required_tests=[]), [GO_CLIENT])
         self.assertEqual([row["status"] for row in before], ["PASS", "PASS", "FAIL"], before)
         self.assertEqual(before[-1]["evidence"]["missing_symbols"], ["Total"])
+        self.assertEqual(before[-1]["evidence"]["absent_symbols"], ["Total"])
         results = runner.run(self.after, profile, [GO_CLIENT], baseline=self.before, regressions=[name])
         self.assertEqual([row["status"] for row in results], ["PASS"] * 3, results)
         proof = results[1]["evidence"]["baseline_regression"]["evidence"]

@@ -39,7 +39,7 @@ class Observation:
     verdict: str = ""
     ticket: str = ""
     shell: bool = False
-    finding: tuple[str, ...] = ()
+    finding: dict[str, str] = field(default_factory=dict)
     checks: dict = field(default_factory=dict)
 
 
@@ -64,6 +64,7 @@ class Operation:
     # A reported gap or an independently observed worker exit can release
     # ordinary review. Keep the authorization for late replies and strict mode.
     reported: bool = False
+    patch: list = field(default_factory=list)
 
     def blocks_review(self, *, strict):
         return self.phase != "FINISHED" and (strict or self.phase == "RUNNING" or not self.reported)
@@ -120,7 +121,7 @@ class ReviewSession:
     milestones: list[str] = field(default_factory=list)
     idle_reminders: int = 0
     rejected_pairs: list[str] = field(default_factory=list)
-    findings: dict[str, str] = field(default_factory=dict)
+    findings: dict[str, tuple[str, str]] = field(default_factory=dict)
     stalled_rounds: int = 0
     recheck_request: int = 0
     fix: FixEvidence = field(default_factory=FixEvidence)
@@ -302,9 +303,10 @@ class ReviewSession:
     def used(self, call):
         return call and (call in self.operations or call in self.issued or any(a.call == call for a in self.assignments))
 
-    def start_operation(self, call, owner, *, inspection=""):
+    def start_operation(self, call, owner, *, inspection="", patch=None):
         if call:
-            self.operations[call] = Operation(owner, self.gate.run if self.gate else "", inspection=inspection)
+            self.operations[call] = Operation(owner, self.gate.run if self.gate else "", inspection=inspection,
+                                              patch=patch or [])
 
     def command_result(self, call, owner, *, running, process, polled, exited):
         """Only the calling turn may hand off a command to a live process."""
@@ -344,12 +346,16 @@ class ReviewSession:
         if not self.gate:
             entry.checks.update(event.checks)
         elif self.gate.client:
-            for finding in event.finding:
-                self.findings.setdefault(finding, entry.pair_id)
+            for finding, text in event.finding.items():
+                self.findings.setdefault(finding, (entry.pair_id, text))
 
     def review_questions(self):
         # The other participant can finish its original brief until the pair closes.
-        return [name for name, pair in self.findings.items() if pair in self.rejected_pairs]
+        return [name for name, (pair, _) in self.findings.items() if pair in self.rejected_pairs]
+
+    def review_brief(self):
+        """Only the current task's rejected findings reach the next reviewers."""
+        return "\n".join(f"{name}: {self.findings[name][1]}" for name in self.review_questions())
 
     def _reject(self, entry):
         if entry.pair_id not in self.rejected_pairs:

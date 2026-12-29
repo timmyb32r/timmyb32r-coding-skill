@@ -461,6 +461,94 @@ class GateMcpTests(unittest.TestCase):
         self.assertNotIn("packet", request["clarification"])
         self.assertEqual(request["requirements"][0]["source"], self.requirement["source"])
 
+    @unittest.skipUnless(os.environ.get("TIMMY_GATE_PYTHON_IMAGE"), "requires TIMMY_GATE_PYTHON_IMAGE")
+    def test_only_a_missing_python_call_can_reclassify_keep(self):
+        self.mock("gate.runner.run", run_project)
+        path = self.directory / "profile.json"
+        profile, = decode(path.read_bytes())
+        profile["image"] = os.environ["TIMMY_GATE_PYTHON_IMAGE"]
+        path.write_bytes(canonical([profile]))
+        (self.root / "test_price.py").write_text("import unittest\nclass Price(unittest.TestCase):\n    def test_total(self): pass\n")
+        for source, expected in (("import price\ndef total(amount): return price.tax\n", "BLOCKED"),
+                                 ("tax = 2\n", "PASS")):
+            with self.subTest(expected=expected):
+                (self.root / "price.py").write_text(source)
+                self.project_prompt()
+                self.requirement["kind"] = "keep"
+                self.tester.side_effect = lambda request, **kwargs: dict(
+                    assignment=request["assignment"], cases=[self.case], gaps=[], questions=[])
+                self.assertEqual(self.invoke(self.begin)["status"], "PASS")
+                self.assertEqual(self.invoke(dict(action="freeze", run=self.run_id))["status"], "BLOCKED")
+                self.requirement["kind"] = "add"
+                self.assertEqual(self.invoke(self.begin)["status"], expected)
+                self.assertEqual(self.store.read(self.run_id)["requirements"][0]["kind"],
+                                 "add" if expected == "PASS" else "keep")
+
+    def test_wrong_go_arguments_cannot_reclassify_a_keep_requirement(self):
+        self.project_prompt()
+        self.requirement["kind"] = "keep"
+        self.tester.side_effect = lambda request, **kwargs: dict(
+            assignment=request["assignment"], cases=[self.case], gaps=[], questions=[])
+        self.assertEqual(self.invoke(self.begin)["status"], "PASS")
+        wrong_call = observation(self.case["case"], "FAIL", {"missing_symbols": ["Total"]})
+        with patch("gate.runner.run", return_value=[
+            observation("build", "PASS", "built"), observation("tests", "PASS", {"passed": []}), wrong_call
+        ]):
+            self.assertEqual(self.invoke(dict(action="freeze", run=self.run_id))["status"], "BLOCKED")
+        self.requirement["kind"] = "add"
+        self.assertEqual(self.invoke(self.begin)["status"], "BLOCKED")
+        self.assertEqual(self.store.read(self.run_id)["requirements"][0]["kind"], "keep")
+        self.tester.assert_called_once()
+
+    def test_missing_public_call_allows_only_a_kind_correction_before_freeze(self):
+        self.project_prompt()
+        self.requirement["kind"] = "keep"
+        self.begin["data"]["interface"] = "price.total(amount)"
+        self.tester.side_effect = lambda request, **kwargs: dict(
+            assignment=request["assignment"], cases=[self.case], gaps=[], questions=[])
+        original = self.invoke(self.begin)
+        freeze = dict(action="freeze", run=self.run_id)
+        missing = observation(self.case["case"], "FAIL", {"missing_symbols": ["total"], "absent_symbols": ["total"]})
+        with patch("gate.runner.run", return_value=[
+            observation("build", "PASS", "built"), observation("tests", "PASS", {"passed": []}), missing
+        ]):
+            rejected = self.invoke(freeze)
+        self.assertEqual(rejected["status"], "BLOCKED")
+        self.assertIn(self.requirement["id"], rejected["reason"])
+        self.denied(self.send("PreToolUse", **self.call({}, "apply_patch")))
+        for change in (dict(kind="add", expect="8"), dict(kind="add", source="other"), dict(kind="add", when="other")):
+            data = dict(self.begin["data"], requirements=[dict(self.requirement, **change)])
+            self.assertEqual(self.invoke(dict(self.begin, data=data))["status"], "BLOCKED")
+        changed = dict(self.begin["data"], interface="price.total(amount, tax)",
+                       requirements=[dict(self.requirement, kind="add")])
+        self.assertEqual(self.invoke(dict(self.begin, data=changed))["status"], "BLOCKED")
+        self.assertEqual(self.store.read(self.run_id)["requirements"][0]["kind"], "keep")
+        self.tester.assert_called_once()
+        self.requirement["kind"] = "add"
+        corrected = self.invoke(self.begin)
+        self.assertEqual(corrected["status"], "PASS")
+        self.assertNotEqual(corrected["ticket"], original["ticket"])
+        self.assertEqual(self.tester.call_args.args[0]["requirements"][0]["kind"], "add")
+        self.denied(self.send("PreToolUse", **self.call({}, "apply_patch")))
+        with patch("gate.runner.run", return_value=[
+            observation("build", "PASS", "built"), observation("tests", "PASS", {"passed": []}), missing
+        ]):
+            self.assertEqual(self.invoke(freeze)["status"], "PASS")
+        self.assertEqual(self.store.read(self.run_id)["frozen"]["requirements"], [self.requirement])
+
+    def test_failed_behavior_is_not_a_missing_public_call(self):
+        self.project_prompt()
+        self.requirement["kind"] = "keep"
+        self.tester.side_effect = lambda request, **kwargs: dict(
+            assignment=request["assignment"], cases=[self.case], gaps=[], questions=[])
+        self.assertEqual(self.invoke(self.begin)["status"], "PASS")
+        self.price_baseline()
+        self.assertEqual(self.invoke(dict(action="freeze", run=self.run_id))["status"], "BLOCKED")
+        self.requirement["kind"] = "add"
+        self.assertEqual(self.invoke(self.begin)["status"], "BLOCKED")
+        self.tester.assert_called_once()
+        self.denied(self.send("PreToolUse", **self.call({}, "apply_patch")))
+
     def test_project_clarification_keeps_the_contract_and_unblocks_freeze(self):
         self.project_prompt()
         status = dict(action="status", run=self.run_id)
@@ -1326,12 +1414,16 @@ class Price(unittest.TestCase):
         self.strict_vote("[review]", "timmy_architect", "PASS")
         report = self.invoke(dict(action="status", run=self.run_id))["review"]
         self.assertEqual(len(report["findings"]), 2)
+        context = self.strict_vote("[review]", "timmy_reviewer", "PASS")
+        self.assertNotIn("sha256=", context)
+        self.assertIn(f"{report['findings'][0]}: Missing flag", context)
+        self.assertIn(f"{report['findings'][1]}: using timmy-posd failed", context)
 
     def test_strict_verdict_needs_a_check_for_each_objection(self):
         first, second = self.reported_defects()
         context = self.strict_vote("[review]", "timmy_reviewer", "PASS")
-        self.assertIn(first, context)
-        self.assertIn(second, context)
+        self.assertIn(f"{first}: Missing check", context)
+        self.assertIn(f"{second}: Wrong return", context)
         self.strict_vote("[review]", "timmy_architect", f"PASS\n{first}: verified the CLI")
         status = self.invoke(dict(action="status", run=self.run_id))["review"]
         self.assertEqual(status["initial"], 0)
@@ -1341,7 +1433,9 @@ class Price(unittest.TestCase):
         first, second = self.reported_defects()
         for phase in ("[review]", "[final-review]"):
             for role in ("timmy_reviewer", "timmy_architect"):
-                self.strict_vote(phase, role, f"PASS\n{first}: checked CLI\n{second}: checked exit code")
+                context = self.strict_vote(phase, role, f"PASS\n{first}: checked CLI\n{second}: checked exit code")
+                self.assertIn(f"{first}: Missing check", context)
+                self.assertIn(f"{second}: Wrong return", context)
         self.confirm(self.send("Stop"))
         self.assertEqual(receipt(self.directory, self.root, self.run_id)["status"], "PASS")
 

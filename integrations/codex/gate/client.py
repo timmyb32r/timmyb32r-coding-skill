@@ -16,6 +16,7 @@ from .contracts import canonical, decode, digest
 from .tools import observed_tool
 
 STOPS = ("stop", "subagentStop")
+TOOL_HOOKS = ("preToolUse", "postToolUse")
 
 
 def check_hooks(response, root, expected, source):
@@ -166,6 +167,8 @@ class Client:
         self.tool = None
         self.handlers = {}
         self.active_hooks = {}
+        self.delayed_starts = {}
+        self.seen_tool_hooks = {}
         self.markers = set()
         self.turns = {}
         self.children = {}
@@ -322,6 +325,8 @@ class Client:
         if any(key[0] == owner and name in STOPS for key, name in self.active_hooks.items()):
             raise ValueError("Новая операция во время остановки")
         current = self.turns.get(owner)
+        if turn_started or current and current.id != turn:
+            self._require_hook_starts(owner)
         if current and current.completed:
             self._record_turn(owner, kind="resume", turn=turn)
             if owner != self.thread and not turn_started:
@@ -338,6 +343,11 @@ class Client:
             current.id = turn
             current.blocked_marker = None
         current.marker = None
+
+    def _require_hook_starts(self, owner=None):
+        for key, name in self.delayed_starts.items():
+            if owner is None or key[0] == owner:
+                raise UnpairedHook(f"Нет соответствующего начала обработчика {name}")
 
     def _hook(self, method, params):
         run = params["run"]
@@ -356,20 +366,48 @@ class Client:
             if (name == "stop") != (owner == self.thread):
                 raise ValueError(f"Неверный поток обработчика {name}")
             _identifier(turn)
-        key = owner, turn, _identifier(run["id"]), run["startedAt"]
+        if name in TOOL_HOOKS:
+            _identifier(turn)
+            if owner in self.turns and self.turns[owner].completed:
+                raise ValueError("Событие обработчика после завершения хода")
+        else:
+            self._require_hook_starts(owner)
+        key = owner, turn, _identifier(run["id"]), run["scope"]
+        stamp = run["startedAt"]
+        if name not in TOOL_HOOKS:
+            key += (stamp,)
+        elif key in self.seen_tool_hooks:
+            # Codex can report the same tool run on opposite sides of a second boundary.
+            first = self.seen_tool_hooks[key]
+            delta = stamp - first if method == "hook/completed" else first - stamp
+            if delta not in (0, 1):
+                raise UnpairedHook(f"Разное время начала обработчика {name}")
         if method == "hook/started":
-            if key in self.active_hooks or run["status"] != "running":
+            if run["status"] != "running" or key in self.active_hooks:
+                raise ValueError("Неверное начало обработчика")
+            if self.delayed_starts.get(key) == name:
+                del self.delayed_starts[key]
+                return
+            if key in self.seen_tool_hooks:
                 raise ValueError("Неверное начало обработчика")
             if name in STOPS and any(key[0] == owner for key in self.active_hooks):
                 raise ValueError("Неоднозначный порядок остановок")
             if turn is not None:
                 self._activity(owner, _identifier(turn), prompt=name == "userPromptSubmit")
+            if name in TOOL_HOOKS:
+                self.seen_tool_hooks[key] = stamp
             self.active_hooks[key] = name
+            return
+        if run["status"] not in ("completed", "blocked"):
+            raise ValueError("Ошибка выполнения хука " + name)
+        if name in TOOL_HOOKS and key not in self.seen_tool_hooks and key not in self.active_hooks:
+            # Count activity at first delivery. A late start only confirms the same run.
+            self._activity(owner, turn)
+            self.seen_tool_hooks[key] = stamp
+            self.delayed_starts[key] = name
             return
         if self.active_hooks.pop(key, None) != name:
             raise UnpairedHook(f"Нет соответствующего начала обработчика {name}")
-        if run["status"] not in ("completed", "blocked"):
-            raise ValueError("Ошибка выполнения хука " + name)
         if name == "subagentStart":
             if owner in self.started_children or run["status"] != "completed":
                 raise ValueError("Повторный или неподтверждённый subagentStart")
@@ -395,6 +433,7 @@ class Client:
 
     def _complete(self, params):
         owner = _identifier(params["threadId"])
+        self._require_hook_starts(None if owner == self.thread else owner)
         turn = self.turns.get(owner)
         result = params["turn"]
         if (not turn or turn.completed or result["id"] != turn.id or result["status"] != "completed"
@@ -433,6 +472,7 @@ class Client:
             if owner in self.closed:
                 raise ValueError("Поток возобновился после закрытия. Перезагрузи беседу.")
             return
+        self._require_hook_starts(owner)
         turn = self.turns.get(owner)
         if owner not in self.children or turn and not turn.completed:
             raise ValueError("Поток выгружен до подтверждения")
@@ -463,6 +503,7 @@ class Client:
         # A fresh app-server session runs exactly one logical prompt per turn/start.
         # Neither the parent turn ID nor the text alone identifies a request.
         self.requests += 1
+        self.seen_tool_hooks.clear()
         self.messages.clear()
         self.observed_tools.clear()
         params = dict(threadId=thread, input=[dict(type="text", text=prompt)])
@@ -480,7 +521,7 @@ class Client:
                 self._check_hooks(child)
                 self._drain_pending()
         participants = self.children.keys() | {thread}
-        if (self.turns[thread] is not parent or self.active_hooks
+        if (self.turns[thread] is not parent or self.active_hooks or self.delayed_starts
                 or (self.turns.keys() | self.loaded) - participants
                 or not all(current.completed for current in self.turns.values())):
             raise ValueError("Клиент не подтвердил завершение всех участников")

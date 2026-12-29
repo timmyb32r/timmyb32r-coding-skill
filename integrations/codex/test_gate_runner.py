@@ -39,6 +39,18 @@ def _go_jsonl(events):
 
 
 class RunnerTests(unittest.TestCase):
+    def test_complete_project_run_identifies_only_the_reader_package(self):
+        entry = "pkg/providers/s3/reader"
+        package = f"github.com/transferia/transferia/{entry}"
+        events = [("start", package), ("run", package, "TestStage01"),
+                  ("pass", package, "TestStage01"), ("pass", package)]
+        tests = SimpleNamespace(returncode=0, stdout=_go_jsonl(events), stderr=b"")
+        packages = SimpleNamespace(returncode=0, stdout=f"{package}\t/project/{entry}\n".encode())
+        with patch.object(runner._Sandbox, "execute", side_effect=[tests, packages]):
+            result = runner._tests(go_cli, object.__new__(runner._Sandbox), [f"{package}:TestStage01"], entry=entry)
+        self.assertEqual(result["status"], "PASS")
+        self.assertEqual(result["evidence"]["observed_dirs"], [entry])
+
     def test_capture_preserves_bounded_output_after_interruption(self):
         import sys
 
@@ -280,24 +292,40 @@ class RunnerTests(unittest.TestCase):
     def test_go_signature_requires_complete_diagnostic_from_client(self):
         diagnostic = (b"/client/main.go:4:2: not enough arguments in call to price.Total\n"
                       b"\thave (int)\n\twant (int, int)\n")
-        self.assertEqual(go_cli._client_declarations(diagnostic), ["Total"])
+        self.assertEqual(go_cli._client_evidence(diagnostic), {"missing_symbols": ["Total"]})
+        mixed = diagnostic + b"/client/main.go:5:2: undefined: price.New\n"
+        self.assertEqual(go_cli._client_evidence(mixed), {"missing_symbols": ["Total", "New"]})
         for invalid in (diagnostic.split(b"\twant")[0], diagnostic.replace(b"/client/", b"/project/"),
                         diagnostic + b"/client/main.go:5:2: invalid operation\n"):
-            self.assertEqual(go_cli._client_declarations(invalid), [])
+            self.assertEqual(go_cli._client_evidence(invalid), {})
+
+    def test_go_missing_call_requires_the_actual_import_binding(self):
+        source = 'package main\nimport (price "fmt"; real "example.org/price")\nfunc main() {}'
+        names = go_cli._import_names(source, {"example.org/price": "price"})
+        self.assertEqual(names, {"real"})
+        error = b"/client/main.go:7:41: undefined: price.Total\n"
+        self.assertEqual(go_cli._client_evidence(error, names), {"missing_symbols": ["Total"]})
+        self.assertEqual(go_cli._client_evidence(error.replace(b"price.", b"real."), names),
+                         {"missing_symbols": ["Total"], "absent_symbols": ["Total"]})
+
+    def test_unqualified_go_name_is_not_evidence_of_an_absent_public_call(self):
+        error = b"/client/main.go:7:41: undefined: Total\n"
+        self.assertEqual(go_cli._client_evidence(error), {"missing_symbols": ["Total"]})
 
     def test_go_client_can_report_an_undefined_symbol_without_a_column(self):
         error = b"/client/main.go:28: undefined: pkg.Upload\n"
-        self.assertEqual(go_cli._client_declarations(error), ["Upload"])
-        self.assertEqual(go_cli._client_declarations(error.replace(b":28:", b":0:")), [])
-        self.assertEqual(go_cli._client_declarations(error.replace(b":28:", b":28:0:")), [])
+        self.assertEqual(go_cli._client_evidence(error, {"pkg"}), {"missing_symbols": ["Upload"], "absent_symbols": ["Upload"]})
+        self.assertEqual(go_cli._client_evidence(error, {"other"}), {"missing_symbols": ["Upload"]})
+        self.assertEqual(go_cli._client_evidence(error.replace(b":28:", b":0:")), {})
+        self.assertEqual(go_cli._client_evidence(error.replace(b":28:", b":28:0:")), {})
 
     def test_go_function_assignment_identifies_the_public_signature(self):
         error = (b"/client/main.go:8:58: cannot use price.Total (value of type func(value int) int) "
                  b"as func(int, int) (int, error) value in variable declaration\n")
-        self.assertEqual(go_cli._client_declarations(error), ["Total"])
-        self.assertEqual(go_cli._client_declarations(error.replace(b"price.Total", b"price.total")), [])
-        self.assertEqual(go_cli._client_declarations(error.replace(b"func(value int) int", b"string")), [])
-        self.assertEqual(go_cli._client_declarations(error.replace(b"variable declaration", b"argument")), [])
+        self.assertEqual(go_cli._client_evidence(error), {"missing_symbols": ["Total"]})
+        self.assertEqual(go_cli._client_evidence(error.replace(b"price.Total", b"price.total")), {})
+        self.assertEqual(go_cli._client_evidence(error.replace(b"func(value int) int", b"string")), {})
+        self.assertEqual(go_cli._client_evidence(error.replace(b"variable declaration", b"argument")), {})
 
     def test_go_missing_declaration_requires_complete_build_failure(self):
         target = "example.org/report"
@@ -342,6 +370,7 @@ class RunnerTests(unittest.TestCase):
                         self.assertEqual(runner._matches_regressions(go_cli, evidence, set(required)), expected)
                         if expected:
                             self.assertEqual(evidence["missing_declarations"], {required[0]: ["Total"]})
+                            self.assertEqual(evidence["declaration_files"], {required[0]: ["sum_test.go"]})
                         else:
                             self.assertNotIn("failed", evidence)
 

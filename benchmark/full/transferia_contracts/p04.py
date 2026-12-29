@@ -50,6 +50,7 @@ func DiagnosticSingle(source abstract.Source, sink abstract.AsyncSink) interface
 
 import (
     "context"
+    "encoding/json"
     "errors"
     "sync"
     "testing"
@@ -108,6 +109,12 @@ func receivePartitions(t *testing.T, events <-chan abstract.Partition, count int
         }
     }
     return result
+}
+
+func TestContractPartitionJSON(t *testing.T) {
+    encoded, err := json.Marshal(abstract.NewPartition("a", 10))
+    require.NoError(t, err)
+    require.JSONEq(t, `{"topic":"a","partition":10}`, string(encoded))
 }
 
 func TestContractPartitionReconciliation(t *testing.T) {

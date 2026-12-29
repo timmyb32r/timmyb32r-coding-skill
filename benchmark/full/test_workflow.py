@@ -587,6 +587,22 @@ class LocalTests(unittest.TestCase):
         self.assertEqual(receipts["architect"]["input_tokens"], 4)
         self.assertEqual(receipts["reviewer"]["output_tokens"], 2)
 
+    def test_hook_trace_records_pairing_fields_without_hook_payloads(self):
+        from integrations.codex.gate.session import digest
+
+        trace = evidence.Trace()
+        run = dict(id="pre", eventName="preToolUse", source="user", sourcePath="/private/hooks.json",
+                   startedAt=1, displayOrder=0, handlerType="command", executionMode="sync",
+                   scope="turn", status="running", entries=[dict(text="secret")], command="secret")
+        for method, status in (("hook/started", "running"), ("hook/completed", "completed")):
+            trace(dict(method=method, params=dict(threadId="parent", turnId="turn", run=dict(run, status=status))))
+        self.assertEqual(len(trace.events), 2)
+        for event, method, status in zip(trace.events, ("hook/started", "hook/completed"), ("running", "completed")):
+            self.assertEqual(event, dict(method=method, thread="parent", turn="turn", name="preToolUse",
+                                         status=status, id=digest("pre"), startedAt=1, scope="turn", displayOrder=0,
+                                         handlerType="command", executionMode="sync", source="user",
+                                         sourcePath=digest("/private/hooks.json")))
+
     def test_unmatched_hook_blocks_only_the_active_strict_participant(self):
         trace = evidence.Trace()
         trace.parent = "parent"
@@ -595,11 +611,17 @@ class LocalTests(unittest.TestCase):
         run = dict(id="post", eventName="postToolUse", source="user", sourcePath="/hooks.json",
                    startedAt=1, displayOrder=0, handlerType="command", executionMode="sync",
                    scope="turn", status="completed")
-        connection.handlers = {"postToolUse": run}
+        stop = dict(run, status="running", eventName="stop", id="stop")
+        connection.handlers = {"postToolUse": run, "stop": stop}
 
         def submit(prompt):
             trace(dict(method="turn/started", params={"threadId": "parent", "turn": {"id": "turn"}}))
-            connection._hook("hook/completed", dict(threadId="parent", turnId="turn", run=run))
+            for method, hook in (("hook/started", dict(run, status="running", id="other", startedAt=2)),
+                                 ("hook/completed", run),
+                                 ("hook/started", stop)):
+                message = dict(method=method, params=dict(threadId="parent", turnId="turn", run=hook))
+                connection.process.stdout.readline.return_value = artifacts.canonical(message)
+                connection._receive()
 
         with tempfile.TemporaryDirectory() as work:
             session = author.Author("timmy", Path(work) / "private/review", submit, trace)
@@ -608,6 +630,7 @@ class LocalTests(unittest.TestCase):
         self.assertIn("postToolUse", receipt["result"]["reason"])
         self.assertNotIn("quota", receipt)
         self.assertEqual(receipt["events"][0]["method"], "turn/started")
+        self.assertEqual([event["startedAt"] for event in receipt["events"][1:]], [2, 1, 1])
 
     def test_lost_connection_during_turn_is_not_a_participant_failure(self):
         trace = evidence.Trace()

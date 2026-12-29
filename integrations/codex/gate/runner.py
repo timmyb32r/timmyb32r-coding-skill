@@ -213,9 +213,10 @@ def _tests(adapter, sandbox, required, *, entry=None, replay=False):
             "incomplete_test_run": bool(observed),
         })
     evidence = report["evidence"]
-    if adapter is go_cli and evidence.get("observed_tests"):
+    observed = evidence.get("discovered") or evidence.get("observed_tests")
+    if adapter is go_cli and observed:
         try:
-            evidence["observed_dirs"] = go_cli.observed_directories(sandbox, evidence["observed_tests"], entry=entry)
+            evidence["observed_dirs"] = go_cli.observed_directories(sandbox, observed, entry=entry)
         except (OSError, Blocked):
             evidence["observed_dirs"] = None
     return report
@@ -250,9 +251,7 @@ def _case(adapter, sandbox, entry, case, *, additional=()):
             return observation(case["case"], "BLOCKED", evidence)
         if adapter is python_cli and result.returncode == 1:
             if client:
-                missing = python_cli.missing_symbols(result.stderr, entry)
-                if missing:
-                    evidence["missing_symbols"] = missing
+                evidence.update(python_cli.client_evidence(result.stderr, entry, source))
             errors = re.findall(rb"(?m)^(NameError|ImportError|ModuleNotFoundError):", result.stderr)
             if b"ModuleNotFoundError" in errors:
                 evidence["observed"]["error"] = "ModuleNotFoundError"

@@ -14,6 +14,37 @@ REVIEWER, ARCHITECT = test_hooks.ROLES
 ROOT_AGENT = "/root"
 
 
+def patch_request(home, event, call, *, wrapped=False, duplicate=False):
+    """Codex writes the request before PreToolUse and the refusal after it."""
+    thread, turn = event["session_id"], event["turn_id"]
+    path = home / "sessions/2026/12/29" / f"rollout-2026-12-29T15-52-17-{thread}.jsonl"
+    path.parent.mkdir(parents=True)
+    event["transcript_path"] = str(path)
+    command = "*** Begin Patch\n*** Update File: fixture\n@@\n-missing\n+new\n*** End Patch"
+    if duplicate:
+        command = command.replace("*** End Patch", "*** Update File: fixture\n@@\n-new\n+other\n*** End Patch")
+    request = dict(tool_name="apply_patch", tool_use_id=call, tool_input={"command": command})
+    session = dict(type="session_meta", ordinal=0, payload=dict(id=thread, session_id=thread, cwd=event["cwd"]))
+    metadata = dict(internal_chat_message_metadata_passthrough=dict(turn_id=turn),
+                    call_id="outer" if wrapped else call)
+    item = dict(type="custom_tool_call", name="apply_patch", input=command, **metadata)
+    if wrapped:
+        item.update(name="exec", input=f"text(await tools.apply_patch(`{command}`))\n")
+    entry = dict(type="response_item", ordinal=13, payload=item,
+                 metadata=dict(history_sequence=8, client_authored=False))
+    path.write_text(json.dumps(session) + "\n" + json.dumps(entry) + "\n")
+    error = f"apply_patch verification failed: Failed to find expected lines in {event['cwd']}/fixture:\nmissing"
+    if duplicate:
+        error = f"apply_patch verification failed: invalid patch: multiple operations target {event['cwd']}/fixture"
+    if wrapped:
+        error = [dict(type="input_text", text="Script failed\nWall time 0.1 seconds\nOutput:\n"),
+                 dict(type="input_text", text="Script error:\n" + error)]
+    output = dict(type="custom_tool_call_output", output=error, **metadata)
+    refusal = dict(type="response_item", ordinal=14, payload=output,
+                   metadata=dict(history_sequence=9, client_authored=False))
+    return request, path, refusal
+
+
 class DesktopLaunchTests(unittest.TestCase):
     def trace(self, phase=INITIAL):
         hooks = test_hooks.HookTests()
@@ -23,6 +54,116 @@ class DesktopLaunchTests(unittest.TestCase):
         if phase == FINAL:
             hooks.complete_pair(INITIAL)
         return hooks
+
+    def test_patch_refusal_releases_only_the_original_call(self):
+        for fault in ("", "turn", "call", "error", "incomplete", "rotated", "unsafe", "command", "thread", "late"):
+            with self.subTest(fault=fault):
+                hooks = self.trace()
+                hooks.root["cwd"] = str(hooks.directory.resolve())
+                hooks.send("UserPromptSubmit", prompt="Edit fixture")
+                request, path, refusal = patch_request(hooks.directory, hooks.root, "edit")
+                if fault in ("command", "thread"):
+                    path.write_text(path.read_text().replace("missing" if fault == "command" else "session-a", "other"))
+                hooks.send("PreToolUse", **request)
+                self.assertIn("PostToolUse", hooks.denied_launch(REVIEWER, INITIAL))
+                output = refusal["payload"]
+                if fault == "turn":
+                    output["internal_chat_message_metadata_passthrough"]["turn_id"] = "other"
+                if fault == "call":
+                    output["call_id"] = "other"
+                if fault == "error":
+                    output["output"] = "patch failed after writing"
+                if fault == "rotated":
+                    path.rename(path.with_suffix(".old"))
+                    path.write_bytes(path.with_suffix(".old").read_bytes())
+                if fault == "unsafe":
+                    path.chmod(0o666)
+                with path.open("a") as log:
+                    log.write(json.dumps(refusal) + ("" if fault == "incomplete" else "\n"))
+                if fault == "late":
+                    hooks.complete_pair(INITIAL)
+                    hooks.send("PostToolUse", **request, tool_response={"status": "completed"})
+                    self.assertTrue(review_status(hooks.directory, digest(hooks.root["session_id"]))["closed"])
+                elif fault:
+                    self.assertIn("PostToolUse", hooks.denied_launch(REVIEWER, INITIAL))
+                else:
+                    hooks.complete_pair(INITIAL)
+                    hooks.complete_pair(FINAL)
+                    self.assertEqual(hooks.send("Stop"), {})
+
+    def test_only_a_single_literal_exec_patch_can_release_its_inner_call(self):
+        for fault in ("", "extra", "interpolation", "different", "other_call", "other_turn", "extra_output", "usage"):
+            with self.subTest(fault=fault):
+                hooks = self.trace()
+                hooks.root["cwd"] = str(hooks.directory.resolve())
+                hooks.send("UserPromptSubmit", prompt="Edit fixture")
+                request, path, refusal = patch_request(hooks.directory, hooks.root, "exec-inner", wrapped=True)
+                script = path.read_text()
+                if fault == "extra":
+                    path.write_text(script.replace("text(await", "text(1); text(await"))
+                if fault == "interpolation":
+                    request["tool_input"]["command"] += "${expression}"
+                    path.write_text(script.replace("`))", "${expression}`))"))
+                if fault == "different":
+                    request["tool_input"]["command"] += "\n"
+                hooks.send("PreToolUse", **request)
+                output = refusal["payload"]
+                if fault == "other_call":
+                    output["call_id"] = "other"
+                if fault == "other_turn":
+                    output["internal_chat_message_metadata_passthrough"]["turn_id"] = "other"
+                if fault == "extra_output":
+                    output["output"].insert(1, dict(type="input_text", text="another operation"))
+                if fault == "usage":
+                    refusal["ordinal"] += 1
+                    usage = dict(type="token_usage_record", ordinal=14, payload=dict(
+                        session_id="session-a", thread_id="session-a", turn_id="other", root_turn_id="turn-1"))
+                    with path.open("a") as log:
+                        log.write(json.dumps(usage) + "\n")
+                with path.open("a") as log:
+                    log.write(json.dumps(refusal) + "\n")
+                if fault:
+                    self.assertIn("PostToolUse", hooks.denied_launch(REVIEWER, INITIAL))
+                else:
+                    hooks.complete_pair(INITIAL)
+
+    def test_duplicate_target_refusal_allows_retry_only_for_the_duplicated_path(self):
+        for fault in ("", "single", "wrong_path", "partial"):
+            with self.subTest(fault=fault):
+                hooks = self.trace()
+                hooks.root["cwd"] = str(hooks.directory.resolve())
+                hooks.send("UserPromptSubmit", prompt="Edit fixture")
+                request, path, refusal = patch_request(hooks.directory, hooks.root, "exec-edit",
+                                                       wrapped=True, duplicate=fault != "single")
+                hooks.send("PreToolUse", **request)
+                answer = refusal["payload"]["output"][1]
+                if fault == "single":
+                    answer["text"] = ("Script error:\napply_patch verification failed: invalid patch: "
+                                      f"multiple operations target {hooks.root['cwd']}/fixture")
+                elif fault == "wrong_path":
+                    answer["text"] = answer["text"].replace("/fixture", "/unrelated")
+                elif fault == "partial":
+                    answer["text"] += "\npartial write"
+                with path.open("a") as log:
+                    log.write(json.dumps(refusal) + "\n")
+                if fault:
+                    self.assertIn("PostToolUse", hooks.denied_launch(REVIEWER, INITIAL))
+                else:
+                    hooks.complete_pair(INITIAL)
+
+    def test_one_exec_refusal_cannot_release_two_inner_calls(self):
+        hooks = self.trace()
+        hooks.root["cwd"] = str(hooks.directory.resolve())
+        hooks.send("UserPromptSubmit", prompt="Edit fixture")
+        request, path, refusal = patch_request(hooks.directory, hooks.root, "exec-first", wrapped=True)
+        other = dict(request, tool_use_id="exec-second")
+        hooks.send("PreToolUse", **request)
+        hooks.send("PreToolUse", **other)
+        with path.open("a") as log:
+            log.write(json.dumps(refusal) + "\n")
+        self.assertIn("PostToolUse", hooks.denied_launch(REVIEWER, INITIAL))
+        hooks.send("PostToolUse", **other, tool_response={"status": "completed"})
+        self.assertIn("PostToolUse", hooks.denied_launch(REVIEWER, INITIAL))
 
     def worker_commands(self, hooks, count=1):
         worker = hooks.new_agent("worker")
@@ -64,18 +205,40 @@ class DesktopLaunchTests(unittest.TestCase):
                 db.execute("INSERT INTO thread_items VALUES (?,?,?,?,?)",
                            (thread, turn, item_id, "subAgentActivity", json.dumps(item)))
 
+    def test_current_parent_recovers_only_matching_exits_before_review(self):
+        hooks = self.trace()
+        parent = dict(agent_id=hooks.root["session_id"], turn_id=hooks.root["turn_id"])
+        for name in ("first", "second"):
+            call = dict(tool_name="exec_command", tool_use_id=name, tool_input={"cmd": "make check"})
+            hooks.send("PreToolUse", **call)
+            self.index_command(hooks, dict(call, **parent))
+        self.assertIn("spawn_agent", hooks.send("Stop", hook_run_id="review")["reason"])
+        hooks.complete_pair(INITIAL, identified=True)
+        call = dict(call, tool_use_id="last")
+        hooks.send("PreToolUse", **call)
+        self.index_command(hooks, dict(call, agent_id=parent["agent_id"], turn_id="other"))
+        self.assertIn("PostToolUse", hooks.denied_launch(REVIEWER, INITIAL))
+        self.index_command(hooks, dict(call, **parent), status="failed", exitCode=1)
+        hooks.complete_pair(INITIAL, identified=True)
+        hooks.complete_pair(FINAL, identified=True)
+        self.assertEqual(hooks.send("Stop"), {})
+        self.assertEqual(review_status(hooks.directory, digest(parent["agent_id"]))["completion"], "PASS")
+
     def test_completed_worker_and_previous_parent_recover_before_both_reviews(self):
         hooks = self.trace()
         worker, (job,) = self.worker_commands(hooks)
         self.index_command(hooks, job)
+        parent = hooks.root.copy()
+        calls = []
         for name in ("first", "second"):
             call = dict(tool_name="exec_command", tool_use_id=name, tool_input={"cmd": "make check"})
             self.assertEqual(hooks.send("PreToolUse", **call), {})
-            self.index_command(hooks, dict(call, agent_id=hooks.root["session_id"], turn_id=hooks.root["turn_id"]))
+            calls.append(dict(call, agent_id=parent["session_id"], turn_id=parent["turn_id"]))
         self.assertIn("SubagentStop", hooks.denied_launch(REVIEWER, INITIAL))
-        parent = hooks.root.copy()
         hooks.root["turn_id"] = "next"
         hooks.send("UserPromptSubmit", prompt="Finish review")
+        for call in calls:
+            self.index_command(hooks, call)
         self.index_turn(hooks, parent, worker)
         self.assertIn("PostToolUse", hooks.denied_launch(REVIEWER, INITIAL))
         self.index_turn(hooks, parent)

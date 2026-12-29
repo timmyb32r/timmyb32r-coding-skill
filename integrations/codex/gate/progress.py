@@ -20,15 +20,17 @@ def _sources(root, tree, names):
     return {contracts.digest([str(root), name]): tree[name][-1] for name in names}
 
 
-def review_checks(cwd, lines, findings):
+def review_checks(cwd, findings):
     """Bind each reviewer's check to the preceding objection and reviewed files."""
     requested = {}
+    lines = list(findings.values())
+    ids = list(findings)
     for i, line in enumerate(lines):
         if not i or not line.startswith(CHECK_PREFIX) or lines[i - 1].startswith(CHECK_PREFIX):
             continue
         files, _, command = line.removeprefix(CHECK_PREFIX).partition(" | ")
         if _TEST.fullmatch(command):
-            requested[findings[i - 1]] = (command, {name.strip() for name in files.split(",")})
+            requested[ids[i - 1]] = (command, {name.strip() for name in files.split(",")})
     if not requested or not Path(cwd).is_absolute():
         return {}
     try:

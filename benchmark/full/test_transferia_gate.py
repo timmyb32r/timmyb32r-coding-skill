@@ -99,6 +99,8 @@ class TransferiaGateTest(unittest.TestCase):
         self.assertNotIn("inspections", profile)
         instructions = runtime._timmy_instructions(profile)
         self.assertIn("published call", instructions)
+        self.assertIn("kind=keep only for a call available on the original project", instructions)
+        self.assertIn("kind correction and preserve every other field", instructions)
         self.assertIn("construct a valid input", instructions)
         self.assertIn("read the result", instructions)
         self.assertIn("updating only data.interface", instructions)
@@ -295,6 +297,8 @@ func main() {{
             self.assertEqual(inputs["prompt"], prompt)
             self.assertEqual(inputs["requirements"], [dict(source=source, kind="add", when=when, expect=expect)])
             self.assertIn(profile["public_interface"], inputs["public_interface"])
+            if task["id"] == "P04":
+                self.assertIn('"topic" and "partition"', inputs["public_interface"])
             self.assertIn(signature.partition("(")[0], profile["public_interface"])
             known = signature in inputs["public_interface"]
             packet = dict(assignment=inputs["assignment"], gaps=[], questions=[] if known else [question],

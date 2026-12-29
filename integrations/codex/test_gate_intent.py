@@ -10,6 +10,10 @@ from contextlib import closing
 from unittest.mock import patch
 
 import test_hooks
+import test_gate_mcp
+from test_gate_desktop import patch_request
+from gate.contracts import canonical
+from gate.persistence import receipt
 from review_hook import digest, request_recheck, review_status, update_session
 
 INITIAL, FINAL = "[review]", "[final-review]"
@@ -39,6 +43,54 @@ class RequestTests(unittest.TestCase):
         result = subprocess.run(command, cwd=self.root, shell=True, capture_output=True, check=True)
         after = self.hooks.send("PostToolUse", **call, tool_response={"exit_code": result.returncode})
         return before, after
+
+    def test_strict_patch_refusal_allows_a_corrected_patch_after_freeze(self):
+        for fault in ("", "call", "turn", "owner"):
+            with self.subTest(fault=fault):
+                self.check_patch_refusal_at_stop(fault)
+
+    def check_patch_refusal_at_stop(self, fault):
+        gate = test_gate_mcp.GateMcpTests()
+        gate.setUp()
+        self.addCleanup(gate.doCleanups)
+        gate.bind_client()
+        self.enterContext(patch.dict("os.environ", CODEX_HOME=str(gate.directory)))
+        self.assertEqual(gate.invoke(gate.begin)["status"], "PASS")
+        frozen = gate.invoke(dict(action="freeze", run=gate.run_id))
+        self.assertEqual(frozen["status"], "PASS")
+        request, path, refusal = patch_request(gate.directory, gate.event, "exec-inner", wrapped=True)
+        self.assertEqual(gate.send("PreToolUse", **request), {})
+        corrected = gate.call({"command": request["tool_input"]["command"].replace("missing", "old")}, "apply_patch")
+        gate.denied(gate.send("PreToolUse", **corrected))
+        refusal["ordinal"] += 1
+        usage = dict(type="token_usage_record", ordinal=14, payload=dict(
+            session_id="test", thread_id="test", turn_id="parent", root_turn_id="parent"))
+        with path.open("a") as log:
+            log.write(json.dumps(usage) + "\n")
+            log.write(json.dumps(refusal) + "\n")
+        self.assertEqual(gate.send("PreToolUse", **corrected), {})
+        self.assertTrue(review_status(gate.directory, digest("test"))["busy"])
+        (gate.root / "timmy_regressions.json").write_bytes(canonical(frozen["cases"]))
+        gate.send("PostToolUse", **corrected, tool_response={"status": "completed"})
+        self.assertFalse(review_status(gate.directory, digest("test"))["busy"])
+        self.assertEqual(gate.invoke(dict(action="check", run=gate.run_id))["status"], "PASS")
+        gate.approve_reviews(client=True)
+        stop = gate.send("Stop")
+        turn = gate.event["turn_id"]
+        event = dict(agent="same-thread", parent=True, turn=turn, request=1,
+                     marker=stop["systemMessage"].split(" ")[1],
+                     operations=[(None, turn, request["tool_use_id"], "apply_patch"),
+                                 (None, turn, corrected["tool_use_id"], "apply_patch")])
+        if fault:
+            owner = "other" if fault == "owner" else None
+            event["operations"].append((owner, "other" if fault == "turn" else turn,
+                                        "other" if fault == "call" else request["tool_use_id"], "apply_patch"))
+            with self.assertRaisesRegex(ValueError, "PreToolUse"):
+                gate.client_event("stop", **event)
+            self.assertEqual(receipt(gate.directory, gate.root, gate.run_id)["status"], "BLOCKED")
+            return
+        gate.client_event("stop", **event)
+        self.assertEqual(receipt(gate.directory, gate.root, gate.run_id)["status"], "PASS")
 
     def test_reads_and_planning_need_no_review(self):
         with closing(sqlite3.connect(self.root / "db")) as db:

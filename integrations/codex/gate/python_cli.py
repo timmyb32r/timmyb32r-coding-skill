@@ -1,4 +1,5 @@
 """Python modules, script entry points and unittest discovery in the execution image."""
+import ast
 import re
 
 from .contracts import decode, observation, test_outcome
@@ -221,17 +222,38 @@ def tests(sandbox, required, *, entry=None, replay=False):
     return observation("tests", status, evidence)
 
 
-def missing_symbols(stderr, entry):
+def client_evidence(stderr, entry, source):
     """Recognize the same absent name in the independent caller's traceback."""
-    module = re.escape(python_module(entry))
+    module = python_module(entry)
+    pattern = re.escape(module)
     filename = re.escape("/project/" + entry)
     lines = stderr.decode("utf-8", "replace").splitlines()
     if not lines:
-        return []
+        return {}
     match = re.fullmatch(
-        rf"AttributeError: module '{module}' has no attribute '(\w+)'"
-        rf"|ImportError: cannot import name '(\w+)' from '{module}' \({filename}\)", lines[-1])
-    return [match[1] or match[2]] if match else []
+        rf"AttributeError: module '{pattern}' has no attribute '(\w+)'"
+        rf"|ImportError: cannot import name '(\w+)' from '{pattern}' \({filename}\)", lines[-1])
+    if not match:
+        return {}
+    name = match[1] or match[2]
+    evidence = {"missing_symbols": [name]}
+    frames = re.findall(r'(?m)^  File "([^"]+)", line (\d+), in ', "\n".join(lines))
+    if not frames or frames[-1][0] != "/client/main.py":
+        return evidence
+    line = frames[-1][1]
+    tree = ast.parse(source)
+    bindings = {alias.asname or module for node in tree.body if isinstance(node, ast.Import)
+                for alias in node.names if alias.name == module}
+    for node in ast.walk(tree):
+        if str(getattr(node, "lineno", None)) != line:
+            continue
+        if (match[2] and isinstance(node, ast.ImportFrom) and not node.level and node.module == module
+                and any(alias.name == name for alias in node.names)):
+            evidence["absent_symbols"] = [name]
+        if (match[1] and isinstance(node, ast.Attribute) and node.attr == name
+                and isinstance(node.value, (ast.Name, ast.Attribute)) and ast.unparse(node.value) in bindings):
+            evidence["absent_symbols"] = [name]
+    return evidence
 
 
 def _real_tests(names):

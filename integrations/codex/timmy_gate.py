@@ -101,6 +101,27 @@ def _verified_baseline(state) -> Path:
     return baseline
 
 
+def _correct_missing_calls(store, state, root, profile, requirements):
+    """Only reclassify a failed keep probe for a public call absent on B."""
+    previous = state.get("replaced", [])
+    if (not project.enabled(profile) or not previous or state.get("continue_from")
+            or state.get("frozen") or state.get("packet_hash") or state.get("tester_packet")):
+        raise ValueError("requirements already registered")
+    allowed = previous[-1].get("missing_calls", [])
+    updated = {item["id"]: item for item in requirements}
+    if len(updated) != len(state["requirements"]):
+        raise ValueError("requirements already registered")
+    for item in state["requirements"]:
+        revised = updated.get(item["id"])
+        if revised == item:
+            continue
+        if item["id"] not in allowed or revised != dict(item, kind="add"):
+            raise ValueError("requirements already registered")
+    if snapshot.fingerprint(root, profile=profile) != state["baseline"]:
+        raise Conflict("new independent cases after edits require isolation")
+    store.update(state["run"], state["revision"], {"requirements": requirements})
+
+
 def begin(store, state, root, data):
     profile = profile_for(store.database.parent, root)
     requirements = project_requirements(data["requirements"], profile)
@@ -113,10 +134,12 @@ def begin(store, state, root, data):
             return replace_assignment(store, state, root, data, requirements, profile)
         if state.get("failed_ticket") == state["ticket"]:
             raise ValueError("tester ticket failed, use replace_ticket and reason from status")
-        if canonical(state["requirements"]) != canonical(requirements) or previous != state["continue_from"]:
+        if previous != state["continue_from"]:
             raise ValueError("requirements already registered")
-        if state.get("packet_hash"):
+        if state.get("packet_hash") or (state.get("replaced") and state["replaced"][-1].get("missing_calls")):
             _check_packet_interface(state, data)
+        if canonical(state["requirements"]) != canonical(requirements):
+            _correct_missing_calls(store, state, root, profile, requirements)
         return {"ticket": state["ticket"], "reuse_packet": bool(state.get("packet_hash"))}
     ticket = secrets.token_hex(16)
     if previous:
@@ -168,7 +191,7 @@ def begin(store, state, root, data):
     return {"ticket": fields["ticket"], "reuse_packet": "packet_hash" in fields}
 
 
-def replace_assignment(store, state, root, data, requirements, profile):
+def replace_assignment(store, state, root, data, requirements, profile, *, missing_calls=()):
     if (data["replace_ticket"] != state["ticket"] or not (state.get("packet_hash") or state.get("failed_ticket") == state["ticket"])
             or not data["reason"].strip() or data.get("continue_from") != state["continue_from"]):
         raise ValueError("expected current ticket, response and reason")
@@ -176,7 +199,10 @@ def replace_assignment(store, state, root, data, requirements, profile):
         raise Conflict("new independent cases after edits require isolation")
     if any(canonical(item) not in [canonical(c) for c in requirements] for item in state["requirements"]):
         raise ValueError("cannot drop established requirements")
-    previous = state.get("replaced", []) + [{"packet": state.get("packet_hash"), "reason": data["reason"]}]
+    replacement = {"packet": state.get("packet_hash"), "reason": data["reason"]}
+    if missing_calls:
+        replacement["missing_calls"] = missing_calls
+    previous = state.get("replaced", []) + [replacement]
     ticket = secrets.token_hex(16)
     store.update(state["run"], state["revision"], dict(ticket=ticket, packet_hash=None, tester_packet=None,
                  packet_agent=None, requirements=requirements, replaced=previous, frozen=None, failed_ticket=None))
@@ -254,8 +280,19 @@ def check_baseline(state, profile, frozen, store=None):
                 reason = "independent cases did not distinguish the baseline: " + ", ".join(unchanged)
         if reason:
             replacement = {"replace_ticket": state["ticket"], "reason": reason, "continue_from": state["continue_from"]}
+            missing = []
+            if failed and project.enabled(profile) and not state["continue_from"]:
+                missing = [
+                    item["id"] for item in requirements if item["kind"] == "keep" and not item.get("bugfix")
+                    and frozen["covers"].get(item["id"]) and all(
+                        name in failed and history[key][name]["evidence"].get("absent_symbols")
+                        for name in frozen["covers"][item["id"]])
+                ]
+                if missing:
+                    reason = ("Missing public call on baseline. For " + ", ".join(missing)
+                              + " change only kind from keep to add, preserving all other fields")
             replace_assignment(store, {**state, "revision": revision}, Path(state["root"]),
-                               replacement, requirements, profile)
+                               replacement, requirements, profile, missing_calls=missing)
             raise ValueError(reason + ". Repeat begin for a fresh packet.")
     observed = {r["id"]: r for r in before}
     if observed["build"]["status"] != "PASS":
@@ -496,7 +533,7 @@ def check(store, state, root, profile):
     files = snapshot.test_files(tree, test_files)
     for name, fingerprint in protected.items():
         if files.get(name) != fingerprint:
-            raise ValueError("existing test changed, review and approve the new baseline")
+            raise ValueError(f"existing test changed ({name}), review and approve the new baseline")
     regressions = [item["regression"] for item in frozen["requirements"]
                    if (item["kind"] in ("add", "change") or item.get("bugfix"))
                    and item["stage"] == "now" and item["proof"] != "inspection"]

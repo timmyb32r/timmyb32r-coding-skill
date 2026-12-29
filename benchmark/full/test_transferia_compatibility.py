@@ -86,6 +86,7 @@ class TransferiaCompatibilityTest(unittest.TestCase):
         self.assertIn('Topic string and Partition uint32', public)
         self.assertIn('"topic" and "partition"', public)
         self.assertIn("abstract.Partition", tests)
+        self.assertIn('{"topic":"a","partition":10}', tests)
 
     def test_metrics_clients_know_how_to_collect_a_registry_snapshot(self):
         for task in ("P28", "P29"):

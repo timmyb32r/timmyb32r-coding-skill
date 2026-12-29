@@ -61,9 +61,14 @@ class Trace:
                 self.roles[thread["id"]] = _ROLES.get(role, "other")
         if method == "error" or "error" in message:
             self.errors.append((data.get("error") or message.get("error") or {}).get("message", ""))
-        if method == "hook/completed" and data["run"]["eventName"] in ("stop", "subagentStop"):
+        if method in ("hook/started", "hook/completed"):
+            run = data["run"]
+            # Keep correlation keys, never hook commands, output, or Stop markers.
             self.events.append(dict(method=method, thread=data["threadId"], turn=data["turnId"],
-                                    name=data["run"]["eventName"], status=data["run"]["status"]))
+                                    name=run["eventName"], status=run["status"], id=agent_id(run["id"]),
+                                    startedAt=run["startedAt"], scope=run["scope"], displayOrder=run["displayOrder"],
+                                    handlerType=run["handlerType"], executionMode=run["executionMode"],
+                                    source=run["source"], sourcePath=agent_id(run["sourcePath"])))
         if method == "thread/tokenUsage/updated":
             self._tokens(data["threadId"], data["tokenUsage"])
         if method in ("turn/started", "turn/completed"):

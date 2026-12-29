@@ -138,4 +138,5 @@ def baseline_identity(row):
     if row["id"] == "build" or status == "PASS":
         return status
     observed = evidence.get("observed", {})
-    return status, observed.get("exit"), observed.get("stdout_sha256"), evidence.get("missing_symbols")
+    return (status, observed.get("exit"), observed.get("stdout_sha256"),
+            evidence.get("missing_symbols"), evidence.get("absent_symbols"))
