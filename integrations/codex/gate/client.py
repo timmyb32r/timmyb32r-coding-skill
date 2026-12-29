@@ -192,6 +192,14 @@ class Client:
             message = decode(line)
             if self.observe is not None:
                 self.observe(message)
+            # The server is retrying this stream. Keep waiting for the original
+            # reply or Stop, without sending a second request.
+            if message.get("method") == "error" and "id" not in message and "error" not in message:
+                params = message.get("params") or {}
+                info = (params.get("error") or {}).get("codexErrorInfo")
+                if (params.get("willRetry") is True and isinstance(info, dict) and len(info) == 1
+                        and isinstance(info.get("responseStreamDisconnected"), dict)):
+                    continue
             if self.tool is None or message.get("method") != "item/tool/call" or "id" not in message:
                 break
             self.send({"id": message["id"], "result": self.tool(message["params"])})

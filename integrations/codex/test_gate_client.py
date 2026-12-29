@@ -120,12 +120,14 @@ class ClientTests(unittest.TestCase):
     def child_stop(self, agent, turn, marker):
         return [*self.hook("subagentStop", agent, turn, marker), finish(agent, turn)]
 
-    def run_events(self, *notifications, listing=None):
+    def run_events(self, *notifications, listing=None, observe=None):
         self.events.clear()
         server = AppServer(listing or (lambda params: self.response), notifications)
         self.queries = server.queries
         self.notifications = server.pending
-        client = Client(server)
+        self.sent = Mock(side_effect=server.stdin.write)
+        server.stdin.write = self.sent
+        client = Client(server, observe=observe)
         key = client.bind(self.directory, self.session, "parent", self.root, self.config)
         path = binding(self.directory, self.session)
         data = canonical(dict(root=str(self.root), hooks=key, installation=digest(self.config),
@@ -149,6 +151,36 @@ class ClientTests(unittest.TestCase):
         self.assertIn("Stderr is unconstrained", request)
         self.assertIn("default JSON for id 9", request)
         self.assertIn("one file at a time with cat and a literal absolute path", request)
+
+    def test_reconnecting_stream_waits_for_the_original_turn_and_stop(self):
+        notice = dict(method="error", params=dict(
+            threadId="parent", turnId="turn", willRetry=True,
+            error=dict(message="Reconnecting... 2/5", codexErrorInfo={"responseStreamDisconnected": {
+                "httpStatusCode": None}})))
+        start, stop = self.hook()
+        observed = []
+        self.assertEqual(self.run_events(start, notice, stop, finish(), observe=observed.append), [])
+        self.assertEqual(observed.count(notice), 1)
+        methods = [decode(call.args[0])["method"] for call in self.sent.call_args_list]
+        self.assertEqual(methods.count("turn/start"), 1)
+        self.assertEqual([event["kind"] for event in self.events], ["stop"])
+        for error in (dict(notice, id=1), dict(notice, params=dict(notice["params"], willRetry=False)),
+                      dict(notice, params=dict(notice["params"], willRetry=1)),
+                      dict(notice, params=dict(notice["params"], error={"message": "failed"}))):
+            with self.subTest(error=error):
+                with self.assertRaises(ValueError):
+                    self.run_events(start, error, stop, finish())
+                self.assertEqual(self.events, [])
+        for info in ({"responseStreamDisconnected": {}, "rateLimitExceeded": {}},
+                     {"responseStreamDisconnected": None}):
+            with self.subTest(info=info):
+                error = dict(notice, params=dict(notice["params"], error={"codexErrorInfo": info}))
+                with self.assertRaises(ValueError):
+                    self.run_events(start, error, stop, finish())
+                self.assertEqual(self.events, [])
+        with self.assertRaises(ValueError):
+            self.run_events(notice, finish())
+        self.assertEqual(self.events, [])
 
     def test_stop_requires_a_unique_pair_on_the_current_thread_and_turn(self):
         start, stop = self.hook()
