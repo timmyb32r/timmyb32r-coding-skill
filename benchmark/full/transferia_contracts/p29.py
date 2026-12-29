@@ -7,7 +7,10 @@ def contract(number):
 *PendingReader. Readers support StartWaitingForPositionConfirmation(PendingPosition),
 Confirm(PendingPosition), Close(). OrderedPosition(stream any, offset uint64) PendingPosition is
 cumulative, ExactPosition(stream any, offset uint64) PendingPosition is individual. Publish the
-age once per second, zero for an active reader with no pending events.""",
+age once per second, zero for an active reader with no pending events.
+Use github.com/transferia/transferia/library/go/core/metrics for metrics.Registry. A client can
+pass solomon.NewRegistry(nil) from its solomon subpackage, call registry.Gather() and inspect
+Name() and Value() on each metric in the returned snapshot's List().""",
         "",
         r"""package replication_pending_test
 

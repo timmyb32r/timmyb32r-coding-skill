@@ -48,6 +48,9 @@ def validate_requirements(requirements, profile=None):
             raise ValueError("missing expected behavior")
         if item["proof"] not in ("project", "process", "inspection"):
             raise ValueError("unsupported proof")
+        if item.get("bugfix") and (item["proof"] != "process" or
+                                  ("failure" not in item and not project.enabled(profile))):
+            raise ValueError("a bug fix needs an independent process case and baseline evidence")
         if item["stage"] != "now" and item["proof"] != "project":
             raise ValueError("only project checks can be deferred")
         if (item["stage"] == "now" and item["proof"] == "project"
@@ -243,7 +246,8 @@ def check_baseline(state, profile, frozen, store=None):
                 reason = "independent case failed before observing the baseline: " + ", ".join(invalid)
             unchanged = sorted(
                 item["id"] for item in requirements
-                if item["kind"] in ("add", "change") and item.get("proof") == "process" and item["stage"] == "now"
+                if (item["kind"] in ("add", "change") or item.get("bugfix"))
+                and item.get("proof") == "process" and item["stage"] == "now"
                 and all(history[key].get(name, {}).get("status") == "PASS" for name in frozen["covers"][item["id"]])
             )
             if unchanged and not reason:
@@ -266,6 +270,13 @@ def check_baseline(state, profile, frozen, store=None):
     for item in requirements:
         ids = frozen["covers"].get(item["id"], [])
         if item.get("bugfix"):
+            if "failure" not in item and project.enabled(profile):
+                # The isolated tester chooses case names after registration. Bind the actual
+                # observation to its requirement, never an author's prediction or a compiler exit.
+                if not any(observed[name]["status"] == "FAIL" and "observed" in observed[name]["evidence"]
+                           for name in ids):
+                    raise ValueError("bug not reproduced on original baseline")
+                continue
             failure = item["failure"]
             if failure["case"] not in ids:
                 raise ValueError("bug case not linked")
@@ -331,12 +342,22 @@ def freeze(store, state, root, profile, data):
     return {"tests": digest(frozen)}
 
 
-def replacements(baseline, requirements):
-    previous = baseline / "timmy_regressions.json"
-    old = decode(previous.read_bytes()) if previous.exists() else []
+def _regression_bank(raw):
+    old = decode(raw) if raw is not None else []
     if not isinstance(old, list):
         raise ValueError("invalid regression bank")
-    prior = {digest(item): item for item in old}
+    return {digest(item): item for item in old}
+
+
+def _previous_cases(root, profile, baseline):
+    raw = snapshot.project_file(root, "timmy_regressions.json", profile=profile, baseline=baseline)
+    return [dict(key=key, case=item["case"], source=item["source"], expect=item["expect"], reason=item["reason"])
+            for key, item in _regression_bank(raw).items()]
+
+
+def replacements(baseline, requirements):
+    previous = baseline / "timmy_regressions.json"
+    prior = _regression_bank(previous.read_bytes() if previous.exists() else None)
     retired = set()
     for item in requirements:
         if item["kind"] not in ("change", "retire"):
@@ -603,11 +624,15 @@ def execute(directory, root, action, run_id, data):
         # Show only this run's public inputs. Other registry entries and local
         # configuration are not part of the task given to the author.
         fields = ("language", "adapter", "fixture", "public_interface", "allowed_args",
-                  "required_tests", "deferred", "inspections")
+                  "required_tests", "deferred", "inspections", "client_entries")
         contract = {name: profile[name] for name in fields if name in profile}
         if project.enabled(profile):
             contract["entry"] = profile["entry"]
             contract["max_client_bytes"] = project.MAX_CLIENT_BYTES
+            if not state.get("ticket"):
+                previous = _previous_cases(root, profile, state["baseline"])
+                if previous:
+                    contract["previous_cases"] = previous
         if profile.get("transport") == "mcp":
             step = {"next": "freeze" if state.get("packet_hash") else "begin"}
             if state.get("clarification"):

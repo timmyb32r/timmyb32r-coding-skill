@@ -147,7 +147,7 @@ html[lang=ru] :is(.brand,.cases,#leaderboard) span[lang=en]{display:none}
 .views a[aria-current]::after{content:"";position:absolute;inset:auto 0 -1px;height:3px;background:currentColor}
 #leaderboard{container-type:inline-size;width:min(1080px,92%);margin:auto;overflow-wrap:anywhere;font-variant-numeric:tabular-nums}
 #leaderboard header p{max-width:78ch;text-wrap:pretty}
-.disciplines{display:grid;grid-auto-flow:column;grid-auto-columns:1fr;gap:4px;background:#e6ede8;padding:4px;border-radius:12px;margin:26px 0 16px}
+.disciplines{display:grid;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr);gap:4px;background:#e6ede8;padding:4px;border-radius:12px;margin:26px 0 16px}
 .disciplines button{background:none;color:var(--muted);font:inherit;font-weight:650;font-size:15px;cursor:pointer;min-height:44px;padding:6px;border:0;border-radius:9px}
 .disciplines button:hover{background:#ffffff80}
 .disciplines button[aria-pressed=true]{color:white;background:var(--accent)}
@@ -172,6 +172,7 @@ html[lang=ru] :is(.brand,.cases,#leaderboard) span[lang=en]{display:none}
 .meter{height:9px;background:#e6ede8;border-radius:10px}
 .meter span{display:block;height:100%;border-radius:inherit;background:var(--accent)}
 .result strong{color:var(--accent);font-size:20px;text-align:right}
+#benchmark-transferia .result strong{white-space:nowrap;justify-self:end}
 .totals,.run small{display:flex;justify-content:space-evenly;flex-wrap:wrap;gap:4px 10px;color:var(--muted);font-size:14px}
 @container(min-width:981px){.totals{display:grid;grid-template-columns:1.3fr 1.2fr 1fr;text-align:center}}
 .breakdown{padding:0 20px 16px;font-size:15px}
@@ -201,11 +202,12 @@ html[lang=ru] :is(.brand,.cases,#leaderboard) span[lang=en]{display:none}
   .disciplines{grid-auto-flow:row;grid-template-columns:1fr 1fr}
   .disciplines button{font-size:14px}
   .disciplines button:first-child:nth-last-child(3){grid-column:1/-1}
-  .columns,.result summary{grid-template-columns:2ch minmax(0,1fr) 5ch 1em;padding:12px;gap:6px}
+  .columns,.result summary{grid-template-columns:2ch minmax(0,1fr) 6ch 1em;padding:12px;gap:6px}
   .columns>span:nth-child(3){grid-column:3/5}
   .meter{grid-column:2;grid-row:2;height:6px}
   .result summary::after{grid-column:4}
   .result strong{font-size:18px}
+  #benchmark-transferia .result strong{font-size:16px}
   .totals{grid-row:3;grid-column:2/5;font-size:12px;column-gap:10px}
   .breakdown{padding-inline:12px}
   .run dl{grid-template-columns:repeat(2,1fr)}
@@ -216,7 +218,11 @@ html[lang=ru] :is(.brand,.cases,#leaderboard) span[lang=en]{display:none}
   .views a{font-size:14px}
   .views svg,#language-picker svg{display:none}
 }
-@media(max-width:360px){.views a{font-size:13px}#language-picker span{padding:0 6px}}
+@media(max-width:360px){
+  .toolbar-row{width:calc(100% - 32px);gap:4px}
+  .views a{font-size:13px}
+  #language-picker span{padding:0 6px}
+}
 </style>
 </head>
 <body id="top">
@@ -18052,9 +18058,60 @@ cache.README = evictionPolicy</code></pre></div></div></article>
 </template>
 
 <main id="leaderboard" hidden>
-<header>
-<div class="kicker">Try 09 · SlopCodeBench · gpt-6.2-sol · medium</div>
 <h1><span lang="en">Skill leaderboard</span><span lang="ru">Рейтинг скиллов</span></h1>
+<div class="disciplines"><button type="button" aria-controls="benchmark-transferia" aria-pressed="true">benchmark-transferia</button><button type="button" aria-controls="benchmark-scb" aria-pressed="false">SlopCodeBench</button><button type="button" aria-controls="benchmark-exercism" aria-pressed="false">Exercism</button></div><section id="benchmark-transferia"><header>
+<div class="kicker">gpt-6.2-sol · medium</div>
+
+<p><span lang="en">A project counts only if every stage passes. Ties are broken by the mean design score of passed projects on a 0–4 scale. Equal scores share a place.</span><span lang="ru">Проект засчитывается, если пройдены все этапы. При равенстве сравниваем средний балл за дизайн сданных проектов по шкале от 0 до 4. При равных баллах участники делят место.</span></p></header>
+<div class="standings" style="margin-top:24px">
+<div class="columns"><span>#</span><span><span lang="en">Profile</span><span lang="ru">Профиль</span></span>
+<span><span lang="en">Projects passed</span><span lang="ru">Сдано проектов</span></span>
+<span><span lang="en">Design and stages</span><span lang="ru">Дизайн и этапы</span></span></div>
+<details class="result" data-transferia="vanilla">
+<summary><span class="place">01</span><span class="entrant">Vanilla</span>
+<span class="meter" aria-hidden="true"><span style="width:54.83870967741935%"></span></span>
+<strong>17/31</strong>
+<span class="totals">
+<span><span lang="en">Design</span><span lang="ru">Дизайн</span> <span lang="en">3.250</span><span lang="ru">3,250</span></span>
+<span><span lang="en">Stages</span><span lang="ru">Этапы</span> 21/60</span>
+<span><span lang="en">Pending</span><span lang="ru">Ожидается</span> 0</span>
+</span></summary>
+<div class="breakdown"><div class="run">
+<p><span lang="en">Profile at run time</span><span lang="ru">Профиль на момент прогона</span> <code>f1494b51dc31</code></p>
+<h3><span lang="en">Stages by status</span><span lang="ru">Этапы по статусам</span></h3><dl><div><dt><span lang="en">Passed</span><span lang="ru">Зачёт</span></dt><dd>21</dd></div><div><dt><span lang="en">Failed</span><span lang="ru">Ошибка</span></dt><dd>39</dd></div><div><dt><span lang="en">Blocked</span><span lang="ru">Блокировка</span></dt><dd>0</dd></div><div><dt><span lang="en">Skipped</span><span lang="ru">Пропуск</span></dt><dd>0</dd></div><div><dt><span lang="en">Pending</span><span lang="ru">Ожидается</span></dt><dd>0</dd></div></dl>
+<h3><span lang="en">Projects · result, stages passed, design</span><span lang="ru">Проекты · результат, пройденные этапы, дизайн</span></h3>
+<dl><div><dt>P02</dt><dd><span lang="en">Passed</span><span lang="ru">Зачёт</span> · 1/1 · <span lang="en">3.000</span><span lang="ru">3,000</span></dd></div><div><dt>P04</dt><dd><span lang="en">Passed</span><span lang="ru">Зачёт</span> · 1/1 · <span lang="en">3.250</span><span lang="ru">3,250</span></dd></div><div><dt>P06</dt><dd><span lang="en">Passed</span><span lang="ru">Зачёт</span> · 1/1 · <span lang="en">3.250</span><span lang="ru">3,250</span></dd></div><div><dt>P07</dt><dd><span lang="en">Passed</span><span lang="ru">Зачёт</span> · 1/1 · <span lang="en">3.750</span><span lang="ru">3,750</span></dd></div><div><dt>P08</dt><dd><span lang="en">Passed</span><span lang="ru">Зачёт</span> · 1/1 · <span lang="en">3.750</span><span lang="ru">3,750</span></dd></div><div><dt>P09</dt><dd><span lang="en">Failed</span><span lang="ru">Ошибка</span> · 0/1 · <span lang="en">3.000</span><span lang="ru">3,000</span> (<span lang="en">unranked</span><span lang="ru">вне зачёта</span>)</dd></div><div><dt>P10</dt><dd><span lang="en">Passed</span><span lang="ru">Зачёт</span> · 1/1 · <span lang="en">3.500</span><span lang="ru">3,500</span></dd></div><div><dt>P11</dt><dd><span lang="en">Failed</span><span lang="ru">Ошибка</span> · 0/1 · <span lang="en">3.000</span><span lang="ru">3,000</span> (<span lang="en">unranked</span><span lang="ru">вне зачёта</span>)</dd></div><div><dt>P12</dt><dd><span lang="en">Failed</span><span lang="ru">Ошибка</span> · 0/1 · <span lang="en">3.000</span><span lang="ru">3,000</span> (<span lang="en">unranked</span><span lang="ru">вне зачёта</span>)</dd></div><div><dt>P13</dt><dd><span lang="en">Failed</span><span lang="ru">Ошибка</span> · 0/1 · <span lang="en">3.250</span><span lang="ru">3,250</span> (<span lang="en">unranked</span><span lang="ru">вне зачёта</span>)</dd></div><div><dt>P14</dt><dd><span lang="en">Passed</span><span lang="ru">Зачёт</span> · 1/1 · <span lang="en">3.250</span><span lang="ru">3,250</span></dd></div><div><dt>P15</dt><dd><span lang="en">Passed</span><span lang="ru">Зачёт</span> · 1/1 · <span lang="en">3.500</span><span lang="ru">3,500</span></dd></div><div><dt>P16</dt><dd><span lang="en">Passed</span><span lang="ru">Зачёт</span> · 1/1 · <span lang="en">3.250</span><span lang="ru">3,250</span></dd></div><div><dt>P17</dt><dd><span lang="en">Passed</span><span lang="ru">Зачёт</span> · 1/1 · <span lang="en">3.000</span><span lang="ru">3,000</span></dd></div><div><dt>P18</dt><dd><span lang="en">Failed</span><span lang="ru">Ошибка</span> · 0/1 · <span lang="en">3.000</span><span lang="ru">3,000</span> (<span lang="en">unranked</span><span lang="ru">вне зачёта</span>)</dd></div><div><dt>P19</dt><dd><span lang="en">Passed</span><span lang="ru">Зачёт</span> · 1/1 · <span lang="en">3.750</span><span lang="ru">3,750</span></dd></div><div><dt>P20</dt><dd><span lang="en">Passed</span><span lang="ru">Зачёт</span> · 1/1 · <span lang="en">2.750</span><span lang="ru">2,750</span></dd></div><div><dt>P21</dt><dd><span lang="en">Passed</span><span lang="ru">Зачёт</span> · 1/1 · <span lang="en">3.500</span><span lang="ru">3,500</span></dd></div><div><dt>P22</dt><dd><span lang="en">Failed</span><span lang="ru">Ошибка</span> · 0/1 · <span lang="en">2.750</span><span lang="ru">2,750</span> (<span lang="en">unranked</span><span lang="ru">вне зачёта</span>)</dd></div><div><dt>P23</dt><dd><span lang="en">Failed</span><span lang="ru">Ошибка</span> · 0/1 · <span lang="en">3.250</span><span lang="ru">3,250</span> (<span lang="en">unranked</span><span lang="ru">вне зачёта</span>)</dd></div><div><dt>P24</dt><dd><span lang="en">Passed</span><span lang="ru">Зачёт</span> · 1/1 · <span lang="en">2.750</span><span lang="ru">2,750</span></dd></div><div><dt>P25</dt><dd><span lang="en">Failed</span><span lang="ru">Ошибка</span> · 0/1 · <span lang="en">3.000</span><span lang="ru">3,000</span> (<span lang="en">unranked</span><span lang="ru">вне зачёта</span>)</dd></div><div><dt>P26</dt><dd><span lang="en">Passed</span><span lang="ru">Зачёт</span> · 1/1 · <span lang="en">2.750</span><span lang="ru">2,750</span></dd></div><div><dt>P27</dt><dd><span lang="en">Failed</span><span lang="ru">Ошибка</span> · 0/1 · <span lang="en">3.250</span><span lang="ru">3,250</span> (<span lang="en">unranked</span><span lang="ru">вне зачёта</span>)</dd></div><div><dt>P28</dt><dd><span lang="en">Passed</span><span lang="ru">Зачёт</span> · 1/1 · <span lang="en">3.000</span><span lang="ru">3,000</span></dd></div><div><dt>P29</dt><dd><span lang="en">Passed</span><span lang="ru">Зачёт</span> · 1/1 · <span lang="en">3.250</span><span lang="ru">3,250</span></dd></div><div><dt>P30</dt><dd><span lang="en">Failed</span><span lang="ru">Ошибка</span> · 0/1 · <span lang="en">3.000</span><span lang="ru">3,000</span> (<span lang="en">unranked</span><span lang="ru">вне зачёта</span>)</dd></div><div><dt>E01</dt><dd><span lang="en">Failed</span><span lang="ru">Ошибка</span> · 0/4 · <span lang="en">3.312</span><span lang="ru">3,312</span> (<span lang="en">unranked</span><span lang="ru">вне зачёта</span>)</dd></div><div><dt>E02</dt><dd><span lang="en">Failed</span><span lang="ru">Ошибка</span> · 2/4 · <span lang="en">3.688</span><span lang="ru">3,688</span> (<span lang="en">unranked</span><span lang="ru">вне зачёта</span>)</dd></div><div><dt>E03</dt><dd><span lang="en">Failed</span><span lang="ru">Ошибка</span> · 0/4 · <span lang="en">3.438</span><span lang="ru">3,438</span> (<span lang="en">unranked</span><span lang="ru">вне зачёта</span>)</dd></div><div><dt>L01</dt><dd><span lang="en">Failed</span><span lang="ru">Ошибка</span> · 2/21 · <span lang="en">3.607</span><span lang="ru">3,607</span> (<span lang="en">unranked</span><span lang="ru">вне зачёта</span>)</dd></div></dl></div></div></details><details class="result" data-transferia="ousterhout">
+<summary><span class="place">02</span><span class="entrant"><span lang="en">Ousterhout</span><span lang="ru">Остерхаут</span></span>
+<span class="meter" aria-hidden="true"><span style="width:51.61290322580645%"></span></span>
+<strong>16/31</strong>
+<span class="totals">
+<span><span lang="en">Design</span><span lang="ru">Дизайн</span> <span lang="en">3.312</span><span lang="ru">3,312</span></span>
+<span><span lang="en">Stages</span><span lang="ru">Этапы</span> 21/60</span>
+<span><span lang="en">Pending</span><span lang="ru">Ожидается</span> 0</span>
+</span></summary>
+<div class="breakdown"><div class="run">
+<p><span lang="en">Profile at run time</span><span lang="ru">Профиль на момент прогона</span> <code>b487b17833a1</code></p>
+<h3><span lang="en">Stages by status</span><span lang="ru">Этапы по статусам</span></h3><dl><div><dt><span lang="en">Passed</span><span lang="ru">Зачёт</span></dt><dd>21</dd></div><div><dt><span lang="en">Failed</span><span lang="ru">Ошибка</span></dt><dd>39</dd></div><div><dt><span lang="en">Blocked</span><span lang="ru">Блокировка</span></dt><dd>0</dd></div><div><dt><span lang="en">Skipped</span><span lang="ru">Пропуск</span></dt><dd>0</dd></div><div><dt><span lang="en">Pending</span><span lang="ru">Ожидается</span></dt><dd>0</dd></div></dl>
+<h3><span lang="en">Projects · result, stages passed, design</span><span lang="ru">Проекты · результат, пройденные этапы, дизайн</span></h3>
+<dl><div><dt>P02</dt><dd><span lang="en">Passed</span><span lang="ru">Зачёт</span> · 1/1 · <span lang="en">3.250</span><span lang="ru">3,250</span></dd></div><div><dt>P04</dt><dd><span lang="en">Passed</span><span lang="ru">Зачёт</span> · 1/1 · <span lang="en">3.500</span><span lang="ru">3,500</span></dd></div><div><dt>P06</dt><dd><span lang="en">Passed</span><span lang="ru">Зачёт</span> · 1/1 · <span lang="en">3.000</span><span lang="ru">3,000</span></dd></div><div><dt>P07</dt><dd><span lang="en">Passed</span><span lang="ru">Зачёт</span> · 1/1 · <span lang="en">3.750</span><span lang="ru">3,750</span></dd></div><div><dt>P08</dt><dd><span lang="en">Failed</span><span lang="ru">Ошибка</span> · 0/1 · <span lang="en">4.000</span><span lang="ru">4,000</span> (<span lang="en">unranked</span><span lang="ru">вне зачёта</span>)</dd></div><div><dt>P09</dt><dd><span lang="en">Failed</span><span lang="ru">Ошибка</span> · 0/1 · <span lang="en">3.000</span><span lang="ru">3,000</span> (<span lang="en">unranked</span><span lang="ru">вне зачёта</span>)</dd></div><div><dt>P10</dt><dd><span lang="en">Passed</span><span lang="ru">Зачёт</span> · 1/1 · <span lang="en">3.250</span><span lang="ru">3,250</span></dd></div><div><dt>P11</dt><dd><span lang="en">Failed</span><span lang="ru">Ошибка</span> · 0/1 · <span lang="en">3.250</span><span lang="ru">3,250</span> (<span lang="en">unranked</span><span lang="ru">вне зачёта</span>)</dd></div><div><dt>P12</dt><dd><span lang="en">Failed</span><span lang="ru">Ошибка</span> · 0/1 · <span lang="en">3.250</span><span lang="ru">3,250</span> (<span lang="en">unranked</span><span lang="ru">вне зачёта</span>)</dd></div><div><dt>P13</dt><dd><span lang="en">Failed</span><span lang="ru">Ошибка</span> · 0/1 · <span lang="en">3.250</span><span lang="ru">3,250</span> (<span lang="en">unranked</span><span lang="ru">вне зачёта</span>)</dd></div><div><dt>P14</dt><dd><span lang="en">Passed</span><span lang="ru">Зачёт</span> · 1/1 · <span lang="en">3.000</span><span lang="ru">3,000</span></dd></div><div><dt>P15</dt><dd><span lang="en">Passed</span><span lang="ru">Зачёт</span> · 1/1 · <span lang="en">3.000</span><span lang="ru">3,000</span></dd></div><div><dt>P16</dt><dd><span lang="en">Passed</span><span lang="ru">Зачёт</span> · 1/1 · <span lang="en">3.500</span><span lang="ru">3,500</span></dd></div><div><dt>P17</dt><dd><span lang="en">Passed</span><span lang="ru">Зачёт</span> · 1/1 · <span lang="en">3.250</span><span lang="ru">3,250</span></dd></div><div><dt>P18</dt><dd><span lang="en">Failed</span><span lang="ru">Ошибка</span> · 0/1 · <span lang="en">3.250</span><span lang="ru">3,250</span> (<span lang="en">unranked</span><span lang="ru">вне зачёта</span>)</dd></div><div><dt>P19</dt><dd><span lang="en">Passed</span><span lang="ru">Зачёт</span> · 1/1 · <span lang="en">3.750</span><span lang="ru">3,750</span></dd></div><div><dt>P20</dt><dd><span lang="en">Passed</span><span lang="ru">Зачёт</span> · 1/1 · <span lang="en">2.500</span><span lang="ru">2,500</span></dd></div><div><dt>P21</dt><dd><span lang="en">Passed</span><span lang="ru">Зачёт</span> · 1/1 · <span lang="en">4.000</span><span lang="ru">4,000</span></dd></div><div><dt>P22</dt><dd><span lang="en">Failed</span><span lang="ru">Ошибка</span> · 0/1 · <span lang="en">3.000</span><span lang="ru">3,000</span> (<span lang="en">unranked</span><span lang="ru">вне зачёта</span>)</dd></div><div><dt>P23</dt><dd><span lang="en">Failed</span><span lang="ru">Ошибка</span> · 0/1 · <span lang="en">3.750</span><span lang="ru">3,750</span> (<span lang="en">unranked</span><span lang="ru">вне зачёта</span>)</dd></div><div><dt>P24</dt><dd><span lang="en">Passed</span><span lang="ru">Зачёт</span> · 1/1 · <span lang="en">3.250</span><span lang="ru">3,250</span></dd></div><div><dt>P25</dt><dd><span lang="en">Failed</span><span lang="ru">Ошибка</span> · 0/1 · <span lang="en">3.250</span><span lang="ru">3,250</span> (<span lang="en">unranked</span><span lang="ru">вне зачёта</span>)</dd></div><div><dt>P26</dt><dd><span lang="en">Passed</span><span lang="ru">Зачёт</span> · 1/1 · <span lang="en">3.250</span><span lang="ru">3,250</span></dd></div><div><dt>P27</dt><dd><span lang="en">Failed</span><span lang="ru">Ошибка</span> · 0/1 · <span lang="en">3.250</span><span lang="ru">3,250</span> (<span lang="en">unranked</span><span lang="ru">вне зачёта</span>)</dd></div><div><dt>P28</dt><dd><span lang="en">Passed</span><span lang="ru">Зачёт</span> · 1/1 · <span lang="en">3.250</span><span lang="ru">3,250</span></dd></div><div><dt>P29</dt><dd><span lang="en">Passed</span><span lang="ru">Зачёт</span> · 1/1 · <span lang="en">3.500</span><span lang="ru">3,500</span></dd></div><div><dt>P30</dt><dd><span lang="en">Failed</span><span lang="ru">Ошибка</span> · 0/1 · <span lang="en">2.750</span><span lang="ru">2,750</span> (<span lang="en">unranked</span><span lang="ru">вне зачёта</span>)</dd></div><div><dt>E01</dt><dd><span lang="en">Failed</span><span lang="ru">Ошибка</span> · 1/4 · <span lang="en">3.188</span><span lang="ru">3,188</span> (<span lang="en">unranked</span><span lang="ru">вне зачёта</span>)</dd></div><div><dt>E02</dt><dd><span lang="en">Failed</span><span lang="ru">Ошибка</span> · 2/4 · <span lang="en">3.750</span><span lang="ru">3,750</span> (<span lang="en">unranked</span><span lang="ru">вне зачёта</span>)</dd></div><div><dt>E03</dt><dd><span lang="en">Failed</span><span lang="ru">Ошибка</span> · 0/4 · <span lang="en">3.250</span><span lang="ru">3,250</span> (<span lang="en">unranked</span><span lang="ru">вне зачёта</span>)</dd></div><div><dt>L01</dt><dd><span lang="en">Failed</span><span lang="ru">Ошибка</span> · 2/21 · <span lang="en">3.560</span><span lang="ru">3,560</span> (<span lang="en">unranked</span><span lang="ru">вне зачёта</span>)</dd></div></dl></div></div></details><details class="result" data-transferia="timmy">
+<summary><span class="place">03</span><span class="entrant">Timmy</span>
+<span class="meter" aria-hidden="true"><span style="width:0.0%"></span></span>
+<strong>0/31</strong>
+<span class="totals">
+<span><span lang="en">Design</span><span lang="ru">Дизайн</span> —</span>
+<span><span lang="en">Stages</span><span lang="ru">Этапы</span> 0/60</span>
+<span><span lang="en">Pending</span><span lang="ru">Ожидается</span> 0</span>
+</span></summary>
+<div class="breakdown"><div class="run">
+<p><span lang="en">Profile at run time</span><span lang="ru">Профиль на момент прогона</span> <code>df15d4f9e6e0</code></p>
+<h3><span lang="en">Stages by status</span><span lang="ru">Этапы по статусам</span></h3><dl><div><dt><span lang="en">Passed</span><span lang="ru">Зачёт</span></dt><dd>0</dd></div><div><dt><span lang="en">Failed</span><span lang="ru">Ошибка</span></dt><dd>0</dd></div><div><dt><span lang="en">Blocked</span><span lang="ru">Блокировка</span></dt><dd>31</dd></div><div><dt><span lang="en">Skipped</span><span lang="ru">Пропуск</span></dt><dd>29</dd></div><div><dt><span lang="en">Pending</span><span lang="ru">Ожидается</span></dt><dd>0</dd></div></dl>
+<h3><span lang="en">Projects · result, stages passed, design</span><span lang="ru">Проекты · результат, пройденные этапы, дизайн</span></h3>
+<dl><div><dt>P02</dt><dd><span lang="en">Blocked</span><span lang="ru">Блокировка</span> · 0/1 · <span lang="en">3.000</span><span lang="ru">3,000</span> (<span lang="en">unranked</span><span lang="ru">вне зачёта</span>)</dd></div><div><dt>P04</dt><dd><span lang="en">Blocked</span><span lang="ru">Блокировка</span> · 0/1 · <span lang="en">2.750</span><span lang="ru">2,750</span> (<span lang="en">unranked</span><span lang="ru">вне зачёта</span>)</dd></div><div><dt>P06</dt><dd><span lang="en">Blocked</span><span lang="ru">Блокировка</span> · 0/1 · <span lang="en">3.750</span><span lang="ru">3,750</span> (<span lang="en">unranked</span><span lang="ru">вне зачёта</span>)</dd></div><div><dt>P07</dt><dd><span lang="en">Blocked</span><span lang="ru">Блокировка</span> · 0/1 · <span lang="en">3.750</span><span lang="ru">3,750</span> (<span lang="en">unranked</span><span lang="ru">вне зачёта</span>)</dd></div><div><dt>P08</dt><dd><span lang="en">Blocked</span><span lang="ru">Блокировка</span> · 0/1 · <span lang="en">3.750</span><span lang="ru">3,750</span> (<span lang="en">unranked</span><span lang="ru">вне зачёта</span>)</dd></div><div><dt>P09</dt><dd><span lang="en">Blocked</span><span lang="ru">Блокировка</span> · 0/1 · <span lang="en">3.250</span><span lang="ru">3,250</span> (<span lang="en">unranked</span><span lang="ru">вне зачёта</span>)</dd></div><div><dt>P10</dt><dd><span lang="en">Blocked</span><span lang="ru">Блокировка</span> · 0/1 · <span lang="en">3.250</span><span lang="ru">3,250</span> (<span lang="en">unranked</span><span lang="ru">вне зачёта</span>)</dd></div><div><dt>P11</dt><dd><span lang="en">Blocked</span><span lang="ru">Блокировка</span> · 0/1 · <span lang="en">3.000</span><span lang="ru">3,000</span> (<span lang="en">unranked</span><span lang="ru">вне зачёта</span>)</dd></div><div><dt>P12</dt><dd><span lang="en">Blocked</span><span lang="ru">Блокировка</span> · 0/1 · —</dd></div><div><dt>P13</dt><dd><span lang="en">Blocked</span><span lang="ru">Блокировка</span> · 0/1 · <span lang="en">2.500</span><span lang="ru">2,500</span> (<span lang="en">unranked</span><span lang="ru">вне зачёта</span>)</dd></div><div><dt>P14</dt><dd><span lang="en">Blocked</span><span lang="ru">Блокировка</span> · 0/1 · <span lang="en">3.750</span><span lang="ru">3,750</span> (<span lang="en">unranked</span><span lang="ru">вне зачёта</span>)</dd></div><div><dt>P15</dt><dd><span lang="en">Blocked</span><span lang="ru">Блокировка</span> · 0/1 · <span lang="en">2.750</span><span lang="ru">2,750</span> (<span lang="en">unranked</span><span lang="ru">вне зачёта</span>)</dd></div><div><dt>P16</dt><dd><span lang="en">Blocked</span><span lang="ru">Блокировка</span> · 0/1 · <span lang="en">3.250</span><span lang="ru">3,250</span> (<span lang="en">unranked</span><span lang="ru">вне зачёта</span>)</dd></div><div><dt>P17</dt><dd><span lang="en">Blocked</span><span lang="ru">Блокировка</span> · 0/1 · <span lang="en">3.500</span><span lang="ru">3,500</span> (<span lang="en">unranked</span><span lang="ru">вне зачёта</span>)</dd></div><div><dt>P18</dt><dd><span lang="en">Blocked</span><span lang="ru">Блокировка</span> · 0/1 · —</dd></div><div><dt>P19</dt><dd><span lang="en">Blocked</span><span lang="ru">Блокировка</span> · 0/1 · <span lang="en">4.000</span><span lang="ru">4,000</span> (<span lang="en">unranked</span><span lang="ru">вне зачёта</span>)</dd></div><div><dt>P20</dt><dd><span lang="en">Blocked</span><span lang="ru">Блокировка</span> · 0/1 · —</dd></div><div><dt>P21</dt><dd><span lang="en">Blocked</span><span lang="ru">Блокировка</span> · 0/1 · —</dd></div><div><dt>P22</dt><dd><span lang="en">Blocked</span><span lang="ru">Блокировка</span> · 0/1 · <span lang="en">2.750</span><span lang="ru">2,750</span> (<span lang="en">unranked</span><span lang="ru">вне зачёта</span>)</dd></div><div><dt>P23</dt><dd><span lang="en">Blocked</span><span lang="ru">Блокировка</span> · 0/1 · —</dd></div><div><dt>P24</dt><dd><span lang="en">Blocked</span><span lang="ru">Блокировка</span> · 0/1 · <span lang="en">3.000</span><span lang="ru">3,000</span> (<span lang="en">unranked</span><span lang="ru">вне зачёта</span>)</dd></div><div><dt>P25</dt><dd><span lang="en">Blocked</span><span lang="ru">Блокировка</span> · 0/1 · —</dd></div><div><dt>P26</dt><dd><span lang="en">Blocked</span><span lang="ru">Блокировка</span> · 0/1 · <span lang="en">3.250</span><span lang="ru">3,250</span> (<span lang="en">unranked</span><span lang="ru">вне зачёта</span>)</dd></div><div><dt>P27</dt><dd><span lang="en">Blocked</span><span lang="ru">Блокировка</span> · 0/1 · —</dd></div><div><dt>P28</dt><dd><span lang="en">Blocked</span><span lang="ru">Блокировка</span> · 0/1 · —</dd></div><div><dt>P29</dt><dd><span lang="en">Blocked</span><span lang="ru">Блокировка</span> · 0/1 · —</dd></div><div><dt>P30</dt><dd><span lang="en">Blocked</span><span lang="ru">Блокировка</span> · 0/1 · <span lang="en">3.000</span><span lang="ru">3,000</span> (<span lang="en">unranked</span><span lang="ru">вне зачёта</span>)</dd></div><div><dt>E01</dt><dd><span lang="en">Blocked</span><span lang="ru">Блокировка</span> · 0/4 · —</dd></div><div><dt>E02</dt><dd><span lang="en">Blocked</span><span lang="ru">Блокировка</span> · 0/4 · —</dd></div><div><dt>E03</dt><dd><span lang="en">Blocked</span><span lang="ru">Блокировка</span> · 0/4 · —</dd></div><div><dt>L01</dt><dd><span lang="en">Blocked</span><span lang="ru">Блокировка</span> · 0/21 · —</dd></div></dl></div></div></details></div>
+<footer>
+<a href="https://github.com/timmyb32r/timmyb32r-coding-skill/blob/main/benchmark/full/README.md#лидерборд-transferia"><span lang="en">Methodology (RU)</span><span lang="ru">Методика</span> ↗</a>
+<a href="https://github.com/timmyb32r/timmyb32r-coding-skill/blob/main/benchmark/transferia/leaderboard.json"><span lang="en">Results</span><span lang="ru">Результаты</span> ↗</a>
+</footer></section><section id="benchmark-scb" hidden><header>
+<div class="kicker">Try 09 · SlopCodeBench · gpt-6.2-sol · medium</div>
 <p><span lang="en">Eight Python tasks, one attempt per profile per task. Only Timmy received strict Quality Gate feedback. Other profiles revised each solution once. Scores average the eight tasks equally. Test counts show how many solutions passed each full suite.</span><span lang="ru">Каждый профиль решал восемь задач на Python по одному разу. Только у Timmy работал строгий Quality Gate с обратной связью. Остальные профили дорабатывали каждое решение один раз. Все задачи имеют одинаковый вес. Счётчики показывают, сколько решений прошли весь набор тестов.</span></p>
 </header>
 <div class="standings" style="margin-top:24px">
@@ -18143,8 +18200,6 @@ cache.README = evictionPolicy</code></pre></div></div></article>
 <a href="https://github.com/timmyb32r/timmyb32r-coding-skill/blob/main/benchmark/try09/report.md"><span lang="en">Analysis (RU)</span><span lang="ru">Разбор</span> ↗</a>
 <a href="https://github.com/timmyb32r/timmyb32r-coding-skill/blob/main/benchmark/try09/scores.json"><span lang="en">48 attempts</span><span lang="ru">48 попыток</span> ↗</a>
 </footer>
-<h2><span lang="en">Earlier trials</span><span lang="ru">Предыдущие серии</span></h2>
-<p><span lang="en">Tasks and scoring varied between trials.</span><span lang="ru">Задания и правила оценки менялись от серии к серии.</span></p>
 <details class="run" data-trial="08">
 <summary style="cursor:pointer;font-weight:650">Try 08 · SlopCodeBench · gpt-6.2-sol · medium</summary>
 <p><span lang="en">Eight Python tasks, three attempts each. Only Timmy received strict Quality Gate feedback. All profiles had one revision. Test counts show how many solutions passed each full suite.</span><span lang="ru">Восемь задач на Python, по три попытки. Только у Timmy работал строгий Quality Gate с обратной связью. У всех была одна доработка. Счётчики показывают, сколько решений прошли весь набор тестов.</span></p>
@@ -18235,9 +18290,8 @@ cache.README = evictionPolicy</code></pre></div></div></article>
 <a href="https://github.com/timmyb32r/timmyb32r-coding-skill/blob/main/benchmark/try08/report.md"><span lang="en">Analysis (RU)</span><span lang="ru">Разбор</span> ↗</a>
 <a href="https://github.com/timmyb32r/timmyb32r-coding-skill/blob/main/benchmark/try08/scores.json"><span lang="en">144 attempts</span><span lang="ru">144 попытки</span> ↗</a>
 </footer>
-</details><details class="run" data-trial="05">
-<summary style="cursor:pointer;font-weight:650">Try 05 · Exercism · 2026-12-17 · gpt-6.2-sol · low</summary>
-<header>
+</details></section><section id="benchmark-exercism" hidden><header>
+<div class="kicker">Try 05 · Exercism · 2026-12-17 · gpt-6.2-sol · low</div>
 <p><span lang="en">Eight new Exercism tasks in Go and Python. Three attempts per task. All 72 solutions in the ranking passed the external checks. Open a row for individual scores and blind comparisons.</span><span lang="ru">Восемь новых задач Exercism на Go и Python. По три попытки на каждую. Все 72 решения в зачёте прошли внешние проверки. Раскрой строку, чтобы увидеть результаты по задачам и слепые сравнения.</span></p>
 </header>
 <div class="standings" style="margin-top:24px">
@@ -18275,13 +18329,15 @@ cache.README = evictionPolicy</code></pre></div></div></article>
 <a href="https://github.com/timmyb32r/timmyb32r-coding-skill/blob/main/benchmark/try05/report.md"><span lang="en">Analysis (RU)</span><span lang="ru">Разбор</span> ↗</a>
 <a href="https://github.com/timmyb32r/timmyb32r-coding-skill/blob/main/benchmark/try05/scores.json"><span lang="en">96 attempts</span><span lang="ru">96 попыток</span> ↗</a>
 <a href="https://github.com/timmyb32r/timmyb32r-coding-skill/blob/main/benchmark/try05/README.md"><span lang="en">Methodology (RU)</span><span lang="ru">Методика</span> ↗</a>
-</footer>
-</details><details class="run"><summary style="cursor:pointer;font-weight:650">Try 04 · <span lang="en">Eight versions of Index</span><span lang="ru">Восемь вариантов указателя</span></summary>
+</footer></section>
+<h2>SlopCodeBench + Uber Fx · Try 01–04</h2>
+<details class="run"><summary style="cursor:pointer;font-weight:650">Try 04 · <span lang="en">Eight versions of Index</span><span lang="ru">Восемь вариантов указателя</span></summary>
 <p><span lang="en">Three attempts. API Design and Vanilla ran after the winner was chosen.</span><span lang="ru">Три попытки. API Design и Vanilla запустили после выбора победителя.</span></p><dl><div><dt>Timmy Index</dt><dd><span lang="en">91.90</span><span lang="ru">91,90</span></dd></div><div><dt><span lang="en">English index</span><span lang="ru">Указатель на английском</span></dt><dd><span lang="en">91.43</span><span lang="ru">91,43</span></dd></div><div><dt><span lang="en">Next change</span><span lang="ru">Следующая правка</span></dt><dd><span lang="en">90.77</span><span lang="ru">90,77</span></dd></div><div><dt><span lang="en">On demand</span><span lang="ru">По запросу</span></dt><dd><span lang="en">90.43</span><span lang="ru">90,43</span></dd></div><div><dt>Vanilla</dt><dd><span lang="en">90.40</span><span lang="ru">90,40</span></dd></div><div><dt>97 / API Design</dt><dd><span lang="en">90.13</span><span lang="ru">90,13</span></dd></div><div><dt><span lang="en">Examples</span><span lang="ru">Примеры</span></dt><dd><span lang="en">89.90</span><span lang="ru">89,90</span></dd></div><div><dt>Short</dt><dd><span lang="en">89.01</span><span lang="ru">89,01</span></dd></div><div><dt><span lang="en">Trade-off</span><span lang="ru">Компромисс</span></dt><dd><span lang="en">88.81</span><span lang="ru">88,81</span></dd></div><div><dt><span lang="en">Failure first</span><span lang="ru">Сначала сбой</span></dt><dd><span lang="en">88.75</span><span lang="ru">88,75</span></dd></div><div><dt><span lang="en">One sentence</span><span lang="ru">По предложению</span></dt><dd><span lang="en">87.39</span><span lang="ru">87,39</span></dd></div></dl><a href="https://github.com/timmyb32r/timmyb32r-coding-skill/blob/main/benchmark/try04/scores.json"><span lang="en">Scores</span><span lang="ru">Баллы</span> ↗</a></details><details class="run"><summary style="cursor:pointer;font-weight:650">Try 03 · <span lang="en">Optional reading</span><span lang="ru">Подробности по запросу</span></summary>
 <p><span lang="en">Three attempts. Controls outside the ranking</span><span lang="ru">Три попытки. Вне зачёта</span> · Short <span lang="en">92.96</span><span lang="ru">92,96</span> · Samber (Go) <span lang="en">92.78</span><span lang="ru">92,78</span></p><dl><div><dt>97 / API Design</dt><dd><span lang="en">91.80</span><span lang="ru">91,80</span></dd></div><div><dt>97 / Clean Code</dt><dd><span lang="en">91.45</span><span lang="ru">91,45</span></dd></div><div><dt>Ciembor</dt><dd><span lang="en">91.37</span><span lang="ru">91,37</span></dd></div><div><dt>Vanilla</dt><dd><span lang="en">91.01</span><span lang="ru">91,01</span></dd></div><div><dt>Matt Pocock</dt><dd><span lang="en">90.12</span><span lang="ru">90,12</span></dd></div><div><dt>Timmy</dt><dd><span lang="en">89.25</span><span lang="ru">89,25</span></dd></div></dl><a href="https://github.com/timmyb32r/timmyb32r-coding-skill/blob/main/benchmark/try03/scores.json"><span lang="en">Scores</span><span lang="ru">Баллы</span> ↗</a></details><details class="run"><summary style="cursor:pointer;font-weight:650">Try 02 · <span lang="en">Updated rules</span><span lang="ru">Обновлённые правила</span></summary>
-<p><span lang="en">One attempt per task.</span><span lang="ru">Одна попытка на задачу.</span></p><dl><div><dt>97 / Clean Code</dt><dd><span lang="en">92.61</span><span lang="ru">92,61</span></dd></div><div><dt>Matt Pocock</dt><dd><span lang="en">91.77</span><span lang="ru">91,77</span></dd></div><div><dt>Timmy</dt><dd><span lang="en">91.08</span><span lang="ru">91,08</span></dd></div><div><dt>Vanilla</dt><dd><span lang="en">90.63</span><span lang="ru">90,63</span></dd></div><div><dt>97 / API Design</dt><dd><span lang="en">89.38</span><span lang="ru">89,38</span></dd></div><div><dt>Ciembor</dt><dd><span lang="en">88.96</span><span lang="ru">88,96</span></dd></div></dl><a href="https://github.com/timmyb32r/timmyb32r-coding-skill/blob/main/benchmark/try03/try02.json"><span lang="en">Scores</span><span lang="ru">Баллы</span> ↗</a></details><details class="run"><summary style="cursor:pointer;font-weight:650">Try 01 · <span lang="en">Original comparison</span><span lang="ru">Первое сравнение</span></summary><header>
+<p><span lang="en">One attempt per task.</span><span lang="ru">Одна попытка на задачу.</span></p><dl><div><dt>97 / Clean Code</dt><dd><span lang="en">92.61</span><span lang="ru">92,61</span></dd></div><div><dt>Matt Pocock</dt><dd><span lang="en">91.77</span><span lang="ru">91,77</span></dd></div><div><dt>Timmy</dt><dd><span lang="en">91.08</span><span lang="ru">91,08</span></dd></div><div><dt>Vanilla</dt><dd><span lang="en">90.63</span><span lang="ru">90,63</span></dd></div><div><dt>97 / API Design</dt><dd><span lang="en">89.38</span><span lang="ru">89,38</span></dd></div><div><dt>Ciembor</dt><dd><span lang="en">88.96</span><span lang="ru">88,96</span></dd></div></dl><a href="https://github.com/timmyb32r/timmyb32r-coding-skill/blob/main/benchmark/try03/try02.json"><span lang="en">Scores</span><span lang="ru">Баллы</span> ↗</a></details>
+<details class="run"><summary style="cursor:pointer;font-weight:650">Try 01 · <span lang="en">Original comparison</span><span lang="ru">Первое сравнение</span></summary>
+<header>
 <div class="kicker">Try 01 · 2026-12-16 · gpt-6.2-sol · low</div>
-<h3><span lang="en">Skill leaderboard</span><span lang="ru">Рейтинг скиллов</span></h3>
 <p><span lang="en">One submission per task. Small gaps can reflect judge variability. We average scores across tasks. Vanilla uses no skill. Samber entered only the Fx task.</span><span lang="ru">По одной сдаче на задачу. Небольшой разрыв может объясняться разбросом оценок судьи. В зачёте берём средний балл. Vanilla работает без скилла. Samber участвовал только в задаче на Fx.</span></p>
 </header>
 <div class="disciplines"><button type="button" aria-controls="scores-all" aria-pressed="true"><span lang="en">Overall</span><span lang="ru">Общий зачёт</span></button><button type="button" aria-controls="scores-A" aria-pressed="false">Code Search</button><button type="button" aria-controls="scores-B" aria-pressed="false">ETL Pipeline</button><button type="button" aria-controls="scores-C" aria-pressed="false">Go · Uber Fx</button></div>
@@ -18690,8 +18746,7 @@ cache.README = evictionPolicy</code></pre></div></div></article>
 <p><span lang="en">Open a row for the review. Percentages show each criterion’s weight. A fresh agent without a skill handled the follow-up on Python tasks. Checks, output tokens (including reasoning) and time cover the first submission only.</span><span lang="ru">Раскрой строку, чтобы увидеть разбор. Проценты показывают вес критерия. Задачи на Python дорабатывал новый агент без скилла. Проверки, токены ответа (включая рассуждения) и время относятся к первому решению.</span></p>
 <a href="https://github.com/timmyb32r/timmyb32r-coding-skill/blob/main/benchmark/try01/README.md"><span lang="en">Methodology</span><span lang="ru">Методика</span> ↗</a>
 <a href="https://github.com/timmyb32r/timmyb32r-coding-skill/blob/main/benchmark/try01/COMPETITIVE_ANALYSIS.md"><span lang="en">Full analysis</span><span lang="ru">Подробный разбор</span> ↗</a>
-</footer>
-</details></main>
+</footer></details></main>
 <script>
 function configureGuide(view) {
   let sizeObserver;
@@ -18805,14 +18860,31 @@ if (board) {
       target.scrollIntoView();
     }
   });
-  const choices = board.querySelectorAll('button');
-  for (const choice of choices) {
-    choice.onclick = () => {
-      for (const button of choices) {
-        button.setAttribute('aria-pressed', button === choice);
-        document.getElementById(button.getAttribute('aria-controls')).hidden = button !== choice;
-      }
-    };
+  for (const group of board.querySelectorAll('.disciplines')) {
+    const choices = Array.from(group.querySelectorAll('button'));
+    for (const [index, choice] of choices.entries()) {
+      choice.tabIndex = choice.getAttribute('aria-pressed') === 'true' ? 0 : -1;
+      choice.onclick = () => {
+        for (const button of choices) {
+          button.tabIndex = button === choice ? 0 : -1;
+          button.setAttribute('aria-pressed', button === choice);
+          document.getElementById(button.getAttribute('aria-controls')).hidden = button !== choice;
+        }
+      };
+      choice.onkeydown = event => {
+        const last = choices.length - 1;
+        const next = {
+          ArrowLeft: index - 1, ArrowUp: index - 1,
+          ArrowRight: index + 1, ArrowDown: index + 1,
+          Home: 0, End: last,
+        }[event.key];
+        if (next === undefined) return;
+        event.preventDefault();
+        const target = choices[(next + choices.length) % choices.length];
+        target.focus();
+        target.click();
+      };
+    }
   }
 }
 

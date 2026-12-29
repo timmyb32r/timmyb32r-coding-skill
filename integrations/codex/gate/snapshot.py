@@ -56,6 +56,20 @@ def fingerprint(root: Path, *, profile=None) -> str:
     return _read_project(root, _limits(profile))[0]
 
 
+def project_file(root: Path, name: str, *, profile, baseline: str | None) -> bytes | None:
+    """Return one file from the same bounded read that establishes its project fingerprint."""
+    if baseline is None and not (root / name).exists():
+        return None
+    current, tree = _read_project(root, _limits(profile), keep_contents=True)
+    if baseline is not None and current != baseline:
+        raise ValueError("baseline changed before reading project file")
+    if name not in tree:
+        return None
+    if tree[name] is None:
+        raise ValueError("expected a regular project file")
+    return tree[name].content
+
+
 def file_versions(root: Path):
     """Compare content without treating a change of Git index as a fix."""
     _, tree = _read_project(root, _DEFAULT)

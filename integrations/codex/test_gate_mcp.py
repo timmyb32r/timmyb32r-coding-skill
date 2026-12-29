@@ -1,6 +1,7 @@
 """MCP calls cross the actual hook and gate store."""
 
 from contextlib import contextmanager
+from hashlib import sha256
 import os
 import re
 import shutil
@@ -152,6 +153,15 @@ class GateMcpTests(unittest.TestCase):
         self.tester.assert_not_called()
         self.assertNotIn("ticket", self.store.read(self.run_id))
 
+    def test_misplaced_bugfix_can_be_corrected_without_changing_the_request(self):
+        invalid = dict(self.begin, data=dict(self.begin["data"], bugfix=True))
+        result = self.invoke(invalid)
+        self.assertEqual(result["status"], "BLOCKED")
+        self.assertIn("data.requirements", result["reason"])
+        self.assertNotIn("ticket", self.store.read(self.run_id))
+        self.tester.assert_not_called()
+        self.assertEqual(self.invoke(self.begin)["status"], "PASS")
+
     def test_ambiguous_source_can_be_corrected_in_the_same_turn(self):
         second = dict(self.requirement, id="C2")
         invalid = dict(self.begin, data=dict(self.begin["data"], requirements=[self.requirement, second]))
@@ -274,6 +284,182 @@ class GateMcpTests(unittest.TestCase):
             observation("tests", "PASS", {"discovered": ["test_smoke.Smoke.test_import"]}),
             observation(self.case["case"], "FAIL", {"observed": {"exit": 0, "stdout_sha256": digest("7")}}),
         ])
+
+    def test_status_supplies_keys_to_replace_only_the_changed_case(self):
+        self.project_prompt()
+        bank = self.root / "timmy_regressions.json"
+        previous = dict(self.case, case="previous-tax", expect={"exit": 0, "stdout": {"op": "json", "value": 8}})
+        neighbor = dict(self.case, case="zero", args=["import price\nprint(price.total(0))"],
+                        expect={"exit": 0, "stdout": {"op": "json", "value": 0}})
+        bank.write_bytes(canonical([previous, neighbor]))
+        status = dict(action="status", run=self.run_id)
+        history = self.invoke(status)["contract"]["previous_cases"]
+        self.assertEqual([item["case"] for item in history], ["previous-tax", "zero"])
+        self.assertEqual(history[0]["expect"], previous["expect"])
+        self.assertEqual(history[0]["source"], previous["source"])
+        self.assertEqual(history[0]["reason"], previous["reason"])
+        self.assertEqual(history[0]["key"], sha256(canonical(previous)).hexdigest())
+        self.assertEqual(history[1]["key"], sha256(canonical(neighbor)).hexdigest())
+        self.tester.assert_not_called()
+        self.requirement.update(kind="change", basis=self.prompt, replaces=[history[0]["key"]])
+        self.tester.side_effect = lambda request, **kwargs: dict(
+            assignment=request["assignment"], gaps=[], questions=[], cases=[self.case])
+        self.price_baseline()
+        self.assertEqual(self.invoke(self.begin)["status"], "PASS")
+        self.assertNotIn("previous_cases", self.invoke(status)["contract"])
+        frozen = self.invoke(dict(action="freeze", run=self.run_id))
+        self.assertEqual(frozen["status"], "PASS")
+        with self.project_edit():
+            bank.write_bytes(canonical(frozen["cases"]))
+        check = dict(action="check", run=self.run_id)
+        self.assertIn("missing permanent cases", self.invoke(check)["reason"])
+        with self.project_edit():
+            bank.write_bytes(canonical([neighbor, *frozen["cases"]]))
+        name = self.requirement["regression"]
+        baseline_results = self.store.read(self.run_id)["frozen"]["baseline_results"]
+
+        def run(tree, profile, cases, *, baseline=None, regressions=()):
+            if baseline is None:
+                return [*baseline_results, observation("previous-1", "PASS", "matched")]
+            self.assertEqual(regressions, [name])
+            self.assertEqual(cases, [self.case, dict(neighbor, case="previous-1")])
+            return [
+                observation("build", "PASS", "built"),
+                observation("tests", "PASS", {"discovered": ["test_smoke.Smoke.test_import", name]}),
+                observation(self.case["case"], "PASS", "matched"),
+                observation("previous-1", "FAIL", "zero changed"),
+            ]
+
+        self.mock("gate.runner.run", run)
+        result = self.invoke(check)
+        self.assertEqual(result["historical"], ["previous-1"], result)
+        self.assertEqual(result["status"], "FAIL", result)
+
+    def test_status_rejects_a_bank_outside_the_project_snapshot(self):
+        self.project_prompt()
+        outside = self.root.parent / "other.json"
+        outside.write_bytes(canonical([self.case]))
+        (self.root / "timmy_regressions.json").symlink_to(outside)
+        result = self.invoke(dict(action="status", run=self.run_id))
+        self.assertEqual(result["status"], "BLOCKED")
+        self.assertNotIn("contract", result)
+
+    def test_status_rejects_a_changed_bank_after_baseline_binding(self):
+        self.project_prompt()
+        bank = self.root / "timmy_regressions.json"
+        bank.write_bytes(canonical([self.case]))
+        invalid = dict(self.begin, data=dict(self.begin["data"], requirements=[]))
+        self.assertEqual(self.invoke(invalid)["status"], "BLOCKED")
+        status = dict(action="status", run=self.run_id)
+        self.assertIn("previous_cases", self.invoke(status)["contract"])
+        bank.write_bytes(canonical([dict(self.case, case="changed")]))
+        result = self.invoke(status)
+        self.assertEqual(result["status"], "BLOCKED")
+        self.assertNotIn("contract", result)
+
+    def test_oversized_project_packet_retries_only_with_size_feedback(self):
+        self.project_prompt()
+        self.begin["data"]["interface"] = "price.total(amount: int) -> int"
+        oversized = dict(assignment="0" * 32, cases=[self.case], questions=[], gaps=["неясно" * 1500])
+        size = len(canonical(oversized))
+        feedback = {"packet_bytes": size, "max_packet_bytes": 16 * 1024}
+
+        def generate(request, *, record):
+            if self.tester.call_count == 1:
+                return dict(oversized, assignment=request["assignment"])
+            self.assertEqual(request, {**first_request, "clarification": feedback})
+            return dict(assignment=request["assignment"], cases=[self.case], questions=[], gaps=[])
+
+        self.tester.side_effect = generate
+        blocked = self.invoke(self.begin)
+        self.assertEqual(blocked["status"], "BLOCKED")
+        self.assertIn("begin", blocked["reason"])
+        self.assertNotIn("неясно", str(blocked))
+        first_request = self.tester.call_args.args[0]
+        status = self.invoke(dict(action="status", run=self.run_id))
+        self.assertEqual(status["next"], "begin")
+        self.assertEqual({key: status[key] for key in feedback}, feedback)
+        self.denied(self.send("PreToolUse", **self.call({}, "apply_patch")))
+        changed = dict(self.begin["data"], requirements=[dict(self.requirement, expect="8")])
+        self.assertEqual(self.invoke(dict(self.begin, data=changed))["status"], "BLOCKED")
+        self.tester.assert_called_once()
+        self.assertEqual(self.invoke(self.begin)["status"], "PASS")
+        self.assertEqual(self.store.read(self.run_id)["requirements"], [self.requirement])
+        self.denied(self.send("PreToolUse", **self.call({}, "apply_patch")))
+        self.price_baseline()
+        frozen = self.invoke(dict(action="freeze", run=self.run_id))
+        self.assertEqual(frozen["status"], "PASS")
+        self.assertEqual(frozen["cases"], [self.case])
+
+    def test_wrong_assignment_cannot_supply_size_feedback(self):
+        self.project_prompt()
+        self.tester.side_effect = lambda request, **kwargs: dict(
+            assignment="wrong", cases=[self.case], questions=[], gaps=["x" * 16384])
+        self.assertEqual(self.invoke(self.begin)["status"], "BLOCKED")
+        state = self.store.read(self.run_id)
+        self.assertNotIn("clarification", state)
+        self.assertNotIn("packet_hash", state)
+
+    def test_project_bug_uses_the_independent_observation_without_guessing_a_case_id(self):
+        self.project_prompt()
+        self.requirement.update(kind="keep", bugfix=True)
+        self.tester.side_effect = lambda request, **kwargs: dict(
+            assignment=request["assignment"], cases=[self.case], gaps=[], questions=[])
+        self.assertEqual(self.invoke(self.begin)["status"], "PASS")
+        freeze = dict(action="freeze", run=self.run_id)
+        observed = {"exit": 0, "stdout_sha256": digest("7")}
+        baseline = [
+            observation("build", "PASS", "built"), observation("tests", "PASS", {"passed": []}),
+            observation(self.case["case"], "PASS", {"observed": observed}),
+        ]
+        with patch("gate.runner.run", return_value=baseline):
+            self.assertEqual(self.invoke(freeze)["status"], "BLOCKED")
+        self.assertFalse(self.store.read(self.run_id).get("frozen"))
+        self.case = dict(self.case, case="second-probe")
+        self.assertEqual(self.invoke(self.begin)["status"], "PASS")
+        self.price_baseline()
+        self.assertEqual(self.invoke(freeze)["status"], "PASS")
+        frozen = self.store.read(self.run_id)["frozen"]
+        self.assertEqual(frozen["covers"][self.requirement["id"]], [self.case["case"]])
+        self.assertEqual(frozen["baseline_results"][-1]["evidence"]["observed"], observed)
+        self.assertEqual(frozen["baseline_results"][-1]["status"], "FAIL")
+
+    def test_project_bug_cannot_be_proved_by_an_uncompiled_independent_client(self):
+        self.project_prompt()
+        self.requirement.update(kind="keep", bugfix=True)
+        self.tester.side_effect = lambda request, **kwargs: dict(
+            assignment=request["assignment"], cases=[self.case], gaps=[], questions=[])
+        self.assertEqual(self.invoke(self.begin)["status"], "PASS")
+        with patch("gate.runner.run", return_value=[
+            observation("build", "PASS", "built"), observation("tests", "PASS", {"passed": []}),
+            observation(self.case["case"], "FAIL", {"missing_symbols": ["Total"]}),
+        ]):
+            self.assertEqual(self.invoke(dict(action="freeze", run=self.run_id))["status"], "BLOCKED")
+        self.assertFalse(self.store.read(self.run_id).get("frozen"))
+        self.denied(self.send("PreToolUse", **self.call({"patch": "*** Begin Patch\n*** End Patch"}, "apply_patch")))
+
+    def test_project_replacement_explains_the_failed_baseline_to_the_new_tester(self):
+        self.project_prompt()
+        self.tester.side_effect = lambda request, **kwargs: dict(
+            assignment=request["assignment"], cases=[self.case], gaps=[], questions=[])
+        freeze = dict(action="freeze", run=self.run_id)
+        original = self.invoke(self.begin)
+        self.assertEqual(original["status"], "PASS")
+        broken = observation(self.case["case"], "FAIL", {"reason": "client did not compile"})
+        with patch("gate.runner.run", return_value=[
+            observation("build", "PASS", "built"), observation("tests", "PASS", {"passed": []}), broken
+        ]):
+            rejected = self.invoke(freeze)
+        self.assertEqual(rejected["status"], "BLOCKED")
+        self.assertIn(self.case["case"], rejected["reason"])
+        self.assertEqual(self.invoke(self.begin)["status"], "PASS")
+        request = self.tester.call_args.args[0]
+        self.assertEqual(request["prompt"], self.prompt)
+        self.assertNotEqual(request["assignment"], original["ticket"])
+        self.assertEqual(request["clarification"]["rejected_case_reason"],
+                         "independent case failed before observing the baseline: " + self.case["case"])
+        self.assertNotIn("packet", request["clarification"])
+        self.assertEqual(request["requirements"][0]["source"], self.requirement["source"])
 
     def test_project_clarification_keeps_the_contract_and_unblocks_freeze(self):
         self.project_prompt()

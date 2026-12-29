@@ -112,6 +112,32 @@ print(result.stdout.decode().strip())
                 self.assertIn("--read-only", options)
                 self.assertEqual(capture.call_args.kwargs["timeout_seconds"], timeout)
 
+    def test_private_umask_keeps_container_project_traversable(self):
+        copied = []
+
+        def control(action, *args):
+            if action == "cp" and args[-1].endswith(":/project"):
+                project = Path(args[0])
+                copied.extend(path.stat().st_mode & 0o777 for path in (
+                    project, project / "internal", project / "internal/logger", project / "internal/logger/log.go",
+                ))
+            return "exited 0 false "
+
+        profile = dict(PROFILE, language="go", entry="internal/logger", required_tests=[])
+        with tempfile.TemporaryDirectory() as work, patch("gate.runner._control", side_effect=control), \
+                patch("gate.runner._capture", return_value=CompletedProcess([], 0, b"", b"")):
+            root = Path(work)
+            package = root / "internal/logger"
+            package.mkdir(parents=True, mode=0o700)
+            (package / "log.go").write_text("package logger\n")
+            previous = os.umask(0o077)
+            try:
+                runner.run(root, profile, [])
+            finally:
+                os.umask(previous)
+            self.assertEqual(package.stat().st_mode & 0o777, 0o700)
+        self.assertEqual(copied, [0o755, 0o755, 0o755, 0o444])
+
     def test_client_volumes_are_removed_before_the_next_case(self):
         started = set()
         removed = set()
@@ -135,6 +161,52 @@ print(result.stdout.decode().strip())
             runner.run(Path(work), PROFILE, [PYTHON_CLIENT, dict(PYTHON_CLIENT, case="second")])
         self.assertEqual(len(staged), 2)
         self.assertEqual(started, removed)
+
+    def test_go_compiler_cache_is_private_to_one_project_run(self):
+        profile = dict(PROFILE, language="go", entry="pkg/price", required_tests=[])
+        clients = [GO_CLIENT, dict(GO_CLIENT, case="second")]
+        caches = []
+        commands = {}
+        volumes = {}
+        removed = set()
+
+        def control(action, *args):
+            if action == "create":
+                name = args[args.index("--name") + 1]
+                volumes[name] = {}
+                for arg in args:
+                    if arg.startswith("--volume="):
+                        volumes[name][arg.split("=")[1]] = name
+                    if arg.startswith("--volumes-from="):
+                        source = arg.split("=")[1].split(":")[0]
+                        volumes[name].update(volumes[source])
+                commands[name] = args[args.index("--entrypoint") + 1:]
+            elif action == "rm":
+                removed.add(args[-1])
+            elif action == "inspect":
+                return "exited 0 false "
+
+        def capture(argv, *, timeout_seconds):
+            name = argv[-1]
+            command = commands[name]
+            if command[0] == "go" and command[2] == "build":
+                self.assertIn("/go-cache", volumes[name])
+                caches.append(volumes[name]["/go-cache"])
+                self.assertNotIn(caches[-1], removed)
+            else:
+                self.assertNotIn("/go-cache", volumes[name])
+            stdout = b"/project/pkg/price\n" if command[0] == "go" and command[2] == "list" else b"9"
+            return CompletedProcess(argv, 0, stdout, b"")
+
+        with tempfile.TemporaryDirectory() as work, patch("gate.runner._control", side_effect=control), \
+                patch("gate.runner._capture", side_effect=capture):
+            for run in range(2):
+                rows = runner.run(Path(work), profile, clients)
+                self.assertEqual([row["status"] for row in rows[2:]], ["PASS", "PASS"], rows)
+                self.assertEqual(set(commands), removed)
+                self.assertEqual(len(caches), 3 * (run + 1))
+                self.assertEqual(len(set(caches[-3:])), 1)
+        self.assertEqual(len(set(caches)), 2)
 
     def test_subtest_evidence_requires_the_complete_parent_and_outcomes(self):
         name, = PROFILE["required_tests"]
@@ -319,6 +391,41 @@ class Price(unittest.TestCase):
                 self.assertNotIn("failed", proof)
 
     @unittest.skipUnless(GO_IMAGE, "requires TIMMY_GATE_GO_IMAGE")
+    def test_changed_go_signature_is_observed_by_test_and_independent_client(self):
+        name = "example.org/rates/pkg/price:TestTotal"
+        profile = dict(PROFILE, language="go", entry="pkg/price", image=GO_IMAGE, required_tests=[name],
+                       public_interface="example.org/rates/pkg/price.Total(value int) (int, error)")
+        for tree in (self.before, self.after):
+            (tree / "go.mod").write_text("module example.org/rates\n\ngo 1.24\n")
+            (tree / "pkg/price").mkdir(parents=True)
+            (tree / "pkg/price/tax.go").write_text("package price\nconst tax = 2\n")
+            (tree / "pkg/price/smoke_test.go").write_text("""package price
+import "testing"
+func TestSmoke(t *testing.T) {
+    if tax != 2 { t.Fatal(tax) }
+}
+""")
+        (self.before / "pkg/price/price.go").write_text("package price\nfunc Total() int { return 0 }\n")
+        (self.after / "pkg/price/price.go").write_text(
+            "package price\nfunc Total(value int) (int, error) { return value + tax, nil }\n")
+        (self.after / "pkg/price/price_test.go").write_text("""package price
+import "testing"
+func TestTotal(t *testing.T) {
+    amount, err := Total(3)
+    if err != nil || amount != 5 { t.Fatal("wrong total") }
+}
+""")
+        probe = client(GO_CLIENT["args"][0].replace("fmt.Print(price.Total(7))",
+                                                    "value, err := price.Total(7)\n    if err == nil { fmt.Print(value) }"))
+        before = runner.run(self.before, dict(profile, required_tests=[]), [probe])
+        self.assertEqual([row["status"] for row in before], ["PASS", "PASS", "FAIL"], before)
+        self.assertEqual(set(before[-1]["evidence"]["missing_symbols"]), {"Total"})
+        results = runner.run(self.after, profile, [probe], baseline=self.before, regressions=[name])
+        self.assertEqual([row["status"] for row in results], ["PASS"] * 3, results)
+        proof = results[1]["evidence"]["baseline_regression"]["evidence"]
+        self.assertEqual(set(proof["missing_declarations"][name]), {"Total"})
+
+    @unittest.skipUnless(GO_IMAGE, "requires TIMMY_GATE_GO_IMAGE")
     def test_go_library_and_missing_declaration_on_original(self):
         name = "example.org/rates/pkg/price:TestTotal"
         profile = dict(PROFILE, language="go", entry="pkg/price", image=GO_IMAGE, required_tests=[name],
@@ -373,6 +480,25 @@ func TestTotal(t *testing.T) {
         self.assertFalse((self.after / ".timmy-client").exists())
 
     @unittest.skipUnless(GO_IMAGE, "requires TIMMY_GATE_GO_IMAGE")
+    def test_go_client_can_use_a_second_declared_package_but_not_an_unlisted_one(self):
+        profile = dict(PROFILE, language="go", entry="pkg/price", image=GO_IMAGE, required_tests=[],
+                       public_interface="example.org/rates/pkg/price and example.org/rates/pkg/tax",
+                       client_entries=["pkg/tax"])
+        (self.after / "go.mod").write_text("module example.org/rates\n\ngo 1.24\n")
+        for name in ("price", "tax", "private"):
+            package = self.after / "pkg" / name
+            package.mkdir(parents=True)
+            (package / "price.go").write_text("package price\nfunc Total(value int) int { return value + 2 }\n")
+            (package / "price_test.go").write_text('package price\nimport "testing"\nfunc TestTotal(t *testing.T) {}\n')
+        cases = [dict(GO_CLIENT, case=name, args=[GO_CLIENT["args"][0].replace("pkg/price", f"pkg/{name}")])
+                 for name in ("price", "tax", "private")]
+        results = runner.run(self.after, profile, cases)
+        self.assertEqual([row["status"] for row in results], ["PASS", "PASS", "PASS", "PASS", "BLOCKED"], results)
+        self.assertIn("does not import", results[-1]["evidence"]["reason"])
+        invalid = dict(profile, client_entries=["../private"])
+        self.assertEqual(runner.run(self.after, invalid, cases)[0]["status"], "BLOCKED")
+
+    @unittest.skipUnless(GO_IMAGE, "requires TIMMY_GATE_GO_IMAGE")
     def test_go_client_must_import_the_configured_package(self):
         name = "example.org/rates:TestTotal"
         profile = dict(PROFILE, language="go", entry=".", image=GO_IMAGE, required_tests=[name],
@@ -388,6 +514,37 @@ func TestTotal(t *testing.T) {
         other = client('package main\nimport "fmt"\nfunc main(){ fmt.Print(9) }\n')
         results = runner.run(self.after, profile, [other])
         self.assertEqual([row["status"] for row in results], ["PASS", "PASS", "BLOCKED"], results)
+
+    @unittest.skipUnless(GO_IMAGE, "requires TIMMY_GATE_GO_IMAGE")
+    def test_unattributed_go_errors_are_reported_before_pinning_an_unrun_test(self):
+        name = "example.org/rates/pkg/price:TestTotal"
+        profile = dict(PROFILE, language="go", entry="pkg/price", image=GO_IMAGE, required_tests=[name],
+                       public_interface="example.org/rates/pkg/price.Total(value int) int")
+        for tree in (self.before, self.after):
+            (tree / "go.mod").write_text("module example.org/rates\n\ngo 1.24\n")
+            package = tree / "pkg/price"
+            package.mkdir(parents=True)
+            (package / "price.go").write_text("package price\ntype Config struct{}\n")
+        (package / "price.go").write_text("package price\ntype Config struct{ Rate int }\n"
+                                           "func Total(value int) int { return value + 2 }\n")
+        test = package / "price_test.go"
+        test.write_text("""package price
+import "testing"
+func TestTotal(t *testing.T) {
+    if Total(7) != 9 { t.Fatal("wrong total") }
+    _ = Config{Rate: 2}
+}
+""")
+        result = runner.run(self.after, profile, [GO_CLIENT], baseline=self.before, regressions=[name])
+        self.assertEqual([row["status"] for row in result], ["PASS", "BLOCKED", "PASS"], result)
+        evidence = result[1]["evidence"]
+        self.assertFalse(evidence.get("discovered") or evidence.get("observed_tests"))
+        self.assertEqual(evidence["baseline_regression"]["evidence"]["unattributed_build_errors"],
+                         ["price_test.go:5:16"])
+        test.write_text(test.read_text().replace("    _ = Config{Rate: 2}\n", ""))
+        corrected = runner.run(self.after, profile, [GO_CLIENT], baseline=self.before, regressions=[name])
+        self.assertEqual([row["status"] for row in corrected], ["PASS"] * 3, corrected)
+        self.assertEqual(corrected[1]["evidence"]["baseline_regression"]["evidence"]["failed"], [name])
 
     @unittest.skipUnless(GO_IMAGE, "requires TIMMY_GATE_GO_IMAGE")
     def test_compiler_failure_is_not_an_expected_exit_or_a_regression(self):

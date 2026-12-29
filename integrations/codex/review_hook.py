@@ -149,8 +149,14 @@ class Hooks:
         if name == "PreToolUse" and event.get("agent_type") == TESTER:
             return deny("Роль не может запускать эту операцию.")
         if name == "PreToolUse" and (session.closed or session.disputed):
-            if tool_name(event["tool_name"]) == MCP and (event.get("tool_input") or {}).get("action") in ("status", "doctor"):
+            tool = tool_name(event["tool_name"])
+            if tool == MCP and (event.get("tool_input") or {}).get("action") in ("status", "doctor"):
                 self._duplicate(event)
+                return {}
+            # A disputed verdict is final, but the client still needs the peer's Stop.
+            if (session.disputed and not session.closed and tool == "wait_agent"
+                    and not event.get("agent_id") and not event.get("agent_type")
+                    and _hashed(event.get("turn_id")) == session.turn and session.reviewing):
                 return {}
             return deny(DISPUTE_MESSAGE if session.disputed else session.closed)
         # A refusal seals the decision. An open dispute still collects

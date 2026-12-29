@@ -162,11 +162,10 @@ class SnapshotTests(unittest.TestCase):
             self.assertEqual((testdata / "value.txt").stat().st_mode & 0o777, 0o444)
             return observation("tests", "PASS", {"passed": required})
 
-        candidate = inspect(go_cli, sandbox, regressions)
         with (patch.object(runner, "_Sandbox",
                            side_effect=lambda image, tree, *args, **kwargs: SimpleNamespace(project=tree)),
               patch.object(runner, "_tests", side_effect=inspect)):
-            result = runner._sensitivity(go_cli, sandbox, self.copy, regressions, candidate)
+            result = runner._sensitivity(go_cli, sandbox, self.copy, regressions)
         self.assertEqual(result["status"], "BLOCKED")
         self.assertEqual(result["evidence"]["baseline_regression"]["status"], "PASS")
 

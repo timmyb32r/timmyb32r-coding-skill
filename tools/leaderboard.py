@@ -2,6 +2,7 @@
 
 from decimal import Decimal, ROUND_HALF_UP
 import json
+import re
 from collections import Counter
 from itertools import product
 from datetime import date
@@ -421,7 +422,7 @@ def archive(benchmark):
     return "".join(sections)
 
 
-def try05(benchmark):
+def exercism(benchmark):
     entries = try05_scores(benchmark / "try05/scores.json")
     # Short is a historical control outside the ranking.
     entries.pop("short")
@@ -430,9 +431,8 @@ def try05(benchmark):
     rows = "".join(
         try05_row(i, k, totals[k], entries[k]) for i, k in enumerate(keys, 1)
     )
-    return f"""<details class="run" data-trial="05">
-<summary style="cursor:pointer;font-weight:650">Try 05 · Exercism · 2026-12-17 · gpt-6.2-sol · low</summary>
-<header>
+    return f"""<header>
+<div class="kicker">Try 05 · Exercism · 2026-12-17 · gpt-6.2-sol · low</div>
 <p>{
         label(
             "Eight new Exercism tasks in Go and Python. Three attempts per task. All 72 solutions in the ranking passed the external checks. Open a row for individual scores and blind comparisons.",
@@ -457,8 +457,7 @@ def try05(benchmark):
 <a href="{TRIALS}/try05/report.md">{label("Analysis (RU)", "Разбор")} ↗</a>
 <a href="{TRIALS}/try05/scores.json">{label("96 attempts", "96 попыток")} ↗</a>
 <a href="{TRIALS}/try05/README.md">{label("Methodology (RU)", "Методика")} ↗</a>
-</footer>
-</details>"""
+</footer>"""
 
 
 SCB_PROFILES = {
@@ -596,11 +595,10 @@ def try08(benchmark):
 </details>"""
 
 
-def latest(benchmark):
+def slopcodebench(benchmark):
     entries = try09_scores(benchmark / "try09/scores.json")
     return f"""<header>
 <div class="kicker">Try 09 · SlopCodeBench · gpt-6.2-sol · medium</div>
-<h1>{label("Skill leaderboard", "Рейтинг скиллов")}</h1>
 <p>{label(
         "Eight Python tasks, one attempt per profile per task. Only Timmy received strict Quality Gate feedback. "
         "Other profiles revised each solution once. Scores average the eight tasks equally. "
@@ -615,9 +613,128 @@ def latest(benchmark):
 <a href="{TRIALS}/try09/report.md">{label("Analysis (RU)", "Разбор")} ↗</a>
 <a href="{TRIALS}/try09/scores.json">{label("48 attempts", "48 попыток")} ↗</a>
 </footer>
-<h2>{label("Earlier trials", "Предыдущие серии")}</h2>
-<p>{label("Tasks and scoring varied between trials.", "Задания и правила оценки менялись от серии к серии.")}</p>
-{try08(benchmark)}{try05(benchmark)}{archive(benchmark)}"""
+{try08(benchmark)}"""
+
+
+TRANSFERIA_STATUSES = {
+    "passed": ("Passed", "Зачёт"),
+    "failed": ("Failed", "Ошибка"),
+    "blocked": ("Blocked", "Блокировка"),
+    "skipped": ("Skipped", "Пропуск"),
+    "pending": ("Pending", "Ожидается"),
+}
+
+
+def transferia_design(score):
+    if score is None:
+        return "—"
+    if type(score) not in (int, float) or not 0 <= score <= 4:
+        raise ValueError("Invalid Transferia design score")
+    text = f"{score:.3f}"
+    return label(text, text.replace(".", ","))
+
+
+def transferia_row(participant, rank, data):
+    key = participant["id"]
+    passed = participant["passed"]
+    projects = data["projects"]
+    counts = [
+        (label(*title), participant["stages_passed" if status == "passed" else status])
+        for status, title in TRANSFERIA_STATUSES.items()
+    ]
+    tasks = []
+    for task in data["tasks"]:
+        result = task["results"][key]
+        status = label(*TRANSFERIA_STATUSES[result["status"]])
+        stages = f'{result["stages_passed"]}/{task["stages"]}'
+        design = transferia_design(result["design"])
+        if "diagnostic_design" in result:
+            if result["passed"] or result["design"] is not None:
+                raise ValueError("Unexpected diagnostic design score for a ranked project")
+            score = transferia_design(result["diagnostic_design"])
+            design = f'{score} ({label("unranked", "вне зачёта")})'
+        tasks.append((escape(task["id"]), f"{status} · {stages} · {design}"))
+    place = f"{rank:02}" if data["complete"] else ""
+    profile = data["profiles"][key]
+    if not re.fullmatch(r"[a-f0-9]{64}", profile):
+        raise ValueError("Invalid Transferia profile hash")
+    return f"""<details class="result" data-transferia="{escape(key)}">
+<summary><span class="place">{place}</span><span class="entrant">{SCB_PROFILES[key]}</span>
+<span class="meter" aria-hidden="true"><span style="width:{100 * passed / projects}%"></span></span>
+<strong>{passed}/{projects}</strong>
+<span class="totals">
+<span>{label("Design", "Дизайн")} {transferia_design(participant["design"])}</span>
+<span>{label("Stages", "Этапы")} {participant["stages_passed"]}/{data["stages"]}</span>
+<span>{label("Pending", "Ожидается")} {participant["pending"]}</span>
+</span></summary>
+<div class="breakdown"><div class="run">
+<p>{label("Profile at run time", "Профиль на момент прогона")} <code>{profile[:12]}</code></p>
+<h3>{label("Stages by status", "Этапы по статусам")}</h3>{measures(counts)}
+<h3>{label("Projects · result, stages passed, design", "Проекты · результат, пройденные этапы, дизайн")}</h3>
+{measures(tasks)}</div></div></details>"""
+
+
+def transferia(benchmark):
+    path = benchmark / "transferia/leaderboard.json"
+    try:
+        data = json.loads(path.read_text(encoding="utf-8"))
+    except FileNotFoundError:
+        return f'<p>{label("No results published yet.", "Результаты пока не опубликованы.")}</p>'
+    if data["schema"] != 1 or type(data["complete"]) is not bool:
+        raise ValueError("Unsupported Transferia leaderboard")
+    participants = data["participants"]
+    if data["complete"] and any(row["pending"] for row in participants):
+        raise ValueError("Pending stages in completed Transferia leaderboard")
+    rows = []
+    previous = None
+    for index, participant in enumerate(participants, 1):
+        score = participant["passed"], participant["design"]
+        if score != previous:
+            rank = index
+            previous = score
+        rows.append(transferia_row(participant, rank, data))
+    notice = ""
+    if not data["complete"]:
+        notice = "<p>" + label(
+            "Provisional results. Places will be assigned after all checks finish.",
+            "Промежуточные результаты. Места появятся после завершения всех проверок.",
+        ) + "</p>"
+    return f"""<header>
+<div class="kicker">{escape(data["model"])} · {escape(data["effort"])}</div>
+{notice}
+<p>{label(
+        "A project counts only if every stage passes. Ties are broken by the mean design score "
+        "of passed projects on a 0–4 scale. Equal scores share a place.",
+        "Проект засчитывается, если пройдены все этапы. При равенстве сравниваем средний балл "
+        "за дизайн сданных проектов по шкале от 0 до 4. При равных баллах участники делят место.",
+    )}</p></header>
+<div class="standings" style="margin-top:24px">
+<div class="columns"><span>{"#" if data["complete"] else ""}</span><span>{label("Profile", "Профиль")}</span>
+<span>{label("Projects passed", "Сдано проектов")}</span>
+<span>{label("Design and stages", "Дизайн и этапы")}</span></div>
+{"".join(rows)}</div>
+<footer>
+<a href="{TRIALS}/full/README.md#лидерборд-transferia">{label("Methodology (RU)", "Методика")} ↗</a>
+<a href="{TRIALS}/transferia/leaderboard.json">{label("Results", "Результаты")} ↗</a>
+</footer>"""
+
+
+def benchmark_panels(benchmark):
+    sections = (
+        ("benchmark-transferia", "benchmark-transferia", transferia),
+        ("benchmark-scb", "SlopCodeBench", slopcodebench),
+        ("benchmark-exercism", "Exercism", exercism),
+    )
+    controls = []
+    panels = []
+    for index, (key, title, render) in enumerate(sections):
+        selected = index == 0
+        controls.append(
+            f'<button type="button" aria-controls="{key}" aria-pressed="{str(selected).lower()}">{title}</button>'
+        )
+        hidden = "" if selected else " hidden"
+        panels.append(f'<section id="{key}"{hidden}>{render(benchmark)}</section>')
+    return f'<div class="disciplines">{"".join(controls)}</div>{"".join(panels)}'
 
 
 def render_leaderboard(data, benchmark=None):
@@ -649,17 +766,8 @@ def render_leaderboard(data, benchmark=None):
         "Задачи на Python дорабатывал новый агент без скилла. "
         "Проверки, токены ответа (включая рассуждения) и время относятся к первому решению.",
     )
-    opening = latest(benchmark) if benchmark else ""
-    if benchmark:
-        opening += (
-            '<details class="run"><summary style="cursor:pointer;font-weight:650">Try 01 · '
-            + label("Original comparison", "Первое сравнение")
-            + "</summary>"
-        )
-    return f"""<main id="leaderboard" hidden>
-{opening}<header>
+    original = f"""<header>
 <div class="kicker">Try 01 · {date.fromisoformat(data["date"])} · {escape(data["model"])}</div>
-<h3>{label("Skill leaderboard", "Рейтинг скиллов")}</h3>
 <p>{summary}</p>
 </header>
 <div class="disciplines">{"".join(controls)}</div>
@@ -674,5 +782,13 @@ def render_leaderboard(data, benchmark=None):
 <p>{method}</p>
 <a href="{REPORT}/README.md">{label("Methodology", "Методика")} ↗</a>
 <a href="{REPORT}/COMPETITIVE_ANALYSIS.md">{label("Full analysis", "Подробный разбор")} ↗</a>
-</footer>
-{"</details>" if benchmark else ""}</main>"""
+</footer>"""
+    if benchmark:
+        original = f"""{benchmark_panels(benchmark)}
+<h2>SlopCodeBench + Uber Fx · Try 01–04</h2>
+{archive(benchmark)}
+<details class="run"><summary style="cursor:pointer;font-weight:650">Try 01 · {label("Original comparison", "Первое сравнение")}</summary>
+{original}</details>"""
+    return f"""<main id="leaderboard" hidden>
+<h1>{label("Skill leaderboard", "Рейтинг скиллов")}</h1>
+{original}</main>"""

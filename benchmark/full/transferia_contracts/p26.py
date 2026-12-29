@@ -6,7 +6,9 @@ def contract(number):
         """Expose ParseKey(model.SecretString) (*Key, error) from the endpoint hex key, NewEncryptingWriter(
 io.WriteCloser, *Key) io.WriteCloser, NewDecryptingReader(io.Reader, *Key) (io.Reader, error) and
 NewReaderAt(io.ReaderAt, int64, *Key) (*ReaderAt, error). ReaderAt supports io.ReaderAt and Size() int64;
-the input size is ciphertext length. The model package is github.com/transferia/transferia/pkg/abstract/model.""",
+the input size is ciphertext length. The model package is github.com/transferia/transferia/pkg/abstract/model.
+For interoperability the installed github.com/tink-crypto/tink-go/v2/streamingaead package exposes
+AES256GCMHKDF1MBKeyTemplate(). Use empty associated data in both directions.""",
         "",
         r"""package encryption_test
 

@@ -101,6 +101,13 @@ class TransferiaChainsTest(unittest.TestCase):
                 for code in codes:
                     self.assertIn(code, prompt)
 
+    def test_queue_acknowledgement_uses_the_sink_result_without_row_metadata(self):
+        public, _, tests = transferia_contracts.contract("E03", 1, "example.org/project")
+        self.assertIn("without QueueMessageMeta", public)
+        self.assertIn("independently of the submitted IDs", public)
+        self.assertIn("deliver(t, results, 105)", tests)
+        self.assertIn("[]uint64{105}, <-acked", tests)
+
     def test_queue_stages_extend_the_same_client(self):
         constructors = (
             "ContractQueue",
@@ -131,6 +138,14 @@ class TransferiaChainsTest(unittest.TestCase):
                 self.assertIn("checkFailure(t, q, failure)", tests.split("func TestContractTerminalSinkError", 1)[1].split("\n}", 1)[0])
                 signatures = declarations
 
+    def test_explicit_schema_can_rename_a_field_by_position_from_stage_one(self):
+        public, _, tests = transferia_contracts.contract("E01", 1, "example.org/project")
+        self.assertIn("numeric ColSchema.Path", public)
+        self.assertIn("zero-based position", public)
+        self.assertIn("supplied column name and type", public)
+        self.assertIn('col.Path = "1"', tests)
+        self.assertIn('[]string{"alias"}, rows[0].ColumnNames', tests)
+
     def test_quoted_newline_changes_meaning_at_stage_four(self):
         for number in range(1, 5):
             with self.subTest(number=number):
@@ -142,6 +157,13 @@ class TransferiaChainsTest(unittest.TestCase):
                 self.assertEqual(r'[]any{int64(200), "GET /ab\nbroken"}' in tests, number < 4)
                 self.assertEqual("UnparsedPolicyContinue" in call, number == 4)
                 self.assertEqual("source.UnparsedPolicyContinue" in tests, number == 4)
+
+    def test_repeated_match_can_start_and_end_inside_the_input(self):
+        public, _, tests = transferia_contracts.contract("E02", 3, "example.org/project")
+        self.assertIn("anywhere in text", public)
+        self.assertIn("whitespace between repetitions", public)
+        self.assertIn("before start item  item end after", tests)
+        self.assertIn('require.Equal(t, "item  item", capture)', tests)
 
     def test_all_stages_keep_their_public_checks(self):
         for key in ("E01", "E02", "E03", "L01"):

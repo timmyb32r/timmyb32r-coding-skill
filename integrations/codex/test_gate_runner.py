@@ -236,6 +236,69 @@ class RunnerTests(unittest.TestCase):
                     self.assertNotIn("failed", proof)
                     self.assertNotIn("unrelated_failures", proof)
 
+    def test_go_replay_locates_the_unattributed_failure_without_accepting_it(self):
+        target = "example.org/report"
+        required = [f"{target}:TestTotal"]
+        build = f"{target} [{target}.test]"
+        events = [
+            {"Action": "build-output", "ImportPath": build, "Output": f"# {build}\n"},
+            {"Action": "build-output", "ImportPath": build, "Output": "sum_test.go:4:2: undefined: Total\n"},
+            {"Action": "build-output", "ImportPath": build,
+             "Output": "sum_test.go:5:13: unknown field Currency in struct literal of type report.Config\n"},
+            {"Action": "build-fail", "ImportPath": build}, {"Action": "start", "Package": target},
+            {"Action": "fail", "Package": target, "FailedBuild": build},
+        ]
+        with tempfile.TemporaryDirectory() as directory:
+            tree = Path(directory)
+            (tree / "sum_test.go").write_text(
+                'package report\nimport "testing"\nfunc TestTotal(t *testing.T) {\n\tTotal()\n\tConfig{Currency: "EUR"}\n}\n'
+            )
+            process = SimpleNamespace(returncode=1, stderr=b"",
+                                      stdout=b"\n".join(json.dumps(event).encode() for event in events))
+            sandbox = SimpleNamespace(project=tree, execute=lambda command: process)
+            result = go_cli.tests(sandbox, required, entry=".", replay=True)
+            evidence = result["evidence"]
+            self.assertEqual(result["status"], "FAIL")
+            self.assertFalse(runner._matches_regressions(go_cli, evidence, set(required)))
+            self.assertEqual(evidence["unattributed_build_errors"], ["sum_test.go:5:13"])
+
+    def test_project_build_identifies_local_errors_without_exposing_compiler_output(self):
+        with tempfile.TemporaryDirectory() as work:
+            project = Path(work)
+            (project / "price.go").write_text("package price\n")
+            failure = SimpleNamespace(returncode=1, stdout=b"", stderr=(
+                b"./price.go:2:4: undefined: privateValue\n"
+                b"/project/price.go:3:8: second error\n"
+                b"../price.go:5:4: external\n"
+                b"/client/main.go:4:1: unrelated\n"))
+            sandbox = SimpleNamespace(project=project, execute=lambda command: failure)
+            result = go_cli.build_project(sandbox, ".")
+            self.assertEqual(result["status"], "FAIL")
+            self.assertEqual(result["evidence"]["build_locations"], ["price.go:2:4", "price.go:3:8"])
+            self.assertNotIn("privateValue", str(result))
+
+    def test_go_signature_requires_complete_diagnostic_from_client(self):
+        diagnostic = (b"/client/main.go:4:2: not enough arguments in call to price.Total\n"
+                      b"\thave (int)\n\twant (int, int)\n")
+        self.assertEqual(go_cli._client_declarations(diagnostic), ["Total"])
+        for invalid in (diagnostic.split(b"\twant")[0], diagnostic.replace(b"/client/", b"/project/"),
+                        diagnostic + b"/client/main.go:5:2: invalid operation\n"):
+            self.assertEqual(go_cli._client_declarations(invalid), [])
+
+    def test_go_client_can_report_an_undefined_symbol_without_a_column(self):
+        error = b"/client/main.go:28: undefined: pkg.Upload\n"
+        self.assertEqual(go_cli._client_declarations(error), ["Upload"])
+        self.assertEqual(go_cli._client_declarations(error.replace(b":28:", b":0:")), [])
+        self.assertEqual(go_cli._client_declarations(error.replace(b":28:", b":28:0:")), [])
+
+    def test_go_function_assignment_identifies_the_public_signature(self):
+        error = (b"/client/main.go:8:58: cannot use price.Total (value of type func(value int) int) "
+                 b"as func(int, int) (int, error) value in variable declaration\n")
+        self.assertEqual(go_cli._client_declarations(error), ["Total"])
+        self.assertEqual(go_cli._client_declarations(error.replace(b"price.Total", b"price.total")), [])
+        self.assertEqual(go_cli._client_declarations(error.replace(b"func(value int) int", b"string")), [])
+        self.assertEqual(go_cli._client_declarations(error.replace(b"variable declaration", b"argument")), [])
+
     def test_go_missing_declaration_requires_complete_build_failure(self):
         target = "example.org/report"
         required = [f"{target}:TestTotal"]

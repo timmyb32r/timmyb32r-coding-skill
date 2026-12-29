@@ -4,7 +4,9 @@ _CALL = """Register the Nginx format for pkg/providers/s3/reader.New. The caller
 pkg/providers/s3.S3Source.InputFormat to model.ParsingFormatNginx and supplies
 Format.NginxSetting as *NginxSetting with Format and BlockSize, HideSystemCols=true and UnparsedPolicyFail.
 Read must deliver typed items through the existing pusher and support ResolveSchema.
-With repeated names use suffixes _2, _3, and so on. The test uses a local S3 endpoint."""
+With repeated names use suffixes _2, _3, and so on. In an explicit schema, a numeric ColSchema.Path
+selects the field at that zero-based position in the format. Emit the supplied column name and type
+even when the name differs from the format variable. The test uses a local S3 endpoint."""
 
 _READER = r"""package reader_test
 

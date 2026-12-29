@@ -3,6 +3,7 @@
 from contextlib import contextmanager, ExitStack
 from pathlib import Path
 import subprocess
+import signal
 import tempfile
 import unittest
 from unittest.mock import Mock, patch
@@ -94,6 +95,84 @@ class RunTest(unittest.TestCase):
         self.assertEqual(summary["ranking"], [["vanilla"], ["timmy"]])
         self.assertEqual(self.judge.call_count, 3)
         self.assertNotIn("timmy", self.judge.call_args_list[0].args[1])
+
+    def test_author_deadline_preserves_the_submission_and_never_resubmits(self):
+        @contextmanager
+        def conversation(local, frozen, home, project, arm, participant, profile):
+            self.sessions.append(arm)
+            trace = evidence.Trace()
+            trace.parent = "parent"
+            process = Mock()
+            process.poll.return_value = None
+            process.wait.return_value = -signal.SIGKILL
+            connection = author.client.Client(process, observe=trace)
+
+            def submit(prompt, *, before_send):
+                before_send()
+                with author.client.turn_deadline(process, 1800):
+                    trace(dict(method="turn/started", params={"threadId": "parent", "turn": {"id": "turn"}}))
+                    (project / "api.py").write_text(f"{arm}-partial")
+                    timer.call_args.args[1]()
+                    process.stdout.readline.return_value = b""
+                    connection._read()
+
+            yield author.Author(arm, home / ".cache/timmy-review", submit, trace)
+
+        with patch.object(author, "conversation", conversation), \
+                patch.object(author.client.threading, "Timer") as timer:
+            for arm in self.plan["arms"]:
+                self.chain(arm)
+                self.chain(arm)
+        records.verify_submissions(self.output)
+        self.assertEqual(self.sessions, ["timmy", "vanilla"])
+        self.assertEqual(self.grades, [(1, "timmy-partial"), (1, "vanilla-partial")])
+        self.assertEqual(self.judge.call_count, 2)
+        rows = list(workflow.rows(self.output, self.plan))
+        self.assertEqual([row["status"] for row in rows], ["blocked", "skipped", "blocked", "skipped"])
+        for row in rows[::2]:
+            self.assertIn("1800", row["reason"])
+            self.assertTrue(row["grade"]["passed"])
+            receipt = artifacts.read_json(self.output / row["artifacts"]["Сдача и события"])["result"]["receipt"]
+            self.assertEqual(receipt["events"][0]["method"], "turn/started")
+
+    def test_deadline_requires_a_live_parent_and_a_confirmed_kill(self):
+        for phase, exit_code in (("before", -signal.SIGKILL), ("completed", -signal.SIGKILL),
+                                 ("active", 1), ("active", None)):
+            with self.subTest(phase=phase, exit_code=exit_code):
+                trace = evidence.Trace()
+                trace.parent = "parent"
+                process = Mock()
+                process.poll.return_value = None
+                process.wait.return_value = exit_code
+                process.stdout.readline.return_value = b""
+                connection = author.client.Client(process, observe=trace)
+
+                def submit(prompt):
+                    with author.client.turn_deadline(process, 1800):
+                        event = {"threadId": "parent", "turn": {"id": "turn", "status": "completed"}}
+                        if phase != "before":
+                            trace(dict(method="turn/started", params=event))
+                        if phase == "completed":
+                            trace(dict(method="turn/completed", params=event))
+                        if exit_code is not None:
+                            timer.call_args.args[1]()
+                        connection._read()
+
+                session = author.Author("timmy", self.root / "private/review", submit, trace)
+                with patch.object(author.client.threading, "Timer") as timer, self.assertRaises(ValueError):
+                    session.run("task", {})
+
+    def test_active_author_deadline_after_quota_refusal_keeps_the_call_pending(self):
+        trace = evidence.Trace()
+        trace.parent = "parent"
+
+        def submit(prompt):
+            trace(dict(method="turn/started", params={"threadId": "parent", "turn": {"id": "turn"}}))
+            trace.errors.append("quota exceeded")
+            raise author.client.TurnDeadlineExceeded("deadline")
+
+        session = author.Author("vanilla", self.root / "private/review", submit, trace)
+        self.assertEqual(session.run("task", {})["quota"], "interrupted")
 
     def test_confirmed_pause_preserves_question_and_never_resubmits_or_grades(self):
         question = "Which policy should apply to a duplicate?"
@@ -507,6 +586,28 @@ class LocalTests(unittest.TestCase):
         self.assertEqual(receipts["reviewer"]["input_tokens"], 2)
         self.assertEqual(receipts["architect"]["input_tokens"], 4)
         self.assertEqual(receipts["reviewer"]["output_tokens"], 2)
+
+    def test_unmatched_hook_blocks_only_the_active_strict_participant(self):
+        trace = evidence.Trace()
+        trace.parent = "parent"
+        connection = author.client.Client(Mock(), observe=trace)
+        connection.thread = "parent"
+        run = dict(id="post", eventName="postToolUse", source="user", sourcePath="/hooks.json",
+                   startedAt=1, displayOrder=0, handlerType="command", executionMode="sync",
+                   scope="turn", status="completed")
+        connection.handlers = {"postToolUse": run}
+
+        def submit(prompt):
+            trace(dict(method="turn/started", params={"threadId": "parent", "turn": {"id": "turn"}}))
+            connection._hook("hook/completed", dict(threadId="parent", turnId="turn", run=run))
+
+        with tempfile.TemporaryDirectory() as work:
+            session = author.Author("timmy", Path(work) / "private/review", submit, trace)
+            receipt = session.run("task", {})
+        self.assertEqual(receipt["result"]["status"], "BLOCKED")
+        self.assertIn("postToolUse", receipt["result"]["reason"])
+        self.assertNotIn("quota", receipt)
+        self.assertEqual(receipt["events"][0]["method"], "turn/started")
 
     def test_lost_connection_during_turn_is_not_a_participant_failure(self):
         trace = evidence.Trace()

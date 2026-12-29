@@ -138,7 +138,7 @@ def _record_failure(record, stdout, stderr):
         record["quota_exhausted"] = True
 
 
-def _run(home, binary, prompt, *, record=None):
+def _run(home, binary, prompt, *, timeout, record=None):
     env = {"HOME": str(home), "TMPDIR": str(home), "PATH": "/usr/bin:/bin"}
     account = os.environ.get("TIMMY_TESTER_CODEX_HOME")
     url = os.environ.get("TIMMY_TESTER_BASE_URL")
@@ -151,10 +151,11 @@ def _run(home, binary, prompt, *, record=None):
         "--no-subagents", "--web-search", "disabled", *flags, "-",
     ]
     try:
-        result = subprocess.run(args, cwd=home, env=env, input=prompt, capture_output=True, timeout=60)
-    except (OSError, subprocess.TimeoutExpired) as error:
-        if isinstance(error, subprocess.TimeoutExpired):
-            _record_failure(record, error.output, error.stderr)
+        result = subprocess.run(args, cwd=home, env=env, input=prompt, capture_output=True, timeout=timeout)
+    except subprocess.TimeoutExpired as error:
+        _record_failure(record, error.output, error.stderr)
+        raise ValueError(f"isolated tester timed out after {timeout} seconds") from error
+    except OSError as error:
         raise ValueError("isolated tester unavailable") from error
     if result.returncode:
         _record_failure(record, result.stdout, result.stderr)
@@ -207,7 +208,9 @@ def generate(request: dict, *, record=None) -> dict:
             record["prompt"] = prompt.decode()
         # Resolve the macOS temporary directory symlink before passing the sandbox path.
         with tempfile.TemporaryDirectory(dir=Path("/tmp").resolve()) as directory:
-            output = _run(Path(directory), binary, prompt, record=record)
+            # A project packet can include several complete, independent client programs.
+            timeout = 180 if request["adapter"] == "project" else 60
+            output = _run(Path(directory), binary, prompt, timeout=timeout, record=record)
         if record is not None:
             record["usage"] = _usage(output)
         packet = _packet(output)

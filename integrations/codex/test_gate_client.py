@@ -977,6 +977,28 @@ class ClientTests(unittest.TestCase):
         trace = self.review("[review]", "timmy_reviewer", "DISPUTED\nCannot inspect")
         self.assert_rejection(trace, "предмет спора")
 
+    def test_disputed_parent_can_wait_for_the_other_reviewer_without_approving(self):
+        def trace():
+            peer, call = self.review_call("[review]", "timmy_architect")
+            yield launch(peer, turn=self.parent_turn)
+            self.send("SubagentStart", agent_id=peer, agent_type="timmy_architect", turn_id="peer-turn")
+            yield from self.hook("subagentStart", peer, "peer-turn")
+            self.send("PostToolUse", **call, tool_response={"agent_id": peer})
+            yield from self.review("[review]", "timmy_reviewer", "DISPUTED\nCannot inspect")
+            wait = dict(tool_name="collaborationwait_agent", tool_input={"timeout_ms": 30000})
+            self.assertEqual(self.send("PreToolUse", **wait), {})
+            self.assertEqual(self.send("PreToolUse", tool_name="apply_patch")
+                             ["hookSpecificOutput"]["permissionDecision"], "deny")
+            self.send("PostToolUse", **wait, tool_response={"timed_out": False})
+            stop = self.send("SubagentStop", agent_id=peer, agent_type="timmy_architect",
+                             turn_id="peer-turn", last_assistant_message="PASS", hook_run_id="peer-stop")
+            marker = stop["systemMessage"].removeprefix("timmy-stop/1 ")
+            yield from self.hook("subagentStop", peer, "peer-turn", marker)
+            yield finish(peer, "peer-turn")
+
+        self.assert_rejection(trace(), "предмет спора")
+        self.assertEqual(self.status()["completion"], "DISPUTED")
+
     def test_client_confirms_read_only_objections(self):
         def trace():
             yield from self.review("[review]", "timmy_reviewer", "CHANGES\nMissing test")

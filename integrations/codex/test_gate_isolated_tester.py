@@ -67,6 +67,19 @@ class TesterTests(unittest.TestCase):
         self.assertNotEqual(*homes)
         self.assertFalse(any(path.exists() for path in homes))
 
+    def test_project_tester_has_time_for_multiple_clients_but_requires_a_complete_turn(self):
+        request = dict(REQUEST, adapter="project", fixture="project")
+        incomplete = trace(self.message).rsplit(b"\n", 1)[0]
+        with patch("subprocess.run", side_effect=[
+            subprocess.CompletedProcess([], 0, trace(self.message)),
+            subprocess.TimeoutExpired("tester", 180, output=incomplete),
+        ]) as run:
+            self.assertEqual(isolated_tester.generate(request), PACKET)
+            self.assertEqual(run.call_args.kwargs["timeout"], 180)
+            with self.assertRaisesRegex(ValueError, "timed out"):
+                isolated_tester.generate(request)
+            self.assertEqual(run.call_count, 2)
+
     def test_native_provider_uses_only_the_separate_authenticated_profile(self):
         with tempfile.TemporaryDirectory() as account:
             os.environ.pop("TIMMY_TESTER_BASE_URL")
@@ -192,7 +205,7 @@ class TesterTests(unittest.TestCase):
         self.assertNotIn("secret", canonical(record).decode())
         self.assertNotIn("INHERITED", canonical(record).decode())
         with patch("subprocess.run", side_effect=subprocess.TimeoutExpired("tester", 60, output=b"\n".join(output))):
-            with self.assertRaisesRegex(ValueError, "unavailable"):
+            with self.assertRaisesRegex(ValueError, "timed out after 60 seconds"):
                 isolated_tester.generate(REQUEST, record=record)
         self.assertEqual(record["usage"], usage)
 

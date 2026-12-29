@@ -17,6 +17,10 @@ TOOL = {
     "description": "Start with status for the assigned run and its contract. For begin send the exact user request and requirements in data. "
                    "For a project, add data.interface with the public call signatures. If the tester asks for "
                    "details, repeat begin with the same request and requirements and clarify only interface. "
+                   "When a request changes a prior case, use its key from status.contract.previous_cases in "
+                   "replaces and cite the change in basis. Preserve all unaffected cases. "
+                   "For a project bug, set bugfix=true on the affected requirement. Omit failure unless you have an exact case and "
+                   "observed result. The gate requires a failing independent observation on the original. "
                    "Use the same run for freeze, check and status. Doctor takes no other arguments.",
     "inputSchema": {
         "type": "object",
@@ -40,8 +44,12 @@ def _process_requirements(requirements):
 
 def _begin(directory, root, profile, state, data):
     allowed = {"request", "requirements", "continue_from", "interface"}
-    if not {"request", "requirements"} <= data.keys() or data.keys() - allowed:
+    if not {"request", "requirements"} <= data.keys():
         raise ValueError("Expected the original request and requirements")
+    if "bugfix" in data:
+        raise ValueError("Put bugfix on the affected requirement in data.requirements, not on data")
+    if data.keys() - allowed:
+        raise ValueError("Only request, requirements, continue_from and interface are allowed in data")
     request = data["request"]
     if not isinstance(request, str) or not request.strip():
         raise ValueError("Empty request")
@@ -73,23 +81,37 @@ def _begin(directory, root, profile, state, data):
     if project.enabled(profile):
         inputs.update(language=profile["language"], entry=profile["entry"], max_client_bytes=project.MAX_CLIENT_BYTES,
                       requirements=_process_requirements(state["requirements"]))
+        if profile.get("client_entries"):
+            inputs["client_entries"] = profile["client_entries"]
         if interface:
             inputs["public_interface"] += "\nAuthor's proposed calls:\n" + interface
         if state.get("clarification"):
             inputs["clarification"] = state["clarification"]
+        elif state.get("replaced"):
+            inputs["clarification"] = {"rejected_case_reason": state["replaced"][-1]["reason"]}
         record = {"status": "BLOCKED", "packet_hash": None}
     try:
         packet = isolated_tester.generate(inputs, record=record) if record is not None else isolated_tester.generate(inputs)
         packet_hash = digest(packet)
         if record is not None:
             record["packet_hash"] = packet_hash
-        if packet.get("questions") or packet.get("gaps"):
-            if packet["assignment"] != state["ticket"] or len(canonical(packet)) > 16384:
-                raise ValueError("wrong assignment or oversized packet")
+        if packet["assignment"] != state["ticket"]:
+            raise ValueError("wrong assignment or oversized packet")
+        size = len(canonical(packet))
+        if size > cases.MAX_PACKET_BYTES and record is None:
+            raise ValueError("wrong assignment or oversized packet")
+        if size > cases.MAX_PACKET_BYTES:
+            clarification = {"packet_bytes": size, "max_packet_bytes": cases.MAX_PACKET_BYTES}
+            reason = "Пакет слишком велик. Повтори begin с теми же данными."
+        elif packet.get("questions") or packet.get("gaps"):
             clarification = {"questions": packet.get("questions", []), "gaps": packet.get("gaps", [])}
+            reason = "Тестировщик запросил уточнение"
+        else:
+            clarification = None
+        if clarification:
             if record is not None:
                 store.update(run, state["revision"], {"clarification": clarification, "tester_interface": interface})
-            return {"status": "BLOCKED", "reason": "Тестировщик запросил уточнение", **clarification}
+            return {"status": "BLOCKED", "reason": reason, **clarification}
         cases.validate(packet, state["ticket"], state["requirements"], profile)
         if snapshot.fingerprint(root, profile=profile) != state["start_tree"]:
             raise Conflict("Project changed during independent testing")

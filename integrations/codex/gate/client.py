@@ -3,6 +3,7 @@ from contextlib import contextmanager
 import hashlib
 import os
 import re
+import signal
 import subprocess
 import threading
 import time
@@ -98,6 +99,42 @@ def _origin(handler):
     return handler["source"], handler["sourcePath"], handler["displayOrder"]
 
 
+class TurnDeadlineExceeded(ValueError):
+    """The local deadline terminated the app-server during a request."""
+
+
+class UnpairedHook(ValueError):
+    """The trusted handler reported a completion without a matching start."""
+
+
+class _Disconnected(ValueError):
+    """The app-server closed its output before the next response."""
+
+
+@contextmanager
+def turn_deadline(process, seconds):
+    """Distinguish our kill from a lost connection or an unrelated server exit."""
+    expired = threading.Event()
+
+    def terminate():
+        if process.poll() is None:
+            process.kill()
+            expired.set()
+
+    timer = threading.Timer(seconds, terminate)
+    timer.start()
+    try:
+        try:
+            yield
+        finally:
+            timer.cancel()
+            timer.join()
+    except (_Disconnected, BrokenPipeError) as error:
+        if expired.is_set() and process.wait(timeout=5) == -signal.SIGKILL:
+            raise TurnDeadlineExceeded(f"Истёк лимит {seconds} с на этап") from error
+        raise
+
+
 class _MissingParentStopMarker(ValueError):
     """A terminal gate refusal can leave the parent Stop without a marker."""
 
@@ -148,7 +185,7 @@ class Client:
         while True:
             line = self.process.stdout.readline()
             if not line:
-                raise ValueError("Разрыв соединения с Codex до подтверждения")
+                raise _Disconnected("Разрыв соединения с Codex до подтверждения")
             message = decode(line)
             if self.observe is not None:
                 self.observe(message)
@@ -226,7 +263,8 @@ class Client:
             return key
         except (ValueError, KeyError, TypeError) as error:
             owner = "поток " + digest(thread)[:8] if thread else "каталог"
-            raise ValueError(f"hooks/list ({owner}): {error}. Полностью перезагрузи беседу.") from error
+            failure = _Disconnected if isinstance(error, _Disconnected) else ValueError
+            raise failure(f"hooks/list ({owner}): {error}. Полностью перезагрузи беседу.") from error
 
     def _record(self, **event):
         from review_hook import record_client_event
@@ -329,7 +367,7 @@ class Client:
             self.active_hooks[key] = name
             return
         if self.active_hooks.pop(key, None) != name:
-            raise ValueError("Нет соответствующего начала обработчика")
+            raise UnpairedHook(f"Нет соответствующего начала обработчика {name}")
         if run["status"] not in ("completed", "blocked"):
             raise ValueError("Ошибка выполнения хука " + name)
         if name == "subagentStart":
@@ -521,15 +559,13 @@ def checked_session(directory, root, binary, *, env=None, permissions=None, obse
                 os.fchmod(stream.fileno(), 0o600)
                 stream.write(canonical(dict(root=str(root), hooks=hooks, installation=digest(config),
                                             expires=time.time() + 1800)))
-            timeout = threading.Timer(1800, process.kill)
-            timeout.start()
             try:
-                if before_send is not None:
-                    before_send()
-                previous = _submit(client, directory, root, session, prompt, answer)
-                return previous
+                with turn_deadline(process, 1800):
+                    if before_send is not None:
+                        before_send()
+                    previous = _submit(client, directory, root, session, prompt, answer)
+                    return previous
             finally:
-                timeout.cancel()
                 path.unlink(missing_ok=True)
 
         yield submit

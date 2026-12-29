@@ -1,7 +1,9 @@
 """Exercise the guide against a miniature try01 score matrix."""
 
+import json
 import re
 import runpy
+import tempfile
 import unittest
 from pathlib import Path
 
@@ -163,15 +165,98 @@ class LeaderboardTests(unittest.TestCase):
                     render(data)
 
 
+class TransferiaTests(unittest.TestCase):
+    def render_transferia(self, data=None):
+        with tempfile.TemporaryDirectory() as work:
+            benchmark = Path(work)
+            for trial in ("try03", "try04", "try05", "try08", "try09"):
+                (benchmark / trial).symlink_to(ROOT / "benchmark" / trial)
+            if data is not None:
+                path = benchmark / "transferia/leaderboard.json"
+                path.parent.mkdir()
+                path.write_text(json.dumps(data))
+            page = render(results(), benchmark)
+        controls = page.split('<section id="benchmark-transferia">', 1)[0]
+        self.assertEqual(
+            re.findall(r'aria-pressed="(.*?)">(.*?)</button>', controls),
+            [("true", "benchmark-transferia"), ("false", "SlopCodeBench"), ("false", "Exercism")],
+        )
+        return page.split('<section id="benchmark-transferia">', 1)[1].split("</section>", 1)[0]
+
+    def test_missing_results_do_not_display_scores(self):
+        panel = self.render_transferia()
+        self.assertIn("No results published yet.", panel)
+        self.assertIn("Результаты пока не опубликованы.", panel)
+        self.assertNotIn("standings", panel)
+        self.assertNotIn("leaderboard.json", panel)
+
+    def test_places_and_project_details(self):
+        participants = []
+        projects = {}
+        for key, design in (("vanilla", 3.25), ("timmy", 3.25), ("ousterhout", 2.5)):
+            participants.append(dict(
+                id=key, passed=1, design=design, stages_passed=2,
+                failed=0, blocked=1, skipped=0, pending=0,
+            ))
+            projects[key] = dict(passed=True, status="passed", stages_passed=2, design=design)
+        blocked = dict(passed=False, status="blocked", stages_passed=0, design=None)
+        panel = self.render_transferia(dict(
+            schema=1, complete=True, model="gpt-6.2-sol", effort="medium",
+            profiles=dict.fromkeys(projects, "a" * 64),
+            projects=2, stages=3, participants=participants,
+            tasks=[
+                dict(id="E01", stages=2, results=projects),
+                dict(id="P19", stages=1, results={
+                    **dict.fromkeys(projects, blocked), "timmy": dict(blocked, diagnostic_design=4),
+                }),
+            ],
+        ))
+        self.assertEqual(re.findall('data-transferia="(.*?)"', panel), list(projects))
+        self.assertEqual(re.findall('class="place">(.*?)<', panel), ["01", "01", "03"])
+        self.assertIn("1/2", panel)
+        self.assertIn("2/3", panel)
+        self.assertIn("3.250", panel)
+        self.assertIn("3,250", panel)
+        self.assertIn("P19", panel)
+        self.assertIn("Блокировка", panel)
+        self.assertIn("0/1 · —", panel)
+        self.assertIn("4,000", panel)
+        self.assertIn("вне зачёта", panel)
+        self.assertIn("transferia/leaderboard.json", panel)
+        self.assertIn("<code>aaaaaaaaaaaa</code>", panel)
+
+    def test_pending_results_have_no_places_or_invented_design_scores(self):
+        data = dict(
+            schema=1, complete=False, model="gpt-6.2-sol", effort="medium",
+            profiles=dict.fromkeys(("timmy", "vanilla", "ousterhout"), "a" * 64),
+            projects=1, stages=1,
+            participants=[dict(
+                id="timmy", passed=0, design=None, stages_passed=0,
+                failed=0, blocked=0, skipped=0, pending=1,
+            )],
+            tasks=[dict(id="P19", stages=1, results={
+                "timmy": dict(passed=None, status="pending", stages_passed=0, design=None)
+            })],
+        )
+        panel = self.render_transferia(data)
+        self.assertIn("Provisional results", panel)
+        self.assertIn("Промежуточные результаты", panel)
+        self.assertIn("Pending", panel)
+        self.assertNotIn('class="place">01', panel)
+        self.assertNotIn("0.000", panel)
+        with self.assertRaises(ValueError):
+            self.render_transferia(dict(data, complete=True))
+
+
 class PublishedRankingTests(unittest.TestCase):
     def test_latest_scores_and_history_are_visible_in_both_languages(self):
         benchmark = ROOT / "benchmark"
         page = render(results(), benchmark)
+        current = page.split('<section id="benchmark-scb" hidden>', 1)[1].split("</footer>", 1)[0]
         self.assertEqual(
-            re.findall('data-profile="(.*?)"', page.split("</footer>", 1)[0]),
+            re.findall('data-profile="(.*?)"', current),
             ["ousterhout", "vanilla", "timmy", "matt", "api", "ecc"],
         )
-        current = page.split("</footer>", 1)[0]
         self.assertEqual(
             re.findall('class="place">(.*?)<', current), ["01", "02", "03", "04", "05", "06"]
         )
@@ -228,6 +313,10 @@ class PublishedRankingTests(unittest.TestCase):
             self.assertIn(score, row)
             self.assertIn(score.replace(".", ","), row)
         self.assertLess(page.index("Try 05"), page.index("Try 04"))
+        self.assertIn('id="benchmark-exercism" hidden', page)
+        self.assertIn("SlopCodeBench + Uber Fx", page)
+        self.assertIn("try05/report.md", page)
+        self.assertIn("try01/COMPETITIVE_ANALYSIS.md", page)
 
     def test_try09_requires_complete_scores_and_exact_gate_modes(self):
         import json

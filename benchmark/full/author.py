@@ -2,7 +2,6 @@
 
 from contextlib import contextmanager
 import time
-import threading
 
 from integrations.codex.gate import client
 
@@ -45,14 +44,10 @@ def _plain_session(local, project, env, trace, profile):
         def submit(prompt, *, next_profile=None, before_send=None):
             if next_profile is not None:
                 tests.profile = next_profile
-            timeout = threading.Timer(runtime.RUN_SECONDS, connection.process.kill)
-            timeout.start()
-            try:
+            with client.turn_deadline(connection.process, runtime.RUN_SECONDS):
                 if before_send is not None:
                     before_send()
                 return _plain(connection, thread, prompt)
-            finally:
-                timeout.cancel()
 
         yield submit
 
@@ -87,7 +82,12 @@ class Author:
         options = {"next_profile": profile} if self.started else {}
         if before_send is not None:
             options["before_send"] = before_send
-        result = self.submit(prompt, **options)
+        try:
+            result = self.submit(prompt, **options)
+        except (client.TurnDeadlineExceeded, client.UnpairedHook) as error:
+            if self.trace.parent not in self.trace.running:
+                raise
+            result = dict(status="BLOCKED", reason=str(error))
         self.started = True
         tester = self.trace.tester(self.directory) if self.arm == "timmy" else []
         requests = self.trace.requests(self.directory.parents[1])
@@ -108,7 +108,7 @@ class Author:
             if self.trace.interrupted:
                 receipt["quota"] = "interrupted"
             elif quota.rate_limited(self.trace.errors):
-                receipt["quota"] = "interrupted" if self.trace.usage or self.trace.checks else "rejected"
+                receipt["quota"] = "interrupted" if self.trace.running or self.trace.usage or self.trace.checks else "rejected"
         return receipt
 
     def _verify(self, result, tester):

@@ -8,8 +8,9 @@ The kinds are "data", "transport", "sink", "config", "no-files". Use normal read
 with the continue-on-unparsed policy. DiagnosticRead runs the delivery callback, allowing at most
 one immediate retry for transport or sink errors. Return the final error and preserve its cause
 except for "no-files", which represents an empty listing. Honor cancellation before calling the callback.
-DiagnosticNextSample reports whether
-schema inference may skip a bad sample and try the next file with this policy."""
+DiagnosticRead reports the classified error before the caller decides whether to continue.
+Return a data error even when the caller can skip the bad record. An empty listing also returns
+an error. DiagnosticNextSample permits skipping only a bad data sample during schema inference."""
     adapter = r"""package reader_error
 
 import (

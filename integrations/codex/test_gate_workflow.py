@@ -460,9 +460,7 @@ class Workflow(unittest.TestCase):
     def test_inspect_failure_preserves_received_test_results(self):
         from gate import python_cli, runner
 
-        sandbox = object.__new__(runner._Sandbox)
-        sandbox.large_go = False
-        sandbox.source = "source"
+        sandbox = runner._Sandbox(IMAGE, self.root, cleanup=None, source="source")
         output = subprocess.CompletedProcess([], 1, b'{"start":"case"}\n{"fail":"case"}\n', b"")
         with patch.object(sandbox, "_create", return_value="container"), \
                 patch("gate.runner._capture", return_value=output), \

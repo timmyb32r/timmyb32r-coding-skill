@@ -9,7 +9,7 @@ import tempfile
 import unittest
 from unittest.mock import patch
 
-from benchmark.full import catalog, catalog_transferia as transferia, workflow
+from benchmark.full import catalog, catalog_transferia as transferia, runtime, workflow
 from integrations.codex import gate_mcp
 from gate.contracts import canonical, decode, observation
 from gate.store import Store
@@ -80,6 +80,92 @@ def _stage(task, root, *, live):
 
 
 class TransferiaGateTest(unittest.TestCase):
+    def test_clients_can_reach_only_the_published_secondary_packages(self):
+        packages = {"P20": "pkg/providers/s3/s3util/synthetic_partition",
+                    "P21": "pkg/parsers", "P25": "pkg/providers/clickhouse/conn",
+                    "P27": "pkg/providers/clickhouse/snapshot/common"}
+        for task in catalog._transferia():
+            if task["id"] not in packages:
+                continue
+            with self.subTest(project=task["id"]), tempfile.TemporaryDirectory() as work:
+                profile = _stage(task, Path(work) / "project", live=False)["profile"]
+                self.assertEqual(profile["client_entries"], [packages[task["id"]]])
+                self.assertIn(packages[task["id"]], profile["public_interface"])
+
+    def test_public_call_and_retry_guidance_reaches_an_author_without_inspections(self):
+        task = next(item for item in catalog.tasks() if item["id"] == "P08")
+        with tempfile.TemporaryDirectory() as work:
+            profile = _stage(task, Path(work) / "project", live=False)["profile"]
+        self.assertNotIn("inspections", profile)
+        instructions = runtime._timmy_instructions(profile)
+        self.assertIn("published call", instructions)
+        self.assertIn("construct a valid input", instructions)
+        self.assertIn("read the result", instructions)
+        self.assertIn("updating only data.interface", instructions)
+        self.assertIn("production caller", instructions)
+        self.assertIn("state survives a failure", instructions)
+        self.assertIn("retry repeats a visible effect", instructions)
+        self.assertIn("actual types and entry point", instructions)
+
+    def test_go_author_receives_the_regression_replay_constraint(self):
+        task = next(item for item in catalog.tasks() if item["id"] == "P19")
+        with tempfile.TemporaryDirectory() as work:
+            stage = _stage(task, Path(work) / "project", live=False)
+        instructions = runtime._timmy_instructions(stage["profile"])
+        self.assertIn("inside the named test", instructions)
+        self.assertIn("Avoid aliases for new types", instructions)
+        self.assertIn("contract.inspections", instructions)
+        self.assertNotIn("inside the named test", runtime._timmy_instructions({"language": "python"}))
+
+    def test_production_wiring_is_checked_by_review_alongside_the_public_client(self):
+        from timmy_gate import project_requirements
+
+        calls = {"P02": "DiagnosticDedup", "P09": "DiagnosticChunkReader", "P10": "DiagnosticSnapshot",
+                 "P11": "DiagnosticSkiff",
+                 "P12": "DiagnosticInsertPlan", "P16": "DiagnosticRunPod", "P24": "SplitTableDDL",
+                 "P26": "NewEncryptingWriter", "P28": "RegisterPartition", "P29": "NewPendingMeter",
+                 "P30": "NewContractRouter", "E02": "ExtractNameClusterEngine", "E03": "ContractQueue"}
+        for task in catalog._transferia():
+            if task["id"] not in calls:
+                continue
+            with self.subTest(project=task["id"]), tempfile.TemporaryDirectory() as work:
+                stage = _stage(task, Path(work) / "project", live=False)
+                profile = dict(stage["profile"], transport="mcp")
+                call = calls[task["id"]]
+                self.assertIn(call, profile["public_interface"])
+                public = dict(id="client", kind="add", proof="process", stage="now", source=call,
+                              when="calling the public API", expect="the specified result",
+                              regression=profile["required_tests"][0])
+                requirements = project_requirements([public], profile)
+                self.assertEqual(len(requirements), 2)
+                inspection = requirements[1]
+                self.assertEqual(inspection["proof"], "inspection")
+                self.assertIn(inspection["source"], stage["prompt"])
+                self.assertEqual([item["source"] for item in gate_mcp._process_requirements(requirements)], [call])
+                self.assertIn("contract.inspections", runtime._timmy_instructions(profile))
+
+    def test_startup_wiring_is_reviewed_separately_from_the_public_encoder(self):
+        from timmy_gate import project_requirements
+
+        task = next(item for item in catalog.tasks() if item["id"] == "P19")
+        with tempfile.TemporaryDirectory() as work:
+            stage = _stage(task, Path(work) / "project", live=False)
+        profile = dict(stage["profile"], transport="mcp")
+        source = 'Exported fields tagged log:"true"'
+        public = dict(id="visibility", kind="add", proof="process", stage="now", source=source,
+                      when="encoding an endpoint", expect="only approved values are visible",
+                      regression=profile["required_tests"][0])
+        requirements = project_requirements([public], profile)
+        self.assertEqual(gate_mcp._process_requirements(requirements),
+                         [{key: public[key] for key in ("source", "kind", "when", "expect")}])
+        reviews = [item for item in requirements if item["proof"] == "inspection"]
+        self.assertEqual({item["role"] for item in reviews}, {"timmy_architect", "timmy_reviewer"})
+        for item in reviews:
+            self.assertIn(item["source"], stage["prompt"])
+        self.assertIn("snapshot", reviews[0]["when"])
+        self.assertIn("replication", reviews[0]["when"])
+        self.assertIn("DiagnosticSanitize", reviews[1]["expect"])
+
     def test_missing_database_changes_expectation_without_rewriting_stage_eleven(self):
         task = next(item for item in catalog.tasks() if item["id"] == "L01")
         with patch.object(transferia, "repository", return_value=Path(".")), \
@@ -243,7 +329,7 @@ func main() {{
             self.assertEqual(frozen["cases"], [case])
             self.assertEqual(generate.call_count, 2)
         state = store.read(run)
-        self.assertEqual(state["frozen"]["requirements"], [requirement])
+        self.assertEqual(state["frozen"]["requirements"], [requirement, *profile.get("inspections", [])])
         self.assertEqual(state["frozen"]["covers"], {name: [name]})
         self.assertEqual(state["frozen"]["baseline_results"][-1]["status"], "FAIL")
 
