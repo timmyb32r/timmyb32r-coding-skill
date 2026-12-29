@@ -147,7 +147,7 @@ html[lang=ru] :is(.brand,.cases,#leaderboard) span[lang=en]{display:none}
 .views a[aria-current]::after{content:"";position:absolute;inset:auto 0 -1px;height:3px;background:currentColor}
 #leaderboard{container-type:inline-size;width:min(1080px,92%);margin:auto;overflow-wrap:anywhere;font-variant-numeric:tabular-nums}
 #leaderboard header p{max-width:78ch;text-wrap:pretty}
-.disciplines{display:grid;grid-auto-flow:column;grid-auto-columns:1fr;gap:4px;background:#e6ede8;padding:4px;border-radius:12px;margin:26px 0 16px}
+.disciplines{display:grid;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr);gap:4px;background:#e6ede8;padding:4px;border-radius:12px;margin:26px 0 16px}
 .disciplines button{background:none;color:var(--muted);font:inherit;font-weight:650;font-size:15px;cursor:pointer;min-height:44px;padding:6px;border:0;border-radius:9px}
 .disciplines button:hover{background:#ffffff80}
 .disciplines button[aria-pressed=true]{color:white;background:var(--accent)}
@@ -172,6 +172,7 @@ html[lang=ru] :is(.brand,.cases,#leaderboard) span[lang=en]{display:none}
 .meter{height:9px;background:#e6ede8;border-radius:10px}
 .meter span{display:block;height:100%;border-radius:inherit;background:var(--accent)}
 .result strong{color:var(--accent);font-size:20px;text-align:right}
+#benchmark-transferia .result strong{white-space:nowrap;justify-self:end}
 .totals,.run small{display:flex;justify-content:space-evenly;flex-wrap:wrap;gap:4px 10px;color:var(--muted);font-size:14px}
 @container(min-width:981px){.totals{display:grid;grid-template-columns:1.3fr 1.2fr 1fr;text-align:center}}
 .breakdown{padding:0 20px 16px;font-size:15px}
@@ -201,11 +202,12 @@ html[lang=ru] :is(.brand,.cases,#leaderboard) span[lang=en]{display:none}
   .disciplines{grid-auto-flow:row;grid-template-columns:1fr 1fr}
   .disciplines button{font-size:14px}
   .disciplines button:first-child:nth-last-child(3){grid-column:1/-1}
-  .columns,.result summary{grid-template-columns:2ch minmax(0,1fr) 5ch 1em;padding:12px;gap:6px}
+  .columns,.result summary{grid-template-columns:2ch minmax(0,1fr) 6ch 1em;padding:12px;gap:6px}
   .columns>span:nth-child(3){grid-column:3/5}
   .meter{grid-column:2;grid-row:2;height:6px}
   .result summary::after{grid-column:4}
   .result strong{font-size:18px}
+  #benchmark-transferia .result strong{font-size:16px}
   .totals{grid-row:3;grid-column:2/5;font-size:12px;column-gap:10px}
   .breakdown{padding-inline:12px}
   .run dl{grid-template-columns:repeat(2,1fr)}
@@ -216,7 +218,11 @@ html[lang=ru] :is(.brand,.cases,#leaderboard) span[lang=en]{display:none}
   .views a{font-size:14px}
   .views svg,#language-picker svg{display:none}
 }
-@media(max-width:360px){.views a{font-size:13px}#language-picker span{padding:0 6px}}
+@media(max-width:360px){
+  .toolbar-row{width:calc(100% - 32px);gap:4px}
+  .views a{font-size:13px}
+  #language-picker span{padding:0 6px}
+}
 </style>
 </head>
 <body id="top">
@@ -404,14 +410,31 @@ if (board) {
       target.scrollIntoView();
     }
   });
-  const choices = board.querySelectorAll('button');
-  for (const choice of choices) {
-    choice.onclick = () => {
-      for (const button of choices) {
-        button.setAttribute('aria-pressed', button === choice);
-        document.getElementById(button.getAttribute('aria-controls')).hidden = button !== choice;
-      }
-    };
+  for (const group of board.querySelectorAll('.disciplines')) {
+    const choices = Array.from(group.querySelectorAll('button'));
+    for (const [index, choice] of choices.entries()) {
+      choice.tabIndex = choice.getAttribute('aria-pressed') === 'true' ? 0 : -1;
+      choice.onclick = () => {
+        for (const button of choices) {
+          button.tabIndex = button === choice ? 0 : -1;
+          button.setAttribute('aria-pressed', button === choice);
+          document.getElementById(button.getAttribute('aria-controls')).hidden = button !== choice;
+        }
+      };
+      choice.onkeydown = event => {
+        const last = choices.length - 1;
+        const next = {
+          ArrowLeft: index - 1, ArrowUp: index - 1,
+          ArrowRight: index + 1, ArrowDown: index + 1,
+          Home: 0, End: last,
+        }[event.key];
+        if (next === undefined) return;
+        event.preventDefault();
+        const target = choices[(next + choices.length) % choices.length];
+        target.focus();
+        target.click();
+      };
+    }
   }
 }
 

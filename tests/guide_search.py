@@ -131,9 +131,10 @@ PROBE = """
     toggleLanguage(picker.querySelector('[lang="ru"]'), 'en');
     check(prompt.innerText === englishPrompt && criterion.innerText === englishCriterion,
           'Original English case restored');
-    const bounds = picker.getBoundingClientRect();
-    for (const x of [bounds.left + 2, bounds.left + bounds.width / 2, bounds.right - 2]) {
+    for (const fraction of [0, 0.5, 1]) {
       for (const language of ['ru', 'en']) {
+        const bounds = picker.getBoundingClientRect();
+        const x = bounds.left + 2 + fraction * (bounds.width - 4);
         const target = document.elementFromPoint(x, bounds.top + bounds.height / 2);
         check(picker.contains(target), 'The entire language switch must be clickable');
         target.dispatchEvent(new MouseEvent('click', {bubbles: true}));
@@ -154,7 +155,36 @@ PROBE = """
     const board = document.getElementById('leaderboard');
     check(board.offsetHeight && !englishQuery.offsetHeight, 'Leaderboard page');
     check(!board.querySelector('#scores-all [data-skill="fx"]'), 'Specialist excluded from overall');
-    const profiles = board.querySelectorAll(':scope > .standings > details[data-profile]');
+    const buttons = board.querySelectorAll(':scope > .disciplines button');
+    const transferia = document.getElementById('benchmark-transferia');
+    const scb = document.getElementById('benchmark-scb');
+    const history = document.getElementById('benchmark-exercism');
+    check(transferia.offsetHeight && !scb.offsetHeight && !history.offsetHeight, 'Transferia first');
+    check(buttons[0].getAttribute('aria-pressed') === 'true', 'Transferia selection');
+    const entrant = transferia.querySelector('[data-transferia]');
+    if (entrant) {
+      entrant.querySelector('summary').click();
+      check(entrant.innerText.includes('Stages by status'), 'Transferia stage totals');
+      toggleLanguage(picker, 'ru');
+      check(entrant.open && entrant.innerText.includes('Этапы по статусам'), 'Transferia in Russian');
+      toggleLanguage(picker, 'en');
+      entrant.querySelector('summary').click();
+    } else {
+      check(transferia.innerText.includes('No results published yet.'), 'Missing Transferia data');
+    }
+    check(document.documentElement.scrollWidth <= document.documentElement.clientWidth, 'Leaderboard width');
+    buttons[0].focus();
+    function choose(key, index, panel) {
+      document.activeElement.dispatchEvent(new KeyboardEvent('keydown', {key, cancelable:true}));
+      check(document.activeElement === buttons[index] && panel.offsetHeight, key + ' switches benchmark');
+      check(Array.from(buttons).filter(button => button.tabIndex === 0).length === 1, 'One tab stop');
+    }
+    choose('End', 2, history);
+    check(history.innerText.includes('91.88'), 'Try 05 remains available');
+    choose('Home', 0, transferia);
+    choose('ArrowRight', 1, scb);
+    check(document.documentElement.scrollWidth <= document.documentElement.clientWidth, 'SlopCodeBench width');
+    const profiles = scb.querySelectorAll(':scope > .standings > details[data-profile]');
     check(profiles.length === 6, 'Six profiles');
     check(profiles[0].dataset.profile === 'ousterhout' && profiles[0].innerText.includes('91.67'), 'Try 09 leader');
     const timmy = profiles[2];
@@ -171,9 +201,6 @@ PROBE = """
     previous.querySelector('summary').click();
     check(previous.open && previous.innerText.includes('81.60'), 'Try 08 remains available');
     previous.querySelector('summary').click();
-    const history = board.querySelector('details[data-trial="05"]');
-    history.querySelector('summary').click();
-    check(history.open && history.innerText.includes('91.88'), 'Try 05 remains available');
     const fx = board.querySelector('button[aria-controls="scores-C"]');
     const archive = fx.closest('details');
     archive.querySelector('summary').click();
@@ -184,6 +211,7 @@ PROBE = """
     }, {once:true}));
     fx.click();
     const after = await firstFrame;
+    check(scb.offsetHeight && buttons[1].getAttribute('aria-pressed') === 'true', 'Fx keeps benchmark selection');
     check(before.x === after.x && before.y === after.y, 'Task button moved');
     const result = board.querySelector('#scores-C [data-skill="fx"]');
     check(fx.getAttribute('aria-pressed') === 'true' && result.offsetHeight, 'Fx ranking');
