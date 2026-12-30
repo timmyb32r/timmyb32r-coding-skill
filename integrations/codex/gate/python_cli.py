@@ -223,21 +223,27 @@ def tests(sandbox, required, *, entry=None, replay=False):
 
 
 def client_evidence(stderr, entry, source):
-    """Recognize the same absent name in the independent caller's traceback."""
+    """Distinguish a missing name or rejected call in the client from an exception in the project."""
     module = python_module(entry)
     pattern = re.escape(module)
     filename = re.escape("/project/" + entry)
-    lines = stderr.decode("utf-8", "replace").splitlines()
+    trace = stderr.decode("utf-8", "replace").rsplit("Traceback (most recent call last):", 1)[-1]
+    lines = trace.splitlines()
     if not lines:
         return {}
+    diagnostic = lines[-1].partition(". Did you mean")[0]
+    frames = re.findall(r'(?m)^  File "([^"]+)", line (\d+), in ', trace)
+    # A library may raise on either side of the call. Use the nearest client or project frame.
+    caller = next((path for path, _ in reversed(frames)
+                   if path == "/client/main.py" or path.startswith("/project/")), None)
+    evidence = {"client_call_error": True} if caller == "/client/main.py" else {}
     match = re.fullmatch(
         rf"AttributeError: module '{pattern}' has no attribute '(\w+)'"
-        rf"|ImportError: cannot import name '(\w+)' from '{pattern}' \({filename}\)", lines[-1])
+        rf"|ImportError: cannot import name '(\w+)' from '{pattern}' \({filename}\)", diagnostic)
     if not match:
-        return {}
+        return evidence
     name = match[1] or match[2]
-    evidence = {"missing_symbols": [name]}
-    frames = re.findall(r'(?m)^  File "([^"]+)", line (\d+), in ', "\n".join(lines))
+    evidence["missing_symbols"] = [name]
     if not frames or frames[-1][0] != "/client/main.py":
         return evidence
     line = frames[-1][1]

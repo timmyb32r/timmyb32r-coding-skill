@@ -11,7 +11,7 @@ from collections import deque
 from pathlib import Path
 from unittest.mock import Mock, patch
 
-from gate.client import Client, UnpairedHook, binding, check_hooks, require_client, run_session
+from gate.client import Client, UnpairedHook, binding, check_hooks, checked_session, require_client, run_session
 from gate.contracts import canonical, decode, digest
 from review_hook import digest as session_key, handle_event, record_client_event, review_status
 
@@ -100,11 +100,11 @@ class ClientTests(unittest.TestCase):
     def check(self, response):
         return check_hooks(response, self.root, self.expected, self.source)
 
-    def hook(self, name="stop", thread="parent", turn="turn", marker="1" * 32, status="completed"):
+    def hook(self, name="stop", thread="parent", turn="turn", marker="1" * 32, status="completed", *, run_id=None):
         handler = next(h for h in self.response["data"][0]["hooks"] if h["eventName"] == name)
         self.stamp += 1
         scope = "thread" if name == "subagentStart" else "turn"
-        run = dict(id=name, eventName=name, handlerType="command", executionMode="sync", scope=scope,
+        run = dict(id=run_id or name, eventName=name, handlerType="command", executionMode="sync", scope=scope,
                    startedAt=self.stamp, source="user", sourcePath=str(self.source),
                    displayOrder=handler["displayOrder"], entries=[], status="running")
         entries = []
@@ -285,6 +285,18 @@ class ClientTests(unittest.TestCase):
         self.run_events(*blocked, *success, finish())
         self.assertEqual(self.events, [dict(kind="stop", request=1, agent="parent", parent=True, turn="turn",
                                            marker="1" * 32)])
+
+    def test_stop_reports_all_unfinished_hooks_only_on_its_own_thread(self):
+        pre, pre_done = self.hook("preToolUse")
+        post, post_done = self.hook("postToolUse")
+        child_start, child_done = self.hook("postToolUse", "child", "child-turn")
+        with self.assertRaisesRegex(UnpairedHook, r"stop.*preToolUse.*postToolUse") as conflict:
+            self.run_events(child_start, pre, post, *self.hook(), finish())
+        self.assertEqual(str(conflict.exception).count("postToolUse"), 1)
+        self.assertEqual(self.events, [])
+        self.run_events(child_start, pre, post, pre_done, post_done, *self.hook(), finish(),
+                        child_done, launch(), *self.child())
+        self.assertEqual([event["kind"] for event in self.events], ["launch", "stop", "stop"])
 
     def test_overlapping_stops_cannot_be_ordered_by_their_completion(self):
         first = self.hook()
@@ -612,11 +624,12 @@ class ClientTests(unittest.TestCase):
     def status(self):
         return review_status(self.directory, self.session)
 
-    def run_review(self, events, *, answer=None, listing=None):
+    def run_review(self, events, *, answer=None, listing=None, profile=None, observe=None):
         self.root.mkdir()
-        profile = self.directory / "profile.json"
-        profile.write_bytes(canonical([dict(root=str(self.root), required_tests=["trial"], managed=True)]))
-        profile.chmod(0o600)
+        registry = self.directory / "profile.json"
+        registry.write_bytes(canonical([dict(root=str(self.root), required_tests=["trial"], managed=True,
+                                             **(profile or {}))]))
+        registry.chmod(0o600)
 
         def trace():
             self.send("UserPromptSubmit", prompt="Review")
@@ -627,7 +640,62 @@ class ClientTests(unittest.TestCase):
         with patch("gate.client.subprocess") as process:
             process.Popen.return_value.stdin = server.stdin
             process.Popen.return_value.stdout = server.stdout
-            return run_session(self.directory, self.root, "/codex", "Review", answer=answer)
+            with checked_session(self.directory, self.root, "/codex", observe=observe) as submit:
+                return submit("Review", answer=answer)
+
+    def run_with_missing_mcp_post(self, missing, observe):
+        from gate.contracts import observation
+        from gate_mcp import dispatch
+
+        profile = dict(transport="mcp", adapter="project", fixture="project", allowed_args=[], language="python",
+                       public_interface="price.total(amount: int) -> int", entry="price.py", image="sha256:" + "a" * 64)
+        requirement = dict(id="C1", source="request#1", kind="add", when="amount is 7", expect="9",
+                           proof="process", stage="now", regression="trial")
+        case = dict(case="price", source="request#1", adapter="project", fixture="project",
+                    args=["import price\nprint(price.total(7))"], reason="total",
+                    expect={"exit": 0, "stdout": {"op": "json", "value": 9}})
+
+        def events():
+            subprocess.run(["git", "init", "-q", self.root], check=True)
+            run = self.status()["run"]
+            actions = [dict(action="begin", run=run, data=dict(request="Review", requirements=[requirement])),
+                       dict(action="freeze", run=run, data={"save_cases": True}), dict(action="check", run=run)]
+            for args in actions:
+                action = args["action"]
+                call = dict(tool_name="mcp__timmy__gate", tool_use_id=action, tool_input=args)
+                self.assertEqual(self.send("PreToolUse", **call), {})
+                yield from self.hook("preToolUse", run_id="pre-" + action)
+                result = dispatch(self.directory, self.root, args)
+                item = dict(type="mcpToolCall", server="timmy", tool="gate", id=action, arguments=args)
+                if action == missing == "begin":
+                    item["status"] = "inProgress"
+                    yield dict(method="item/started", params=dict(threadId="parent", turnId="turn", item=item))
+                    break
+                item.update(status="completed", result={"structuredContent": result})
+                yield dict(method="item/completed", params=dict(threadId="parent", turnId="turn", item=item))
+                if action == missing:
+                    self.assertEqual(result["status"], "FAIL", result)
+                    break
+                self.assertEqual(result["status"], "PASS", result)
+                self.send("PostToolUse", **call, tool_response={"structuredContent": result})
+                yield from self.hook("postToolUse", run_id="post-" + action)
+            for turn in ("next", "last"):
+                reminder = yield from self.stop()
+                self.assertEqual(reminder["decision"], "block")
+                yield from self.submit_reminder(reminder["reason"], turn=turn)
+            yield from self.stop()
+            yield finish(turn=self.parent_turn)
+
+        def generate(inputs, *, record):
+            record.update(usage={"input_tokens": 40, "output_tokens": 8}, elapsed_seconds=1)
+            return dict(assignment=inputs["assignment"], cases=[case], questions=[], gaps=[])
+
+        def checks(*args, **kwargs):
+            return [observation("build", "PASS", "built"), observation("tests", "PASS", {"discovered": ["trial"]}),
+                    observation("price", "FAIL", {"observed": {"exit": 0}})]
+
+        with patch("gate.isolated_tester.generate", generate), patch("gate.runner.run", checks):
+            return self.run_review(events(), profile=profile, observe=observe)
 
     def review_call(self, phase, role):
         agent = phase.strip("[]").replace("-", "_") + "_" + role

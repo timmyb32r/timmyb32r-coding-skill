@@ -4,9 +4,9 @@ import tempfile
 import unittest
 from pathlib import Path
 from subprocess import CompletedProcess
-from unittest.mock import patch
+from unittest.mock import Mock, patch
 
-from gate import cases, python_cli, runner
+from gate import cases, go_cli, python_cli, runner
 from gate.contracts import canonical
 from timmy_gate import permanent_cases
 
@@ -37,6 +37,29 @@ func main() {
 
 
 class ProjectCases(unittest.TestCase):
+    def test_go_client_import_error_requires_an_exclusive_local_diagnostic(self):
+        source = GO_CLIENT["args"][0].replace("pkg/price", "pkg/prce")
+        diagnostic = (b"/client/main.go:4:5: no required module provides package example.org/rates/pkg/prce; to add it:\n"
+                      b"\tgo get example.org/rates/pkg/prce\n")
+        module = CompletedProcess([], 0, b"example.org/rates\n", b"")
+
+        def prepare(stderr, lookup=module):
+            sandbox = Mock()
+            sandbox.execute.side_effect = [CompletedProcess([], 1, b"", stderr), lookup]
+            return go_cli.prepare_client(sandbox, "pkg/price", source)
+
+        result = prepare(diagnostic)
+        self.assertEqual(result["status"], "FAIL", result)
+        self.assertIs(result["evidence"]["client_import_error"], True)
+        for result in (
+            prepare(diagnostic + b"go: no space left on device\n"),
+            prepare(diagnostic.replace(b"/client/main.go", b"pkg/price/price.go")),
+            prepare(diagnostic.replace(b"rates/", b"rates-extra/")),
+            prepare(diagnostic, CompletedProcess([], 1, b"", b"module lookup disabled")),
+        ):
+            self.assertEqual(result["status"], "BLOCKED", result)
+            self.assertNotIn("client_import_error", result["evidence"])
+
     def validate(self, case, profile=PROFILE):
         packet = dict(cases=[case], assignment="ticket", gaps=[], questions=[])
         requirements = [dict(source="request#1", proof="process")]
@@ -522,6 +545,28 @@ func TestTotal(t *testing.T) {
         self.assertIn("does not import", results[-1]["evidence"]["reason"])
         invalid = dict(profile, client_entries=["../private"])
         self.assertEqual(runner.run(self.after, invalid, cases)[0]["status"], "BLOCKED")
+
+    @unittest.skipUnless(GO_IMAGE, "requires TIMMY_GATE_GO_IMAGE")
+    def test_go_client_import_typo_is_distinct_from_unavailable_dependencies(self):
+        profile = dict(PROFILE, language="go", entry=".", image=GO_IMAGE, required_tests=[],
+                       public_interface="example.org/rates.Total(value int) int")
+        (self.after / "go.mod").write_text("module example.org/rates\n\ngo 1.24\n")
+        (self.after / "price.go").write_text("package price\nfunc Total(value int) int { return value + 2 }\n")
+        (self.after / "price_test.go").write_text('package price\nimport "testing"\nfunc TestTotal(t *testing.T) {}\n')
+        (self.after / "broken").mkdir()
+        (self.after / "broken/price.go").write_text('package price\nimport _ "example.org/rates/pkg/prce"\n')
+        imports = {"typo": "example.org/rates/pkg/prce", "external": "example.org/rates-extra/pkg/price",
+                   "project": "example.org/rates/broken"}
+        probes = [dict(GO_CLIENT, case=name, args=[GO_CLIENT["args"][0].replace("example.org/rates/pkg/price", path)])
+                  for name, path in imports.items()]
+        results = runner.run(self.after, profile, probes)
+        self.assertEqual([row["status"] for row in results], ["PASS", "PASS", "FAIL", "BLOCKED", "BLOCKED"], results)
+        evidence = results[2]["evidence"]
+        self.assertIs(evidence["client_import_error"], True)
+        self.assertNotIn("missing_symbols", evidence)
+        self.assertNotIn("observed", evidence)
+        for row in results[3:]:
+            self.assertNotIn("client_import_error", row["evidence"])
 
     @unittest.skipUnless(GO_IMAGE, "requires TIMMY_GATE_GO_IMAGE")
     def test_go_client_must_import_the_configured_package(self):

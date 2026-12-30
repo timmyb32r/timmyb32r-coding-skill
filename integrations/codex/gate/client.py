@@ -1,5 +1,5 @@
 """Validate the effective hook set reported by the running Codex client."""
-from contextlib import contextmanager
+from contextlib import contextmanager, ExitStack
 import hashlib
 import os
 import re
@@ -105,7 +105,7 @@ class TurnDeadlineExceeded(ValueError):
 
 
 class UnpairedHook(ValueError):
-    """The trusted handler reported a completion without a matching start."""
+    """The trusted hook sequence cannot be paired before confirming the turn."""
 
 
 class _Disconnected(ValueError):
@@ -398,8 +398,11 @@ class Client:
                 return
             if key in self.seen_tool_hooks:
                 raise ValueError("Неверное начало обработчика")
-            if name in STOPS and any(key[0] == owner for key in self.active_hooks):
-                raise ValueError("Неоднозначный порядок остановок")
+            if name in STOPS:
+                unfinished = [hook for key, hook in self.active_hooks.items() if key[0] == owner]
+                if unfinished:
+                    raise UnpairedHook(f"Неоднозначный порядок остановок. Получен hook/started для {name}, "
+                                       f"пока нет hook/completed для {', '.join(unfinished)}")
             if turn is not None:
                 self._activity(owner, _identifier(turn), prompt=name == "userPromptSubmit")
             if name in TOOL_HOOKS:
@@ -570,6 +573,15 @@ def run_session(directory, root, binary, prompt, *, answer=None):
         return submit(prompt, answer=answer)
 
 
+def _stop_server(process):
+    process.terminate()
+    try:
+        process.wait(timeout=5)
+    except subprocess.TimeoutExpired:
+        process.kill()
+        process.wait()
+
+
 @contextmanager
 def checked_session(directory, root, binary, *, env=None, permissions=None, observe=None):
     """One project and one conversation. Every request must earn its own receipt."""
@@ -586,7 +598,8 @@ def checked_session(directory, root, binary, *, env=None, permissions=None, obse
     root = Path(profile["root"])
     process = subprocess.Popen([binary, "app-server", "--stdio"], cwd=root, env=env,
                                stdin=subprocess.PIPE, stdout=subprocess.PIPE)
-    try:
+    with ExitStack() as lifetime:
+        lifetime.callback(_stop_server, process)
         client = Client(process, observe=observe)
         thread, session_id = client.start(root, permissions=permissions)
         session = session_key(session_id)
@@ -614,17 +627,14 @@ def checked_session(directory, root, binary, *, env=None, permissions=None, obse
                         before_send()
                     previous = _submit(client, directory, root, session, prompt, answer)
                     return previous
+            except UnpairedHook:
+                # The caller can snapshot the interrupted work before leaving the session.
+                lifetime.close()
+                raise
             finally:
                 path.unlink(missing_ok=True)
 
         yield submit
-    finally:
-        process.terminate()
-        try:
-            process.wait(timeout=5)
-        except subprocess.TimeoutExpired:
-            process.kill()
-            process.wait()
 
 
 def _next_stage(directory, root, config, previous, profile):

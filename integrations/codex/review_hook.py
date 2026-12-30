@@ -92,6 +92,14 @@ def _operation_owner(actor, turn, tool, polled=""):
     return contracts.digest([actor, turn, tool, polled])
 
 
+def _timing_question(text):
+    """Only a standalone timing question can continue an explicitly authorized recheck."""
+    words = " ".join(text.lower().replace("ё", "е").split()).rstrip("?").strip()
+    return bool(re.fullmatch(
+        r"(?:сколько (?:еще )?(?:осталось(?: времени)?|времени осталось)(?: до (?:конца|завершения))?"
+        r"|когда (?:закончишь|завершишь)|how (?:long|much time) (?:left|remaining))", words))
+
+
 def _continuation(text):
     """Desktop can echo a Stop response inside a hook_prompt element."""
     if text.startswith("<hook_prompt ") and text.endswith("</hook_prompt>"):
@@ -114,6 +122,14 @@ def inspection_version(event):
         return contracts.digest([str(root), args, snapshot.fingerprint(root)])
     except (OSError, ValueError):
         return ""
+
+
+class MissingPostToolUse(ValueError):
+    """The parent Stop was verified and the gate committed a refusal for a missing delivery."""
+
+    def __init__(self, run, reason):
+        super().__init__(reason)
+        self.run = run
 
 
 class Hooks:
@@ -283,6 +299,10 @@ class Hooks:
             return self.instructions("UserPromptSubmit") if session.turn == turn else {}
         reminder = _hashed(_continuation(prompt))
         if session.resume_prompt(cwd, turn, reminder):
+            return self.instructions("UserPromptSubmit", continuing=True)
+        if (session.turn and session.recheck_active and not session.gate and not session.closed and not session.disputed
+                and not session.final and session.prompt_cwd == cwd and _timing_question(prompt)):
+            session.turn = turn
             return self.instructions("UserPromptSubmit", continuing=True)
         if session.gate:
             self.hook.close(session.gate)
@@ -547,15 +567,16 @@ class Hooks:
 
     def missing_tool_event(self, operations):
         """Use the accepted deliveries from this run, including commands of closed children."""
-        for owner, turn, call, tool in operations:
-            expected = contracts.digest([self.session.gate.run, tool])
-            for name in ("PreToolUse", "PostToolUse"):
+        # A known refusal can release the queue only if every operation was authorized.
+        for name in ("PreToolUse", "PostToolUse"):
+            for owner, turn, call, tool in operations:
+                expected = contracts.digest([self.session.gate.run, tool])
                 key = _delivery_key(name, owner, turn, ["tool_use_id", call])
                 proof = self.session.deliveries.get(key)
                 if not isinstance(proof, dict) or proof["operation"] != expected:
                     if name == "PostToolUse" and self.refused_parent_patch(owner, turn, call, tool):
                         continue
-                    return f"Нет подтверждения {name} операции Codex."
+                    return name
         return ""
 
     def _duplicate(self, event):
@@ -1139,7 +1160,9 @@ class Hooks:
                 session.fail("Не подтверждено продолжение исходной задачи")
                 return
             if missing := self.missing_tool_event(event.get("operations", ())):
-                session.fail(missing)
+                session.fail(f"Нет подтверждения {missing} операции Codex.")
+                if missing == "PostToolUse" and (not rejected or session.closed_for_missing_post):
+                    return MissingPostToolUse(gate.run, session.closed)
                 return
             if pending.get("pause"):
                 self.hook.confirm_pause(gate, pending["pause"], session.pause_obligations())
@@ -1172,11 +1195,15 @@ class Hooks:
 def record_client_event(directory, session, hooks, event):
     def record(review, store):
         boundary = Hooks(review, Hook(directory, session, store))
-        confirmed = boundary.client_event(hooks, event)
-        return "" if confirmed else review.closed
+        outcome = boundary.client_event(hooks, event)
+        if isinstance(outcome, MissingPostToolUse):
+            return outcome
+        if not outcome and review.closed:
+            return ValueError(review.closed)
+
     error = update_session(directory, session, record)
     if error:
-        raise ValueError(error)
+        raise error
 
 
 def handle_event(event: dict, directory: Path, *, tool_context: bool = True) -> dict:

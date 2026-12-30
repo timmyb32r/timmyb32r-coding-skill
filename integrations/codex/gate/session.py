@@ -101,6 +101,7 @@ class ReviewSession:
     skip: bool = True
     requested: bool = False
     closed: str = ""
+    closed_for_missing_post: bool = False
     disputed: bool = False
     assignments: list[Assignment] = field(default_factory=list)
     retired_agents: list[str] = field(default_factory=list)
@@ -274,7 +275,10 @@ class ReviewSession:
 
     def fail(self, reason):
         self.parent_confirmed = False
-        self.closed = self.closed or f"{UNVERIFIED} {reason}"
+        if not self.closed:
+            self.closed = f"{UNVERIFIED} {reason}"
+            self.closed_for_missing_post = reason == MISSING_POST or bool(
+                self.gate and self.gate.mcp_call and reason == self.gate.missing())
         self.outcome.clear()
 
     def wait(self, call):
@@ -425,10 +429,15 @@ class ReviewSession:
                 return entry if entry.status in ("OPEN", "CANCELLED") else None
         return None
 
+    @property
+    def recheck_active(self):
+        return bool(self.recheck_request and self.recheck_request == self.requests
+                    and self.stalled_rounds == MAX_IDLE_REMINDERS + 1)
+
     def request_recheck(self):
-        """One user-requested review when the rejected pair supplied no usable check."""
+        """Reattach an interrupted review only on a fresh request, never after another rejection."""
         if (self.gate or self.closed or self.disputed or self.requested or not self.inherited_budget
-                or self.recheck_request or self.stalled_rounds != MAX_IDLE_REMINDERS + 1
+                or self.recheck_active or self.stalled_rounds != MAX_IDLE_REMINDERS + 1
                 or self.fix.checks):
             raise ValueError("Повторная проверка недоступна.")
         self.recheck_request = self.requests
@@ -437,8 +446,7 @@ class ReviewSession:
     def retry_limit(self):
         if self.stalled_rounds <= MAX_IDLE_REMINDERS:
             return ""
-        if (self.recheck_request and self.recheck_request == self.requests
-                and self.stalled_rounds == MAX_IDLE_REMINDERS + 1):
+        if self.recheck_active:
             return ""
         return ("Повторные замечания без исправления. Заверши с DISPUTED. "
                 "Назови риск и сохрани проверенный результат.")

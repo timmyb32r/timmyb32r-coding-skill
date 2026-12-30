@@ -67,6 +67,11 @@ def prepare_client(sandbox, entry, source, *, additional=()):
     invocation = ["go", "list", _CLIENT_OVERLAY, "-deps", "-f", listing, _CLIENT_PACKAGE]
     result = sandbox.execute(invocation, client=client)
     if result.returncode:
+        if _missing_client_import(sandbox, result):
+            return observation("build", "FAIL", {
+                "command": invocation, "exit": result.returncode, "client_import_error": True,
+                "reason": "Go client imports a missing package in the project module",
+            })
         return _failure("build", invocation, result)
     allowed = {str(Path("/project") / path) for path in (entry, *additional)}
     packages = _client_packages(result.stdout, allowed)
@@ -79,6 +84,22 @@ def prepare_client(sandbox, entry, source, *, additional=()):
         failure["evidence"].update(_client_evidence(result.stderr, _import_names(source, packages)))
         return failure
     return None
+
+
+def _missing_client_import(sandbox, result):
+    """Go reports the overlay target or its backing file. Mixed diagnostics stay inconclusive."""
+    if result.returncode != 1:
+        return False
+    missing = re.fullmatch(
+        rb"(?:\.timmy-client|/client)/main\.go:[1-9]\d*:[1-9]\d*: "
+        rb"no required module provides package (?P<path>[^\s;]+); to add it:\n"
+        rb"\tgo get (?P=path)\n", result.stderr)
+    if not missing:
+        return False
+    module = sandbox.execute(["go", "list", "-m", "-f", "{{.Path}}"])
+    if module.returncode or module.stderr or not re.fullmatch(rb"\S+\n", module.stdout):
+        return False
+    return missing["path"].startswith(module.stdout.rstrip(b"\n") + b"/")
 
 
 def _client_packages(raw, allowed):

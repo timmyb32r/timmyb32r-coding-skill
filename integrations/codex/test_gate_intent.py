@@ -49,7 +49,10 @@ class RequestTests(unittest.TestCase):
             with self.subTest(fault=fault):
                 self.check_patch_refusal_at_stop(fault)
 
-    def check_patch_refusal_at_stop(self, fault):
+    def test_strict_patch_refusal_with_post_tool_use_allows_a_corrected_patch(self):
+        self.check_patch_refusal_at_stop("", delivered=True)
+
+    def check_patch_refusal_at_stop(self, fault, *, delivered=False):
         gate = test_gate_mcp.GateMcpTests()
         gate.setUp()
         self.addCleanup(gate.doCleanups)
@@ -62,6 +65,9 @@ class RequestTests(unittest.TestCase):
         self.assertEqual(gate.send("PreToolUse", **request), {})
         corrected = gate.call({"command": request["tool_input"]["command"].replace("missing", "old")}, "apply_patch")
         gate.denied(gate.send("PreToolUse", **corrected))
+        if delivered:
+            gate.send("PostToolUse", **request, tool_response={"status": "failed"})
+            self.assertFalse(review_status(gate.directory, digest("test"))["busy"])
         refusal["ordinal"] += 1
         usage = dict(type="token_usage_record", ordinal=14, payload=dict(
             session_id="test", thread_id="test", turn_id="parent", root_turn_id="parent"))
@@ -238,6 +244,67 @@ class RequestTests(unittest.TestCase):
     def recheck(self):
         request_recheck(self.hooks.directory, digest(self.hooks.root["session_id"]))
 
+    def test_timing_question_keeps_recheck_and_both_active_pairs(self):
+        for _ in range(3):
+            self.hooks.complete_pair(INITIAL, "CHANGES")
+        self.submit("Заверши ревью после исправления")
+        self.recheck()
+        self.submit("Сколько осталось времени?")
+        self.assertNotEqual(self.status()["completion"], "BLOCKED")
+        first = self.hooks.new_agent(test_hooks.ROLES[0])
+        self.hooks.launch(first)
+        self.submit("сколько еще времени осталось")
+        self.hooks.finish(**first)
+        self.assertEqual(self.status()["initial"], 1)
+        second = self.hooks.new_agent(test_hooks.ROLES[1])
+        self.hooks.launch(second)
+        self.hooks.finish(**second)
+        self.assertEqual(self.status()["stage"], FINAL)
+        pair = self.hooks.launch_pair(FINAL, identified=True)
+        self.hooks.finish(**pair[0])
+        self.submit("Сколько времени осталось до завершения?")
+        self.assertEqual(self.status()["final"], 1)
+        self.hooks.finish(**pair[1])
+        self.assertEqual(self.status()["rejected_rounds"], 3)
+        self.assertEqual(self.hooks.send("Stop"), {})
+        self.assertEqual(self.status()["completion"], "PASS")
+
+    def test_timing_question_does_not_extend_recheck_to_a_new_instruction(self):
+        for _ in range(3):
+            self.hooks.complete_pair(INITIAL, "CHANGES")
+        self.submit("Повтори ревью")
+        self.recheck()
+        self.submit("Сколько осталось времени? Измени код")
+        self.assertIn("DISPUTED", self.hooks.denied_launch(test_hooks.ROLES[0], INITIAL))
+        self.submit("Сколько осталось времени?")
+        self.assertIn("DISPUTED", self.hooks.denied_launch(test_hooks.ROLES[0], INITIAL))
+
+    def test_interrupted_recheck_requires_explicit_request_before_resuming(self):
+        for _ in range(3):
+            self.hooks.complete_pair(INITIAL, "CHANGES")
+        self.submit("Повтори ревью")
+        self.recheck()
+        self.hooks.send("Interrupt")
+        self.submit("Сколько осталось времени?")
+        self.assertIn("DISPUTED", self.hooks.denied_launch(test_hooks.ROLES[0], INITIAL))
+        self.submit("Заверши прерванное ревью")
+        self.recheck()
+        first = self.hooks.new_agent(test_hooks.ROLES[0])
+        self.hooks.launch(first)
+        self.submit("Заверши прерванное ревью")
+        self.hooks.finish(**first)
+        self.assertEqual(self.status()["initial"], 0)
+        self.assertIn("DISPUTED", self.hooks.denied_launch(test_hooks.ROLES[1], INITIAL))
+        self.recheck()
+        with self.assertRaises(ValueError):
+            self.recheck()
+        self.hooks.complete_pair(INITIAL, "CHANGES")
+        self.assertEqual(self.status()["rejected_rounds"], 4)
+        self.submit("Заверши ревью")
+        with self.assertRaises(ValueError):
+            self.recheck()
+        self.assertIn("DISPUTED", self.hooks.denied_launch(test_hooks.ROLES[0], INITIAL))
+
     def test_recheck_requires_fresh_request_and_cannot_replace_a_known_check(self):
         for _ in range(2):
             self.hooks.complete_pair(INITIAL, "CHANGES")
@@ -284,6 +351,144 @@ class RequestTests(unittest.TestCase):
         self.hooks.complete_pair(INITIAL)
         self.hooks.complete_pair(FINAL)
         self.assertEqual(self.hooks.send("Stop"), {})
+
+    def test_verified_correction_in_large_project_and_linked_worktree(self):
+        for linked, marked, use_make in ((False, True, False), (True, False, False), (False, True, True)):
+            with self.subTest(linked=linked, use_make=use_make):
+                self.hooks.root["session_id"] += "x"
+                project = self.hooks.directory / self.hooks.root["session_id"]
+                subprocess.run(["git", "init", "-q", project], check=True)
+                package = project / "pkg"
+                package.mkdir()
+                source = package / "app.py"
+                source.write_text("value = 0\n")
+                (package / "test_app.py").write_text(
+                    "import unittest\nfrom pkg import app\n"
+                    "class App(unittest.TestCase):\n"
+                    "    def test_value(self): self.assertEqual(app.value, 1)\n")
+                command = "python3 -B -m unittest pkg.test_app.App.test_value"
+                if use_make:
+                    (project / "Makefile").write_text(f"check:\n\t{command}\n")
+                    command = "make check"
+                for i in range(1000):
+                    (project / str(i)).touch()
+                subprocess.run(["git", "add", "."], cwd=project, check=True)
+                if linked:
+                    subprocess.run(["git", "-c", "user.name=Test", "-c", "user.email=fixture@localhost",
+                                    "commit", "-qm", "base"], cwd=project, check=True)
+                    project = self.hooks.directory / "worktree"
+                    subprocess.run(["git", "worktree", "add", "-q", "--detach", project],
+                                   cwd=package.parent, check=True)
+                self.root = project
+                self.submit("Исправь значение")
+                for _ in range(2):
+                    self.hooks.complete_pair(INITIAL, "CHANGES")
+                verdict = "CHANGES\nWrong value"
+                if marked:
+                    verdict += "\nreview-check: pkg/app.py | " + command
+                self.hooks.complete_pair(INITIAL, verdict)
+                self.submit("Исправь замечание")
+                for code in (1, 0):
+                    call = dict(tool_name="Bash", tool_use_id=f"check-{code}", tool_input={"command": command})
+                    self.hooks.send("PreToolUse", **call)
+                    result = subprocess.run(command.split(), cwd=project, capture_output=True)
+                    self.assertEqual(result.returncode == 0, code == 0)
+                    status = "failed" if code else "completed"
+                    self.hooks.send("PostToolUse", **call, tool_response={"exit_code": result.returncode, "status": status})
+                    if code:
+                        edit = dict(tool_name="apply_patch", tool_use_id="fix", tool_input={
+                            "command": "*** Begin Patch\n*** Update File: pkg/app.py\n@@\n-value = 0\n+value = 1\n*** End Patch"})
+                        self.hooks.send("PreToolUse", **edit)
+                        (project / "pkg/app.py").write_text("value = 1\n")
+                        self.hooks.send("PostToolUse", **edit, tool_response={"status": "completed"})
+                self.assertEqual(self.status()["rejected_rounds"], 3)
+                self.assertNotEqual(self.status()["completion"], "BLOCKED")
+                self.hooks.complete_pair(INITIAL)
+                self.hooks.complete_pair(FINAL)
+                self.assertEqual(self.hooks.send("Stop"), {})
+
+    def test_external_review_check_uses_only_the_reviewed_git_project(self):
+        for mode in ("linked", "absolute", "other-git", "wrong-project", "mixed", "missing-root", "ambiguous",
+                     "spaces", "wrong-copy", "ambiguous-spaces", "wrong-absolute", "matching-absolute", "same-name"):
+            with self.subTest(mode=mode):
+                self.hooks.root["session_id"] += "x"
+                project = self.hooks.directory.resolve() / self.hooks.root["session_id"]
+                spaced = mode in ("spaces", "wrong-copy", "ambiguous-spaces", "wrong-absolute", "matching-absolute")
+                if spaced:
+                    project = project / "My Project"
+                subprocess.run(["git", "init", "-q", project], check=True)
+                source = project / "pkg" / "app.py"
+                source.parent.mkdir()
+                source.write_text("value = 0\n")
+                (project / "test_app.py").write_text(
+                    "import unittest\nfrom pkg import app\n"
+                    "class App(unittest.TestCase):\n"
+                    "    def test_value(self): self.assertEqual(app.value, 1)\n")
+                self.root = self.source.parent.resolve() if mode == "other-git" or spaced else self.hooks.directory
+                self.submit("Задача")
+                for _ in range(2):
+                    self.hooks.complete_pair(INITIAL, "CHANGES")
+                command = "python3 -B -m unittest test_app"
+                finding = f"Wrong value in [app.py]({source}:1)"
+                name = "pkg/app.py"
+                if spaced:
+                    local = self.root / name
+                    local.parent.mkdir(exist_ok=True)
+                    local.write_text(source.read_text())
+                    (self.root / "test_app.py").write_text((project / "test_app.py").read_text())
+                    finding = f"Wrong value in [app.py](<{source}:1>)"
+                    if mode in ("wrong-copy", "wrong-absolute"):
+                        project, source = self.root, local
+                    if mode == "ambiguous-spaces":
+                        finding += f" or [app.py]({local}:1)"
+                    if mode in ("wrong-absolute", "matching-absolute"):
+                        name = str(source)
+                if mode == "absolute":
+                    finding, name = "Wrong value", str(source)
+                if mode == "ambiguous":
+                    finding += f" or [app.py]({self.source.parent.resolve()}/pkg/app.py:1)"
+                if mode == "mixed":
+                    name = f"{source}, {self.source}"
+                if mode == "missing-root":
+                    finding = "Wrong value"
+                if mode == "wrong-project":
+                    finding = f"Wrong value in [app.py]({self.source}:1)"
+                sources = [source]
+                if mode == "same-name":
+                    other = project / "app.py"
+                    other.write_text("value = 0\n")
+                    sources.append(other)
+                    name = f"{source}, {other}"
+                    (project / "test_app.py").write_text(
+                        "import unittest, app\nfrom pkg import app as nested\n"
+                        "class App(unittest.TestCase):\n"
+                        "    def test_value(self): self.assertEqual((app.value, nested.value), (1, 1))\n")
+                    (project / "Makefile").write_text(f"check:\n\t{command}\n")
+                    command = "make check"
+                self.hooks.complete_pair(INITIAL, f"CHANGES\n{finding}\nreview-check: {name} | {command}")
+                self.submit("Исправь")
+                for code in (2 if command == "make check" else 1, 0):
+                    call = dict(tool_name="functions.exec_command", tool_use_id=f"check-{code}")
+                    self.hooks.send("PreToolUse", **call, tool_input={"cmd": command, "workdir": str(project)})
+                    result = subprocess.run(command.split(), cwd=project, capture_output=True)
+                    self.assertEqual(result.returncode, code)
+                    self.hooks.send("PostToolUse", **call, tool_response={"exitCode": code})
+                    if code:
+                        changes = "".join(f"*** Update File: {path}\n@@\n-value = 0\n+value = 1\n" for path in sources)
+                        edit = dict(tool_name="apply_patch", tool_use_id="fix", tool_input={
+                            "command": f"*** Begin Patch\n{changes}*** End Patch"})
+                        self.hooks.send("PreToolUse", **edit)
+                        for path in sources:
+                            path.write_text("value = 1\n")
+                        self.hooks.send("PostToolUse", **edit, tool_response={"status": "completed"})
+                self.assertEqual(self.status()["rejected_rounds"], 3)
+                if mode in ("linked", "absolute", "other-git", "spaces", "matching-absolute", "same-name"):
+                    self.hooks.complete_pair(INITIAL)
+                    self.hooks.complete_pair(FINAL)
+                    self.assertEqual(self.hooks.send("Stop"), {})
+                    self.assertEqual(self.status()["completion"], "PASS")
+                else:
+                    self.assertIn("DISPUTED", self.hooks.denied_launch(test_hooks.ROLES[0], INITIAL))
 
     def test_named_regression_recovers_without_review_check(self):
         for fault in ("none", "external", "second", "wrong-test", "wrong-root", "unchanged",
@@ -363,18 +568,24 @@ class RequestTests(unittest.TestCase):
         self.enterContext(patch.dict(os.environ, CODEX_HOME=str(self.hooks.directory)))
         db = self.enterContext(closing(sqlite3.connect(self.hooks.directory / "thread_history_1.sqlite")))
         db.execute("CREATE TABLE thread_items(thread_id, turn_id, item_id, item_type, item_json)")
-        for fault in ("none", "partial", "command", "cwd", "turn", "running", "missing", "edit", "file"):
+        for fault in ("none", "partial", "make-check", "command", "cwd", "turn", "running", "missing", "edit", "file"):
             with self.subTest(fault=fault):
                 self.hooks.root["session_id"] += "x"
                 self.submit("Задача")
                 self.source.write_text("value = 0\n")
                 (self.root / "test_export.py").write_text("import unittest, app\nclass Export(unittest.TestCase):\n"
                                                           "    def test_row(self): self.assertEqual(app.value, 1)\n")
-                for _ in range(3):
-                    self.hooks.complete_pair(INITIAL, "CHANGES")
-                self.submit("Исправь")
                 command = "python3 -B -m unittest test_export.Export.test_row"
-                for code in (1, 0):
+                for _ in range(2):
+                    self.hooks.complete_pair(INITIAL, "CHANGES")
+                verdict = "CHANGES"
+                if fault == "make-check":
+                    (self.root / "Makefile").write_text(f"check:\n\t{command}\n")
+                    command = "make check"
+                    verdict += "\nMissing row\nreview-check: app.py | make check"
+                self.hooks.complete_pair(INITIAL, verdict)
+                self.submit("Исправь")
+                for code in (2 if fault == "make-check" else 1, 0):
                     call = dict(tool_name="Bash", tool_use_id=f"run-{code}", tool_input={"command": command})
                     self.hooks.send("PreToolUse", **call)
                     result = subprocess.run(command.split(), cwd=self.root, capture_output=True)
@@ -410,7 +621,7 @@ class RequestTests(unittest.TestCase):
                             db.execute("INSERT INTO thread_items VALUES (?,?,?,?,?)",
                                        (self.hooks.root["session_id"], turn, change["id"], change["type"], json.dumps(change)))
                         self.hooks.send("PostToolUse", **edit, tool_response="output")
-                if fault in ("none", "partial"):
+                if fault in ("none", "partial", "make-check"):
                     self.hooks.complete_pair(INITIAL)
                     self.hooks.complete_pair(FINAL)
                     self.assertEqual(self.hooks.send("Stop"), {})
@@ -424,16 +635,24 @@ class RequestTests(unittest.TestCase):
                 self.submit("Исправь")
                 self.check_desktop_fix(reply)
 
-    def check_desktop_fix(self, reply):
-        command = "python3 -B -m unittest test_export"
+        for command, expected in (("make check", True), ("make test", False)):
+            with self.subTest(command=command):
+                self.hooks.root["session_id"] += "x"
+                self.submit("Исправь")
+                self.check_desktop_fix({}, command=command, failure=2, expected=expected)
+
+    def check_desktop_fix(self, reply, *, command="python3 -B -m unittest test_export", failure=1, expected=True):
+        self.source.write_text("value = 0\n")
         for _ in range(2):
             self.hooks.complete_pair(INITIAL, "CHANGES")
         self.hooks.complete_pair(INITIAL, f"CHANGES\nMissing row\nreview-check: app.py | {command}")
         self.submit("Исправь выгрузку")
-        for code in (1, 0):
+        for code in (failure, 0):
             call = dict(tool_name="functions.exec_command", tool_use_id=f"check-{code}")
             self.hooks.send("PreToolUse", **call, tool_input={"cmd": command, "workdir": "."})
-            self.hooks.send("PostToolUse", **call, **(reply if not code else {}), tool_response={"exitCode": code})
+            status = "failed" if code else "completed"
+            self.hooks.send("PostToolUse", **call, **(reply if not code else {}),
+                            tool_response={"status": status, "exitCode": code})
             if code:
                 edit = dict(tool_name="apply_patch", tool_use_id="edit", tool_input={
                     "command": "*** Begin Patch\n*** Update File: app.py\n@@\n-value = 0\n+value = 1\n*** End Patch"})
@@ -441,7 +660,7 @@ class RequestTests(unittest.TestCase):
                 self.source.write_text("value = 1\n")
                 self.hooks.send("PostToolUse", **edit, tool_response={"status": "completed"})
         self.assertEqual(self.status()["rejected_rounds"], 3)
-        if reply:
+        if reply or not expected:
             self.assertIn("DISPUTED", self.hooks.denied_launch(test_hooks.ROLES[0], INITIAL))
         else:
             self.hooks.complete_pair(INITIAL)

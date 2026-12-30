@@ -4,6 +4,7 @@ from contextlib import contextmanager
 import time
 
 from integrations.codex.gate import client
+from review_hook import MissingPostToolUse
 
 from . import evidence, public_tests, quota, runtime
 
@@ -84,6 +85,12 @@ class Author:
             options["before_send"] = before_send
         try:
             result = self.submit(prompt, **options)
+        except MissingPostToolUse as error:
+            if self.arm != "timmy":
+                raise
+            # A confirmed Stop can identify the run even when begin has no item/completed.
+            self.trace.runs.add(error.run)
+            result = dict(status="BLOCKED", reason=str(error), run=error.run)
         except (client.TurnDeadlineExceeded, client.UnpairedHook) as error:
             if self.trace.parent not in self.trace.running:
                 raise

@@ -135,6 +135,109 @@ class RunTest(unittest.TestCase):
             receipt = artifacts.read_json(self.output / row["artifacts"]["Сдача и события"])["result"]["receipt"]
             self.assertEqual(receipt["events"][0]["method"], "turn/started")
 
+    def test_stop_conflict_saves_partial_work_and_usage_after_server_exit_without_retry(self):
+        from gate.store import Store
+
+        process = Mock()
+        connection = author.client.Client(process)
+        connection.thread = "parent"
+        connection.bind = Mock(return_value="hooks")
+        connection._check_hooks = Mock(return_value="hooks")
+        connection.start = Mock(return_value=("parent", "session"))
+        connection.request = Mock(return_value={"turn": {"id": "turn"}})
+        post = dict(id="post", eventName="postToolUse", source="user", sourcePath="/hooks.json",
+                    startedAt=1, displayOrder=0, handlerType="command", executionMode="sync",
+                    scope="turn", status="running")
+        stop = dict(post, eventName="stop", id="stop", startedAt=2, displayOrder=1)
+        connection.handlers = {"postToolUse": post, "stop": stop}
+        run_id = "a" * 32
+        begin = dict(type="mcpToolCall", id="begin", server="timmy", tool="gate", status="inProgress",
+                     arguments={"action": "begin", "run": run_id})
+        events = [
+            dict(method="turn/started", params=dict(threadId="parent", turn={"id": "turn"})),
+            dict(method="thread/tokenUsage/updated", params=dict(
+                threadId="parent", tokenUsage={"total": {"inputTokens": 25, "outputTokens": 6}})),
+            dict(method="item/started", params=dict(threadId="parent", turnId="turn", item=begin)),
+            *[dict(method="hook/started", params=dict(threadId="parent", turnId="turn", run=hook))
+              for hook in (post, stop)],
+        ]
+        process.stdout.readline.side_effect = [artifacts.canonical(event).encode() for event in events]
+
+        @contextmanager
+        def conversation(local, frozen, home, project, arm, participant, profile):
+            directory = home / ".cache/timmy-review"
+            artifacts.write_json(directory / "installation.json", {"files": {}})
+            artifacts.write_json(directory / "profile.json", [dict(root=str(project), required_tests=["trial"],
+                                                                  managed=True)])
+            Store(directory).record_tester(run_id, dict(usage={"input_tokens": 40, "output_tokens": 8},
+                                                       elapsed_seconds=1))
+            trace = evidence.Trace()
+            trace.parent = "parent"
+            connection.observe = trace
+
+            def finish_server(timeout):
+                process.terminate.assert_called_once()
+                (project / "api.py").write_text("last edit")
+                return -signal.SIGTERM
+
+            process.wait.side_effect = finish_server
+            with patch.object(author.client.subprocess, "Popen", return_value=process), \
+                    patch.object(author.client, "Client", return_value=connection), \
+                    author.client.checked_session(directory, project, "/codex", observe=trace) as submit:
+                yield author.Author(arm, directory, submit, trace)
+
+        with patch.object(author, "conversation", conversation):
+            self.chain("timmy")
+            self.chain("timmy")
+        process.terminate.assert_called_once()
+        process.wait.assert_called_once()
+        connection.request.assert_called_once()
+        self.assertEqual(self.grades, [(1, "last edit")])
+        rows = list(workflow.rows(self.output, self.plan))
+        self.assertEqual([row["status"] for row in rows], ["blocked", "skipped"])
+        receipt = artifacts.read_json(self.output / rows[0]["artifacts"]["Сдача и события"])["result"]["receipt"]
+        self.assertEqual(receipt["result"]["status"], "BLOCKED")
+        self.assertRegex(receipt["result"]["reason"], r"stop.*postToolUse")
+        self.assertEqual([event["name"] for event in receipt["events"][-2:]], ["postToolUse", "stop"])
+        self.assertEqual(receipt["usage"]["author"]["input_tokens"], 25)
+        self.assertEqual(receipt["usage"]["author"]["output_tokens"], 6)
+        self.assertEqual(len(receipt["tester"]), 1)
+        self.assertEqual(receipt["usage"]["tester"]["calls"], 1)
+        self.assertEqual(receipt["usage"]["tester"]["input_tokens"], 40)
+        self.assertEqual(receipt["usage"]["tester"]["output_tokens"], 8)
+
+    def test_old_status_does_not_charge_the_tester_again_on_a_stop_conflict(self):
+        from gate.store import Store
+
+        directory = self.root / ".cache/timmy-review"
+        store = Store(directory)
+        trace = evidence.Trace()
+        trace.parent = "parent"
+        run_id = "a" * 32
+
+        def submit(action, **options):
+            trace(dict(method="turn/started", params=dict(threadId="parent", turn={"id": action})))
+            item = dict(type="mcpToolCall", server="timmy", tool="gate", id=action,
+                        arguments={"action": action, "run": run_id})
+            params = dict(threadId="parent", turnId=action, item=item)
+            trace(dict(method="item/started", params=params))
+            if action == "status":
+                raise author.client.UnpairedHook("stop before postToolUse")
+            store.record_tester(run_id, dict(status="PASS", usage={"input_tokens": 40, "output_tokens": 8},
+                                             elapsed_seconds=1))
+            trace(dict(method="item/completed", params=params))
+            return dict(status="PASS", candidate="tree", stop="accepted", key="key", reviewers=list("abcd"))
+
+        session = author.Author("timmy", directory, submit, trace)
+        first = session.run("begin", {})
+        second = session.run("status", {})
+        self.assertEqual(first["result"]["status"], "PASS")
+        self.assertEqual(second["result"]["status"], "BLOCKED")
+        self.assertEqual(second["tester"], [])
+        self.assertNotIn("tester", second["usage"])
+        total = report._usage([[first, second]])["tester"]
+        self.assertEqual((total["calls"], total["input_tokens"], total["output_tokens"]), (1, 40, 8))
+
     def test_deadline_requires_a_live_parent_and_a_confirmed_kill(self):
         for phase, exit_code in (("before", -signal.SIGKILL), ("completed", -signal.SIGKILL),
                                  ("active", 1), ("active", None)):
@@ -303,6 +406,81 @@ class RunTest(unittest.TestCase):
             workflow._request(self.output, "author", [], budget, _send(submit), prepare=budget.rejected)
         submit.assert_not_called()
         self.assertFalse((self.output / "author.intent").exists())
+
+    def test_confirmed_gate_refusal_saves_the_result_and_releases_the_next_project(self):
+        from test_gate_client import ClientTests, finish
+
+        self.plan["arms"].pop("vanilla")
+        self.plan["tasks"].append(dict(self.task, id="notes", stages=1))
+        calls = []
+
+        @contextmanager
+        def conversation(local, frozen, home, project, arm, participant, profile):
+            hooks = ClientTests()
+            hooks.setUp()
+            self.addCleanup(hooks.doCleanups)
+            trace = evidence.Trace()
+            trace.parent = "parent"
+
+            def events():
+                for operation in operations:
+                    if operation == "read":
+                        call = dict(tool_name="Bash", tool_use_id=operation, tool_input={"command": "git status --short"})
+                        self.assertEqual(hooks.send("PreToolUse", **call), {})
+                        yield from hooks.hook("preToolUse")
+                    item = dict(type="commandExecution", id=operation, status="completed")
+                    yield dict(method="item/completed", params=dict(threadId="parent", turnId="turn", item=item))
+                yield from hooks.pair("[review]")
+                yield from hooks.pair("[final-review]")
+                yield from hooks.stop()
+                yield finish()
+
+            def submit(prompt, *, before_send):
+                before_send()
+                calls.append(prompt)
+                (project / "api.py").write_text("candidate")
+                trace(dict(method="thread/tokenUsage/updated", params=dict(
+                    threadId="parent", tokenUsage={"total": {"inputTokens": 25, "outputTokens": 6}})))
+                if operations in (("begin",), ("check",)):
+                    return hooks.run_with_missing_mcp_post(operations[0], trace)
+                return hooks.run_review(events())
+
+            yield author.Author(arm, hooks.directory, submit, trace)
+
+        with patch.object(author, "conversation", conversation), patch.object(run, "_WORKERS", 1), \
+                patch.object(run, "_reference", side_effect=lambda output, task: task["stages"]):
+            for operation in ("read", "begin", "check"):
+                with self.subTest(operation=operation):
+                    operations = (operation,)
+                    output = self.root / ("confirmed-" + operation)
+                    for _ in range(2):
+                        run._compare(output, self.plan, None, {}, selected=self.plan)
+                        records.verify_submissions(output)
+                    rows = list(workflow.rows(output, self.plan))
+                    self.assertEqual([row["status"] for row in rows], ["blocked", "skipped", "blocked"])
+                    self.assertIn("PostToolUse", rows[0]["reason"])
+                    self.assertEqual(rows[0]["usage"]["author"]["input_tokens"], 25)
+                    saved = artifacts.read_json(output / rows[0]["artifacts"]["Сдача и события"])["result"]
+                    self.assertTrue(saved["receipt"]["result"]["run"])
+                    if operation != "read":
+                        self.assertEqual(len(saved["receipt"]["tester"]), 1)
+                        self.assertEqual(rows[0]["usage"]["tester"]["calls"], 1)
+                        self.assertEqual(rows[0]["usage"]["tester"]["input_tokens"], 40)
+                        self.assertEqual(rows[0]["usage"]["tester"]["output_tokens"], 8)
+                    self.assertEqual(records.load_snapshot(output, saved["snapshot"])["api.py"], b"candidate")
+            self.assertEqual(len(calls), 6)
+            for operations in (("read", "unknown"), ("unknown", "read")):
+                with self.subTest(operations=operations):
+                    output = self.root / operations[0]
+                    with self.assertRaisesRegex(ValueError, "PreToolUse"):
+                        workflow.run_chain(output, self.plan, self.task, "timmy", None, self.budget)
+                    folder = workflow._folder(output, self.task, "timmy", 1)
+                    self.assertTrue((folder / "author.intent").exists())
+                    self.assertFalse((folder / "author.json").exists())
+                    with self.assertRaises(records.Interrupted):
+                        run._compare(output, self.plan, None, {}, selected=self.plan)
+            self.assertEqual(len(calls), 8)
+        self.assertEqual(self.judge.call_count, 6)
 
     def test_unknown_submission_stops_other_workers(self):
         budget = quota.Budget(None, current_window=True)
@@ -631,6 +809,20 @@ class LocalTests(unittest.TestCase):
         self.assertNotIn("quota", receipt)
         self.assertEqual(receipt["events"][0]["method"], "turn/started")
         self.assertEqual([event["startedAt"] for event in receipt["events"][1:]], [2, 1, 1])
+
+    def test_unpaired_hook_requires_an_observed_active_parent(self):
+        for parent, running in ((None, "parent"), ("parent", "child")):
+            with self.subTest(parent=parent, running=running):
+                trace = evidence.Trace()
+                trace.parent = parent
+
+                def submit(prompt):
+                    trace(dict(method="turn/started", params={"threadId": running, "turn": {"id": "turn"}}))
+                    raise author.client.UnpairedHook("stop before postToolUse completed")
+
+                session = author.Author("timmy", Path.cwd() / "scratch/review", submit, trace)
+                with self.assertRaises(author.client.UnpairedHook):
+                    session.run("task", {})
 
     def test_lost_connection_during_turn_is_not_a_participant_failure(self):
         trace = evidence.Trace()

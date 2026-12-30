@@ -108,6 +108,10 @@ class TransferiaGateTest(unittest.TestCase):
         self.assertIn("state survives a failure", instructions)
         self.assertIn("retry repeats a visible effect", instructions)
         self.assertIn("actual types and entry point", instructions)
+        self.assertIn("save_cases=true", instructions)
+        self.assertIn("every production caller", instructions)
+        self.assertIn("second call", instructions)
+        self.assertIn("separate test file", instructions)
 
     def test_go_author_receives_the_regression_replay_constraint(self):
         task = next(item for item in catalog.tasks() if item["id"] == "P19")

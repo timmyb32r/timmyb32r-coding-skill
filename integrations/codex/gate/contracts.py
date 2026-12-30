@@ -139,4 +139,4 @@ def baseline_identity(row):
         return status
     observed = evidence.get("observed", {})
     return (status, observed.get("exit"), observed.get("stdout_sha256"),
-            evidence.get("missing_symbols"), evidence.get("absent_symbols"))
+            evidence.get("missing_symbols"), evidence.get("absent_symbols"), evidence.get("client_call_error"))

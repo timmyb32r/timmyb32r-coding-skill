@@ -92,13 +92,19 @@ class DesktopLaunchTests(unittest.TestCase):
                     self.assertEqual(hooks.send("Stop"), {})
 
     def test_only_a_single_literal_exec_patch_can_release_its_inner_call(self):
-        for fault in ("", "extra", "interpolation", "different", "other_call", "other_turn", "extra_output", "usage"):
+        invalid_ids = {"null_id": None, "numeric_id": 0, "empty_id": "", "blank_id": "  "}
+        for fault in ("", "extra", "interpolation", "different", "other_call", "other_turn", "extra_output", "usage",
+                      *invalid_ids):
             with self.subTest(fault=fault):
                 hooks = self.trace()
                 hooks.root["cwd"] = str(hooks.directory.resolve())
                 hooks.send("UserPromptSubmit", prompt="Edit fixture")
                 request, path, refusal = patch_request(hooks.directory, hooks.root, "exec-inner", wrapped=True)
                 script = path.read_text()
+                if fault in invalid_ids:
+                    outer = invalid_ids[fault]
+                    path.write_text(script.replace('"outer"', json.dumps(outer)))
+                    refusal["payload"]["call_id"] = outer
                 if fault == "extra":
                     path.write_text(script.replace("text(await", "text(1); text(await"))
                 if fault == "interpolation":

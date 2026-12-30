@@ -42,12 +42,14 @@ def _rollout(event):
 def _patch_item(raw, kind):
     row = decode(raw)
     item = row["payload"]
+    call = item["call_id"]
     if (row["type"] != "response_item" or item["type"] != kind
+            or not isinstance(call, str) or not call.strip()
             or row["metadata"]["client_authored"] is not False
             or type(row["ordinal"]) is not int or type(row["metadata"]["history_sequence"]) is not int):
         raise ValueError("Unexpected rollout entry")
     return (row["ordinal"], row["metadata"]["history_sequence"],
-            item["internal_chat_message_metadata_passthrough"]["turn_id"], item["call_id"], item)
+            item["internal_chat_message_metadata_passthrough"]["turn_id"], call, item)
 
 
 def _patch_command(item):
@@ -186,9 +188,11 @@ def fix_result(event, tool, pending):
         command, cwd, status, code, source, count, path, change, move = rows[0]
         args = event.get("tool_input") or {}
         if tool == "Bash":
+            command = literal_shell_command(command)
+            failed = 2 if command == "make check" else 1
             if (source == "unifiedExecStartup" and cwd == pending["root"]
-                    and fingerprint([tool, literal_shell_command(command), cwd]) == pending["check"]
-                    and type(code) is int and (status, code) in (("completed", 0), ("failed", 1))):
+                    and fingerprint([tool, command, cwd]) == pending["check"]
+                    and type(code) is int and (status, code) in (("completed", 0), ("failed", failed))):
                 return {"exit_code": code}
         elif (status, count, change, move) == ("completed", 1, "update", None):
             patch = args.get("command", args.get("patch", ""))

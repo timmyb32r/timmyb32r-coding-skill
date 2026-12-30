@@ -32,6 +32,38 @@ class SnapshotTests(unittest.TestCase):
     def commit(self):
         self.git("commit", "-qm", "test")
 
+    def test_replacement_fingerprint_includes_git_and_respects_project_limits(self):
+        before = snapshot.fingerprint(self.root)
+        args = dict(profile=None, baseline=before)
+        expected = snapshot.replacement_fingerprint(self.root, "bank", b"new", **args)
+        self.assertFalse((self.root / "bank").exists())
+        (self.root / "bank").write_bytes(b"new")
+        self.assertEqual(expected, snapshot.fingerprint(self.root))
+        self.git("add", "bank")
+        self.assertNotEqual(expected, snapshot.fingerprint(self.root))
+        with self.assertRaisesRegex(ValueError, "changed"):
+            snapshot.replacement_fingerprint(self.root, "bank", b"new", **args)
+        with patch.object(snapshot, "_DEFAULT", snapshot._Limits(2, 1, 2)):
+            args["baseline"] = snapshot.fingerprint(self.root)
+            with self.assertRaisesRegex(ValueError, "limits"):
+                snapshot.replacement_fingerprint(self.root, "third", b"new", **args)
+            with self.assertRaisesRegex(ValueError, "limits"):
+                snapshot.replacement_fingerprint(self.root, "bank", b"x" * (1024 * 1024), **args)
+
+    def test_review_only_accepts_a_registered_worktree_with_a_matching_backlink(self):
+        linked = self.root.with_name("linked")
+        self.git("worktree", "add", "-q", "--detach", linked)
+        self.assertEqual(snapshot.file_versions(linked), snapshot.file_versions(self.root))
+        with self.assertRaisesRegex(ValueError, "standalone"):
+            snapshot.fingerprint(linked)
+        (linked / "app").write_bytes(b"edited")
+        self.assertNotEqual(snapshot.file_versions(linked), snapshot.file_versions(self.root))
+        other = self.root.with_name("other")
+        other.mkdir()
+        (other / ".git").write_bytes((linked / ".git").read_bytes())
+        with self.assertRaisesRegex(ValueError, "registered"):
+            snapshot.file_versions(other)
+
     def test_baseline_keeps_staged_worktree_and_untracked_changes(self):
         self.file.write_bytes(b"staged")
         self.git("add", "app")

@@ -9,7 +9,7 @@ from .tools import literal_shell_command, patch_paths, shell_command
 
 _TEST = re.compile(r"(?:python3 (?:-B )?-m (?:unittest|pytest)|pytest|go test|cargo test|make test)(?: [-\w./]+)*")
 CHECK_PREFIX = "review-check: "
-_NAMED_CASE = re.compile(r"python3 -B -m unittest (test_\w+)\.\w+\.test_\w+", re.ASCII)
+_NAMED_CASE = re.compile(r"python3 -B -m unittest ((?:[a-zA-Z_]\w*\.)*test_\w+)\.\w+\.test_\w+", re.ASCII)
 _UNMARKED = "named-regression"
 
 
@@ -20,8 +20,40 @@ def _sources(root, tree, names):
     return {contracts.digest([str(root), name]): tree[name][-1] for name in names}
 
 
+def _review_scope(cwd, files, finding):
+    """Use a single Git root. An external relative path needs an exact link in the objection."""
+    paths = [Path(name.strip()) for name in files.split(",")]
+    if any(".." in path.parts or ".git" in path.parts for path in paths):
+        raise ValueError("Invalid reviewed path")
+    absolute = all(path.is_absolute() for path in paths)
+    declared = set(paths) if absolute else set()
+    if absolute:
+        root = next(parent for parent in paths[0].parents if (parent / ".git").exists())
+        if any(path.resolve() != path for path in paths):
+            raise ValueError("Unresolved reviewed path")
+        paths = [path.relative_to(root) for path in paths]
+    else:
+        if any(path.is_absolute() for path in paths):
+            raise ValueError("Mixed path formats")
+        root = Path(cwd).resolve()
+    targets = re.findall(r"\]\((</[^<>\n]+>|/[^()<>\n]+)\)", finding)
+    links = (Path(re.sub(r":[0-9]+$", "", target.strip("<>"))) for target in targets)
+    # An exact link already names the file, even when another source shares its suffix.
+    candidates = {link.parents[len(path.parts) - 1] for link in links if link not in declared for path in paths
+                  if path.parts and link.parts[-len(path.parts):] == path.parts}
+    if candidates:
+        if len(candidates) != 1 or (absolute and root not in candidates):
+            raise ValueError("Ambiguous reviewed project")
+        root, = candidates
+    if root.resolve() != root:
+        raise ValueError("Unresolved reviewed project")
+    return root, {str(path) for path in paths}
+
+
 def review_checks(cwd, findings):
     """Bind each reviewer's check to the preceding objection and reviewed files."""
+    if not Path(cwd).is_absolute():
+        return {}
     requested = {}
     lines = list(findings.values())
     ids = list(findings)
@@ -29,18 +61,20 @@ def review_checks(cwd, findings):
         if not i or not line.startswith(CHECK_PREFIX) or lines[i - 1].startswith(CHECK_PREFIX):
             continue
         files, _, command = line.removeprefix(CHECK_PREFIX).partition(" | ")
-        if _TEST.fullmatch(command):
-            requested[ids[i - 1]] = (command, {name.strip() for name in files.split(",")})
-    if not requested or not Path(cwd).is_absolute():
-        return {}
-    try:
-        root = Path(cwd).resolve()
-        _, tree = snapshot.file_versions(root)
-    except (ValueError, OSError):
-        return {}
-    return {finding: [contracts.digest(["Bash", command, str(root)]), sources]
-            for finding, (command, names) in requested.items()
-            if (sources := _sources(root, tree, names))}
+        if command == "make check" or _TEST.fullmatch(command):
+            requested[ids[i - 1]] = (command, files, lines[i - 1])
+    checks = {}
+    trees = {}
+    for finding, (command, files, message) in requested.items():
+        try:
+            root, names = _review_scope(cwd, files, message)
+            if root not in trees:
+                trees[root] = snapshot.file_versions(root)[1]
+            if sources := _sources(root, trees[root], names):
+                checks[finding] = [contracts.digest(["Bash", command, str(root)]), sources]
+        except (ValueError, OSError, StopIteration):
+            continue
+    return checks
 
 
 @dataclass
@@ -63,7 +97,7 @@ class FixEvidence:
                         if isinstance(entry, dict) and "cwd" in entry and "root" in entry}
 
     def record(self, checks):
-        if checks and self.project:
+        if checks and self.project and not self.checks:
             self.failed = self.after = self.project = ""
         # A resumed reviewer may repeat an already credited finding.
         for finding, check in checks.items():
@@ -98,10 +132,10 @@ class FixEvidence:
         if tool == "apply_patch" and self.project and workdir == cwd:
             workdir = self.project
         root = Path(workdir)
-        if not root.is_absolute() or not (root / ".git").is_dir():
+        if not root.is_absolute() or not (root / ".git").exists():
             return ""
         root = root.resolve()
-        if self.checks and root != Path(cwd).resolve():
+        if tool == "apply_patch" and self.project and root != Path(self.project):
             return ""
         check = contracts.digest([tool, command, str(root)])
         if not first:
@@ -116,7 +150,7 @@ class FixEvidence:
                 match = _NAMED_CASE.fullmatch(command)
                 if not match:
                     return ""
-                case = match[1] + ".py"
+                case = match[1].replace(".", "/") + ".py"
             else:
                 case = earlier["case"]
                 if not case:
@@ -131,7 +165,7 @@ class FixEvidence:
             if tool == "apply_patch":
                 patch_dir = args.get("workdir", cwd)
                 paths = {str(p.relative_to(root)) for p in patch_paths(command, patch_dir if patch_dir != "." else cwd)}
-                if self.project:
+                if self.project and not self.checks:
                     if len(paths) != 1:
                         return ""
                     name = Path(next(iter(paths))).name
@@ -151,7 +185,9 @@ class FixEvidence:
             return ""
         code = result.get("exit_code", result.get("exitCode"))
         if result.get("status", "completed") != "completed":
-            if not (tool == "Bash" and result["status"] == "failed" and type(code) is int and code == 1):
+            make_check = contracts.digest(["Bash", "make check", str(root)])
+            failed = code == 1 or (check == make_check and code == 2)
+            if not (tool == "Bash" and result["status"] == "failed" and type(code) is int and failed):
                 return ""
         before = earlier["version"]
         if tool == "apply_patch":
@@ -160,13 +196,12 @@ class FixEvidence:
                 self._match_edit(earlier["sources"], sources, version)
         elif type(code) is int and version == before:
             if code:
-                if case:
-                    if code != 1:
-                        return ""
-                    self.project = str(root)
+                if case and code != 1:
+                    return ""
+                self.project = str(root)
                 self.failed, self.before, self.after = check, version, ""
             elif (check == self.failed and version == self.after and version != self.before
-                  and (self.project or self.finding in self.checks)):
+                  and (not self.checks or self.finding in self.checks)):
                 self.checks.pop(self.finding, None)
                 self.project = ""
                 self.credited.append(self.finding)
@@ -177,7 +212,7 @@ class FixEvidence:
     def _match_edit(self, original, sources, version):
         if not original or original.keys() != sources.keys() or any(sources[name] == value for name, value in original.items()):
             return
-        if self.project:
+        if self.project and not self.checks:
             self.finding, self.after = _UNMARKED, version
             return
         for finding, (test, expected) in self.checks.items():

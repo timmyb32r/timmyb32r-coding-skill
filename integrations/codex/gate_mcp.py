@@ -21,6 +21,7 @@ TOOL = {
                    "replaces and cite the change in basis. Preserve all unaffected cases. "
                    "For a project bug, set bugfix=true on the affected requirement. Omit failure unless you have an exact case and "
                    "observed result. The gate requires a failing independent observation on the original. "
+                   "For a project, use freeze with data.save_cases=true to save the approved bank before editing. "
                    "Use the same run for freeze, check and status. Doctor takes no other arguments.",
     "inputSchema": {
         "type": "object",
@@ -85,10 +86,12 @@ def _begin(directory, root, profile, state, data):
             inputs["client_entries"] = profile["client_entries"]
         if interface:
             inputs["public_interface"] += "\nAuthor's proposed calls:\n" + interface
-        if state.get("clarification"):
-            inputs["clarification"] = state["clarification"]
-        elif state.get("replaced"):
-            inputs["clarification"] = {"rejected_case_reason": state["replaced"][-1]["reason"]}
+        clarification = dict(state.get("clarification") or {})
+        if state.get("replaced"):
+            rejected = state["replaced"][-1]
+            clarification.update(rejected_case_reason=rejected["reason"], rejected_cases=rejected["rejected_cases"])
+        if clarification:
+            inputs["clarification"] = clarification
         record = {"status": "BLOCKED", "packet_hash": None}
     try:
         packet = isolated_tester.generate(inputs, record=record) if record is not None else isolated_tester.generate(inputs)
@@ -159,7 +162,11 @@ def dispatch(directory, root, arguments):
             if data.keys() != {"requirement", "question"}:
                 raise ValueError("Expected a requirement and question")
             return timmy_gate.execute(directory, root, action, run, data)
-        if arguments.keys() != {"action", "run"} or action == "begin":
+        save_cases = (action == "freeze" and project.enabled(profile)
+                      and arguments.keys() == {"action", "run", "data"}
+                      and isinstance(arguments["data"], dict) and arguments["data"].keys() == {"save_cases"}
+                      and arguments["data"]["save_cases"] is True)
+        if not save_cases and (arguments.keys() != {"action", "run"} or action == "begin"):
             raise ValueError("Unexpected arguments")
         if action == "check":
             return timmy_gate.execute(directory, root, action, run, {})
@@ -167,7 +174,7 @@ def dispatch(directory, root, arguments):
         if not packet:
             raise ValueError("Run begin to obtain an independent packet before freeze")
         data = {"packet": packet, "requirements": state["requirements"]}
-        result = timmy_gate.execute(directory, root, action, run, data)
+        result = timmy_gate.execute(directory, root, action, run, data, save_cases=save_cases)
         return {**result, "cases": packet["cases"]}
     except Conflict as error:
         return {"status": "STALE", "reason": str(error)[:240]}
