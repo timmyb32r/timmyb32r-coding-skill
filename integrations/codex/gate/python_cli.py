@@ -232,7 +232,7 @@ def client_evidence(stderr, entry, source):
     if not lines:
         return {}
     diagnostic = lines[-1].partition(". Did you mean")[0]
-    frames = re.findall(r'(?m)^  File "([^"]+)", line (\d+), in ', trace)
+    frames = re.findall(r'(?m)^  File "([^"]+)", line (\d+)(?:, in |$)', trace)
     # A library may raise on either side of the call. Use the nearest client or project frame.
     caller = next((path for path, _ in reversed(frames)
                    if path == "/client/main.py" or path.startswith("/project/")), None)

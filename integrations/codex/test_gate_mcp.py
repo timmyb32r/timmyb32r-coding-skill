@@ -343,6 +343,11 @@ class GateMcpTests(unittest.TestCase):
         extra.write_text("changed")
         self.assertEqual(self.invoke(freeze)["status"], "STALE")
         extra.unlink()
+        baseline = Path(self.store.read(self.run_id)["base_path"]) / "extra.py"
+        baseline.write_text("changed")
+        self.assertEqual(self.invoke(freeze)["status"], "STALE")
+        self.denied(self.send("PreToolUse", **self.call({}, "apply_patch")))
+        baseline.unlink()
         self.assertEqual(self.invoke(freeze)["status"], "PASS")
         self.assertEqual(decode(bank.read_bytes()), [self.case])
         self.assertEqual(self.send("PreToolUse", **self.call({}, "apply_patch")), {})
@@ -607,6 +612,7 @@ class GateMcpTests(unittest.TestCase):
                        "from route import price\nprint(price.total(amount=7))",
                        "import json\nfrom route import price\nprint(price.total(json.loads(7)))",
                        "import json\nfrom route import price\nprint(json.loads(price.total(7)))",
+                       "from route import price\nreturn price.total(7)",
                        "from route import price\nprint(price.total(7, 0))"):
             self.case = dict(self.case, args=[source])
             self.assertEqual(self.invoke(self.begin)["status"], "PASS")

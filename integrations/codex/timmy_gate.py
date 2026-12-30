@@ -544,10 +544,11 @@ def _publish_bank(store, state, root, profile, content=None):
     require_client(store.database.parent, state["session"], root, required=profile.get("managed", False))
     pending = state["pending_bank"]
     frozen = pending["frozen"]
+    baseline = _verified_baseline(state)
     current = snapshot.fingerprint(root, profile=profile)
     if current == state["start_tree"] and current != pending["tree"]:
         if content is None:
-            prior, active = replacements(_verified_baseline(state), frozen["requirements"])
+            prior, active = replacements(baseline, frozen["requirements"])
             approved, _, _ = _bank_plan(prior, active, frozen["packet"]["cases"], profile)
             content = canonical(list(approved.values()))
         with tempfile.TemporaryDirectory(dir=root.parent) as work:
