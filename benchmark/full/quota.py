@@ -36,11 +36,16 @@ def read_limits(local):
     return windows
 
 
+class Paused(RuntimeError):
+    """The run stopped accepting new calls. Already admitted calls keep their receipts."""
+
+
 class Budget:
     """Coordinate admission across workers, including the independent grader."""
 
-    def __init__(self, local, *, current_window=False):
+    def __init__(self, local, *, current_window=False, pause=None):
         self.local = local
+        self.pause = pause
         self.current_window = current_window
         self.lock = threading.Lock()
         self.next_read = 0
@@ -52,9 +57,14 @@ class Budget:
             self.blocked_until = max(time.time() + 60, self.blocked_until)
             self.next_read = self.blocked_until
 
+    def require_active(self):
+        if self.pause and self.pause.read_bytes() == b"1":
+            raise Paused("Запрошена пауза. Прогресс сохранён.")
+
     def wait(self, *, reserve=None):
         while True:
             with self.lock:
+                self.require_active()
                 now = time.time()
                 refresh = now >= self.next_read or (self.current_window and reserve is not None)
                 if refresh and not (self.current_window and self.blocked_until):
@@ -69,6 +79,7 @@ class Budget:
                         print("Квота Codex исчерпана. Продолжение после обновления окна.", flush=True)
                 if not self.blocked_until:
                     if reserve is not None:
+                        self.require_active()
                         reserve()
                     return
                 if self.current_window:

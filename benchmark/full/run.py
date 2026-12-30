@@ -183,7 +183,8 @@ def _publish(output, plan, checks, problems, *, selected=None):
 
 def _compare(output, plan, local, checks, *, selected=None):
     records.verify_submissions(output)
-    budget = quota.Budget(local, current_window=selected is not None)
+    control = output / ".pause"
+    budget = quota.Budget(local, current_window=selected is not None, pause=control if control.exists() else None)
     active = selected or plan
     problems = {}
     completed = {(row["task"], row["arm"], row["number"]) for row in workflow.rows(output, plan)}
@@ -215,6 +216,8 @@ def _compare(output, plan, local, checks, *, selected=None):
             task, arm = jobs[job]
             try:
                 job.result()
+            except quota.Paused:
+                checks["Пауза"] = dict(status="pending", summary="Сохранены ответы активных вызовов.", artifacts={})
             except (OSError, subprocess.SubprocessError, ValueError, RuntimeError) as error:
                 problems[f"{task}/{arm}"] = str(error)
                 print(f"Ожидает продолжения {task} · {arm} · {error}", flush=True)
@@ -225,6 +228,7 @@ def _compare(output, plan, local, checks, *, selected=None):
 
 
 def _run_chain(output, plan, task, arm, local, budget):
+    budget.require_active()
     try:
         workflow.run_chain(output, plan, task, arm, local, budget)
     except catalog.Blocked:

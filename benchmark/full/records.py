@@ -19,7 +19,7 @@ class Interrupted(RuntimeError):
 
 
 @contextmanager
-def locked(root: Path):
+def locked(root: Path, *, pausable=False):
     root.mkdir(mode=0o700, parents=True, exist_ok=True)
     if root.is_symlink() or root.stat().st_uid != os.getuid() or root.stat().st_mode & 0o077:
         raise ValueError("Для отчёта нужен приватный каталог с правами 0700")
@@ -28,7 +28,31 @@ def locked(root: Path):
             fcntl.flock(stream, fcntl.LOCK_EX | fcntl.LOCK_NB)
         except BlockingIOError as error:
             raise RuntimeError("Уже выполняется полный прогон") from error
-        yield
+        if not pausable:
+            yield
+            return
+        control = root / ".pause"
+        artifacts.write_text(control, "0")
+        try:
+            yield
+        finally:
+            control.unlink(missing_ok=True)
+
+
+def request_pause(root: Path):
+    """Set one byte on the current invocation. Never create a request for a future run."""
+    inactive = "Нет активного прогона с поддержкой паузы"
+    try:
+        with (root / ".pause").open("r+b") as control, (root / ".lock").open("rb") as lock:
+            try:
+                fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
+            except BlockingIOError:
+                pass
+            else:
+                raise RuntimeError(inactive)
+            control.write(b"1")
+    except FileNotFoundError as error:
+        raise RuntimeError(inactive) from error
 
 
 def current(root: Path):

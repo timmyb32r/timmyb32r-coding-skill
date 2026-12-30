@@ -35,6 +35,10 @@ leaderboard-transferia: export SKILLS ?= timmy ousterhout
 leaderboard-transferia: check-python
 	$(PYTHON) -B -m benchmark.full --transferia --skills "$$SKILLS"
 
+.PHONY: pause-leaderboard-transferia
+pause-leaderboard-transferia: check-python
+	$(PYTHON) -B -m benchmark.full --transferia --pause
+
 check-full: check-python
 	$(PYTHON) -B -m unittest discover -s benchmark/full -t .
 

@@ -139,6 +139,7 @@ def _request(folder, name, inputs, budget, submit, *, prepare=None):
                 if budget.current_window:
                     budget.rejected()
                 raise records.Interrupted(f"Нет подтверждённого ответа для {path}")
+            budget.require_active()
             if prepare is not None:
                 budget.wait()
                 prepare()

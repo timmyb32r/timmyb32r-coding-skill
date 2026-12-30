@@ -10,7 +10,10 @@ def main():
     parser = argparse.ArgumentParser(description="Сравнение скиллов через Codex")
     parser.add_argument("--transferia", action="store_true", help="Только проекты Transferia")
     parser.add_argument("--skills", help="Имена участников Transferia через пробел")
+    parser.add_argument("--pause", action="store_true", help="Остановить выдачу новых вызовов Transferia")
     args = parser.parse_args()
+    if args.pause and (not args.transferia or args.skills is not None):
+        parser.error("--pause доступен только с --transferia без --skills")
     if args.skills is not None and not args.transferia:
         parser.error("--skills доступен только с --transferia")
     home = Path.home() / ".local/share/timmy-benchmarks"
@@ -31,7 +34,14 @@ def main():
     from . import records, run, runtime
 
     runs = root / ("leaderboard-transferia" if args.transferia else "runs")
-    with records.locked(runs):
+    if args.pause:
+        try:
+            records.request_pause(runs)
+        except RuntimeError as error:
+            parser.error(str(error))
+        print("Пауза запрошена. Дождись сохранения активных вызовов и завершения прогона.")
+        return 0
+    with records.locked(runs, pausable=args.transferia):
         output = runs if args.transferia else records.current(runs)
         print(f"Отчёт {output / 'report.md'}", flush=True)
         local = runtime.Runtime.local(output)

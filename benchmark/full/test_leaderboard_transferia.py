@@ -10,7 +10,7 @@ import tempfile
 import unittest
 from unittest.mock import Mock, patch
 
-from . import __main__, artifacts, author, catalog, diagnostics, judge, profiles, quota, run, runtime, workflow
+from . import __main__, artifacts, author, catalog, diagnostics, judge, profiles, quota, records, run, runtime, workflow
 
 
 def _prepare(task, number, project):
@@ -59,6 +59,51 @@ class TransferiaLeaderboardTest(unittest.TestCase):
         stub(diagnostics, "pending", return_value={})
         stub(run, "print")
         stub(workflow, "print")
+
+    def test_pause_drains_active_calls_and_resumes_without_duplicate_charges(self):
+        tasks = [dict(id=f"P{n}", family="transferia", suite="go", language="go", stages=1)
+                 for n in range(5)]
+        for phase in ("author", "judge"):
+            with self.subTest(phase=phase), tempfile.TemporaryDirectory() as work:
+                root = Path(work)
+                self.authors.reset_mock()
+                self.judge.reset_mock()
+                original = self.judge.side_effect
+
+                @contextmanager
+                def conversation(*args):
+                    with _conversation(*args) as session:
+                        def submit(*args, before_send):
+                            result = session.run(*args, before_send=before_send)
+                            if phase == "author":
+                                records.request_pause(root)
+                            return result
+                        yield Mock(run=submit)
+
+                def assess(*args, before_send):
+                    result = original(*args, before_send=before_send)
+                    if phase == "judge":
+                        records.request_pause(root)
+                    return result
+
+                self.authors.side_effect = conversation
+                self.judge.side_effect = assess
+                with patch.object(catalog, "tasks", return_value=tasks), patch.object(run, "_WORKERS", 1):
+                    with records.locked(root, pausable=True):
+                        self.assertEqual(run.evaluate(root, self.local, transferia=True, skills=["timmy"]), 2)
+                    records.verify_submissions(root)
+                    self.assertEqual(self.authors.call_count, 1)
+                    self.assertEqual(self.judge.call_count, int(phase == "judge"))
+                    self.assertFalse((root / "complete.json").exists())
+                    self.assertFalse(artifacts.read_json(root / "summary.json")["complete"])
+
+                self.authors.side_effect = _conversation
+                self.judge.side_effect = original
+                with patch.object(catalog, "tasks", return_value=tasks), records.locked(root, pausable=True):
+                    self.assertEqual(run.evaluate(root, self.local, transferia=True, skills=["timmy"]), 0)
+                self.assertEqual(self.authors.call_count, len(tasks))
+                self.assertEqual(self.judge.call_count, len(tasks))
+                self.assertEqual(artifacts.read_json(root / "summary.json")["arms"]["timmy"]["passed"], len(tasks))
 
     def test_pair_resume_and_add_vanilla(self):
         pair = ["timmy", "ousterhout"]
@@ -120,6 +165,21 @@ class TransferiaLeaderboardTest(unittest.TestCase):
 
 
 class TransferiaEntryTest(unittest.TestCase):
+    def test_pause_command_only_targets_the_active_transferia_run(self):
+        with tempfile.TemporaryDirectory() as work, patch.dict(os.environ, TIMMY_BENCHMARK_HOME=work):
+            output = Path(work) / "leaderboard-transferia"
+            command = ["make", "--no-print-directory", "pause-leaderboard-transferia", f"PYTHON={sys.executable}"]
+            with records.locked(output, pausable=True):
+                subprocess.run(command, cwd=runtime.REPO, check=True, capture_output=True)
+                self.assertEqual((output / ".pause").read_bytes(), b"1")
+            self.assertFalse((output / ".pause").exists())
+            (output / ".pause").write_text("0")
+            stopped = subprocess.run(command, cwd=runtime.REPO, capture_output=True)
+            self.assertNotEqual(stopped.returncode, 0)
+            self.assertEqual((output / ".pause").read_bytes(), b"0")
+            with records.locked(output, pausable=True):
+                self.assertEqual((output / ".pause").read_bytes(), b"0")
+
     def test_make_dispatches_to_a_separate_persistent_directory(self):
         local = Mock(docker="unix:///offline")
         with tempfile.TemporaryDirectory() as root, patch.dict(os.environ, TIMMY_BENCHMARK_HOME=root), \
