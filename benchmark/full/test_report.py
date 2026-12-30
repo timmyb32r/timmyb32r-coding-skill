@@ -72,6 +72,28 @@ class ReportTest(unittest.TestCase):
         self.assertIn("Проверьте сборку внешнего клиента", self.markdown)
         self.assertNotIn("TestContractBalance", self.markdown)
 
+    def test_missing_test_files_keep_build_and_blocked_diagnostics(self):
+        for status, reason, advice in (
+            ("failed", "Ошибка сборки внешних проверок", "Проверьте сборку внешнего клиента"),
+            ("blocked", "Docker stopped", "Проверьте запуск собственного стенда"),
+        ):
+            with self.subTest(status=status):
+                row = stage("timmy", 2, cases={"TestContractBalance": False}, own=False)
+                row.update(status=status, reason=reason)
+                row["grade"]["details"] = dict(build_failures=["ledger"], failed_packages=["ledger"],
+                                               lost_tests=["testdata/default.json"], own_tests_passed=False)
+                self.rows[1] = row
+                self.rows[3] = stage("api", 2, cases={"TestContractBalance": True})
+                summary = self.build()
+                self.assertEqual(summary["arms"]["timmy"]["by_status"], {"passed": 1, status: 1})
+                self.assertIn(reason, self.markdown)
+                self.assertIn("ошибка пакета ledger", self.markdown)
+                self.assertIn("testdata/default.json", self.markdown)
+                self.assertIn("| Ошибка сборки | Не зачтены |", self.markdown)
+                self.assertIn("Восстановите изменённые или удалённые файлы", self.markdown)
+                self.assertIn(advice, self.markdown)
+                self.assertNotIn("TestContractBalance", self.markdown)
+
     def test_design_breaks_ties_after_averaging_each_chain(self):
         self.plan["tasks"].append(task("clock", 1))
         self.rows = [stage("timmy", score=4), stage("timmy", 2, score=4),
@@ -158,6 +180,25 @@ class ReportTest(unittest.TestCase):
         self.assertIn("Черновик", self.markdown)
         self.assertIn("Правка", self.markdown)
         self.assertIn("Тестировщик", self.markdown)
+
+    def test_stage_changes_skip_pairs_with_rejected_submissions(self):
+        self.plan["arms"].pop("api")
+        self.plan["tasks"][0]["stages"] = 4
+        rejected = stage("timmy", 2, cases={"balance": False}, own=False)
+        rejected["grade"]["details"]["invalid_candidate"] = "Empty or missing solution.py"
+        rejected["phases"] = [
+            dict(name="Черновик", cases={"balance": False}),
+            dict(name="Правка", cases={"balance": True}),
+        ]
+        self.rows = [stage("timmy"), rejected, stage("timmy", 3), stage("timmy", 4)]
+
+        timmy = self.build()["arms"]["timmy"]
+        self.assertEqual(timmy["transitions"], [
+            dict(before="Черновик", after="Правка", samples=1, gained=1, lost=0, retained=0, added=0, removed=0),
+            dict(before="Этап 3", after="Этап 4", samples=1, gained=0, lost=0, retained=1, added=0, removed=0),
+        ])
+        stage_lines = [line for line in self.markdown.splitlines() if line.startswith("| timmy | Этап ")]
+        self.assertEqual(stage_lines, ["| timmy | Этап 3 | Этап 4 | 1 | 1 | 0 | 0 | 0 | 0 |"])
 
     def test_invalid_receipts_do_not_replace_the_report(self):
         expected = self.build()

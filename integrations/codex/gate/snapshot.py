@@ -259,10 +259,14 @@ def review_copies_match(state):
             and copy_digest(Path(result["candidate_path"])) == result["candidate_copy"])
 
 
+def is_test_path(path, pattern):
+    """Match a project-relative test file or a fixture inside testdata."""
+    return path.match(pattern) or "testdata" in path.parts[:-1]
+
+
 def test_paths(tree, pattern):
-    """The pilot reserves testdata for fixtures and uses it on both sides of a replay."""
     return [path for path in tree.rglob("*") if path.is_file()
-            and (path.match(pattern) or "testdata" in path.relative_to(tree).parts[:-1])]
+            and is_test_path(path.relative_to(tree), pattern)]
 
 
 def test_files(tree, pattern):

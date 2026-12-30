@@ -14,6 +14,7 @@ from unittest.mock import Mock, patch
 from benchmark.full import catalog
 from benchmark.full import catalog_checks as checks
 from benchmark.full import catalog_transferia as transferia
+from benchmark.full import report, workflow
 from integrations.codex.gate import project
 
 
@@ -178,6 +179,52 @@ class ProjectTest(unittest.TestCase):
             (self.output / "reference.json").write_text(json.dumps(receipt))
             with self.assertRaises(catalog.Blocked):
                 catalog.grade(self.task, 2, self.project, self.output)
+
+    def test_report_explains_rejected_submissions_with_and_without_lost_tests(self):
+        task = self.task
+        plan = dict(tasks=[{**task, "stages": 1}], arms={
+            "timmy": dict(name="Timmy", sha256="a"), "rival": dict(name="Rival", sha256="b"),
+        })
+        stage = catalog.prepare(task, 1, self.project)
+        before = checks.files(self.project)
+        design = {"score": 3, "reason": "call", "evidence": "solution.py"}
+        complete = subprocess.CompletedProcess([], 0, b'CHECK={"pass":true}\n' * 4, b"")
+        reference_dir = self.output / "references" / task["id"] / "1"
+
+        def evaluate(arm, folder, after):
+            receipt = dict(result={"status": "SUBMITTED"}, usage={}, phases=[])
+            return workflow._evaluate(self.output, task, arm, 1, self.output / folder, None, None,
+                                      stage, receipt, before, after)
+
+        with patch.object(catalog, "image", return_value="offline"), \
+                patch.object(checks, "run", return_value=complete), \
+                patch.object(checks, "python_tests", return_value=True), \
+                patch.object(workflow, "_judge", return_value={"design": design, "usage": {}}):
+            reference = catalog.reference(task, 1, self.reference, reference_dir)
+            rival = evaluate("rival", "rival", {**before, "solution.py": b"# valid",
+                                                "test_stage_01.py": b"# own test"})
+            for name, content, reason, lost in (
+                ("solution.py", b"", "Empty or missing solution.py", False),
+                ("test_public.py", b"# changed", "Protected starter files changed: test_public.py", True),
+            ):
+                with self.subTest(name=name):
+                    rejected = evaluate("timmy", name, {**before, name: content})
+                    summary = report.build(self.output, plan, [rejected, rival], {})
+                    markdown = (self.output / "report.md").read_text()
+                    line = next(line for line in markdown.splitlines() if line.startswith("| Timmy | 1 |"))
+                    self.assertIn("Сдача отклонена · " + reason.replace("_", r"\_"), line)
+                    self.assertIn("| — | Не зачтены | 3 |", line)
+                    self.assertNotIn("собственные тесты упали", markdown)
+                    self.assertNotIn("Повторите проверку", markdown)
+                    for case in reference["cases"]:
+                        self.assertNotIn(case, markdown)
+                    self.assertEqual("Восстановите изменённые или удалённые файлы" in markdown, lost)
+                    self.assertEqual("изменены или удалены файлы" in line, lost)
+                    grade = rejected["grade"]
+                    self.assertEqual(grade["details"]["invalid_candidate"], reason)
+                    self.assertFalse(grade["passed"] or grade["own"])
+                    self.assertEqual(grade["cases"], dict.fromkeys(reference["cases"], False))
+                    self.assertEqual(summary["ranking"], [["rival"], ["timmy"]])
 
     def test_interrupted_checker_is_retryable_and_cannot_grade_the_candidate(self):
         catalog.prepare(self.task, 1, self.project)

@@ -413,7 +413,7 @@ def _accept(adapter, task, number, spec, project, runtime, expected=None):
     except checks.InvalidCandidate as error:
         if expected is None:
             raise Blocked(f"Invalid reference: {error}") from error
-        result = dict(cases={}, own=False, details={"reason": str(error)})
+        result = dict(cases={}, own=False, details={"invalid_candidate": str(error)})
     except (OSError, ValueError, RuntimeError, subprocess.SubprocessError) as error:
         raise Blocked(f"{task['id']}: external acceptance unavailable") from error
     cases, details = result["cases"], result["details"]

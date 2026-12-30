@@ -123,10 +123,10 @@ func TestStage20(t *testing.T) {
     if err := ContractWrap(errors.New("55P03")); err.Error() != "postgres.lock_timeout" { t.Fatal(err) }
 }
 '''}
-        self.assertFalse(workflow._protected_tests(previous, updated))
+        self.assertFalse(workflow._protected_tests(previous, updated, task["language"]))
         damaged = {**updated, "login_test.go": updated["login_test.go"].split(b"func TestNeighbor")[0]}
-        self.assertEqual(workflow._protected_tests(previous, damaged), ["login_test.go"])
-        self.assertEqual(workflow._protected_tests(updated, {**updated, fixture: b""}), [fixture])
+        self.assertEqual(workflow._protected_tests(previous, damaged, task["language"]), ["login_test.go"])
+        self.assertEqual(workflow._protected_tests(updated, {**updated, fixture: b""}, task["language"]), [fixture])
         if os.environ.get("TIMMY_TEST_TRANSFERIA_GATE") == "1":
             from gate import runner
             names = ["example.org/demo:TestStage11", "example.org/demo:TestStage20"]

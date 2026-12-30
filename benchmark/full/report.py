@@ -261,9 +261,11 @@ def _changes(chains):
             for before, after in pairwise(row.get("phases", ())):
                 compare(before, after)
         for before, after in pairwise(chain):
-            if before.get("grade") and after.get("grade"):
+            old_grade, new_grade = before.get("grade"), after.get("grade")
+            if (old_grade and new_grade and "invalid_candidate" not in old_grade["details"]
+                    and "invalid_candidate" not in new_grade["details"]):
                 compare(
-                    {"name": f"Этап {before['number']}", "cases": before["grade"]["cases"]},
-                    {"name": f"Этап {after['number']}", "cases": after["grade"]["cases"]},
+                    {"name": f"Этап {before['number']}", "cases": old_grade["cases"]},
+                    {"name": f"Этап {after['number']}", "cases": new_grade["cases"]},
                 )
     return [dict(before=before, after=after, **counts) for (before, after), counts in transitions.items()]

@@ -138,6 +138,87 @@ class RunTest(unittest.TestCase):
         self.assertEqual(self.judge.call_count, 2)
         self.assertFalse((folder / "result.json").exists())
 
+    def test_chain_protects_previous_tests_and_fixtures_after_resuming(self):
+        for language, tests, ordinary, added in (
+            ("python", ("test.py", "tests.py", "pkg/testPrice.py", "test_existing.py"),
+             "test_output.json", "test_added.py"),
+            ("go", ("pkg/price_test.go",), "pkg/test_helper.go", "pkg/added_test.go"),
+        ):
+            self.task.update(id=language, language=language, stages=3)
+            fixture = "pkg/testdata/inputs/price.json"
+            edits = (
+                dict.fromkeys((*tests, ordinary, fixture), b"initial"),
+                {ordinary: b"updated", added: b"new test", "testdata/new.json": b"new fixture"},
+                {**dict.fromkeys((*tests, added)), fixture: b"updated"},
+            )
+
+            @contextmanager
+            def conversation(local, frozen, home, project, arm, participant, profile):
+                def submit(prompt, profile, *, before_send):
+                    before_send()
+                    for name, content in edits[profile["stage"] - 1].items():
+                        path = project / name
+                        if content is None:
+                            path.unlink()
+                        else:
+                            path.parent.mkdir(parents=True, exist_ok=True)
+                            path.write_bytes(content)
+                    return _receipt("SUBMITTED")
+
+                yield Mock(run=submit)
+
+            grade = dict(passed=True, cases={"accept": True}, own=True, details={"checker": "passed"})
+            self.grade.side_effect = [grade, catalog.Blocked("Docker stopped"), grade, grade]
+            with patch.object(author, "conversation", conversation):
+                with self.assertRaises(catalog.Blocked):
+                    self.chain("vanilla")
+                self.chain("vanilla")
+
+            initial, additions, lost = list(workflow.rows(self.output, self.plan))
+            with self.subTest(language=language, stage="additions"):
+                self.assertEqual(initial["status"], "passed")
+                self.assertEqual(additions["status"], "passed")
+                self.assertEqual(additions["grade"], grade)
+            with self.subTest(language=language, stage="lost tests"):
+                self.assertEqual(lost["status"], "failed")
+                details = {**grade["details"], "lost_tests": sorted((*tests, added, fixture)), "own_tests_passed": True}
+                self.assertEqual(lost["grade"], {**grade, "own": False, "details": details})
+
+    def test_report_explains_test_file_loss_without_changing_acceptance(self):
+        self.task["stages"] = 1
+        fixture = "testdata/[prices]|*.json"
+        before = {"api.py": b"initial", "test_price.py": b"test", fixture: b"fixture"}
+        changed = {"api.py": b"solution", fixture: b"changed"}
+        rows = []
+        self.grade.side_effect = None
+        for arm, passed in (("timmy", True), ("vanilla", False)):
+            raw = dict(passed=passed, cases={"accept_price": passed}, own=passed, details={})
+            self.grade.return_value = raw
+            folder = self.output / arm
+            rows.append(workflow._evaluate(self.output, self.task, arm, 1, folder, None, self.budget,
+                                           {"prompt": "Update"}, _receipt("SUBMITTED"), before, changed))
+            self.assertEqual(artifacts.read_json(folder / "grade.json")["result"], raw)
+
+        result = report.build(self.output, self.plan, rows, {})
+        for arm in self.plan["arms"]:
+            self.assertEqual(result["arms"][arm]["by_status"], {"failed": 1})
+            self.assertEqual(result["arms"][arm]["passed"], 0)
+            self.assertIsNone(result["arms"][arm]["design"])
+        markdown = (self.output / "report.md").read_text()
+        timmy = next(line for line in markdown.splitlines() if line.startswith("| Timmy | 1 |"))
+        rival = next(line for line in markdown.splitlines() if line.startswith("| Vanilla | 1 |"))
+        for line in (timmy, rival):
+            self.assertIn(r"test\_price.py", line)
+            self.assertIn(r"testdata/\[prices\]\|\*.json", line)
+        self.assertIn("Нарушено требование сохранить тесты", timmy)
+        self.assertIn("| Пройдены (без зачёта) |", timmy)
+        self.assertIn("| Не зачтены |", rival)
+        self.assertIn("Провалена внешняя приёмка", rival)
+        self.assertIn(r"accept\_price", rival)
+        self.assertIn("Восстановите изменённые или удалённые файлы", markdown)
+        self.assertNotIn("собственные тесты упали", markdown)
+        self.assertNotIn("Сверьте ожидания авторских тестов", markdown)
+
     def test_interrupted_shared_grade_replays_only_the_accepted_submission(self):
         grade = self.grade.side_effect
         self.grade.side_effect = catalog.Blocked("Docker stopped")
