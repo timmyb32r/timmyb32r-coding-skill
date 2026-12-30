@@ -1,5 +1,6 @@
-"""Ordinary Codex: match local execution evidence to outstanding calls."""
+"""Match local Codex execution evidence to outstanding calls."""
 
+import hashlib
 import os
 import re
 import sqlite3
@@ -13,13 +14,154 @@ from .tools import literal_shell_command, patch_paths
 
 
 _ROOT_AGENT = "/root"
+_ROLLOUT_LIMIT = 1024 * 1024
 
 
-def _database(name):
+def _codex_home():
     home = Path(os.environ.get("CODEX_HOME") or Path.home() / ".codex")
     if not home.is_absolute():
         raise ValueError("CODEX_HOME must be absolute")
-    path = home / name
+    return home
+
+
+def _rollout(event):
+    path = Path(event["transcript_path"])
+    thread = event["session_id"]
+    home = _codex_home()
+    relative = path.relative_to(home / "sessions")
+    if (path.resolve() != home.resolve() / "sessions" / relative or not re.fullmatch(
+            rf"\d{{4}}/\d{{2}}/\d{{2}}/rollout-\d{{4}}-\d{{2}}-\d{{2}}T\d{{2}}-\d{{2}}-\d{{2}}-{re.escape(thread)}\.jsonl",
+            str(relative))):
+        raise ValueError("Untrusted rollout path")
+    info = path.lstat()
+    if not stat.S_ISREG(info.st_mode) or info.st_uid != os.getuid() or info.st_mode & 0o022:
+        raise ValueError("Untrusted rollout")
+    return path
+
+
+def _patch_item(raw, kind):
+    row = decode(raw)
+    item = row["payload"]
+    call = item["call_id"]
+    if (row["type"] != "response_item" or item["type"] != kind
+            or not isinstance(call, str) or not call.strip()
+            or row["metadata"]["client_authored"] is not False
+            or type(row["ordinal"]) is not int or type(row["metadata"]["history_sequence"]) is not int):
+        raise ValueError("Unexpected rollout entry")
+    return (row["ordinal"], row["metadata"]["history_sequence"],
+            item["internal_chat_message_metadata_passthrough"]["turn_id"], call, item)
+
+
+def _patch_command(item):
+    if item["name"] == "apply_patch":
+        return item["input"]
+    # A single literal template has exactly one possible tool invocation.
+    # Backslashes and interpolations can change the command before dispatch.
+    if item["name"] == "exec":
+        match = re.fullmatch(r"text\(await tools\.apply_patch\(`([^`\\]*)`\)\);?\s*", item["input"])
+        if match and "${" not in match[1]:
+            return match[1]
+    raise ValueError("Ambiguous patch request")
+
+
+def patch_request(event):
+    """Anchor a pending write to the exact request already appended before PreToolUse."""
+    if not event.get("transcript_path") or not event.get("tool_use_id"):
+        return []
+    try:
+        path = _rollout(event)
+        with path.open("rb") as stream:
+            info = os.fstat(stream.fileno())
+            header = decode(stream.readline(_ROLLOUT_LIMIT))
+            meta = header["payload"]
+            if (header["type"] != "session_meta" or meta["id"] != event["session_id"]
+                    or meta["session_id"] != event["session_id"] or meta["cwd"] != event["cwd"]):
+                return []
+            stream.seek(max(0, info.st_size - _ROLLOUT_LIMIT))
+            tail = stream.read(_ROLLOUT_LIMIT)
+            if not tail.endswith(b"\n") or b"\n" not in tail[:-1]:
+                return []
+            previous, last = tail[:-1].rsplit(b"\n", 1)
+            raw = last + b"\n"
+            end = info.st_size
+            if decode(raw)["type"] == "token_usage_record":
+                end -= len(raw)
+                raw = previous.rsplit(b"\n", 1)[1] + b"\n"
+            _, _, turn, call, item = _patch_item(raw, "custom_tool_call")
+            inner = event["tool_use_id"]
+            wrapped = item["name"] == "exec"
+            if (turn != event["turn_id"] or _patch_command(item) != event["tool_input"]["command"]
+                    or (wrapped and (not inner.startswith("exec-") or inner == call))
+                    or (not wrapped and call != inner)):
+                return []
+            return [fingerprint([str(path), info.st_dev, info.st_ino]), end - len(raw),
+                    hashlib.sha256(raw).hexdigest(), digest(inner)]
+    except (OSError, KeyError, TypeError, ValueError, AttributeError, RecursionError):
+        return []
+
+
+def _patch_error(output, wrapped):
+    if not wrapped:
+        return output
+    header, error = output
+    if (header["type"] != "input_text" or error["type"] != "input_text"
+            or not re.fullmatch(r"Script failed\nWall time \d+(?:\.\d+)? seconds\nOutput:\n", header["text"])
+            or not error["text"].startswith("Script error:\n")):
+        raise ValueError("Unexpected exec output")
+    return error["text"].removeprefix("Script error:\n")
+
+
+def patch_refused(event, call_id, proof):
+    """Only Codex's adjacent verification error establishes refusal before any write."""
+    try:
+        identity, offset, expected, inner = proof
+        if inner != call_id:
+            return False
+        path = _rollout(event)
+        with path.open("rb") as stream:
+            info = os.fstat(stream.fileno())
+            if fingerprint([str(path), info.st_dev, info.st_ino]) != identity:
+                return False
+            stream.seek(offset)
+            raw = stream.readline(_ROLLOUT_LIMIT)
+            reply = stream.readline(_ROLLOUT_LIMIT)
+            if hashlib.sha256(raw).hexdigest() != expected or not reply.endswith(b"\n"):
+                return False
+            ordinal, sequence, turn, call, item = _patch_item(raw, "custom_tool_call")
+            wrapped = item["name"] == "exec"
+            row = decode(reply)
+            if wrapped and row["type"] == "token_usage_record":
+                usage = row["payload"]
+                if (type(row["ordinal"]) is not int or row["ordinal"] != ordinal + 1
+                        or usage["thread_id"] != event["session_id"]
+                        or usage["session_id"] != event["session_id"] or usage["turn_id"] != turn
+                        or usage["root_turn_id"] != turn):
+                    return False
+                ordinal += 1
+                reply = stream.readline(_ROLLOUT_LIMIT)
+                if not reply.endswith(b"\n"):
+                    return False
+        index, history, owner, key, output = _patch_item(reply, "custom_tool_call_output")
+        if (index, history, owner, key) != (ordinal + 1, sequence + 1, turn, call):
+            return False
+        message = _patch_error(output["output"], wrapped)
+        if not isinstance(message, str):
+            return False
+        prefix = "apply_patch verification failed: invalid patch: multiple operations target "
+        if message.startswith(prefix):
+            target = Path(message[len(prefix):])
+            return patch_paths(_patch_command(item), event["cwd"]).count(target) > 1
+        prefix = "apply_patch verification failed: Failed to find expected lines in "
+        if not message.startswith(prefix):
+            return False
+        target, separator, lines = message[len(prefix):].partition(":\n")
+        return bool(separator and lines and Path(target) in patch_paths(_patch_command(item), event["cwd"]))
+    except (OSError, KeyError, TypeError, ValueError, AttributeError, RecursionError):
+        return False
+
+
+def _database(name):
+    path = _codex_home() / name
     info = path.lstat()
     if not stat.S_ISREG(info.st_mode) or info.st_uid != os.getuid() or info.st_mode & 0o022:
         raise ValueError("Untrusted Codex database")
@@ -46,9 +188,11 @@ def fix_result(event, tool, pending):
         command, cwd, status, code, source, count, path, change, move = rows[0]
         args = event.get("tool_input") or {}
         if tool == "Bash":
+            command = literal_shell_command(command)
+            failed = 2 if command == "make check" else 1
             if (source == "unifiedExecStartup" and cwd == pending["root"]
-                    and fingerprint([tool, literal_shell_command(command), cwd]) == pending["check"]
-                    and type(code) is int and (status, code) in (("completed", 0), ("failed", 1))):
+                    and fingerprint([tool, command, cwd]) == pending["check"]
+                    and type(code) is int and (status, code) in (("completed", 0), ("failed", failed))):
                 return {"exit_code": code}
         elif (status, count, change, move) == ("completed", 1, "update", None):
             patch = args.get("command", args.get("patch", ""))

@@ -10,7 +10,9 @@ from pathlib import Path
 from threading import Barrier
 from unittest.mock import patch
 
+from gate.contracts import observation
 from gate.store import Conflict, MissingRun, Store, StoreError
+from timmy_gate import compare_baseline
 
 
 class StoreTests(unittest.TestCase):
@@ -20,6 +22,54 @@ class StoreTests(unittest.TestCase):
         self.directory = Path(workspace.name) / "private"
         self.store = Store(self.directory)
         self.run_id = self.store.create("s", "/project", "B")
+
+    def test_unconfirmed_scheduler_regression_can_be_corrected_until_confirmed(self):
+        entry = "pkg/worker/tasks/table_part_provider"
+        name = f"github.com/transferia/transferia/{entry}:TestStage01"
+        diagnostic = f"{entry}/diagnostic_test.go"
+        other = f"{entry}/scheduler_test.go"
+        replay = observation("tests", "FAIL", {
+            "missing_declarations": {name: ["NewScheduler"]}, "declaration_files": {name: [diagnostic]},
+        })
+        smoke = name.replace("TestStage01", "TestPublicPackage")
+        proof = dict(discovered=[smoke, name, name + "/distributed_publication"], passed=[smoke, name],
+                     observed_dirs=[entry], baseline_regression=replay)
+        unconfirmed = dict(proof, unconfirmed_declarations={name: ["NewScheduler"]})
+
+        def finish(key, evidence, status, files):
+            current = self.store.read(self.run_id)
+            attempt = self.store.begin(self.run_id, current["revision"], key)
+            result = dict(status=status, test_files=files, results=[observation("tests", status, evidence)],
+                          baseline_results=[observation("tests", "PASS", {"discovered": [smoke]})])
+            return self.store.finish(self.run_id, attempt["revision"], attempt["attempt"], key, result)
+
+        first = finish("first", unconfirmed, "BLOCKED", {diagnostic: "draft", other: "other"})
+        self.assertEqual(first["protected_tests"], proof["discovered"])
+        self.assertEqual(first["protected_files"], {other: "other"})
+        moved = name.replace("TestStage01", "TestDistributedSchedule")
+        renamed = [observation("tests", "PASS", {"discovered": [smoke, name, moved]})]
+        compare_baseline(first["result"]["baseline_results"], renamed, None, first["protected_tests"])
+        self.assertEqual(renamed[0]["status"], "BLOCKED")
+        self.assertEqual(renamed[0]["missing_tests"], [name + "/distributed_publication"])
+
+        files = {diagnostic: "corrected", other: "other"}
+        confirmed = finish("second", proof, "PASS", files)
+        self.assertEqual(confirmed["protected_files"], files)
+        blocked = finish("third", unconfirmed, "BLOCKED", files)
+        self.assertEqual(blocked["protected_files"], files)
+
+    def test_only_executed_reader_package_is_protected(self):
+        entry = "pkg/providers/s3/reader"
+        name = f"github.com/transferia/transferia/{entry}:TestStage01"
+        diagnostic = f"{entry}/diagnostic_test.go"
+        nested = f"{entry}/registry/proto/reader_stream_test.go"
+        files = {diagnostic: "executed", nested: "new"}
+        proof = {"discovered": [name], "observed_dirs": [entry]}
+        result = dict(status="FAIL", results=[observation("tests", "PASS", proof)], test_files=files)
+        attempt = self.store.begin(self.run_id, 0, "first")
+        state = self.store.finish(self.run_id, attempt["revision"], attempt["attempt"], "first", result)
+        self.assertEqual(state["protected_files"], {diagnostic: "executed"})
+        self.assertEqual(state["protected_tests"], [name])
 
     def test_baseline_is_bound_once_before_checks(self):
         run = self.store.create("s", "/project")

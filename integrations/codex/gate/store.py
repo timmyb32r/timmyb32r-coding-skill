@@ -59,6 +59,30 @@ def _failed_check(item):
     return measured(item) or isinstance(replay, dict) and measured(replay)
 
 
+def _unconfirmed_files(evidence, baseline_results):
+    """Keep only files whose missing declarations still lack independent evidence editable."""
+    unconfirmed = evidence.get("unconfirmed_declarations")
+    if not unconfirmed or not evidence.get("observed_dirs"):
+        return set()
+    baseline_names = {name for row in baseline_results if row["id"] == "tests"
+                      for name in row["evidence"].get("discovered", [])}
+    new_tests = set(evidence.get("discovered", [])) - baseline_names
+    for name in new_tests:
+        package, _, test = name.partition(":")
+        if f"{package}:{test.partition('/')[0]}" not in unconfirmed:
+            return set()
+    replay = evidence["baseline_regression"]["evidence"]
+    declarations = replay["missing_declarations"]
+    editable = set()
+    protected = set()
+    for name, paths in replay.get("declaration_files", {}).items():
+        if set(unconfirmed.get(name, ())) == set(declarations[name]):
+            editable.update(paths)
+        else:
+            protected.update(paths)
+    return editable - protected
+
+
 class Store:
     """Keep one record per run. Each call opens and closes its own connection.
 
@@ -292,12 +316,13 @@ class Store:
                             state["protected_tests"] = sorted(set(state.get("protected_tests", ())) | set(observed))
                             directories = evidence.get("observed_dirs")
                             files = evidence.get("observed_files")
+                            editable = _unconfirmed_files(evidence, result.get("baseline_results", []))
                             protected = state.setdefault("protected_files", {})
                             for path, fingerprint in result.get("test_files", {}).items():
                                 parent = Path(path).parent
                                 if "testdata" in parent.parts:
                                     protected[path] = fingerprint
-                                elif (files is None or path in files) and (
+                                elif path not in editable and (files is None or path in files) and (
                                         directories is None or parent.as_posix() in directories):
                                     protected[path] = fingerprint
             return self._save(db, state, result=result)

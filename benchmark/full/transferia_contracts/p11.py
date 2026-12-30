@@ -9,6 +9,10 @@ Use github.com/transferia/transferia/pkg/providers/yt/provider/table, go.ytsauru
 and go.ytsaurus.tech/yt/go/yt. Return the production wire format and a reusable row decoder.
 The decoder receives the current row through Scan and its physical index. A nonempty index
 names a synthetic column omitted from the wire and populated by the decoder.
+Preserve the declared width of primitive columns in the wire format, for example
+skiff.TypeUint8 for an unsigned byte. Use skiff.TypeVariant8 for nullable values and
+skiff.TypeRepeatedVariant8 for lists. Return values in declared column order, including
+the synthetic index as int64, nulls as nil and lists as []any with native element types.
 """,
         r"""package provider
 

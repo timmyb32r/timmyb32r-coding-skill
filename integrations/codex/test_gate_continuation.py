@@ -88,7 +88,11 @@ class ContinuationTests(unittest.TestCase):
         hooks = self.hooks
         for phase in ("[review]", "[final-review]"):
             for role in ("timmy_reviewer", "timmy_architect"):
-                hooks.strict_vote(phase, role, message)
+                context = hooks.strict_vote(phase, role, message)
+                if request == 2:
+                    self.assertIn(f"{self.finding}: Missing check", context)
+                else:
+                    self.assertNotIn("Missing check", context)
         stop = hooks.send("Stop")
         self.assertEqual(self.review()["completion"], "PENDING")
         hooks.client_event("stop", agent="same-thread", parent=True, request=request, turn=hooks.event["turn_id"],

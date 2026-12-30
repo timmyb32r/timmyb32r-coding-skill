@@ -36,8 +36,10 @@ func TestContractUnicode(t *testing.T) {
 """
 
 _REPEAT = """Expose ContractRepeated(text, prefix, token, suffix string) (string, bool).
-Match prefix, one or more occurrences of token and suffix. Return the original
-text of the repeated part and true, or an empty string and false for no match."""
+Find the first occurrence of prefix, one or more repetitions of token and suffix anywhere in text.
+Other tokens may appear before the prefix and after the suffix. Return the original text
+of the repeated part, including whitespace between repetitions, and true. Return an empty
+string and false for no match."""
 
 _REFERENCE = r"""package parser
 

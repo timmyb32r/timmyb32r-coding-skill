@@ -190,6 +190,73 @@ extends = ":workspace"
 """
 
 
+def _timmy_instructions(profile):
+    instructions = (
+        "Use $timmy-code-style and $timmy-posd for every task. Follow the strict Quality Gate and both "
+        "review pairs. Use the actual request verbatim for begin. Register the public behavior under test, "
+        "one requirement per distinct source quotation. Group cases sharing a quotation. Name the requested "
+        "regression test for each new behavior. Preservation of existing files, running the tests and the "
+        "review process are verified by the gate itself, outside the tester's client contract. "
+        "For each process requirement, name a published call, its inputs and an observable result in "
+        "when and expect. In data.interface give the tester the package, signatures and output conventions. "
+        "Use kind=keep only for a call available on the original project. When a new public call exposes "
+        "existing behavior, register that call as add and state which behavior must be preserved. "
+        "If freeze reports a missing public call on the baseline, repeat begin with only the requested "
+        "kind correction and preserve every other field. "
+        "Show how to construct a valid input, implement any required callback or test double, and read "
+        "the result. Look up existing public fields and methods before sending them. The tester cannot "
+        "read the project. If it asks for clarification, repeat begin with the original request and "
+        "unchanged requirements, updating only data.interface. "
+        "For a bug fix on an existing public call, set bugfix=true on the affected item in data.requirements. "
+        "If no original observation is supplied, let the gate bind "
+        "the tester's actual failed case. Do not invent a case identifier or observed result. "
+        "Before editing, compare two designs on one real call and a likely next change. "
+        "Find every production caller of the changed behavior. Trace the production caller through "
+        "the new decision to the published result. Keep the decision in one place across entry points. "
+        "Keep the caller's dependencies, options and error handling. Check which state survives a failure "
+        "and whether retry repeats a visible effect. Verify the risky boundary with a test that uses "
+        "the actual types and entry point. Inspect the result of a second call when state is shared. "
+        "For a new entry point, register add, even when it exposes an old bug. Use bugfix only for "
+        "a reproducible wrong result on the original public call. "
+        "For freeze send data with only save_cases=true. The gate writes timmy_regressions.json. "
+        "Do not copy or edit it. If freeze asks for a fresh packet, repeat begin with the same data. "
+        "Use status for the current action. Inspect the project before retrying an edit. "
+        "Run check after the implementation and author tests are ready. Keep tests already observed "
+        "by the gate intact. Add new examples in a separate test file. "
+        "Before review, trace one call through the real integration and check that all affected "
+        "entry points use the same rule. "
+        "Use pause only for a decision that needs the user. "
+        "Use a single read-only command at a time for inspection and apply_patch for edits. Run the "
+        "checks through MCP. Pass the approved paths, check results, and instructions to the reviewers."
+    )
+    if profile.get("inspections"):
+        instructions += (
+            " The gate adds contract.inspections automatically. Do not register these again as process "
+            "cases. Use a verbatim passage from the public contract for each process requirement. "
+            "Keep the approved inspections in both reviews and request an answer for each assigned ID."
+        )
+    if profile["language"] == "go":
+        instructions += (
+            " For new Go declarations call the new API inside the named test itself. Use the same public "
+            "declarations as the independent client. Avoid aliases for new types in test fixtures. "
+            "A call in a separate helper or a reference to a different new declaration can prevent "
+            "the gate from attributing a baseline build failure."
+        )
+    return instructions
+
+
+def _skill_hashes(frozen, home):
+    """Give the author the installed hashes without requiring shell tools in the sandbox."""
+    lines = []
+    for name in ("timmy-code-style", "timmy-posd"):
+        path = Path(name) / "SKILL.md"
+        content = (home / ".agents/skills" / path).read_bytes()
+        if content != (frozen / "skills" / path).read_bytes():
+            raise ValueError(f"Установленный скилл {name} отличается от снимка")
+        lines.append(f"using {name} sha256={hashlib.sha256(content).hexdigest()[:12]}")
+    return "\n".join(lines)
+
+
 def provision(runtime, frozen, home, project, arm, participant, profile):
     """Install one participant into a fresh environment outside the measured project."""
     from . import profiles
@@ -201,18 +268,9 @@ def provision(runtime, frozen, home, project, arm, participant, profile):
     approval = ""
     if arm == "timmy":
         approval = _install_gate(runtime, frozen, home, project, profile)
-        instructions = (
-            "Use $timmy-code-style and $timmy-posd for every task. Follow the strict Quality Gate and both "
-            "review pairs. Use the actual request verbatim for begin. Register the public behavior under test, "
-            "one requirement per distinct source quotation. Group cases sharing a quotation. Name the requested "
-            "regression test for each new behavior. Preservation of existing files, running the tests and the "
-            "review process are verified by the gate itself, outside the tester's client contract. "
-            "Give the tester callable signatures in data.interface. If it asks about an API you can choose, "
-            "clarify that field and repeat begin with the original request and unchanged requirements. "
-            "Use pause only for a decision that needs the user. "
-            "Use a single read-only command at a time for inspection and apply_patch for edits. Run the "
-            "checks through MCP. Pass the approved paths, check results, and instructions to the reviewers."
-        )
+        instructions = _timmy_instructions(profile)
+        instructions += ("\nAfter reading both skills, report these verified hashes and include them in "
+                         "the review handoff. No shell command is needed.\n" + _skill_hashes(frozen, home))
     artifacts.write_text(codex / "config.toml",
                          _config(runtime, home, project, arm, participant, instructions, approval))
     # The login stays in its original store, inaccessible to author tools.

@@ -10,7 +10,8 @@ Use github.com/transferia/transferia/pkg/abstract. Bind the real partitioned wor
 supplied factories. Refresh performs one discovery and reconciliation cycle and starts missing
 runners. The source factory accepts the empty partition for discovery. The source implements
 interface { ListPartitions() ([]abstract.Partition, error) }. Use zero-based, round-robin
-assignment by sorted topic and partition.
+assignment by sorted topic and partition. Each abstract.Partition has Topic string and Partition uint32.
+The existing JSON field names are "topic" and "partition".
 Run reports a runner failure and stops surviving pipelines. Stop waits for and releases active
 pipelines. Also expose func DiagnosticSingle(source abstract.Source, sink abstract.AsyncSink)
 interface { Run() error; Stop() error } for the existing single pipeline, using the supplied
@@ -49,6 +50,7 @@ func DiagnosticSingle(source abstract.Source, sink abstract.AsyncSink) interface
 
 import (
     "context"
+    "encoding/json"
     "errors"
     "sync"
     "testing"
@@ -107,6 +109,12 @@ func receivePartitions(t *testing.T, events <-chan abstract.Partition, count int
         }
     }
     return result
+}
+
+func TestContractPartitionJSON(t *testing.T) {
+    encoded, err := json.Marshal(abstract.NewPartition("a", 10))
+    require.NoError(t, err)
+    require.JSONEq(t, `{"topic":"a","partition":10}`, string(encoded))
 }
 
 func TestContractPartitionReconciliation(t *testing.T) {

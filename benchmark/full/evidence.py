@@ -35,6 +35,7 @@ class Trace:
         self.roles = {}
         self.totals = {}
         self.input_offsets = {}
+        self.tester_offsets = {}
         self.reset()
 
     def reset(self):
@@ -61,15 +62,20 @@ class Trace:
                 self.roles[thread["id"]] = _ROLES.get(role, "other")
         if method == "error" or "error" in message:
             self.errors.append((data.get("error") or message.get("error") or {}).get("message", ""))
-        if method == "hook/completed" and data["run"]["eventName"] in ("stop", "subagentStop"):
+        if method in ("hook/started", "hook/completed"):
+            run = data["run"]
+            # Keep correlation keys, never hook commands, output, or Stop markers.
             self.events.append(dict(method=method, thread=data["threadId"], turn=data["turnId"],
-                                    name=data["run"]["eventName"], status=data["run"]["status"]))
+                                    name=run["eventName"], status=run["status"], id=agent_id(run["id"]),
+                                    startedAt=run["startedAt"], scope=run["scope"], displayOrder=run["displayOrder"],
+                                    handlerType=run["handlerType"], executionMode=run["executionMode"],
+                                    source=run["source"], sourcePath=agent_id(run["sourcePath"])))
         if method == "thread/tokenUsage/updated":
             self._tokens(data["threadId"], data["tokenUsage"])
         if method in ("turn/started", "turn/completed"):
             self._turn(method, data)
-        if method == "item/completed" and data["item"]["type"] in _ITEMS:
-            self._item(data)
+        if method in ("item/started", "item/completed") and data["item"]["type"] in _ITEMS:
+            self._item(data, completed=method == "item/completed")
 
     def _tokens(self, thread, tokens):
         total = tokens["total"]
@@ -97,19 +103,21 @@ class Trace:
         self.events.append(dict(method=method, thread=thread, turn=data["turn"]["id"],
                                 status=data["turn"].get("status")))
 
-    def _item(self, data):
+    def _item(self, data, *, completed):
         item = data["item"]
-        self.events.append(dict(thread=data["threadId"], turn=data["turnId"], item=item))
-        if item["type"] == "subAgentActivity" and item["kind"] == "started":
-            self.roles.setdefault(item["agentThreadId"], "other")
+        if completed:
+            self.events.append(dict(thread=data["threadId"], turn=data["turnId"], item=item))
+            if item["type"] == "subAgentActivity" and item["kind"] == "started":
+                self.roles.setdefault(item["agentThreadId"], "other")
         if item["type"] != "mcpToolCall" or item.get("server") != "timmy" or item.get("tool") != "gate":
             return
         arguments = item.get("arguments") or {}
         run = arguments.get("run")
         if not isinstance(run, str) or not _RUN.fullmatch(run):
             return
+        # A paid begin may already have a tester record before its completion arrives.
         self.runs.add(run)
-        if arguments.get("action") != "check":
+        if not completed or arguments.get("action") != "check":
             return
         result = item.get("result") or {}
         check = result.get("structuredContent")
@@ -141,6 +149,7 @@ class Trace:
         return {key: combine(rows) for key, rows in by_role.items()}
 
     def tester(self, directory: Path):
+        """Charge only new attempts when a later stage reads an earlier run."""
         records = []
         for run in sorted(self.runs):
             path = directory / "tester" / f"{run}.json"
@@ -148,7 +157,9 @@ class Trace:
                 history = artifacts.read_json(path)
                 if history["run"] != run:
                     raise ValueError("Чужая запись тестировщика")
-                records.extend(history["attempts"])
+                attempts = history["attempts"]
+                records.extend(attempts[self.tester_offsets.get(run, 0):])
+                self.tester_offsets[run] = len(attempts)
         return records
 
     def requests(self, home):

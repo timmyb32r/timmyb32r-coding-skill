@@ -33,8 +33,32 @@ _STARTER_EXCLUSIONS = {
     "P18": {
         "build_ddl_for_sink_utils_test.go": "The old helper names and replication arguments changed.",
     },
+    "P23": {
+        "l_window_test.go": "The constructor, discovery result and Commit arguments changed.",
+    },
 }
 _S3_INTEGRATIONS = ("testS3SinkUploadTable", "testS3SinkUploadTableGzip", "testJsonSnapshot")
+_CLIENT_PACKAGES = {
+    "P20": ("pkg/providers/s3/s3util/synthetic_partition",),
+    "P21": ("pkg/parsers",),
+    "P25": ("pkg/providers/clickhouse/conn",),
+    "P27": ("pkg/providers/clickhouse/snapshot/common",),
+}
+_NEW_PACKAGES = {
+    "P20": ("pkg/providers/s3/s3util/file", "pkg/providers/s3/s3util/synthetic_partition"),
+    "P27": _CLIENT_PACKAGES["P27"],
+}
+_CLICKHOUSE_INTEGRATIONS = {
+    "a2_data_provider_test.go": (
+        "TestClickhouseProvider", "TestSwappedPortsConnectionClickhouseProvider",
+        "TestConnectionClickhouseProvider", "TestProviderTargetKeepsHomogeneousHTTPWithExactlyOnceFlag",
+    ),
+    "a2_target_test.go": ("TestTargetPush",),
+    "snapshot_adapter_test.go": (
+        "TestSnapshotAdapterUploadCleanupWithoutSchema", "TestSnapshotAdapterNativeReplacing",
+        "TestSnapshotAdapterRejectsNormalizedAlternativeNameCollision",
+    ),
+}
 
 
 def repository():
@@ -168,8 +192,11 @@ def public(task, number):
         prompt += (f"\nProvide the stated calls in {package}/diagnostic_adapter.go as a thin adapter "
                    "to your implementation. Keep the behavior in the implementation.")
     prompt += "\n\nKeep the original tests and module files unchanged. Add new tests in new files."
-    return dict(entry=package, package=name, module=module, requirement=prompt,
+    spec = dict(entry=package, package=name, module=module, requirement=prompt,
                 test_file=f"{package}/diagnostic_test.go")
+    if task["id"] in _CLIENT_PACKAGES:
+        spec["client_entries"] = list(_CLIENT_PACKAGES[task["id"]])
+    return spec
 
 
 def _source(repo, revision, case, spec):
@@ -195,10 +222,12 @@ def _source(repo, revision, case, spec):
     return files
 
 
-def _client_tests(source):
-    """Keep the original file and its helpers. Only upstream-disabled functions leave discovery."""
-    for name in sorted(go_suite.disabled_tests(source.decode())):
+def _offline_tests(source, names):
+    """Keep helpers and offline tests, excluding only the named live checks from Go discovery."""
+    for name in sorted(names):
         declaration = b"func " + name.encode() + b"("
+        if source.count(declaration) != 1:
+            raise checks.Blocked(f"Unexpected integration fixture {name}")
         source = source.replace(declaration, b"func disabled" + name.encode() + b"(")
     return source
 
@@ -206,11 +235,19 @@ def _client_tests(source):
 def starter(task, spec):
     case, _ = _step(task, 1)
     files = _source(repository(), case["base"], case, spec)
+    # An empty package lets the compiler identify missing declarations in public clients.
+    for directory in _NEW_PACKAGES.get(task["id"], ()):
+        if not any(Path(path).parent.as_posix() == directory and path.endswith(".go") for path in files):
+            files[f"{directory}/doc.go"] = f"package {Path(directory).name}\n".encode()
     for name in _STARTER_EXCLUSIONS.get(task["id"], ()):
         files.pop(f"{spec['entry']}/{name}")
     if task["id"] == "P12":
         path = f"{spec['entry']}/client_test.go"
-        files[path] = _client_tests(files[path])
+        files[path] = _offline_tests(files[path], go_suite.disabled_tests(files[path].decode()))
+    if task["id"] == "P25":
+        for name, tests in _CLICKHOUSE_INTEGRATIONS.items():
+            path = f"{spec['entry']}/{name}"
+            files[path] = _offline_tests(files[path], tests)
     if task["id"] == "P14":
         path = f"{spec['entry']}/snapshot_sink_test.go"
         # Keep the in-memory tests in the same file. Only these calls require a live S3 service.
@@ -426,6 +463,11 @@ def accept(task, number, spec, files, image, *, reference, clickhouse=None,
     if task["id"] == "P14":
         details["excluded_starter_tests"] = {
             f"{entry}:TestS3Sink/{name}": "Requires a live S3 service." for name in _S3_INTEGRATIONS
+        }
+    if task["id"] == "P25":
+        details["excluded_starter_tests"] = {
+            f"{entry}/{file}:{name}": "Requires the upstream ClickHouse service."
+            for file, names in _CLICKHOUSE_INTEGRATIONS.items() for name in names
         }
     if task["id"] == "P16":
         case_name = f"{entry}:{_P16_TEST}"

@@ -144,6 +144,25 @@ class ProfilesTest(unittest.TestCase):
         self.assertEqual(manifest["vanilla"]["developer_instructions"], "")
         self.assertEqual(_files(self.root / "vanilla"), {})
 
+    def test_timmy_handoff_uses_hashes_of_the_installed_skills(self):
+        from benchmark.full import runtime
+
+        profiles.freeze(self.root)
+        frozen = self.root / "timmy"
+        home = self._home("timmy")
+        installed = home / ".agents/skills"
+        expected = []
+        for name in ("timmy-code-style", "timmy-posd"):
+            path = Path(name) / "SKILL.md"
+            content = (frozen / "skills" / path).read_bytes()
+            (installed / path).parent.mkdir(parents=True)
+            (installed / path).write_bytes(content)
+            expected.append(f"using {name} sha256={hashlib.sha256(content).hexdigest()[:12]}")
+        self.assertEqual(runtime._skill_hashes(frozen, home).splitlines(), expected)
+        (installed / path).write_bytes(b"modified")
+        with self.assertRaises(ValueError):
+            runtime._skill_hashes(frozen, home)
+
     def test_native_ecc_checks_and_reviewer_use_the_shared_model(self):
         profile = profiles.freeze(self.root)["ecc"]
         home = self._home("ecc")

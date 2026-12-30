@@ -46,12 +46,10 @@ def run(tree: Path, profile: dict, cases: list, *, baseline=None, regressions=()
             large = _copy_project(tree, worktree)
             sandbox = _Sandbox(profile["image"], worktree, cleanup,
                                large_go=large and entry is not None and adapter is go_cli)
-            with ThreadPoolExecutor(max_workers=2) as pool:
-                tests = pool.submit(_tests, adapter, sandbox, profile["required_tests"], entry=entry)
-                build = _build(adapter, sandbox, profile["entry"], library=entry is not None)
-                results = [build, tests.result()]
-            if regressions and results[1]["status"] == "PASS":
-                results[1] = _sensitivity(adapter, sandbox, baseline, regressions, results[1], entry=entry)
+            if entry and cases and adapter is go_cli:
+                sandbox.prepare_go_cache()
+            results = _project_checks(sandbox, adapter, profile, entry, baseline, regressions)
+            build = results[0]
             for case in cases:
                 if build["status"] != "PASS":
                     results.append(observation(case["case"], "BLOCKED", {
@@ -61,7 +59,7 @@ def run(tree: Path, profile: dict, cases: list, *, baseline=None, regressions=()
                     # Limit disk usage to one compiled client, even when replaying a long history.
                     with ExitStack() as client_cleanup:
                         client = sandbox.for_client(client_cleanup)
-                        results.append(_case(adapter, client, entry, case))
+                        results.append(_case(adapter, client, entry, case, additional=profile.get("client_entries", ())))
                 else:
                     results.append(_case(adapter, sandbox, profile["entry"], case))
             return results
@@ -88,9 +86,28 @@ def _authorize_clients(profile, checks):
         raise Blocked("invalid project profile or client") from error
 
 
-def _sensitivity(adapter, sandbox, baseline, regressions, candidate, *, entry=None):
+def _project_checks(sandbox, adapter, profile, entry, baseline, regressions):
+    with ThreadPoolExecutor(max_workers=2) as pool:
+        build = pool.submit(_build, adapter, sandbox, profile["entry"], library=entry is not None)
+        replay = None
+        if regressions and entry and adapter is go_cli:
+            # Check compilation against B before the first run can pin a new, unprovable test.
+            replay = _sensitivity(adapter, sandbox, baseline, regressions, entry=entry)
+            original = replay["evidence"].get("baseline_regression", {}).get("evidence", {})
+            if original.get("unattributed_build_errors"):
+                return [build.result(), replay]
+        tests = _tests(adapter, sandbox, profile["required_tests"], entry=entry)
+        compiled = build.result()
+    if regressions and tests["status"] == "PASS":
+        if replay is None:
+            replay = _sensitivity(adapter, sandbox, baseline, regressions, entry=entry)
+        tests["evidence"].update(replay["evidence"])
+        tests["status"] = replay["status"]
+    return [compiled, tests]
+
+
+def _sensitivity(adapter, sandbox, baseline, regressions, *, entry=None):
     """Run the candidate test files against the original implementation."""
-    evidence = candidate["evidence"]
     try:
         combined = sandbox.project.parent / "baseline"
         large = _copy_project(baseline, combined)
@@ -105,12 +122,11 @@ def _sensitivity(adapter, sandbox, baseline, regressions, candidate, *, entry=No
                             large_go=(large or sandbox.large_go) and entry is not None and adapter is go_cli)
         result = _tests(adapter, original, regressions, entry=entry, replay=True)
     except (OSError, Blocked):
-        return observation("tests", "BLOCKED", {**evidence, "reason": "baseline replay unavailable"})
+        return observation("tests", "BLOCKED", {"reason": "baseline replay unavailable"})
     proof = result["evidence"]
-    evidence["baseline_regression"] = result
-    evidence["limitation"] = "Failure on B proves a difference, not sensitivity to every defect."
+    evidence = {"baseline_regression": result, "limitation": "Failure on B proves a difference, not sensitivity to every defect."}
     if result["status"] == "FAIL" and _matches_regressions(adapter, proof, set(regressions)):
-        return candidate
+        return observation("tests", "PASS", evidence)
     return observation("tests", "BLOCKED", {**evidence, "reason": "regression not demonstrated on baseline"})
 
 
@@ -197,15 +213,16 @@ def _tests(adapter, sandbox, required, *, entry=None, replay=False):
             "incomplete_test_run": bool(observed),
         })
     evidence = report["evidence"]
-    if adapter is go_cli and evidence.get("observed_tests"):
+    observed = evidence.get("discovered") or evidence.get("observed_tests")
+    if adapter is go_cli and observed:
         try:
-            evidence["observed_dirs"] = go_cli.observed_directories(sandbox, evidence["observed_tests"], entry=entry)
+            evidence["observed_dirs"] = go_cli.observed_directories(sandbox, observed, entry=entry)
         except (OSError, Blocked):
             evidence["observed_dirs"] = None
     return report
 
 
-def _case(adapter, sandbox, entry, case):
+def _case(adapter, sandbox, entry, case, *, additional=()):
     client = case.get("adapter") == "project"
     command = adapter.CLIENT_COMMAND if client else [*adapter.command(entry), *case["args"]]
     evidence = {"command": command, "expected": case["expect"]}
@@ -214,7 +231,7 @@ def _case(adapter, sandbox, entry, case):
             source = case["args"][0]
             evidence["client_sha256"] = sha256(source.encode()).hexdigest()
             if adapter is go_cli:
-                failure = go_cli.prepare_client(sandbox, entry, source)
+                failure = go_cli.prepare_client(sandbox, entry, source, additional=additional)
                 if failure:
                     return observation(case["case"], failure["status"], {**evidence, **failure["evidence"]})
                 result = sandbox.execute(command, built=True)
@@ -234,9 +251,7 @@ def _case(adapter, sandbox, entry, case):
             return observation(case["case"], "BLOCKED", evidence)
         if adapter is python_cli and result.returncode == 1:
             if client:
-                missing = python_cli.missing_symbols(result.stderr, entry)
-                if missing:
-                    evidence["missing_symbols"] = missing
+                evidence.update(python_cli.client_evidence(result.stderr, entry, source))
             errors = re.findall(rb"(?m)^(NameError|ImportError|ModuleNotFoundError):", result.stderr)
             if b"ModuleNotFoundError" in errors:
                 evidence["observed"]["error"] = "ModuleNotFoundError"
@@ -260,19 +275,37 @@ def _case(adapter, sandbox, entry, case):
 
 
 class _Sandbox:
-    def __init__(self, image, project, cleanup, *, large_go=False, source=None):
+    def __init__(self, image, project, cleanup, *, large_go=False, source=None, go_cache=None):
         self.image = image
         self.cleanup = cleanup
         self.project = project
         self.large_go = large_go
-        self.builder = None
+        self.binary = None
+        self.go_cache = go_cache
         self.source = source
         if source is None:
+            # MCP and CLI use umask 077. Only the disposable copy crosses into
+            # Docker, where the unprivileged user must traverse every directory.
+            for directory, _, _ in os.walk(project):
+                os.chmod(directory, 0o755)
             self.source = self._create(["/bin/true"], ["--volume=/project"])
             _control("cp", f"{project}/.", f"{self.source}:/project")
 
     def for_client(self, cleanup):
-        return _Sandbox(self.image, self.project, cleanup, source=self.source, large_go=self.large_go)
+        return _Sandbox(self.image, self.project, cleanup, source=self.source, large_go=self.large_go,
+                        go_cache=self.go_cache)
+
+    def prepare_go_cache(self):
+        # Only the compiler sees this volume. The parent owns it until the last client finishes.
+        self.go_cache = self._output_volume("/go-cache")
+
+    def _output_volume(self, mount):
+        name = self._create(["/bin/true"], [f"--volume={mount}"])
+        output = self.project.parent / "out"
+        output.mkdir(exist_ok=True)
+        output.chmod(0o777)
+        _control("cp", str(output), f"{name}:{mount}")
+        return name
 
     def stage_client(self, filename, source, *, package=None):
         """Only Docker receives the source as an executable input, on its own read-only volume."""
@@ -293,19 +326,20 @@ class _Sandbox:
         return name
 
     def execute(self, command, *, build=False, built=False, client=None):
-        source = self.builder if built else self.source
-        mounts = [f"--volumes-from={source}:ro"]
+        mounts = [f"--volumes-from={self.source}:ro"]
         if client:
             mounts.append(f"--volumes-from={client}:ro")
+        # Inheriting the compiler's volumes at execution would also expose its cache.
         if build:
-            mounts.append("--volume=/binary")
-        name = self._create(command, mounts)
-        if build:
-            output = self.project.parent / "out"
-            output.mkdir(exist_ok=True)
-            output.chmod(0o777)
-            _control("cp", str(output), f"{name}:/binary")
-            self.builder = name
+            self.binary = self._output_volume("/binary")
+            mounts.append(f"--volumes-from={self.binary}:rw")
+        if built:
+            mounts.append(f"--volumes-from={self.binary}:ro")
+        cache = "/scratch/cache"
+        if self.go_cache and command[:2] == ["go", "build"]:
+            mounts.append(f"--volumes-from={self.go_cache}:rw")
+            cache = "/go-cache/out"
+        name = self._create(command, mounts, cache=cache)
         timeout = _LARGE_GO_TIMEOUT_SECONDS if self.large_go else _TIMEOUT_SECONDS
         result = _capture(["docker", "start", "-a", name], timeout_seconds=timeout)
         try:
@@ -317,7 +351,7 @@ class _Sandbox:
             raise Blocked("container failed or terminated unexpectedly", stdout=result.stdout)
         return result
 
-    def _create(self, command, mounts):
+    def _create(self, command, mounts, *, cache="/scratch/cache"):
         name = "timmy-gate-" + uuid.uuid4().hex
         # A cold build of Transferia's ClickHouse schema exceeded the small cache and 45 s.
         memory, scratch = ("3g", "2g") if self.large_go else ("1g", "512m")
@@ -326,7 +360,7 @@ class _Sandbox:
             "--user=65534:65534", "--cap-drop=ALL", "--security-opt=no-new-privileges",
             "--pids-limit=128", f"--memory={memory}", f"--memory-swap={memory}", "--cpus=2",
             "--log-driver=none", f"--tmpfs=/scratch:rw,exec,nosuid,nodev,size={scratch}",
-            "--workdir=/project", "--env=HOME=/scratch", "--env=GOCACHE=/scratch/cache",
+            "--workdir=/project", "--env=HOME=/scratch", f"--env=GOCACHE={cache}",
             "--env=TMPDIR=/scratch",
             "--env=GOPROXY=off", "--env=GOTOOLCHAIN=local", "--env=CGO_ENABLED=0",
         ]

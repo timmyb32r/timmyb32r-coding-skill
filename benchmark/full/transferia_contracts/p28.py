@@ -8,7 +8,10 @@ Checks.RegisterPartition(Partition) and ReplacePartition(Partition) return *Chec
 on Checks and Check, Check.RecordResponse(), Check.RecordProbeResponse(startedAt, respondedAt time.Time),
 and Check.WaitWithIdleProbe(context.Context, time.Duration, func(context.Context) error) bool.
 Publish replication.source_checked_at with the topic and partition labels of the active assignment.
-The idle probe is due one minute after the last reply and must respect cancellation and the poll deadline.""",
+The idle probe is due one minute after the last reply and must respect cancellation and the poll deadline.
+Use github.com/transferia/transferia/library/go/core/metrics for metrics.Registry. A client can
+pass solomon.NewRegistry(nil) from its solomon subpackage, call registry.Gather() and inspect
+Name(), Labels() and Value() on each metric in the returned snapshot's List().""",
         "",
         r"""package sourcecheck_test
 

@@ -6,6 +6,9 @@ from . import project
 from .contracts import canonical, decode
 
 
+MAX_PACKET_BYTES = 16 * 1024
+
+
 def _yaml(raw):
     import yaml
 
@@ -105,7 +108,7 @@ def authorize(case, profile):
 
 def validate(packet, assignment, requirements, profile):
     project.validate_profile(profile)
-    if len(canonical(packet)) > 16384 or packet["assignment"] != assignment:
+    if len(canonical(packet)) > MAX_PACKET_BYTES or packet["assignment"] != assignment:
         raise ValueError("wrong assignment or oversized packet")
     if packet["gaps"] or packet["questions"]:
         raise ValueError("resolve missing requirements first")

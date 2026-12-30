@@ -56,9 +56,23 @@ def fingerprint(root: Path, *, profile=None) -> str:
     return _read_project(root, _limits(profile))[0]
 
 
+def project_file(root: Path, name: str, *, profile, baseline: str | None) -> bytes | None:
+    """Return one file from the same bounded read that establishes its project fingerprint."""
+    if baseline is None and not (root / name).exists():
+        return None
+    current, tree = _read_project(root, _limits(profile), keep_contents=True)
+    if baseline is not None and current != baseline:
+        raise ValueError("baseline changed before reading project file")
+    if name not in tree:
+        return None
+    if tree[name] is None:
+        raise ValueError("expected a regular project file")
+    return tree[name].content
+
+
 def file_versions(root: Path):
     """Compare content without treating a change of Git index as a fix."""
-    _, tree = _read_project(root, _DEFAULT)
+    _, _, tree = _project_state(root, _PROJECT, allow_worktree=True)
     entries = _entries(tree)
     return digest(entries), {entry[0]: entry[1:] for entry in entries}
 
@@ -98,17 +112,44 @@ def changed_paths(before: Path, after: Path) -> list[str]:
                   or baseline[path] != candidate[path])
 
 
+def replacement_fingerprint(root, name, content, *, profile, baseline):
+    """Predict one root file replacement without losing the Git or worktree bindings."""
+    if Path(name).name != name or name in (".git", ".."):
+        raise ValueError("Expected a root file")
+    _check_name(name)
+    limits = _limits(profile)
+    head, index, tree = _project_state(root, limits, keep_contents=True)
+    if _project_digest(head, index, tree) != baseline:
+        raise ValueError("Project changed before the replacement")
+    if name in tree and tree[name] is None:
+        raise ValueError("Expected a regular project file")
+    tree[name] = _File(hashlib.sha256(content).hexdigest(), False, content)
+    files = [file for file in tree.values() if file is not None]
+    if len(tree) > 2 * limits.files or len(files) > limits.files or sum(len(file.content) for file in files) > limits.bytes:
+        raise ValueError("Replacement would exceed the project snapshot limits")
+    return _project_digest(head, index, tree)
+
+
+def _project_digest(head, index, tree):
+    return digest({"head": head, "index": index, "tree": _entries(tree)})
+
+
 def _read_project(root: Path, limits, *, keep_contents=False):
+    head, index, tree = _project_state(root, limits, keep_contents=keep_contents)
+    return _project_digest(head, index, tree), tree
+
+
+def _project_state(root: Path, limits, *, keep_contents=False, allow_worktree=False):
     deadline = time.monotonic() + limits.seconds
-    if root.is_symlink() or not stat.S_ISDIR((root / ".git").lstat().st_mode):
+    mode = (root / ".git").lstat().st_mode
+    if root.is_symlink() or not (stat.S_ISDIR(mode) or allow_worktree and stat.S_ISREG(mode)):
         raise ValueError("expected a standalone Git project")
     if (root / ".arc").exists() or root.resolve() == (Path.home() / "arcadia").resolve():
         raise ValueError("monorepo snapshots are unsupported")
     head, index = _git_state(root, deadline, limits)
     tree = _read_tree(root, deadline, limits, project=True, keep_contents=keep_contents)
-    result = digest({"head": head, "index": index, "tree": _entries(tree)})
     _remaining(deadline)
-    return result, tree
+    return head, index, tree
 
 
 def _entries(tree):
@@ -150,6 +191,16 @@ def _git_state(root, deadline, limits):
     if head is None:
         head = git("symbolic-ref", "HEAD")
     index_path = root / ".git" / "index"
+    if (root / ".git").is_file():
+        # A linked worktree has a private index, separate from the main checkout.
+        git_dir = Path(os.fsdecode(git("rev-parse", "--absolute-git-dir").rstrip(b"\n")))
+        link = git_dir / "gitdir"
+        expected = os.fsencode(root / ".git") + b"\n"
+        info = link.lstat()
+        if (git_dir.parent.name != "worktrees" or not stat.S_ISREG(info.st_mode)
+                or info.st_size != len(expected) or link.read_bytes() != expected):
+            raise ValueError("expected a registered Git worktree")
+        index_path = git_dir / "index"
     try:
         info = index_path.lstat()
     except FileNotFoundError:

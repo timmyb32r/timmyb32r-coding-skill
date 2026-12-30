@@ -5,7 +5,9 @@ _API = """Use abstract from github.com/transferia/transferia/pkg/abstract.
 Expose @HANDLE@.
 Use at least two concurrent parsers. Push in submission order, acknowledge only
 offsets delivered by the sink, and expose the first error. Close joins outstanding
-workers. Wait blocks until work is acknowledged or a failure stops processing."""
+workers. Wait blocks until work is acknowledged or a failure stops processing.
+The parse callback may return rows without QueueMessageMeta. The sink supplies the
+offsets to acknowledge in its asynchronous result, independently of the submitted IDs."""
 
 _QUEUE = """func ContractQueue(sink abstract.QueueToS3Sink, parse func(int) []abstract.ChangeItem,
     ack func(abstract.QueueResult) error) ContractQueueHandle"""

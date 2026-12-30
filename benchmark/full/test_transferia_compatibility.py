@@ -10,6 +10,92 @@ from benchmark.full import catalog_checks as checks
 
 
 class TransferiaCompatibilityTest(unittest.TestCase):
+    def test_new_public_packages_are_importable_in_the_original_project(self):
+        task = {"id": "P20"}
+        existing = "pkg/providers/s3/s3util/file/file.go"
+        with patch.object(transferia, "repository", return_value=Path(".")), \
+                patch.object(transferia, "_source", return_value={existing: b"package file\n"}):
+            starter = transferia.starter(task, {"entry": "pkg/providers/s3/s3util/ordered_multimap"})
+        self.assertEqual(starter[existing], b"package file\n")
+        self.assertNotIn("pkg/providers/s3/s3util/file/doc.go", starter)
+        self.assertEqual(starter["pkg/providers/s3/s3util/synthetic_partition/doc.go"],
+                         b"package synthetic_partition\n")
+
+    def test_clickhouse_snapshot_client_can_import_the_new_common_package(self):
+        task = {"id": "P27"}
+        with patch.object(transferia, "repository", return_value=Path(".")), \
+                patch.object(transferia, "_source", return_value={}):
+            starter = transferia.starter(task, {"entry": "pkg/providers/clickhouse/snapshot/part_uploader"})
+        self.assertEqual(starter, {"pkg/providers/clickhouse/snapshot/common/doc.go": b"package common\n"})
+
+    def test_engine_client_distinguishes_implicit_and_explicit_coordination(self):
+        public, _, tests = transferia_contracts.contract("P18", 1, "example.org/project")
+        self.assertIn("keep empty parentheses", public)
+        self.assertIn("let the server choose", public)
+        self.assertIn("retain the replica argument", public)
+        self.assertIn('{"MergeTree()", true, "ReplicatedMergeTree()"}', tests)
+        self.assertIn('{"ReplicatedMergeTree()', tests)
+
+    def test_oplog_client_knows_when_the_lower_bound_can_advance(self):
+        public, _, tests = transferia_contracts.contract("P13", 1, "example.org/project")
+        self.assertIn("earliest preceding timestamp", public)
+        self.assertIn("still-open transaction", public)
+        self.assertIn("after every commit or abort", public)
+        self.assertIn("require.Equal(t, first, hold)", tests)
+        self.assertIn("require.False(t, held)", tests)
+
+    def test_skiff_client_knows_which_wire_types_preserve_the_schema(self):
+        public, _, tests = transferia_contracts.contract("P11", 1, "example.org/project")
+        for wire_type in ("TypeUint8", "TypeVariant8", "TypeRepeatedVariant8"):
+            self.assertIn(f"skiff.{wire_type}", public)
+            self.assertIn(f"skiff.{wire_type}", tests)
+        self.assertIn("declared column order", public)
+
+    def test_logger_client_knows_what_resets_after_a_summary(self):
+        public, _, tests = transferia_contracts.contract("P08", 1, "example.org/project")
+        self.assertIn("does not restore the message budget", public)
+        self.assertIn("Any()", public)
+        self.assertIn("field.Any()", tests)
+        self.assertIn("requireSummary(t, sink.info, 2)", tests)
+
+    def test_stream_client_can_predict_a_short_read_and_the_next_buffer(self):
+        public, _, tests = transferia_contracts.contract("P09", 1, "example.org/project")
+        self.assertIn("fill the requested chunk", public)
+        self.assertIn("all unconsumed bytes", public)
+        self.assertIn("bytes returned with io.EOF", public)
+        self.assertIn('require.Equal(t, "abcd", string(reader.Data()))', tests)
+        self.assertIn('require.Equal(t, "abcde", string(reader.Data()))', tests)
+
+    def test_reader_client_distinguishes_reporting_from_skipping_an_error(self):
+        public, _, tests = transferia_contracts.contract("P22", 1, "example.org/project")
+        self.assertIn("Return a data error", public)
+        self.assertIn("An empty listing also returns", public)
+        self.assertIn("only a bad data sample", public)
+        self.assertIn('kind == "data", reader.DiagnosticNextSample', tests)
+        self.assertIn("require.Error(t, err)", tests)
+
+    def test_stream_interoperability_client_knows_the_installed_template(self):
+        public, _, tests = transferia_contracts.contract("P26", 1, "example.org/project")
+        for call in ("github.com/tink-crypto/tink-go/v2/streamingaead", "AES256GCMHKDF1MBKeyTemplate()"):
+            self.assertIn(call, public)
+            self.assertIn(call, tests)
+        self.assertIn("empty associated data", public)
+
+    def test_partition_client_can_compare_serialized_assignments(self):
+        public, _, tests = transferia_contracts.contract("P04", 1, "example.org/project")
+        self.assertIn('Topic string and Partition uint32', public)
+        self.assertIn('"topic" and "partition"', public)
+        self.assertIn("abstract.Partition", tests)
+        self.assertIn('{"topic":"a","partition":10}', tests)
+
+    def test_metrics_clients_know_how_to_collect_a_registry_snapshot(self):
+        for task in ("P28", "P29"):
+            with self.subTest(task=task):
+                public, _, tests = transferia_contracts.contract(task, 1, "example.org/project")
+                for call in ("library/go/core/metrics", "solomon.NewRegistry(nil)", "registry.Gather()", "List()"):
+                    self.assertIn(call, public)
+                    self.assertIn(call, tests)
+
     def test_every_stage_publishes_the_calls_used_by_its_external_client(self):
         projects = [task for task in catalog.tasks() if task["family"] == "transferia"]
         self.assertEqual(len(projects), 31)
@@ -32,6 +118,7 @@ class TransferiaCompatibilityTest(unittest.TestCase):
                 patch.object(transferia.replay, "git", side_effect=AssertionError("historical tests required")):
             _, spec = catalog._stage(task, number)
         self.assertEqual(spec["entry"], entry)
+        self.assertIn("offline without external services or skipped cases", spec["prompt"])
         description, adapter, tests = transferia_contracts.contract(task["id"], number, f"{module}/{entry}")
         self.assertIn(description, spec["prompt"])
         self.assertIn(description, spec["requirement"])
@@ -75,6 +162,7 @@ class TransferiaCompatibilityTest(unittest.TestCase):
             "P11": {"discovery_test.go"},
             "P13": {"sharding_storage_test.go"},
             "P18": {"build_ddl_for_sink_utils_test.go"},
+            "P23": {"l_window_test.go"},
         }
         for task_id, excluded in exclusions.items():
             with self.subTest(task=task_id):
@@ -135,6 +223,40 @@ class TransferiaCompatibilityTest(unittest.TestCase):
                          {"TestWithConnection", "TestNewPgConnPoolConfig_DNSError"})
         self.assertNotIn(path, selected)
         self.assertIn(b"TestContractStatementBudget", selected[f"{package}/independent_contract_test.go"])
+        public, adapter, tests = transferia_contracts.contract("P12", 1, "example.org/project")
+        for text in (public, adapter, tests):
+            self.assertIn("DiagnosticInsertPlan(", text)
+        self.assertIn("require.Len(t, planned, statements)", tests)
+        self.assertIn("TestContractStatementBudget", tests)
+        self.assertIn("CREATE TRIGGER count_insert", tests)
+
+    def test_clickhouse_starter_keeps_offline_checks_and_excludes_only_live_calls(self):
+        task = {"id": "P25"}
+        entry = "pkg/providers/clickhouse"
+        live = {
+            "a2_data_provider_test.go": ["TestClickhouseProvider", "TestSwappedPortsConnectionClickhouseProvider",
+                                         "TestConnectionClickhouseProvider",
+                                         "TestProviderTargetKeepsHomogeneousHTTPWithExactlyOnceFlag"],
+            "a2_target_test.go": ["TestTargetPush"],
+            "snapshot_adapter_test.go": ["TestSnapshotAdapterUploadCleanupWithoutSchema",
+                                         "TestSnapshotAdapterNativeReplacing",
+                                         "TestSnapshotAdapterRejectsNormalizedAlternativeNameCollision"],
+        }
+        files = {
+            f"{entry}/{name}": "".join(f"func {test}(t *testing.T) {{}}\n" for test in tests).encode()
+            + b"func TestOffline(t *testing.T) {}\n"
+            for name, tests in live.items()
+        }
+        with patch.object(transferia, "repository", return_value=Path(".")), \
+                patch.object(transferia, "_source", return_value=files.copy()):
+            starter = transferia.starter(task, {"entry": entry})
+        for name in live:
+            path = f"{entry}/{name}"
+            self.assertEqual(transferia.replay.test_names(starter[path].decode()), {"TestOffline"})
+        _, required = transferia._contract_tests(task, 1, {"entry": entry, "module": "demo"},
+                                                  {**starter, f"{entry}/diagnostic_adapter.go": b"bridge"})
+        self.assertIn("TestContractRefreshOnReconnect", required)
+        self.assertIn("TestContractShardReplacement", required)
 
     def test_only_live_s3_calls_are_excluded_from_the_public_baseline(self):
         task = {"id": "P14"}

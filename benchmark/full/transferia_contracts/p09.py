@@ -10,9 +10,10 @@ def contract(number):
     Offset() int64
     Close() error
 }.
-Use the real streaming reader. A short read may be followed by more data. Data reports
-buffered bytes, Offset counts bytes consumed from the source and IsEOF reports end of input.
-Closing the reader releases the input.
+Use the real streaming reader. Each ReadNextChunk must fill the requested chunk of size bytes
+across short reads unless the source returns an error or EOF. Keep bytes returned with io.EOF,
+mark the end of input and return nil. Data reports all unconsumed bytes, including bytes buffered
+by earlier calls. Offset counts bytes consumed from the source. Closing the reader releases the input.
 Keep registry/proto.NewProtoReader(src *s3.S3Source, logger log.Logger, session *session.Session,
 metrics *stats.SourceStats) (reader.Reader, error) and its Read operation. The tests supply
 an in-memory S3 endpoint. Both ordinary protobuf messages and framed protoseq streams must

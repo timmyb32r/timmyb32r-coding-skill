@@ -1,8 +1,9 @@
 """Validate the effective hook set reported by the running Codex client."""
-from contextlib import contextmanager
+from contextlib import contextmanager, ExitStack
 import hashlib
 import os
 import re
+import signal
 import subprocess
 import threading
 import time
@@ -15,6 +16,7 @@ from .contracts import canonical, decode, digest
 from .tools import observed_tool
 
 STOPS = ("stop", "subagentStop")
+TOOL_HOOKS = ("preToolUse", "postToolUse")
 
 
 def check_hooks(response, root, expected, source):
@@ -98,6 +100,42 @@ def _origin(handler):
     return handler["source"], handler["sourcePath"], handler["displayOrder"]
 
 
+class TurnDeadlineExceeded(ValueError):
+    """The local deadline terminated the app-server during a request."""
+
+
+class UnpairedHook(ValueError):
+    """The trusted hook sequence cannot be paired before confirming the turn."""
+
+
+class _Disconnected(ValueError):
+    """The app-server closed its output before the next response."""
+
+
+@contextmanager
+def turn_deadline(process, seconds):
+    """Distinguish our kill from a lost connection or an unrelated server exit."""
+    expired = threading.Event()
+
+    def terminate():
+        if process.poll() is None:
+            process.kill()
+            expired.set()
+
+    timer = threading.Timer(seconds, terminate)
+    timer.start()
+    try:
+        try:
+            yield
+        finally:
+            timer.cancel()
+            timer.join()
+    except (_Disconnected, BrokenPipeError) as error:
+        if expired.is_set() and process.wait(timeout=5) == -signal.SIGKILL:
+            raise TurnDeadlineExceeded(f"Истёк лимит {seconds} с на этап") from error
+        raise
+
+
 class _MissingParentStopMarker(ValueError):
     """A terminal gate refusal can leave the parent Stop without a marker."""
 
@@ -129,6 +167,8 @@ class Client:
         self.tool = None
         self.handlers = {}
         self.active_hooks = {}
+        self.delayed_starts = {}
+        self.seen_tool_hooks = {}
         self.markers = set()
         self.turns = {}
         self.children = {}
@@ -148,10 +188,18 @@ class Client:
         while True:
             line = self.process.stdout.readline()
             if not line:
-                raise ValueError("Разрыв соединения с Codex до подтверждения")
+                raise _Disconnected("Разрыв соединения с Codex до подтверждения")
             message = decode(line)
             if self.observe is not None:
                 self.observe(message)
+            # The server is retrying this stream. Keep waiting for the original
+            # reply or Stop, without sending a second request.
+            if message.get("method") == "error" and "id" not in message and "error" not in message:
+                params = message.get("params") or {}
+                info = (params.get("error") or {}).get("codexErrorInfo")
+                if (params.get("willRetry") is True and isinstance(info, dict) and len(info) == 1
+                        and isinstance(info.get("responseStreamDisconnected"), dict)):
+                    continue
             if self.tool is None or message.get("method") != "item/tool/call" or "id" not in message:
                 break
             self.send({"id": message["id"], "result": self.tool(message["params"])})
@@ -226,7 +274,8 @@ class Client:
             return key
         except (ValueError, KeyError, TypeError) as error:
             owner = "поток " + digest(thread)[:8] if thread else "каталог"
-            raise ValueError(f"hooks/list ({owner}): {error}. Полностью перезагрузи беседу.") from error
+            failure = _Disconnected if isinstance(error, _Disconnected) else ValueError
+            raise failure(f"hooks/list ({owner}): {error}. Полностью перезагрузи беседу.") from error
 
     def _record(self, **event):
         from review_hook import record_client_event
@@ -284,6 +333,8 @@ class Client:
         if any(key[0] == owner and name in STOPS for key, name in self.active_hooks.items()):
             raise ValueError("Новая операция во время остановки")
         current = self.turns.get(owner)
+        if turn_started or current and current.id != turn:
+            self._require_hook_starts(owner)
         if current and current.completed:
             self._record_turn(owner, kind="resume", turn=turn)
             if owner != self.thread and not turn_started:
@@ -300,6 +351,11 @@ class Client:
             current.id = turn
             current.blocked_marker = None
         current.marker = None
+
+    def _require_hook_starts(self, owner=None):
+        for key, name in self.delayed_starts.items():
+            if owner is None or key[0] == owner:
+                raise UnpairedHook(f"Нет соответствующего начала обработчика {name}")
 
     def _hook(self, method, params):
         run = params["run"]
@@ -318,20 +374,51 @@ class Client:
             if (name == "stop") != (owner == self.thread):
                 raise ValueError(f"Неверный поток обработчика {name}")
             _identifier(turn)
-        key = owner, turn, _identifier(run["id"]), run["startedAt"]
+        if name in TOOL_HOOKS:
+            _identifier(turn)
+            if owner in self.turns and self.turns[owner].completed:
+                raise ValueError("Событие обработчика после завершения хода")
+        else:
+            self._require_hook_starts(owner)
+        key = owner, turn, _identifier(run["id"]), run["scope"]
+        stamp = run["startedAt"]
+        if name not in TOOL_HOOKS:
+            key += (stamp,)
+        elif key in self.seen_tool_hooks:
+            # Codex can report the same tool run on opposite sides of a second boundary.
+            first = self.seen_tool_hooks[key]
+            delta = stamp - first if method == "hook/completed" else first - stamp
+            if delta not in (0, 1):
+                raise UnpairedHook(f"Разное время начала обработчика {name}")
         if method == "hook/started":
-            if key in self.active_hooks or run["status"] != "running":
+            if run["status"] != "running" or key in self.active_hooks:
                 raise ValueError("Неверное начало обработчика")
-            if name in STOPS and any(key[0] == owner for key in self.active_hooks):
-                raise ValueError("Неоднозначный порядок остановок")
+            if self.delayed_starts.get(key) == name:
+                del self.delayed_starts[key]
+                return
+            if key in self.seen_tool_hooks:
+                raise ValueError("Неверное начало обработчика")
+            if name in STOPS:
+                unfinished = [hook for key, hook in self.active_hooks.items() if key[0] == owner]
+                if unfinished:
+                    raise UnpairedHook(f"Неоднозначный порядок остановок. Получен hook/started для {name}, "
+                                       f"пока нет hook/completed для {', '.join(unfinished)}")
             if turn is not None:
                 self._activity(owner, _identifier(turn), prompt=name == "userPromptSubmit")
+            if name in TOOL_HOOKS:
+                self.seen_tool_hooks[key] = stamp
             self.active_hooks[key] = name
             return
-        if self.active_hooks.pop(key, None) != name:
-            raise ValueError("Нет соответствующего начала обработчика")
         if run["status"] not in ("completed", "blocked"):
             raise ValueError("Ошибка выполнения хука " + name)
+        if name in TOOL_HOOKS and key not in self.seen_tool_hooks and key not in self.active_hooks:
+            # Count activity at first delivery. A late start only confirms the same run.
+            self._activity(owner, turn)
+            self.seen_tool_hooks[key] = stamp
+            self.delayed_starts[key] = name
+            return
+        if self.active_hooks.pop(key, None) != name:
+            raise UnpairedHook(f"Нет соответствующего начала обработчика {name}")
         if name == "subagentStart":
             if owner in self.started_children or run["status"] != "completed":
                 raise ValueError("Повторный или неподтверждённый subagentStart")
@@ -357,6 +444,7 @@ class Client:
 
     def _complete(self, params):
         owner = _identifier(params["threadId"])
+        self._require_hook_starts(None if owner == self.thread else owner)
         turn = self.turns.get(owner)
         result = params["turn"]
         if (not turn or turn.completed or result["id"] != turn.id or result["status"] != "completed"
@@ -395,6 +483,7 @@ class Client:
             if owner in self.closed:
                 raise ValueError("Поток возобновился после закрытия. Перезагрузи беседу.")
             return
+        self._require_hook_starts(owner)
         turn = self.turns.get(owner)
         if owner not in self.children or turn and not turn.completed:
             raise ValueError("Поток выгружен до подтверждения")
@@ -425,6 +514,7 @@ class Client:
         # A fresh app-server session runs exactly one logical prompt per turn/start.
         # Neither the parent turn ID nor the text alone identifies a request.
         self.requests += 1
+        self.seen_tool_hooks.clear()
         self.messages.clear()
         self.observed_tools.clear()
         params = dict(threadId=thread, input=[dict(type="text", text=prompt)])
@@ -442,7 +532,7 @@ class Client:
                 self._check_hooks(child)
                 self._drain_pending()
         participants = self.children.keys() | {thread}
-        if (self.turns[thread] is not parent or self.active_hooks
+        if (self.turns[thread] is not parent or self.active_hooks or self.delayed_starts
                 or (self.turns.keys() | self.loaded) - participants
                 or not all(current.completed for current in self.turns.values())):
             raise ValueError("Клиент не подтвердил завершение всех участников")
@@ -483,6 +573,15 @@ def run_session(directory, root, binary, prompt, *, answer=None):
         return submit(prompt, answer=answer)
 
 
+def _stop_server(process):
+    process.terminate()
+    try:
+        process.wait(timeout=5)
+    except subprocess.TimeoutExpired:
+        process.kill()
+        process.wait()
+
+
 @contextmanager
 def checked_session(directory, root, binary, *, env=None, permissions=None, observe=None):
     """One project and one conversation. Every request must earn its own receipt."""
@@ -499,7 +598,8 @@ def checked_session(directory, root, binary, *, env=None, permissions=None, obse
     root = Path(profile["root"])
     process = subprocess.Popen([binary, "app-server", "--stdio"], cwd=root, env=env,
                                stdin=subprocess.PIPE, stdout=subprocess.PIPE)
-    try:
+    with ExitStack() as lifetime:
+        lifetime.callback(_stop_server, process)
         client = Client(process, observe=observe)
         thread, session_id = client.start(root, permissions=permissions)
         session = session_key(session_id)
@@ -521,25 +621,20 @@ def checked_session(directory, root, binary, *, env=None, permissions=None, obse
                 os.fchmod(stream.fileno(), 0o600)
                 stream.write(canonical(dict(root=str(root), hooks=hooks, installation=digest(config),
                                             expires=time.time() + 1800)))
-            timeout = threading.Timer(1800, process.kill)
-            timeout.start()
             try:
-                if before_send is not None:
-                    before_send()
-                previous = _submit(client, directory, root, session, prompt, answer)
-                return previous
+                with turn_deadline(process, 1800):
+                    if before_send is not None:
+                        before_send()
+                    previous = _submit(client, directory, root, session, prompt, answer)
+                    return previous
+            except UnpairedHook:
+                # The caller can snapshot the interrupted work before leaving the session.
+                lifetime.close()
+                raise
             finally:
-                timeout.cancel()
                 path.unlink(missing_ok=True)
 
         yield submit
-    finally:
-        process.terminate()
-        try:
-            process.wait(timeout=5)
-        except subprocess.TimeoutExpired:
-            process.kill()
-            process.wait()
 
 
 def _next_stage(directory, root, config, previous, profile):

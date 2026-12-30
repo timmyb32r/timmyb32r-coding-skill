@@ -8,6 +8,9 @@ def contract(number):
 Use go.mongodb.org/mongo-driver/bson/primitive. Return a new stateful oplog consumer.
 Each call passes a BSON-encoded oplog entry and the preceding timestamp. Report the production
 key-change events and the restart bound (timestamp and true while progress must be held).
+While transactions are open, the bound is the earliest preceding timestamp recorded at
+the start of any still-open transaction. Recompute it after every commit or abort, even
+when another transaction keeps progress held. Release the hold when the last one closes.
 Use the existing public KeyChangeEvent fields OperationType and ClusterTime.
 """,
         r"""package mongo

@@ -10,7 +10,9 @@ Structured and formatted calls for the same text share a budget. Keep independen
 per severity and message. Preserve the fields of forwarded records. During a continuous burst
 apply the threshold once and summarize only new suppressions in each interval. Include the
 original message and the suppressed count as a separate decimal integer in the text or in
-structured fields (for example, count=3).
+structured fields (for example, count=3). Emitting a summary during an ongoing burst resets
+the suppressed count but does not restore the message budget. A client can read log.Field values
+using Any().
 """,
         r"""package batching_logger
 

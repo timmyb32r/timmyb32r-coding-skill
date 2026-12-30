@@ -11,7 +11,7 @@ from collections import deque
 from pathlib import Path
 from unittest.mock import Mock, patch
 
-from gate.client import Client, binding, check_hooks, require_client, run_session
+from gate.client import Client, UnpairedHook, binding, check_hooks, checked_session, require_client, run_session
 from gate.contracts import canonical, decode, digest
 from review_hook import digest as session_key, handle_event, record_client_event, review_status
 
@@ -100,11 +100,11 @@ class ClientTests(unittest.TestCase):
     def check(self, response):
         return check_hooks(response, self.root, self.expected, self.source)
 
-    def hook(self, name="stop", thread="parent", turn="turn", marker="1" * 32, status="completed"):
+    def hook(self, name="stop", thread="parent", turn="turn", marker="1" * 32, status="completed", *, run_id=None):
         handler = next(h for h in self.response["data"][0]["hooks"] if h["eventName"] == name)
         self.stamp += 1
         scope = "thread" if name == "subagentStart" else "turn"
-        run = dict(id=name, eventName=name, handlerType="command", executionMode="sync", scope=scope,
+        run = dict(id=run_id or name, eventName=name, handlerType="command", executionMode="sync", scope=scope,
                    startedAt=self.stamp, source="user", sourcePath=str(self.source),
                    displayOrder=handler["displayOrder"], entries=[], status="running")
         entries = []
@@ -120,12 +120,14 @@ class ClientTests(unittest.TestCase):
     def child_stop(self, agent, turn, marker):
         return [*self.hook("subagentStop", agent, turn, marker), finish(agent, turn)]
 
-    def run_events(self, *notifications, listing=None):
+    def run_events(self, *notifications, listing=None, observe=None):
         self.events.clear()
         server = AppServer(listing or (lambda params: self.response), notifications)
         self.queries = server.queries
         self.notifications = server.pending
-        client = Client(server)
+        self.sent = Mock(side_effect=server.stdin.write)
+        server.stdin.write = self.sent
+        client = Client(server, observe=observe)
         key = client.bind(self.directory, self.session, "parent", self.root, self.config)
         path = binding(self.directory, self.session)
         data = canonical(dict(root=str(self.root), hooks=key, installation=digest(self.config),
@@ -150,6 +152,36 @@ class ClientTests(unittest.TestCase):
         self.assertIn("default JSON for id 9", request)
         self.assertIn("one file at a time with cat and a literal absolute path", request)
 
+    def test_reconnecting_stream_waits_for_the_original_turn_and_stop(self):
+        notice = dict(method="error", params=dict(
+            threadId="parent", turnId="turn", willRetry=True,
+            error=dict(message="Reconnecting... 2/5", codexErrorInfo={"responseStreamDisconnected": {
+                "httpStatusCode": None}})))
+        start, stop = self.hook()
+        observed = []
+        self.assertEqual(self.run_events(start, notice, stop, finish(), observe=observed.append), [])
+        self.assertEqual(observed.count(notice), 1)
+        methods = [decode(call.args[0])["method"] for call in self.sent.call_args_list]
+        self.assertEqual(methods.count("turn/start"), 1)
+        self.assertEqual([event["kind"] for event in self.events], ["stop"])
+        for error in (dict(notice, id=1), dict(notice, params=dict(notice["params"], willRetry=False)),
+                      dict(notice, params=dict(notice["params"], willRetry=1)),
+                      dict(notice, params=dict(notice["params"], error={"message": "failed"}))):
+            with self.subTest(error=error):
+                with self.assertRaises(ValueError):
+                    self.run_events(start, error, stop, finish())
+                self.assertEqual(self.events, [])
+        for info in ({"responseStreamDisconnected": {}, "rateLimitExceeded": {}},
+                     {"responseStreamDisconnected": None}):
+            with self.subTest(info=info):
+                error = dict(notice, params=dict(notice["params"], error={"codexErrorInfo": info}))
+                with self.assertRaises(ValueError):
+                    self.run_events(start, error, stop, finish())
+                self.assertEqual(self.events, [])
+        with self.assertRaises(ValueError):
+            self.run_events(notice, finish())
+        self.assertEqual(self.events, [])
+
     def test_stop_requires_a_unique_pair_on_the_current_thread_and_turn(self):
         start, stop = self.hook()
         for events in ([stop], [start, stop, stop], [start, self.hook(thread="other")[1]],
@@ -170,6 +202,64 @@ class ClientTests(unittest.TestCase):
         self.assertEqual(self.run_events(*child_events, start, stop, finish()), [])
         self.assertEqual(self.events, [*expected, dict(kind="stop", request=1, agent="parent", turn="turn",
                                                      parent=True, marker="1" * 32)])
+
+    def test_delayed_tool_hook_starts_match_across_interleaved_threads(self):
+        pre, pre_done = self.hook("preToolUse")
+        post, post_done = self.hook("postToolUse")
+        self.run_events(pre_done, launch(), post_done, *self.child(), pre, post, *self.hook(), finish())
+        self.assertEqual([event["kind"] for event in self.events], ["launch", "stop", "stop"])
+
+    def test_tool_hook_crossing_a_second_keeps_its_unique_run_identity(self):
+        for delayed in (False, True):
+            with self.subTest(delayed=delayed):
+                start, done = self.hook("postToolUse")
+                done["params"]["run"]["startedAt"] += 1
+                pair = (done, start) if delayed else (start, done)
+                self.run_events(*pair, *self.hook(), finish())
+                self.assertEqual([event["kind"] for event in self.events], ["stop"])
+
+    def test_duplicate_tool_hook_id_with_changed_timestamp_cannot_confirm_a_turn(self):
+        start, done = self.hook("postToolUse")
+        repeated = copy.deepcopy(start)
+        repeated["params"]["run"]["startedAt"] += 1
+        with self.assertRaises(ValueError):
+            self.run_events(start, repeated, done, *self.hook(), finish())
+        self.assertEqual(self.events, [])
+
+    def test_unmatched_tool_hook_cannot_cross_a_stop_or_turn_boundary(self):
+        start, done = self.hook("preToolUse")
+        for change in (dict(id="other"), dict(startedAt=100), dict(startedAt=done["params"]["run"]["startedAt"] + 1),
+                       dict(scope="thread")):
+            with self.subTest(change=change):
+                other = copy.deepcopy(start)
+                other["params"]["run"].update(change)
+                with self.assertRaises(UnpairedHook):
+                    self.run_events(done, other, *self.hook(), finish())
+                self.assertEqual(self.events, [])
+        for boundary in (self.hook()[0], finish(), dict(method="turn/started", params=finish()["params"])):
+            with self.subTest(boundary=boundary):
+                with self.assertRaises(UnpairedHook):
+                    self.run_events(done, boundary, start, *self.hook(), finish())
+                self.assertEqual(self.events, [])
+        child_start, child_done = self.hook("postToolUse", "child", "child-turn")
+        with self.assertRaises(UnpairedHook):
+            self.run_events(launch(), child_done, *self.hook(), finish(), child_start)
+        self.assertEqual([event["kind"] for event in self.events], ["launch"])
+
+    def test_duplicate_or_late_tool_hook_cannot_confirm_a_turn(self):
+        start, done = self.hook("preToolUse")
+        for events in ([start, done, start, done], [done, done, start], [done, start, start, done],
+                       [done, start, done]):
+            with self.subTest(events=events):
+                with self.assertRaises(ValueError):
+                    self.run_events(*events, *self.hook(), finish())
+                self.assertEqual(self.events, [])
+        with self.assertRaises(ValueError):
+            self.run_events(*self.hook(), finish(), done, start)
+        self.assertEqual(self.events, [])
+        with self.assertRaises(ValueError):
+            self.run_events(*self.hook(), finish(), start, done)
+        self.assertEqual(self.events, [])
 
     def test_foreign_stop_cannot_complete_a_verified_thread(self):
         for index in (0, 1):
@@ -195,6 +285,18 @@ class ClientTests(unittest.TestCase):
         self.run_events(*blocked, *success, finish())
         self.assertEqual(self.events, [dict(kind="stop", request=1, agent="parent", parent=True, turn="turn",
                                            marker="1" * 32)])
+
+    def test_stop_reports_all_unfinished_hooks_only_on_its_own_thread(self):
+        pre, pre_done = self.hook("preToolUse")
+        post, post_done = self.hook("postToolUse")
+        child_start, child_done = self.hook("postToolUse", "child", "child-turn")
+        with self.assertRaisesRegex(UnpairedHook, r"stop.*preToolUse.*postToolUse") as conflict:
+            self.run_events(child_start, pre, post, *self.hook(), finish())
+        self.assertEqual(str(conflict.exception).count("postToolUse"), 1)
+        self.assertEqual(self.events, [])
+        self.run_events(child_start, pre, post, pre_done, post_done, *self.hook(), finish(),
+                        child_done, launch(), *self.child())
+        self.assertEqual([event["kind"] for event in self.events], ["launch", "stop", "stop"])
 
     def test_overlapping_stops_cannot_be_ordered_by_their_completion(self):
         first = self.hook()
@@ -522,11 +624,12 @@ class ClientTests(unittest.TestCase):
     def status(self):
         return review_status(self.directory, self.session)
 
-    def run_review(self, events, *, answer=None, listing=None):
+    def run_review(self, events, *, answer=None, listing=None, profile=None, observe=None):
         self.root.mkdir()
-        profile = self.directory / "profile.json"
-        profile.write_bytes(canonical([dict(root=str(self.root), required_tests=["trial"], managed=True)]))
-        profile.chmod(0o600)
+        registry = self.directory / "profile.json"
+        registry.write_bytes(canonical([dict(root=str(self.root), required_tests=["trial"], managed=True,
+                                             **(profile or {}))]))
+        registry.chmod(0o600)
 
         def trace():
             self.send("UserPromptSubmit", prompt="Review")
@@ -537,7 +640,62 @@ class ClientTests(unittest.TestCase):
         with patch("gate.client.subprocess") as process:
             process.Popen.return_value.stdin = server.stdin
             process.Popen.return_value.stdout = server.stdout
-            return run_session(self.directory, self.root, "/codex", "Review", answer=answer)
+            with checked_session(self.directory, self.root, "/codex", observe=observe) as submit:
+                return submit("Review", answer=answer)
+
+    def run_with_missing_mcp_post(self, missing, observe):
+        from gate.contracts import observation
+        from gate_mcp import dispatch
+
+        profile = dict(transport="mcp", adapter="project", fixture="project", allowed_args=[], language="python",
+                       public_interface="price.total(amount: int) -> int", entry="price.py", image="sha256:" + "a" * 64)
+        requirement = dict(id="C1", source="request#1", kind="add", when="amount is 7", expect="9",
+                           proof="process", stage="now", regression="trial")
+        case = dict(case="price", source="request#1", adapter="project", fixture="project",
+                    args=["import price\nprint(price.total(7))"], reason="total",
+                    expect={"exit": 0, "stdout": {"op": "json", "value": 9}})
+
+        def events():
+            subprocess.run(["git", "init", "-q", self.root], check=True)
+            run = self.status()["run"]
+            actions = [dict(action="begin", run=run, data=dict(request="Review", requirements=[requirement])),
+                       dict(action="freeze", run=run, data={"save_cases": True}), dict(action="check", run=run)]
+            for args in actions:
+                action = args["action"]
+                call = dict(tool_name="mcp__timmy__gate", tool_use_id=action, tool_input=args)
+                self.assertEqual(self.send("PreToolUse", **call), {})
+                yield from self.hook("preToolUse", run_id="pre-" + action)
+                result = dispatch(self.directory, self.root, args)
+                item = dict(type="mcpToolCall", server="timmy", tool="gate", id=action, arguments=args)
+                if action == missing == "begin":
+                    item["status"] = "inProgress"
+                    yield dict(method="item/started", params=dict(threadId="parent", turnId="turn", item=item))
+                    break
+                item.update(status="completed", result={"structuredContent": result})
+                yield dict(method="item/completed", params=dict(threadId="parent", turnId="turn", item=item))
+                if action == missing:
+                    self.assertEqual(result["status"], "FAIL", result)
+                    break
+                self.assertEqual(result["status"], "PASS", result)
+                self.send("PostToolUse", **call, tool_response={"structuredContent": result})
+                yield from self.hook("postToolUse", run_id="post-" + action)
+            for turn in ("next", "last"):
+                reminder = yield from self.stop()
+                self.assertEqual(reminder["decision"], "block")
+                yield from self.submit_reminder(reminder["reason"], turn=turn)
+            yield from self.stop()
+            yield finish(turn=self.parent_turn)
+
+        def generate(inputs, *, record):
+            record.update(usage={"input_tokens": 40, "output_tokens": 8}, elapsed_seconds=1)
+            return dict(assignment=inputs["assignment"], cases=[case], questions=[], gaps=[])
+
+        def checks(*args, **kwargs):
+            return [observation("build", "PASS", "built"), observation("tests", "PASS", {"discovered": ["trial"]}),
+                    observation("price", "FAIL", {"observed": {"exit": 0}})]
+
+        with patch("gate.isolated_tester.generate", generate), patch("gate.runner.run", checks):
+            return self.run_review(events(), profile=profile, observe=observe)
 
     def review_call(self, phase, role):
         agent = phase.strip("[]").replace("-", "_") + "_" + role
@@ -976,6 +1134,28 @@ class ClientTests(unittest.TestCase):
     def test_client_confirms_disputed_review(self):
         trace = self.review("[review]", "timmy_reviewer", "DISPUTED\nCannot inspect")
         self.assert_rejection(trace, "предмет спора")
+
+    def test_disputed_parent_can_wait_for_the_other_reviewer_without_approving(self):
+        def trace():
+            peer, call = self.review_call("[review]", "timmy_architect")
+            yield launch(peer, turn=self.parent_turn)
+            self.send("SubagentStart", agent_id=peer, agent_type="timmy_architect", turn_id="peer-turn")
+            yield from self.hook("subagentStart", peer, "peer-turn")
+            self.send("PostToolUse", **call, tool_response={"agent_id": peer})
+            yield from self.review("[review]", "timmy_reviewer", "DISPUTED\nCannot inspect")
+            wait = dict(tool_name="collaborationwait_agent", tool_input={"timeout_ms": 30000})
+            self.assertEqual(self.send("PreToolUse", **wait), {})
+            self.assertEqual(self.send("PreToolUse", tool_name="apply_patch")
+                             ["hookSpecificOutput"]["permissionDecision"], "deny")
+            self.send("PostToolUse", **wait, tool_response={"timed_out": False})
+            stop = self.send("SubagentStop", agent_id=peer, agent_type="timmy_architect",
+                             turn_id="peer-turn", last_assistant_message="PASS", hook_run_id="peer-stop")
+            marker = stop["systemMessage"].removeprefix("timmy-stop/1 ")
+            yield from self.hook("subagentStop", peer, "peer-turn", marker)
+            yield finish(peer, "peer-turn")
+
+        self.assert_rejection(trace(), "предмет спора")
+        self.assertEqual(self.status()["completion"], "DISPUTED")
 
     def test_client_confirms_read_only_objections(self):
         def trace():

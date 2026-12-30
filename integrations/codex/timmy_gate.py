@@ -5,6 +5,7 @@ import secrets
 import shutil
 import subprocess
 import sys
+import tempfile
 import re
 from pathlib import Path
 
@@ -13,6 +14,9 @@ from gate.contracts import accepted, canonical, check_key, decode, digest, envir
 from gate.contracts import baseline_identity, baseline_observation, measured, remember_baseline
 from gate.session import ROLES
 from gate.store import Conflict, Store
+
+
+_BANK = "timmy_regressions.json"
 
 
 def profile_for(directory, root):
@@ -48,6 +52,9 @@ def validate_requirements(requirements, profile=None):
             raise ValueError("missing expected behavior")
         if item["proof"] not in ("project", "process", "inspection"):
             raise ValueError("unsupported proof")
+        if item.get("bugfix") and (item["proof"] != "process" or
+                                  ("failure" not in item and not project.enabled(profile))):
+            raise ValueError("a bug fix needs an independent process case and baseline evidence")
         if item["stage"] != "now" and item["proof"] != "project":
             raise ValueError("only project checks can be deferred")
         if (item["stage"] == "now" and item["proof"] == "project"
@@ -98,22 +105,49 @@ def _verified_baseline(state) -> Path:
     return baseline
 
 
+def _correct_missing_calls(store, state, root, profile, requirements):
+    """Only reclassify a failed keep probe for a public call absent on B."""
+    previous = state.get("replaced", [])
+    if (not project.enabled(profile) or not previous or state.get("continue_from")
+            or state.get("frozen") or state.get("packet_hash") or state.get("tester_packet")):
+        raise ValueError("requirements already registered")
+    allowed = previous[-1].get("missing_calls", [])
+    updated = {item["id"]: item for item in requirements}
+    if len(updated) != len(state["requirements"]):
+        raise ValueError("requirements already registered")
+    for item in state["requirements"]:
+        revised = updated.get(item["id"])
+        if revised == item:
+            continue
+        if item["id"] not in allowed or revised != dict(item, kind="add"):
+            raise ValueError("requirements already registered")
+    if snapshot.fingerprint(root, profile=profile) != state["baseline"]:
+        raise Conflict("new independent cases after edits require isolation")
+    store.update(state["run"], state["revision"], {"requirements": requirements})
+
+
 def begin(store, state, root, data):
     profile = profile_for(store.database.parent, root)
     requirements = project_requirements(data["requirements"], profile)
     run = state["run"]
     previous = data.get("continue_from")
     store.require_continuation(state, previous)
+    if state.get("pending_bank"):
+        raise Conflict("Finish saving the approved bank through freeze first")
     if state.get("ticket"):
         replacements(_verified_baseline(state), requirements)
         if data.get("replace_ticket"):
             return replace_assignment(store, state, root, data, requirements, profile)
         if state.get("failed_ticket") == state["ticket"]:
             raise ValueError("tester ticket failed, use replace_ticket and reason from status")
-        if canonical(state["requirements"]) != canonical(requirements) or previous != state["continue_from"]:
+        if previous != state["continue_from"]:
             raise ValueError("requirements already registered")
-        if state.get("packet_hash"):
+        clarification = state.get("clarification") or {}
+        needs_interface = clarification.get("questions") or clarification.get("gaps")
+        if state.get("packet_hash") or (project.enabled(profile) and state.get("replaced") and not needs_interface):
             _check_packet_interface(state, data)
+        if canonical(state["requirements"]) != canonical(requirements):
+            _correct_missing_calls(store, state, root, profile, requirements)
         return {"ticket": state["ticket"], "reuse_packet": bool(state.get("packet_hash"))}
     ticket = secrets.token_hex(16)
     if previous:
@@ -165,7 +199,7 @@ def begin(store, state, root, data):
     return {"ticket": fields["ticket"], "reuse_packet": "packet_hash" in fields}
 
 
-def replace_assignment(store, state, root, data, requirements, profile):
+def replace_assignment(store, state, root, data, requirements, profile, *, missing_calls=(), rejected_cases=()):
     if (data["replace_ticket"] != state["ticket"] or not (state.get("packet_hash") or state.get("failed_ticket") == state["ticket"])
             or not data["reason"].strip() or data.get("continue_from") != state["continue_from"]):
         raise ValueError("expected current ticket, response and reason")
@@ -173,7 +207,12 @@ def replace_assignment(store, state, root, data, requirements, profile):
         raise Conflict("new independent cases after edits require isolation")
     if any(canonical(item) not in [canonical(c) for c in requirements] for item in state["requirements"]):
         raise ValueError("cannot drop established requirements")
-    previous = state.get("replaced", []) + [{"packet": state.get("packet_hash"), "reason": data["reason"]}]
+    replacement = {"packet": state.get("packet_hash"), "reason": data["reason"]}
+    if project.enabled(profile):
+        replacement["rejected_cases"] = rejected_cases
+    if missing_calls:
+        replacement["missing_calls"] = missing_calls
+    previous = state.get("replaced", []) + [replacement]
     ticket = secrets.token_hex(16)
     store.update(state["run"], state["revision"], dict(ticket=ticket, packet_hash=None, tester_packet=None,
                  packet_agent=None, requirements=requirements, replaced=previous, frozen=None, failed_ticket=None))
@@ -206,6 +245,123 @@ def coverage(requirements, checks, links):
     return links
 
 
+def _bug_reproduced(item, ids, observed):
+    failures = {name: observed[name]["evidence"] for name in ids if observed[name]["status"] == "FAIL"}
+    if any("observed" not in evidence or evidence.get("absent_symbols") or evidence.get("client_call_error")
+           for evidence in failures.values()):
+        return False
+    if "failure" not in item:
+        return bool(failures)
+    failure = item["failure"]
+    evidence = failures.get(failure["case"])
+    return evidence is not None and canonical(evidence["observed"]) == canonical(failure["observed"])
+
+
+def _public_rejections(checks, rejected, rows):
+    """Return only the tester's own probes and bounded public observations."""
+    feedback = []
+    for case in checks:
+        name = case["case"]
+        if name not in rejected:
+            continue
+        row = rows[name]
+        evidence = row["evidence"]
+        detail = {"case": name, "source": case["source"], "status": row["status"]}
+        for field in ("reason", "missing_symbols", "absent_symbols", "client_call_error", "observed"):
+            if field in evidence:
+                detail[field] = evidence[field]
+        probe = dict(detail, args=case["args"], expect=case["expect"])
+        if len(canonical([*feedback, probe])) <= cases.MAX_PACKET_BYTES:
+            feedback.append(probe)
+        elif len(canonical([*feedback, detail])) <= cases.MAX_PACKET_BYTES:
+            feedback.append(detail)
+    return feedback
+
+
+def _project_rejection(frozen, history, observed):
+    """Only a measured disagreement or a known client error warrants a new probe."""
+    covers = frozen["covers"]
+    invalid = sorted(name for name, row in history.items()
+                     if name not in ("build", "tests") and row["status"] == "FAIL"
+                     and not row["evidence"].get("missing_symbols")
+                     and ("observed" not in row["evidence"] or row["evidence"].get("client_call_error")))
+    if invalid:
+        return "independent case failed before observing the baseline: " + ", ".join(invalid), invalid
+
+    unchanged = sorted(
+        item["id"] for item in frozen["requirements"]
+        if (item["kind"] in ("add", "change") or item.get("bugfix"))
+        and item.get("proof") == "process" and item["stage"] == "now"
+        and all(history.get(name, {}).get("status") == "PASS" for name in covers[item["id"]])
+    )
+    if unchanged:
+        return ("independent cases did not distinguish the baseline: " + ", ".join(unchanged),
+                [name for item_id in unchanged for name in covers[item_id]])
+
+    for item in frozen["requirements"]:
+        if not item.get("bugfix"):
+            continue
+        ids = covers[item["id"]]
+        if all(name in history for name in ids) and not _bug_reproduced(item, ids, history):
+            return "bug not reproduced on original baseline: " + ", ".join(ids), ids
+
+    for case in frozen["packet"]["cases"]:
+        name = case["case"]
+        row = observed[name]
+        if row["status"] != "BLOCKED":
+            continue
+        evidence = row["evidence"]
+        reason = evidence.get("reason")
+        if reason == "client does not import the project package" or evidence.get("output_limit_exceeded"):
+            return f"{name}: {reason}", [name]
+    return None, []
+
+
+def _replace_rejected_packet(store, state, profile, frozen, history, observed):
+    # Decide on the whole packet before reporting any individual blocked check.
+    requirements = frozen["requirements"]
+    covers = frozen["covers"]
+    failed = sorted(
+        name
+        for item in requirements
+        if item["kind"] == "keep" and item["stage"] == "now" and item["proof"] == "process" and not item.get("bugfix")
+        for name in covers[item["id"]]
+        if history.get(name, {}).get("status") == "FAIL"
+    )
+    if failed:
+        reason = "retained guarantee not established on baseline: " + ", ".join(failed)
+        rejected = failed
+    elif project.enabled(profile):
+        reason, rejected = _project_rejection(frozen, history, observed)
+    else:
+        return
+    if not reason:
+        return
+
+    missing = []
+    feedback = []
+    if project.enabled(profile):
+        if failed and not state["continue_from"]:
+            missing = [
+                item["id"] for item in requirements if item["kind"] == "keep" and not item.get("bugfix")
+                and covers.get(item["id"]) and all(
+                    name in failed and history[name]["evidence"].get("absent_symbols")
+                    for name in covers[item["id"]])
+            ]
+            if missing:
+                reason = ("Missing public call on baseline. For " + ", ".join(missing)
+                          + " change only kind from keep to add, preserving all other fields")
+        feedback = _public_rejections(frozen["packet"]["cases"], rejected, {**observed, **history})
+    _retry_packet(store, state, profile, requirements, reason, missing_calls=missing, rejected_cases=feedback)
+
+
+def _retry_packet(store, state, profile, requirements, reason, *, missing_calls=(), rejected_cases=()):
+    replacement = {"replace_ticket": state["ticket"], "reason": reason, "continue_from": state["continue_from"]}
+    replace_assignment(store, state, Path(state["root"]), replacement, requirements, profile,
+                       missing_calls=missing_calls, rejected_cases=rejected_cases)
+    raise ValueError(reason + ". Repeat begin for a fresh packet.")
+
+
 def check_baseline(state, profile, frozen, store=None):
     from gate.runner import run
 
@@ -225,35 +381,9 @@ def check_baseline(state, profile, frozen, store=None):
         revision = store.update(state["run"], state["revision"], {"freeze_history": history})["revision"]
         if any("first_observation" in row for row in before):
             raise ValueError("baseline observations disagree")
-    # Decide on the whole packet before reporting any individual blocked check.
+    observed = {row["id"]: row for row in before}
     if store is not None and state.get("tester_packet") and not state.get("frozen"):
-        failed = sorted(
-            name
-            for item in requirements
-            if item["kind"] == "keep" and item["stage"] == "now" and item["proof"] == "process" and not item.get("bugfix")
-            for name in frozen["covers"][item["id"]]
-            if history[key].get(name, {}).get("status") == "FAIL"
-        )
-        reason = "retained guarantee not established on baseline: " + ", ".join(failed) if failed else None
-        if not reason and project.enabled(profile):
-            invalid = sorted(name for name, row in history[key].items()
-                             if name not in ("build", "tests") and row["status"] == "FAIL"
-                             and "observed" not in row["evidence"] and not row["evidence"].get("missing_symbols"))
-            if invalid:
-                reason = "independent case failed before observing the baseline: " + ", ".join(invalid)
-            unchanged = sorted(
-                item["id"] for item in requirements
-                if item["kind"] in ("add", "change") and item.get("proof") == "process" and item["stage"] == "now"
-                and all(history[key].get(name, {}).get("status") == "PASS" for name in frozen["covers"][item["id"]])
-            )
-            if unchanged and not reason:
-                reason = "independent cases did not distinguish the baseline: " + ", ".join(unchanged)
-        if reason:
-            replacement = {"replace_ticket": state["ticket"], "reason": reason, "continue_from": state["continue_from"]}
-            replace_assignment(store, {**state, "revision": revision}, Path(state["root"]),
-                               replacement, requirements, profile)
-            raise ValueError(reason + ". Repeat begin for a fresh packet.")
-    observed = {r["id"]: r for r in before}
+        _replace_rejected_packet(store, {**state, "revision": revision}, profile, frozen, history[key], observed)
     if observed["build"]["status"] != "PASS":
         raise ValueError("baseline build unavailable")
     if project.enabled(profile):
@@ -261,16 +391,17 @@ def check_baseline(state, profile, frozen, store=None):
             proof = observed["tests"]["evidence"]
             details = [proof["reason"], *proof.get("skipped", [])]
             raise ValueError("baseline tests unavailable: " + ", ".join(details))
-        if any(observed[case["case"]]["status"] == "BLOCKED" for case in checks):
-            raise ValueError("independent case unavailable on baseline")
+        for case in checks:
+            row = observed[case["case"]]
+            if row["status"] == "BLOCKED":
+                reason = row.get("cleanup_error") or row["evidence"].get("reason", "unavailable")
+                raise ValueError(f'independent case unavailable on baseline: {row["id"]}: {reason}')
     for item in requirements:
         ids = frozen["covers"].get(item["id"], [])
         if item.get("bugfix"):
-            failure = item["failure"]
-            if failure["case"] not in ids:
+            if "failure" in item and item["failure"]["case"] not in ids:
                 raise ValueError("bug case not linked")
-            row = observed[failure["case"]]
-            if row["status"] != "FAIL" or canonical(row["evidence"]["observed"]) != canonical(failure["observed"]):
+            if not _bug_reproduced(item, ids, observed):
                 raise ValueError("bug not reproduced on original baseline")
         elif item["kind"] == "keep" and item["stage"] == "now":
             if item["proof"] == "project" and item["regression"] not in observed["tests"]["evidence"].get("passed", []):
@@ -294,14 +425,19 @@ def planned_regressions(requirements, profile):
     return deferred
 
 
-def freeze(store, state, root, profile, data):
+def freeze(store, state, root, profile, data, *, save_cases=False):
     packet = data["packet"]
     if digest(packet) != state["packet_hash"]:
         raise ValueError("tester response differs from recorded response")
     requirements = project_requirements(data["requirements"], profile)
+    pending = state.get("pending_bank")
+    if pending:
+        if not save_cases or canonical(requirements) != canonical(pending["frozen"]["requirements"]):
+            raise Conflict("Repeat freeze with the same requirements and save_cases=true")
+        return _publish_bank(store, state, root, profile)
     if snapshot.fingerprint(root, profile=profile) != state["start_tree"]:
         raise Conflict("freeze before editing the project")
-    replacements(_verified_baseline(state), requirements)
+    prior, active = replacements(_verified_baseline(state), requirements)
     checks = cases.validate(packet, state["ticket"], requirements, profile)
     deferred = planned_regressions(requirements, profile)
     covers = coverage(requirements, checks, data.get("covers"))
@@ -319,24 +455,56 @@ def freeze(store, state, root, profile, data):
                 if any(canonical(c) not in [canonical(check) for check in checks]
                        or c["case"] not in covers[item["id"]] for c in previous):
                     raise ValueError("previous test missing, reassigned or changed")
-    if state.get("frozen") and all(canonical(state["frozen"][k]) == canonical(v) for k, v in frozen.items()):
-        return {"tests": digest(state["frozen"])}
-    if canonical(state.get("frozen")) != canonical(frozen):
+    if project.enabled(profile):
+        approved, _, conflicts = _bank_plan(prior, active, checks, profile)
+        if conflicts:
+            reason = "reserved historical case name: " + ", ".join(conflicts)
+            if state.get("tester_packet") and not state.get("frozen"):
+                _retry_packet(store, state, profile, requirements, reason)
+            raise ValueError(reason)
+    current = state.get("frozen")
+    reusable = current and all(canonical(current[k]) == canonical(v) for k, v in frozen.items())
+    revision = state["revision"]
+    if reusable:
+        frozen = current
+    else:
         if any(canonical(item) not in [canonical(c) for c in requirements] for item in state["requirements"]):
             raise ValueError("initial requirement missing or changed")
-        revision = state["revision"]
         if project.enabled(profile) or any(c.get("bugfix") or c["kind"] == "keep" for c in requirements):
             frozen["baseline_results"], revision = check_baseline(state, profile, frozen, store)
+    if save_cases:
+        if not project.enabled(profile):
+            raise ValueError("Expected a project profile for saving the bank")
+        content = canonical(list(approved.values()))
+        expected = snapshot.replacement_fingerprint(root, _BANK, content, profile=profile,
+                                                    baseline=state["start_tree"])
+        if state["start_tree"] != state["baseline"] and expected != state["start_tree"]:
+            raise Conflict("The bank changed before the pause. Restore the approved cases before continuing.")
+        pending = {"tree": expected, "frozen": frozen}
+        # Only one publication state can authorize edits. This also covers a previous manual freeze.
+        state = store.update(state["run"], revision, {"pending_bank": pending, "frozen": None})
+        return _publish_bank(store, state, root, profile, content)
+    if not reusable:
         store.update(state["run"], revision, {"frozen": frozen})
     return {"tests": digest(frozen)}
 
 
-def replacements(baseline, requirements):
-    previous = baseline / "timmy_regressions.json"
-    old = decode(previous.read_bytes()) if previous.exists() else []
+def _regression_bank(raw):
+    old = decode(raw) if raw is not None else []
     if not isinstance(old, list):
         raise ValueError("invalid regression bank")
-    prior = {digest(item): item for item in old}
+    return {digest(item): item for item in old}
+
+
+def _previous_cases(root, profile, baseline):
+    raw = snapshot.project_file(root, _BANK, profile=profile, baseline=baseline)
+    return [dict(key=key, case=item["case"], source=item["source"], expect=item["expect"], reason=item["reason"])
+            for key, item in _regression_bank(raw).items()]
+
+
+def replacements(baseline, requirements):
+    previous = baseline / _BANK
+    prior = _regression_bank(previous.read_bytes() if previous.exists() else None)
     retired = set()
     for item in requirements:
         if item["kind"] not in ("change", "retire"):
@@ -348,28 +516,69 @@ def replacements(baseline, requirements):
     return prior, set(prior) - retired
 
 
-def permanent_cases(baseline, tree, checks, profile, requirements=()):
-    """Keep the original observations as executable regression data across sessions."""
-    prior, active = replacements(baseline, requirements)
-    current = tree / "timmy_regressions.json"
-    saved = decode(current.read_bytes()) if current.exists() else []
-    if not isinstance(saved, list) or len(saved) > 256:
+def _bank_plan(prior, active, checks, profile):
+    """Use the same approved set and replay names at freeze and check."""
+    fresh = {digest(item): item for item in checks}
+    approved = {key: item for key, item in prior.items() if key in active}
+    approved.update(fresh)
+    if len(approved) > 256:
         raise ValueError("invalid regression bank")
-    fresh = {digest(item) for item in checks}
-    actual = {digest(item) for item in saved}
-    if (active | fresh) - actual:
-        raise ValueError("missing permanent cases in timmy_regressions.json")
-    if actual - (active | fresh) or len(actual) != len(saved):
-        raise ValueError("unapproved permanent case")
-    extra = []
     names = {case["case"] for case in checks}
+    extra = []
+    conflicts = []
     for index, (key, case) in enumerate(prior.items()):
         if key not in active or key in fresh:
             continue
-        if f"previous-{index}" in names:
-            raise ValueError("reserved historical case name")
+        name = f"previous-{index}"
+        if name in names:
+            conflicts.append(name)
         cases.authorize(case, profile)
-        extra.append(dict(case, case=f"previous-{index}"))
+        extra.append(dict(case, case=name))
+    return approved, extra, conflicts
+
+
+def _publish_bank(store, state, root, profile, content=None):
+    """Retry only the original tree or its exact approved successor, including HEAD and index."""
+    from gate.client import require_client
+
+    require_client(store.database.parent, state["session"], root, required=profile.get("managed", False))
+    pending = state["pending_bank"]
+    frozen = pending["frozen"]
+    baseline = _verified_baseline(state)
+    current = snapshot.fingerprint(root, profile=profile)
+    if current == state["start_tree"] and current != pending["tree"]:
+        if content is None:
+            prior, active = replacements(baseline, frozen["requirements"])
+            approved, _, _ = _bank_plan(prior, active, frozen["packet"]["cases"], profile)
+            content = canonical(list(approved.values()))
+        with tempfile.TemporaryDirectory(dir=root.parent) as work:
+            staged = Path(work) / _BANK
+            staged.write_bytes(content)
+            if snapshot.fingerprint(root, profile=profile) != current:
+                raise Conflict("Project changed before saving regression cases")
+            os.replace(staged, root / _BANK)
+        current = snapshot.fingerprint(root, profile=profile)
+    if current != pending["tree"]:
+        raise Conflict("Project changed during bank publication")
+    store.update(state["run"], state["revision"], {"frozen": frozen, "pending_bank": None})
+    return {"tests": digest(frozen), "saved_cases": _BANK}
+
+
+def permanent_cases(baseline, tree, checks, profile, requirements=()):
+    """Keep the original observations as executable regression data across sessions."""
+    prior, active = replacements(baseline, requirements)
+    approved, extra, conflicts = _bank_plan(prior, active, checks, profile)
+    if conflicts:
+        raise ValueError("reserved historical case name")
+    current = tree / _BANK
+    saved = decode(current.read_bytes()) if current.exists() else []
+    if not isinstance(saved, list) or len(saved) > 256:
+        raise ValueError("invalid regression bank")
+    actual = {digest(item) for item in saved}
+    if approved.keys() - actual:
+        raise ValueError("missing permanent cases in timmy_regressions.json")
+    if actual - approved.keys() or len(actual) != len(saved):
+        raise ValueError("unapproved permanent case")
     return extra
 
 
@@ -475,7 +684,7 @@ def check(store, state, root, profile):
     files = snapshot.test_files(tree, test_files)
     for name, fingerprint in protected.items():
         if files.get(name) != fingerprint:
-            raise ValueError("existing test changed, review and approve the new baseline")
+            raise ValueError(f"existing test changed ({name}), review and approve the new baseline")
     regressions = [item["regression"] for item in frozen["requirements"]
                    if (item["kind"] in ("add", "change") or item.get("bugfix"))
                    and item["stage"] == "now" and item["proof"] != "inspection"]
@@ -559,7 +768,7 @@ def cli_registration_step(state):
     return {"next": "freeze" if packet_hash else "spawn_tester", "ticket": ticket, **inputs}
 
 
-def execute(directory, root, action, run_id, data):
+def execute(directory, root, action, run_id, data, *, save_cases=False):
     profile = profile_for(directory, root)
     if action == "doctor":
         import yaml
@@ -603,13 +812,19 @@ def execute(directory, root, action, run_id, data):
         # Show only this run's public inputs. Other registry entries and local
         # configuration are not part of the task given to the author.
         fields = ("language", "adapter", "fixture", "public_interface", "allowed_args",
-                  "required_tests", "deferred", "inspections")
+                  "required_tests", "deferred", "inspections", "client_entries")
         contract = {name: profile[name] for name in fields if name in profile}
         if project.enabled(profile):
             contract["entry"] = profile["entry"]
             contract["max_client_bytes"] = project.MAX_CLIENT_BYTES
+            if not state.get("ticket"):
+                previous = _previous_cases(root, profile, state["baseline"])
+                if previous:
+                    contract["previous_cases"] = previous
         if profile.get("transport") == "mcp":
             step = {"next": "freeze" if state.get("packet_hash") else "begin"}
+            if state.get("pending_bank"):
+                step["data"] = {"save_cases": True}
             if state.get("clarification"):
                 step.update(state["clarification"])
         else:
@@ -618,8 +833,10 @@ def execute(directory, root, action, run_id, data):
     if action == "begin":
         return {"status": "PASS", **begin(store, state, root, data)}
     if action == "freeze":
-        return {"status": "PASS", **freeze(store, state, root, profile, data)}
+        return {"status": "PASS", **freeze(store, state, root, profile, data, save_cases=save_cases)}
     if action == "pause":
+        if state.get("pending_bank"):
+            raise Conflict("Finish saving the approved bank through freeze first")
         if not state.get("base_path"):
             raise ValueError("begin before pause")
         requirements = (state.get("frozen") or state)["requirements"]

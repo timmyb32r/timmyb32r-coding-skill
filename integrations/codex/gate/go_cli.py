@@ -34,29 +34,105 @@ def build_project(sandbox, entry):
     invocation = ["go", "build", "-o", "/scratch/package", _target(entry)]
     result = sandbox.execute(invocation)
     if result.returncode:
-        return _failure("build", invocation, result)
+        failure = _failure("build", invocation, result)
+        if failure["status"] == "FAIL":
+            locations = _project_locations(result.stderr, sandbox.project)
+            if locations:
+                failure["evidence"]["build_locations"] = locations
+        return failure
     return observation("build", "PASS", {"command": invocation, "reason": "package built"})
 
 
-def prepare_client(sandbox, entry, source):
+def _project_locations(raw, root):
+    """Expose the location of project compiler errors without echoing compiler output."""
+    locations = []
+    for line in raw.decode("utf-8", "replace").splitlines():
+        match = re.match(r"(?P<file>[\w./-]+\.go):(?P<line>[1-9]\d*):(?P<column>[1-9]\d*): ", line)
+        if not match:
+            continue
+        path = Path(match["file"].removeprefix("/project/"))
+        if path.is_absolute() or ".." in path.parts or not (root / path).is_file():
+            continue
+        locations.append(f"{path}:{match['line']}:{match['column']}")
+        if len(locations) == 10:
+            break
+    return locations
+
+
+def prepare_client(sandbox, entry, source, *, additional=()):
     """Compile the tester's program separately so a compiler exit cannot satisfy an expectation."""
     # Go restricts internal imports to clients inside the parent module.
     client = sandbox.stage_client("main.go", source, package=_CLIENT_PACKAGE)
-    invocation = ["go", "list", _CLIENT_OVERLAY, "-deps", "-f", "{{.Dir}}", _CLIENT_PACKAGE]
+    listing = "{{.Dir}}\t{{.Name}}\t{{.ImportPath}}"
+    invocation = ["go", "list", _CLIENT_OVERLAY, "-deps", "-f", listing, _CLIENT_PACKAGE]
     result = sandbox.execute(invocation, client=client)
     if result.returncode:
+        if _missing_client_import(sandbox, result):
+            return observation("build", "FAIL", {
+                "command": invocation, "exit": result.returncode, "client_import_error": True,
+                "reason": "Go client imports a missing package in the project module",
+            })
         return _failure("build", invocation, result)
-    if str(Path("/project") / entry).encode() not in result.stdout.splitlines():
+    allowed = {str(Path("/project") / path) for path in (entry, *additional)}
+    packages = _client_packages(result.stdout, allowed)
+    if not packages:
         return observation("build", "BLOCKED", {"reason": "client does not import the project package"})
     invocation = ["go", "build", _CLIENT_OVERLAY, "-o", CLIENT_COMMAND[0], _CLIENT_PACKAGE]
     result = sandbox.execute(invocation, build=True, client=client)
     if result.returncode:
         failure = _failure("build", invocation, result)
-        missing = _client_declarations(result.stderr)
-        if missing:
-            failure["evidence"]["missing_symbols"] = missing
+        failure["evidence"].update(_client_evidence(result.stderr, _import_names(source, packages)))
         return failure
     return None
+
+
+def _missing_client_import(sandbox, result):
+    """Go reports the overlay target or its backing file. Mixed diagnostics stay inconclusive."""
+    if result.returncode != 1:
+        return False
+    missing = re.fullmatch(
+        rb"(?:\.timmy-client|/client)/main\.go:[1-9]\d*:[1-9]\d*: "
+        rb"no required module provides package (?P<path>[^\s;]+); to add it:\n"
+        rb"\tgo get (?P=path)\n", result.stderr)
+    if not missing:
+        return False
+    module = sandbox.execute(["go", "list", "-m", "-f", "{{.Path}}"])
+    if module.returncode or module.stderr or not re.fullmatch(rb"\S+\n", module.stdout):
+        return False
+    return missing["path"].startswith(module.stdout.rstrip(b"\n") + b"/")
+
+
+def _client_packages(raw, allowed):
+    packages = {}
+    for row in raw.decode("utf-8", "replace").splitlines():
+        directory, name, path = row.split("\t")
+        if directory in allowed:
+            packages[path] = name
+    return packages
+
+
+def _import_names(source, packages):
+    """Recognize only complete, unambiguous import declarations in the client header."""
+    header = re.match(r"\s*package\s+main\s*;?", source)
+    if not header:
+        return set()
+    rest = source[header.end():].lstrip()
+    names = set()
+    while rest.startswith("import"):
+        block = re.match(r'import\s*(?:\(([^()]*)\)|([^\n;]+))\s*;?', rest)
+        if not block:
+            return set()
+        for spec in re.split(r"[\n;]", block[1] or block[2] or ""):
+            if not spec.strip():
+                continue
+            match = re.fullmatch(r'(?:(\w+|[.])\s+)?"([^"\\]+)"', spec.strip())
+            if not match:
+                return set()
+            alias, path = match.groups()
+            if path in packages and alias not in ("_", "."):
+                names.add(alias or packages[path])
+        rest = rest[block.end():].lstrip()
+    return names
 
 
 def tests(sandbox, required, *, entry=None, replay=False):
@@ -72,9 +148,7 @@ def tests(sandbox, required, *, entry=None, replay=False):
     if result.returncode and status != "FAIL":
         failure = _failure("tests", invocation, result)
         if replay and entry and result.returncode == 1 and not result.stderr:
-            missing = _missing_declarations(result.stdout, sandbox.project, entry, required)
-            if missing:
-                evidence.update(failed=sorted(missing), missing_declarations=missing, unrelated_failures=[])
+            evidence.update(_replay_build_evidence(result.stdout, sandbox.project, entry, required))
         failure["evidence"] = {**evidence, **failure["evidence"]}
         failure["evidence"]["observed_tests"] = evidence.get("observed_tests", evidence.get("discovered", []))
         failure["evidence"]["incomplete_test_run"] = bool(failure["evidence"]["observed_tests"])
@@ -113,26 +187,57 @@ def _failure(check, invocation, result):
     return observation(check, status, {"command": invocation, "exit": result.returncode, "reason": reason})
 
 
-_UNDEFINED = re.compile(
-    r"(?P<file>[^\s:]+\.go):(?P<line>[1-9]\d*):[1-9]\d*: "
-    r"(?:undefined: (?:\w+\.)?(?P<symbol>[A-Z]\w*)"
-    r"|\w+\.(?P<method>[A-Z]\w*) undefined \(type .+ has no field or method (?P=method)\))"
+_DECLARATION = re.compile(
+    r"(?P<file>[^\s:]+\.go):(?P<line>[1-9]\d*):(?:[1-9]\d*:)? "
+    r"(?:undefined: (?:(?P<package>\w+)\.)?(?P<symbol>[A-Z]\w*)"
+    r"|\w+\.(?P<method>[A-Z]\w*) undefined \(type (?P<receiver>.+) has no field or method (?P=method)\)"
+    r"|assignment mismatch: \d+ variables? but (?:\w+\.)?(?P<result>[A-Z]\w*) returns \d+ values?"
+    r"|cannot use \w+\.(?P<signature>[A-Z]\w*) \(value of type func\(.+\) as func\(.*\) .*value in variable declaration"
+    r"|(?:too many|not enough) arguments in call to (?:\w+\.)?(?P<call>[A-Z]\w*)"
+    r"\n\thave \([^\n]*\)\n\twant \([^\n]*\))"
 )
 
 
-def _client_declarations(raw):
+def _diagnostics(lines):
+    """Keep the compiler's have/want lines with the diagnostic they qualify."""
+    messages = []
+    for line in lines:
+        if messages and line.startswith("\t"):
+            messages[-1] += "\n" + line
+        else:
+            messages.append(line)
+    return messages
+
+
+def _declaration_name(match):
+    return match["symbol"] or match["method"] or match["result"] or match["signature"] or match["call"]
+
+
+def _client_evidence(raw, packages=()):
+    """Signature errors distinguish versions but do not prove a missing public call."""
     symbols = []
-    for line in raw.decode("utf-8", "replace").splitlines():
+    absent = []
+    for line in _diagnostics(raw.decode("utf-8", "replace").splitlines()):
         if line.startswith("# "):
             continue
-        match = _UNDEFINED.fullmatch(line)
+        match = _DECLARATION.fullmatch(line)
         if not match or match["file"] != "/client/main.go":
-            return []
-        symbols.append(match["symbol"] or match["method"])
-    return symbols
+            return {}
+        name = _declaration_name(match)
+        symbols.append(name)
+        receiver = match["receiver"] or ""
+        owner = match["package"] or receiver.lstrip("*").partition(".")[0]
+        if owner in packages and (match["package"] or "." in receiver):
+            absent.append(name)
+    if not symbols:
+        return {}
+    evidence = {"missing_symbols": symbols}
+    if absent == symbols:
+        evidence["absent_symbols"] = absent
+    return evidence
 
 
-def _missing_declarations(raw, tree, entry, required):
+def _replay_build_evidence(raw, tree, entry, required):
     """Only direct references from the required tests can explain a failed baseline build."""
     events, _, invalid = _events(raw, include_build=True)
     if invalid or not required:
@@ -154,32 +259,43 @@ def _missing_declarations(raw, tree, entry, required):
             or any("Package" not in event for event in events[build_end + 1:])):
         return {}
     missing = {}
+    declaration_files = {}
+    unattributed = []
+    lines = []
     for event in events[:build_end]:
         output = event.get("Output")
         if not isinstance(output, str) or event.get("ImportPath") != import_path:
             return {}
-        output = output.rstrip("\n")
+        lines.extend(output.splitlines())
+    for output in _diagnostics(lines):
         if output == "# " + import_path:
             continue
-        match = _UNDEFINED.fullmatch(output)
-        if not match:
+        location = re.match(r"(?P<file>[^\s:]+_test\.go):(?P<line>[1-9]\d*):(?P<column>[1-9]\d*): ", output)
+        if not location:
             return {}
-        path = Path(match["file"])
-        if not path.name.endswith("_test.go") or path.parent not in (Path("."), Path(entry)):
+        path = Path(location["file"])
+        if path.parent not in (Path("."), Path(entry)):
             return {}
         lines = (tree / entry / path.name).read_text().splitlines()
-        line = int(match["line"])
+        line = int(location["line"])
         if line > len(lines):
             return {}
         # A top-level declaration between the test and the diagnostic is not part of the test.
         statement = next((text for text in reversed(lines[:line]) if text and not text[0].isspace()), "")
         test = re.match(r"func (Test\w+)\s*\(", statement)
-        if not test or f"{target}:{test[1]}" not in required:
-            return {}
+        match = _DECLARATION.fullmatch(output)
+        if not match or not test or f"{target}:{test[1]}" not in required:
+            unattributed.append(f"{path.name}:{line}:{location['column']}")
+            continue
         name = f"{target}:{test[1]}"
-        symbol = match["symbol"] or match["method"]
-        missing.setdefault(name, []).append(symbol)
-    return missing if set(missing) == set(required) else {}
+        missing.setdefault(name, []).append(_declaration_name(match))
+        declaration_files.setdefault(name, set()).add((Path(entry) / path.name).as_posix())
+    if unattributed:
+        return {"unattributed_build_errors": unattributed}
+    if set(missing) != set(required):
+        return {}
+    return dict(failed=sorted(missing), missing_declarations=missing, unrelated_failures=[],
+                declaration_files={name: sorted(paths) for name, paths in declaration_files.items()})
 
 
 def test_report(raw, required):

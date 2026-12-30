@@ -7,7 +7,12 @@ def contract(number):
 in engines. DiagnosticEngine converts the engine expression, preserving the remaining clauses. A targetPath
 is a quoted SQL string literal used for a replicated source with an explicit path. DiagnosticDDL generates
 sink DDL for source logs.events and target database logs, without alternate names. For a replicated target
-use the indicated cluster. Use the same conversion and DDL paths as production."""
+use the indicated cluster. Use the same conversion and DDL paths as production.
+For MergeTree with default arguments, keep empty parentheses and let the server choose the
+replication settings. Do not invent a coordination path. When converting an explicit
+ReplicatedMergeTree(path, replica) to an unreplicated target, remove both coordination
+arguments and keep the empty parentheses. For a replicated target replace the explicit path
+with targetPath and retain the replica argument."""
     adapter = r"""package engines
 
 import "github.com/transferia/transferia/pkg/abstract"

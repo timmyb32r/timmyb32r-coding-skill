@@ -39,7 +39,7 @@ class Observation:
     verdict: str = ""
     ticket: str = ""
     shell: bool = False
-    finding: tuple[str, ...] = ()
+    finding: dict[str, str] = field(default_factory=dict)
     checks: dict = field(default_factory=dict)
 
 
@@ -64,6 +64,7 @@ class Operation:
     # A reported gap or an independently observed worker exit can release
     # ordinary review. Keep the authorization for late replies and strict mode.
     reported: bool = False
+    patch: list = field(default_factory=list)
 
     def blocks_review(self, *, strict):
         return self.phase != "FINISHED" and (strict or self.phase == "RUNNING" or not self.reported)
@@ -100,6 +101,7 @@ class ReviewSession:
     skip: bool = True
     requested: bool = False
     closed: str = ""
+    closed_for_missing_post: bool = False
     disputed: bool = False
     assignments: list[Assignment] = field(default_factory=list)
     retired_agents: list[str] = field(default_factory=list)
@@ -120,7 +122,7 @@ class ReviewSession:
     milestones: list[str] = field(default_factory=list)
     idle_reminders: int = 0
     rejected_pairs: list[str] = field(default_factory=list)
-    findings: dict[str, str] = field(default_factory=dict)
+    findings: dict[str, tuple[str, str]] = field(default_factory=dict)
     stalled_rounds: int = 0
     recheck_request: int = 0
     fix: FixEvidence = field(default_factory=FixEvidence)
@@ -273,7 +275,10 @@ class ReviewSession:
 
     def fail(self, reason):
         self.parent_confirmed = False
-        self.closed = self.closed or f"{UNVERIFIED} {reason}"
+        if not self.closed:
+            self.closed = f"{UNVERIFIED} {reason}"
+            self.closed_for_missing_post = reason == MISSING_POST or bool(
+                self.gate and self.gate.mcp_call and reason == self.gate.missing())
         self.outcome.clear()
 
     def wait(self, call):
@@ -302,9 +307,10 @@ class ReviewSession:
     def used(self, call):
         return call and (call in self.operations or call in self.issued or any(a.call == call for a in self.assignments))
 
-    def start_operation(self, call, owner, *, inspection=""):
+    def start_operation(self, call, owner, *, inspection="", patch=None):
         if call:
-            self.operations[call] = Operation(owner, self.gate.run if self.gate else "", inspection=inspection)
+            self.operations[call] = Operation(owner, self.gate.run if self.gate else "", inspection=inspection,
+                                              patch=patch or [])
 
     def command_result(self, call, owner, *, running, process, polled, exited):
         """Only the calling turn may hand off a command to a live process."""
@@ -344,12 +350,16 @@ class ReviewSession:
         if not self.gate:
             entry.checks.update(event.checks)
         elif self.gate.client:
-            for finding in event.finding:
-                self.findings.setdefault(finding, entry.pair_id)
+            for finding, text in event.finding.items():
+                self.findings.setdefault(finding, (entry.pair_id, text))
 
     def review_questions(self):
         # The other participant can finish its original brief until the pair closes.
-        return [name for name, pair in self.findings.items() if pair in self.rejected_pairs]
+        return [name for name, (pair, _) in self.findings.items() if pair in self.rejected_pairs]
+
+    def review_brief(self):
+        """Only the current task's rejected findings reach the next reviewers."""
+        return "\n".join(f"{name}: {self.findings[name][1]}" for name in self.review_questions())
 
     def _reject(self, entry):
         if entry.pair_id not in self.rejected_pairs:
@@ -419,10 +429,15 @@ class ReviewSession:
                 return entry if entry.status in ("OPEN", "CANCELLED") else None
         return None
 
+    @property
+    def recheck_active(self):
+        return bool(self.recheck_request and self.recheck_request == self.requests
+                    and self.stalled_rounds == MAX_IDLE_REMINDERS + 1)
+
     def request_recheck(self):
-        """One user-requested review when the rejected pair supplied no usable check."""
+        """Reattach an interrupted review only on a fresh request, never after another rejection."""
         if (self.gate or self.closed or self.disputed or self.requested or not self.inherited_budget
-                or self.recheck_request or self.stalled_rounds != MAX_IDLE_REMINDERS + 1
+                or self.recheck_active or self.stalled_rounds != MAX_IDLE_REMINDERS + 1
                 or self.fix.checks):
             raise ValueError("Повторная проверка недоступна.")
         self.recheck_request = self.requests
@@ -431,8 +446,7 @@ class ReviewSession:
     def retry_limit(self):
         if self.stalled_rounds <= MAX_IDLE_REMINDERS:
             return ""
-        if (self.recheck_request and self.recheck_request == self.requests
-                and self.stalled_rounds == MAX_IDLE_REMINDERS + 1):
+        if self.recheck_active:
             return ""
         return ("Повторные замечания без исправления. Заверши с DISPUTED. "
                 "Назови риск и сохрани проверенный результат.")

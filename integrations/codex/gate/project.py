@@ -30,10 +30,16 @@ def validate_profile(profile):
     if not isinstance(entry, str) or not entry or PurePosixPath(entry).as_posix() != entry:
         raise ValueError("expected a relative project entry")
     if profile.get("language") == "go":
-        if entry == "." or all(re.fullmatch(r"[a-zA-Z0-9_][a-zA-Z0-9._-]*", part)
-                               for part in entry.split("/")):
+        extra = profile.get("client_entries", [])
+        if not isinstance(extra, list) or any(not isinstance(path, str) or path == "." for path in extra):
+            raise ValueError("expected additional Go package paths")
+        paths = [entry, *extra]
+        if len(set(paths)) == len(paths) and all(
+            path == "." or all(re.fullmatch(r"[a-zA-Z0-9_][a-zA-Z0-9._-]*", part) for part in path.split("/"))
+            for path in paths
+        ):
             return
-    if profile.get("language") == "python" and entry.endswith(".py"):
+    if profile.get("language") == "python" and entry.endswith(".py") and "client_entries" not in profile:
         if all(part.isidentifier() for part in entry.removesuffix(".py").split("/")):
             return
     raise ValueError("expected a Go package or Python module in the project")

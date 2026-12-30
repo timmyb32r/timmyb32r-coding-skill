@@ -1,4 +1,5 @@
 """Python modules, script entry points and unittest discovery in the execution image."""
+import ast
 import re
 
 from .contracts import decode, observation, test_outcome
@@ -221,17 +222,44 @@ def tests(sandbox, required, *, entry=None, replay=False):
     return observation("tests", status, evidence)
 
 
-def missing_symbols(stderr, entry):
-    """Recognize the same absent name in the independent caller's traceback."""
-    module = re.escape(python_module(entry))
+def client_evidence(stderr, entry, source):
+    """Distinguish a missing name or rejected call in the client from an exception in the project."""
+    module = python_module(entry)
+    pattern = re.escape(module)
     filename = re.escape("/project/" + entry)
-    lines = stderr.decode("utf-8", "replace").splitlines()
+    trace = stderr.decode("utf-8", "replace").rsplit("Traceback (most recent call last):", 1)[-1]
+    lines = trace.splitlines()
     if not lines:
-        return []
+        return {}
+    diagnostic = lines[-1].partition(". Did you mean")[0]
+    frames = re.findall(r'(?m)^  File "([^"]+)", line (\d+)(?:, in |$)', trace)
+    # A library may raise on either side of the call. Use the nearest client or project frame.
+    caller = next((path for path, _ in reversed(frames)
+                   if path == "/client/main.py" or path.startswith("/project/")), None)
+    evidence = {"client_call_error": True} if caller == "/client/main.py" else {}
     match = re.fullmatch(
-        rf"AttributeError: module '{module}' has no attribute '(\w+)'"
-        rf"|ImportError: cannot import name '(\w+)' from '{module}' \({filename}\)", lines[-1])
-    return [match[1] or match[2]] if match else []
+        rf"AttributeError: module '{pattern}' has no attribute '(\w+)'"
+        rf"|ImportError: cannot import name '(\w+)' from '{pattern}' \({filename}\)", diagnostic)
+    if not match:
+        return evidence
+    name = match[1] or match[2]
+    evidence["missing_symbols"] = [name]
+    if not frames or frames[-1][0] != "/client/main.py":
+        return evidence
+    line = frames[-1][1]
+    tree = ast.parse(source)
+    bindings = {alias.asname or module for node in tree.body if isinstance(node, ast.Import)
+                for alias in node.names if alias.name == module}
+    for node in ast.walk(tree):
+        if str(getattr(node, "lineno", None)) != line:
+            continue
+        if (match[2] and isinstance(node, ast.ImportFrom) and not node.level and node.module == module
+                and any(alias.name == name for alias in node.names)):
+            evidence["absent_symbols"] = [name]
+        if (match[1] and isinstance(node, ast.Attribute) and node.attr == name
+                and isinstance(node.value, (ast.Name, ast.Attribute)) and ast.unparse(node.value) in bindings):
+            evidence["absent_symbols"] = [name]
+    return evidence
 
 
 def _real_tests(names):
