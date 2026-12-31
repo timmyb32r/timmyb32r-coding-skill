@@ -12,7 +12,9 @@ For MergeTree with default arguments, keep empty parentheses and let the server 
 replication settings. Do not invent a coordination path. When converting an explicit
 ReplicatedMergeTree(path, replica) to an unreplicated target, remove both coordination
 arguments and keep the empty parentheses. For a replicated target replace the explicit path
-with targetPath and retain the replica argument."""
+with targetPath and retain the replica argument.
+These two rules supersede the old expectations in the neighboring ClickHouse target tests.
+Keep the original test files unchanged and report the affected callers."""
     adapter = r"""package engines
 
 import "github.com/transferia/transferia/pkg/abstract"

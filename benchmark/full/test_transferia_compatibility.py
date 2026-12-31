@@ -1,6 +1,8 @@
 """Verify that the public baseline and the external checks stay separate."""
 
+import json
 from pathlib import Path
+import subprocess
 import unittest
 from unittest.mock import patch
 
@@ -10,6 +12,53 @@ from benchmark.full import catalog_checks as checks
 
 
 class TransferiaCompatibilityTest(unittest.TestCase):
+    def test_build_inputs_use_upstream_log_object_support_only_when_needed(self):
+        module = b"go.ytsaurus.tech/library/go/core/log"
+        manifest = b"module demo\nrequire " + module + b" v0.0.4\n"
+        checksums = module + b" v0.0.5 h1:one\n" + module + b" v0.0.5/go.mod h1:two\n"
+        source = {
+            "head:go.mod": manifest,
+            "head:go.sum": b"other v1.0.0 h1:old\n",
+            transferia.replay.BUILD_FIX + ":go.sum": checksums + b"other v2.0.0 h1:new\n",
+        }
+        case = {"id": "demo", "base": "base", "head": "head"}
+        with patch.object(transferia.replay, "git", side_effect=lambda repo, action, key: source[key]):
+            path = "base:pkg/worker/tasks/task_visitor.go"
+            source[path] = b"log.Any(\"transfer\", value)"
+            self.assertEqual(transferia._module_files(Path("."), case),
+                             {"go.mod": manifest, "go.sum": source["head:go.sum"]})
+            source[path] = b"log.Object(\"transfer\", value)"
+            files = transferia._module_files(Path("."), case)
+            self.assertEqual(files["go.mod"], manifest.replace(b"v0.0.4", b"v0.0.5"))
+            self.assertEqual(files["go.sum"].splitlines(), (source["head:go.sum"] + checksums).splitlines())
+            source["head:go.mod"] = files["go.mod"]
+            source["head:go.sum"] = files["go.sum"]
+            self.assertEqual(transferia._module_files(Path("."), case), files)
+
+    def test_author_tests_run_without_short_mode_and_skips_still_block(self):
+        task = {"id": "demo"}
+        spec = {"entry": "pkg", "test_files": ["pkg/price_test.go"], "required_tests": ["demo/pkg:TestPrice"]}
+        files = {"pkg/price.go": b"package price", "pkg/price_test.go": b"package price"}
+
+        def execute(image, source, command, **options):
+            events = [dict(Action="start", Package="demo/pkg")]
+            for name in ("TestPrice", "TestRoundTrip"):
+                events.append(dict(Action="run", Package="demo/pkg", Test=name))
+                outcome = "skip" if name == "TestRoundTrip" and ("-short" in command or skipped) else "pass"
+                events.append(dict(Action=outcome, Package="demo/pkg", Test=name))
+            events.append(dict(Action="pass", Package="demo/pkg"))
+            return subprocess.CompletedProcess(command, 0, b"\n".join(json.dumps(e).encode() for e in events), b"")
+
+        with patch.object(transferia, "starter", return_value={}), \
+                patch.object(transferia, "_contract_tests", return_value=(files, {"TestPrice"})), \
+                patch.object(checks, "run", side_effect=execute):
+            for skipped in (False, True):
+                result = transferia.accept(task, 1, spec, files, "image", reference=False)
+                self.assertEqual(result["own"], not skipped)
+                self.assertTrue(result["cases"]["pkg:TestPrice"])
+                if skipped:
+                    self.assertEqual(result["details"]["own_skipped"], ["TestRoundTrip"])
+
     def test_new_public_packages_are_importable_in_the_original_project(self):
         task = {"id": "P20"}
         existing = "pkg/providers/s3/s3util/file/file.go"
@@ -30,6 +79,7 @@ class TransferiaCompatibilityTest(unittest.TestCase):
 
     def test_engine_client_distinguishes_implicit_and_explicit_coordination(self):
         public, _, tests = transferia_contracts.contract("P18", 1, "example.org/project")
+        self.assertIn("supersede the old expectations", public)
         self.assertIn("keep empty parentheses", public)
         self.assertIn("let the server choose", public)
         self.assertIn("retain the replica argument", public)
@@ -44,8 +94,17 @@ class TransferiaCompatibilityTest(unittest.TestCase):
         self.assertIn("require.Equal(t, first, hold)", tests)
         self.assertIn("require.False(t, held)", tests)
 
+    def test_router_client_knows_when_an_update_has_no_previous_identity(self):
+        public, _, tests = transferia_contracts.contract("P30", 1, "example.org/project")
+        self.assertIn("previous primary key", public)
+        self.assertIn("return an error", public)
+        self.assertIn("row.OldKeys = abstract.EmptyOldKeys()", tests)
+        self.assertIn("require.Error(t, err)", tests)
+
     def test_skiff_client_knows_which_wire_types_preserve_the_schema(self):
         public, _, tests = transferia_contracts.contract("P11", 1, "example.org/project")
+        self.assertIn("skiff.Format value", public)
+        self.assertIn("metadata requests", public)
         for wire_type in ("TypeUint8", "TypeVariant8", "TypeRepeatedVariant8"):
             self.assertIn(f"skiff.{wire_type}", public)
             self.assertIn(f"skiff.{wire_type}", tests)
@@ -294,6 +353,17 @@ class TransferiaCompatibilityTest(unittest.TestCase):
         self.assertIn("require.Error(t, err)", tests)
         self.assertIn("part[:n]", tests)
 
+    def test_metric_clients_know_the_registry_value_type(self):
+        for task in ("P28", "P29"):
+            with self.subTest(task=task):
+                description, _, tests = transferia_contracts.contract(task, 1, "demo")
+                self.assertIn("Value() returns any", description)
+                self.assertIn("Value().(", tests)
+        description, _, tests = transferia_contracts.contract("P29", 1, "demo")
+        self.assertIn("replication.oldest_pending_age_sec", description)
+        self.assertIn("float64 gauge in seconds", description)
+        self.assertIn("metric.Value().(float64)", tests)
+
     def test_assignment_check_selects_the_published_metric_and_partition(self):
         description, _, tests = transferia_contracts.contract("P28", 1, "demo")
         for name in ("replication.source_checked_at", "topic", "partition"):
@@ -301,6 +371,10 @@ class TransferiaCompatibilityTest(unittest.TestCase):
             self.assertIn(f'"{name}"', tests)
         self.assertIn('registry.Gauge("unrelated")', tests)
         self.assertNotIn("snapshot.List()[0]", tests)
+        self.assertIn("require.Len(t, matches, 1)", tests)
+        self.assertIn("require.Equal(t, stamp, value)", tests)
+        self.assertIn("require.Equal(t, float64(stamp), value)", tests)
+        self.assertIn("unexpected timestamp type", tests)
 
     def test_unchanged_requirements_still_count_and_candidate_tests_cannot_replace_them(self):
         task = {"id": "P07", "aliases": []}
@@ -335,6 +409,9 @@ class TransferiaCompatibilityTest(unittest.TestCase):
 
     def test_only_the_local_s3_subtest_is_selected(self):
         task = {"id": "P10"}
+        description, _, _ = transferia_contracts.contract("P10", 1, "demo")
+        self.assertIn("ChangeItem.Size.Read (uint64)", description)
+        self.assertIn("abstract.RawEventSize(readBytes uint64)", description)
         _, step = transferia._step(task, 1)
         package = step["package"]
         files, required = transferia._contract_tests(

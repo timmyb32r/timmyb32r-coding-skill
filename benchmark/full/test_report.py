@@ -61,6 +61,14 @@ class ReportTest(unittest.TestCase):
         self.assertIn("balance", self.markdown)
         self.assertIn("Правка в Ledger.add", self.markdown)
 
+    def test_skipped_author_tests_are_identified_separately_from_failed_assertions(self):
+        row = stage("timmy", 2, own=False)
+        row["grade"]["details"]["own_skipped"] = ["TestRoundTrip"]
+        self.rows[1] = row
+        self.build()
+        self.assertIn("пропущены собственные тесты · TestRoundTrip", self.markdown)
+        self.assertNotIn("собственные тесты упали", self.markdown)
+
     def test_external_build_errors_do_not_look_like_behavioral_failures(self):
         row = stage("timmy", 2, cases={"TestContractBalance": False})
         row["grade"]["details"] = {"build_failures": ["ledger"], "failed_packages": ["ledger"]}

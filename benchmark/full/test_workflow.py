@@ -8,7 +8,7 @@ import tempfile
 import unittest
 from unittest.mock import Mock, patch
 
-from . import artifacts, author, catalog, evidence, judge, quota, records, report, run, workflow
+from . import artifacts, author, catalog, evidence, judge, quota, records, report, run, runtime, workflow
 
 
 def _send(operation):
@@ -82,6 +82,34 @@ class RunTest(unittest.TestCase):
     def chain(self, arm):
         workflow.run_chain(self.output, self.plan, self.task, arm, None, self.budget)
 
+    def test_preflight_retries_only_interrupted_external_checks_before_launching_authors(self):
+        projects = [dict(id=name, stages=1, family="transferia")
+                    for name in ("ready", "offline", "permanent", "wrong")]
+        calls = []
+        launched = []
+
+        def reference(task, number, project, output, *, retry):
+            name = task["id"]
+            calls.append(name)
+            if name == "permanent" or (name == "offline" and calls.count(name) == 1):
+                adapter = Mock()
+                adapter.accept.side_effect = catalog.Blocked("stand unavailable")
+                project.mkdir()
+                return catalog._accept(adapter, task, number, {}, project, {})
+            passed = name != "wrong"
+            return dict(passed=passed, cases={"accept": passed}, details={})
+
+        with patch.object(catalog, "reference", side_effect=reference):
+            result = run._prepare(self.output, {"tasks": projects}, lambda task: launched.append(task["id"]))
+        self.assertCountEqual(launched, ["ready", "offline"])
+        self.assertCountEqual(calls, ["ready", "offline", "offline", "permanent", "permanent", "wrong"])
+        self.assertCountEqual(calls[:4], [item["id"] for item in projects])
+        report = artifacts.read_json(self.output / "references.json")
+        self.assertEqual(report["stages"], 2)
+        self.assertEqual(report["ready"], ["offline", "ready"])
+        self.assertEqual(set(report["problems"]), {"wrong", "permanent"})
+        self.assertEqual(result["status"], "pending")
+
     def test_independent_chains_do_not_share_edits_and_a_blocked_gate_loses(self):
         self.chain("timmy")
         self.chain("vanilla")
@@ -109,7 +137,7 @@ class RunTest(unittest.TestCase):
 
             def submit(prompt, *, before_send):
                 before_send()
-                with author.client.turn_deadline(process, 1800):
+                with author.client.turn_deadline(process, runtime.RUN_SECONDS):
                     trace(dict(method="turn/started", params={"threadId": "parent", "turn": {"id": "turn"}}))
                     (project / "api.py").write_text(f"{arm}-partial")
                     timer.call_args.args[1]()
@@ -130,7 +158,7 @@ class RunTest(unittest.TestCase):
         rows = list(workflow.rows(self.output, self.plan))
         self.assertEqual([row["status"] for row in rows], ["blocked", "skipped", "blocked", "skipped"])
         for row in rows[::2]:
-            self.assertIn("1800", row["reason"])
+            self.assertIn(str(runtime.RUN_SECONDS), row["reason"])
             self.assertTrue(row["grade"]["passed"])
             receipt = artifacts.read_json(self.output / row["artifacts"]["Сдача и события"])["result"]["receipt"]
             self.assertEqual(receipt["events"][0]["method"], "turn/started")
@@ -251,7 +279,7 @@ class RunTest(unittest.TestCase):
                 connection = author.client.Client(process, observe=trace)
 
                 def submit(prompt):
-                    with author.client.turn_deadline(process, 1800):
+                    with author.client.turn_deadline(process, runtime.RUN_SECONDS):
                         event = {"threadId": "parent", "turn": {"id": "turn", "status": "completed"}}
                         if phase != "before":
                             trace(dict(method="turn/started", params=event))

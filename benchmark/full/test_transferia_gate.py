@@ -102,6 +102,18 @@ class TransferiaGateTest(unittest.TestCase):
         self.assertIn("kind=keep only for a call available on the original project", instructions)
         self.assertIn("kind correction and preserve every other field", instructions)
         self.assertIn("construct a valid input", instructions)
+        self.assertIn("verified constructor and accessor", instructions)
+        self.assertIn("trace your test fixtures through production validation", instructions)
+        self.assertIn("observed tests even on failure", instructions)
+        self.assertIn("action=preview", instructions)
+        self.assertIn("before the first check", instructions)
+        self.assertIn("one operation per file", instructions)
+        self.assertIn("one literal patch per call", instructions)
+        self.assertIn("text(await tools.apply_patch(", instructions)
+        self.assertIn("without variables", instructions)
+        self.assertIn("Launch each reviewer in its own tool call", instructions)
+        self.assertIn("only agent_type, task_name, fork_turns and message", instructions)
+        self.assertIn("before waiting for either verdict", instructions)
         self.assertIn("read the result", instructions)
         self.assertIn("updating only data.interface", instructions)
         self.assertIn("production caller", instructions)
@@ -110,7 +122,12 @@ class TransferiaGateTest(unittest.TestCase):
         self.assertIn("actual types and entry point", instructions)
         self.assertIn("save_cases=true", instructions)
         self.assertIn("every production caller", instructions)
+        self.assertIn("primary key changes", instructions)
+        self.assertIn("lost acknowledgement", instructions)
+        self.assertIn("column order", instructions)
         self.assertIn("second call", instructions)
+        self.assertIn("earlier result after that reuse", instructions)
+        self.assertIn("Make ownership explicit", instructions)
         self.assertIn("separate test file", instructions)
 
     def test_go_author_receives_the_regression_replay_constraint(self):
@@ -119,6 +136,11 @@ class TransferiaGateTest(unittest.TestCase):
             stage = _stage(task, Path(work) / "project", live=False)
         instructions = runtime._timmy_instructions(stage["profile"])
         self.assertIn("inside the named test", instructions)
+        self.assertIn("data.go_test", instructions)
+        self.assertIn("caller:TestQuote", instructions)
+        self.assertIn("freeze.confirmed_declarations", instructions)
+        self.assertIn("same import path in external tests", instructions)
+        self.assertIn("cases that must fail on the baseline", instructions)
         self.assertIn("Avoid aliases for new types", instructions)
         self.assertIn("contract.inspections", instructions)
         self.assertNotIn("inside the named test", runtime._timmy_instructions({"language": "python"}))
@@ -129,7 +151,8 @@ class TransferiaGateTest(unittest.TestCase):
         calls = {"P02": "DiagnosticDedup", "P09": "DiagnosticChunkReader", "P10": "DiagnosticSnapshot",
                  "P11": "DiagnosticSkiff",
                  "P12": "DiagnosticInsertPlan", "P16": "DiagnosticRunPod", "P24": "SplitTableDDL",
-                 "P26": "NewEncryptingWriter", "P28": "RegisterPartition", "P29": "NewPendingMeter",
+                 "P25": "ConnectNativeWithResolver", "P26": "NewEncryptingWriter",
+                 "P28": "RegisterPartition", "P29": "NewPendingMeter",
                  "P30": "NewContractRouter", "E02": "ExtractNameClusterEngine", "E03": "ContractQueue"}
         for task in catalog._transferia():
             if task["id"] not in calls:
@@ -148,7 +171,63 @@ class TransferiaGateTest(unittest.TestCase):
                 self.assertEqual(inspection["proof"], "inspection")
                 self.assertIn(inspection["source"], stage["prompt"])
                 self.assertEqual([item["source"] for item in gate_mcp._process_requirements(requirements)], [call])
-                self.assertIn("contract.inspections", runtime._timmy_instructions(profile))
+                instructions = runtime._timmy_instructions(profile)
+                self.assertIn("contract.inspections", instructions)
+                self.assertIn("Before begin", instructions)
+                self.assertIn("Register the corresponding offline behavior", instructions)
+
+    def test_independent_client_receives_the_published_skiff_accessor_before_editing(self):
+        task = next(item for item in catalog._transferia() if item["id"] == "P11")
+        with tempfile.TemporaryDirectory() as work:
+            root = Path(work).resolve() / "project"
+            stage = _stage(task, root, live=False)
+            subprocess.run(["git", "init", "-q", str(root)], check=True)
+            directory = root.parent / "gate"
+            Store(directory)
+            profile = dict(stage["profile"], root=str(root), transport="mcp")
+            path = directory / "profile.json"
+            path.write_bytes(canonical([profile]))
+            path.chmod(0o600)
+            event = dict(session_id="test", turn_id="parent", cwd=str(root))
+            context = handle_event(dict(event, hook_event_name="UserPromptSubmit", prompt=stage["prompt"]),
+                                   directory)["hookSpecificOutput"]["additionalContext"]
+            run = re.search(r"Quality Gate R=(\w+)", context)[1]
+            requirement = dict(id="wire", source="Return the production wire format and a reusable row decoder.",
+                               kind="add", proof="process", stage="now", when="reading a single table",
+                               expect="a schema with the declared types", regression=profile["required_tests"][0])
+
+            def tester(inputs, *, record):
+                signature = "skiff.SingleSchema(format *skiff.Format) (*skiff.Schema, error)"
+                self.assertIn(signature, inputs["public_interface"])
+                self.assertIn(signature, inputs["prompt"])
+                self.assertIn("resolved, err := types.Resolve(kind)", inputs["public_interface"])
+                self.assertIn("resolved, err := types.Resolve(kind)", inputs["prompt"])
+                self.assertEqual(len(inputs["requirements"]), 1)
+                return dict(assignment=inputs["assignment"], gaps=[], questions=["Which table?"], cases=[])
+
+            with patch.object(gate_mcp.isolated_tester, "generate", side_effect=tester) as generate:
+                data = dict(request=stage["prompt"], requirements=[requirement])
+                arguments = dict(action="begin", run=run, data=data)
+                call = dict(tool_name="mcp__timmy__gate", tool_use_id="wire", tool_input=arguments)
+                self.assertEqual(handle_event(dict(event, hook_event_name="PreToolUse", **call), directory), {})
+                result = gate_mcp.dispatch(directory, root, arguments)
+                handle_event(dict(event, hook_event_name="PostToolUse", tool_response={"structuredContent": result},
+                                  **call), directory)
+            generate.assert_called_once()
+            self.assertEqual(result["questions"], ["Which table?"])
+            self.assertFalse((root / "timmy_regressions.json").exists())
+
+    def test_native_pool_recovery_requires_review_and_live_acceptance(self):
+        task = next(item for item in catalog._transferia() if item["id"] == "P25")
+        with tempfile.TemporaryDirectory() as work:
+            stage = _stage(task, Path(work) / "project", live=False)
+        inspection, = stage["profile"]["inspections"]
+        self.assertIn(inspection["source"], stage["prompt"])
+        self.assertIn("same pool", inspection["expect"])
+        self.assertIn("only in external acceptance", stage["prompt"])
+        _, _, tests = transferia.transferia_contracts.contract("P25", 1, "example.org/project")
+        self.assertIn("func TestContractRefreshOnReconnect", tests)
+        self.assertIn("require.Equal(t, uint64(1), count)", tests)
 
     def test_startup_wiring_is_reviewed_separately_from_the_public_encoder(self):
         from timmy_gate import project_requirements

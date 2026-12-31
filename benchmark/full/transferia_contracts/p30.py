@@ -7,6 +7,9 @@ def contract(number):
 (interface with Normalize(context.Context, []abstract.ChangeItem) ([]abstract.ChangeItem, error), error).
 Use the existing project pkg/abstract types. The adapter creates one unsharded owner. Route only
 its table. Changing the primary key must produce the old deletion and the new insertion in order.
+For an update with no previous primary key, return an error before routing. The new key alone
+cannot identify the old row. Preserve column names and their value positions when reconstructing
+a partial row. If the previous row cannot be recovered, stop before acknowledging the change.
 Also expose NewContractRanges(table abstract.TableID, key abstract.ColSchema, boundary int32)
 with the same return type. Assign keys below the boundary to part "low", and the rest to "high".
 An update that keeps its key produces one full insertion with no old keys.""",

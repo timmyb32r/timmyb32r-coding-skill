@@ -212,9 +212,9 @@ def go_environment():
     }
 
 
-def go_tests(image, files, package, required, *, selected=False, skip=(), timeout=90, database=None):
+def go_tests(image, files, package, required, *, selected=False, skip=(), timeout=90, database=None, short=True):
     """Return actual test names and failures, including skipped and incomplete runs."""
-    command = go_command(package, required, selected=selected, skip=skip, timeout=timeout)
+    command = go_command(package, required, selected=selected, skip=skip, timeout=timeout, short=short)
     env = go_environment()
     if database:
         env["RECIPE_CLICKHOUSE_NATIVE_PORT"] = "9000"

@@ -41,6 +41,7 @@ class Observation:
     shell: bool = False
     finding: dict[str, str] = field(default_factory=dict)
     checks: dict = field(default_factory=dict)
+    fixed: list[str] = field(default_factory=list)
 
 
 @dataclass(frozen=True)
@@ -351,7 +352,13 @@ class ReviewSession:
             entry.checks.update(event.checks)
         elif self.gate.client:
             for finding, text in event.finding.items():
-                self.findings.setdefault(finding, (entry.pair_id, text))
+                if finding not in self.findings:
+                    self.findings[finding] = (entry.pair_id, text)
+                    continue
+                # Keep the original question and both reviewers' counterexamples under one ID.
+                pair, original = self.findings[finding]
+                notes = dict.fromkeys(original.splitlines() + text.splitlines())
+                self.findings[finding] = (pair, "\n".join(notes))
 
     def review_questions(self):
         # The other participant can finish its original brief until the pair closes.
@@ -497,6 +504,8 @@ class ReviewSession:
         if self.gate:
             entry.client = self.gate.client
             entry.root = self.gate.root
+            if self.gate.admission:
+                entry.checked_key = self.gate.admission[2]
         self.assignments.append(entry)
         self.outcome.clear()
 
@@ -746,6 +755,7 @@ class ReviewSession:
                 return
         if entry.child != event.agent or not turn.finish(event.verdict):
             return
+        turn.fixed = [name for name in event.fixed if name not in event.finding]
         if self.closed:
             return
         if entry.scope == "previous_request":
@@ -774,11 +784,30 @@ class ReviewSession:
             return
         statuses = {a.status for a in pair.values()}
         if "CHANGES" in statuses and statuses <= {"PASS", "CHANGES", "CANCELLED"}:
+            if phase == INITIAL and statuses <= {"PASS", "CHANGES"}:
+                self.credit_verified_fixes(pair)
             self.retire()
         elif phase == INITIAL and statuses == {"PASS"}:
             # Strict PASS requires an answer to every question in this pair's brief.
             for finding in self.review_questions():
                 self.correction(finding)
+
+    def credit_verified_fixes(self, pair):
+        """A new objection still rejects this pair. Only a joint check of the prior fix earns progress."""
+        if not self.gate or not self.gate.client or not self.rejected_pairs:
+            return
+        previous = self.rejected_pairs[-1]
+        old_keys = {a.checked_key for a in self.assignments if a.pair_id == previous}
+        keys = {a.checked_key for a in pair.values()}
+        if len(keys) != 1 or "" in keys | old_keys or keys & old_keys:
+            return
+        confirmed = set(self.review_questions())
+        for entry in pair.values():
+            if entry.status == "CHANGES":
+                current = entry.participant.turns[entry.participant.current]
+                confirmed.intersection_update(current.fixed)
+        for name in sorted(confirmed):
+            self.correction(name)
 
     def status(self, now):
         phase = self.phase

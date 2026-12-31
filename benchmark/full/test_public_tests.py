@@ -65,6 +65,7 @@ class ProjectTests(unittest.TestCase):
             run.return_value = subprocess.CompletedProcess([], 0, b"PASS", b"")
             self.assertEqual(connection._read(), event)
             self.assertEqual(run.call_args.args[2][-1], ".")
+            self.assertNotIn("-short", run.call_args.args[2])
             self.assertEqual(run.call_args.kwargs["env"]["GOPROXY"], "off")
         message = json.loads(process.stdin.getvalue())
         self.assertEqual(message["id"], 17)

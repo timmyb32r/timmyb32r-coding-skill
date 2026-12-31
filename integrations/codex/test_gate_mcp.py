@@ -106,7 +106,7 @@ class GateMcpTests(unittest.TestCase):
         path = self.directory / "installation.json"
         path.write_bytes(canonical(config))
         binding(self.directory, session_key("test")).write_bytes(canonical(
-            dict(root=str(self.root), installation=digest(config), expires=time.time() + 60, hooks="verified")))
+            dict(root=str(self.root), installation=digest(config), expires_monotonic=time.monotonic() + 60, hooks="verified")))
         path.write_bytes(canonical(dict(config, version=2)))
         self.denied(self.review())
         path.write_bytes(canonical(config))
@@ -122,7 +122,7 @@ class GateMcpTests(unittest.TestCase):
         path = self.directory / "installation.json"
         path.write_bytes(canonical(config))
         binding(self.directory, session_key("test")).write_bytes(canonical(
-            dict(root=str(self.root), installation=digest(config), expires=time.time() + 60, hooks="verified")))
+            dict(root=str(self.root), installation=digest(config), expires_monotonic=time.monotonic() + 60, hooks="verified")))
         def generate(request):
             path.write_bytes(canonical(dict(config, version=2)))
             return self.generate(request)
@@ -180,6 +180,8 @@ class GateMcpTests(unittest.TestCase):
         result = self.invoke(invalid)
         self.assertEqual(result["status"], "BLOCKED")
         self.assertIn("regression", result["reason"])
+        self.assertIn(self.requirement["regression"], result["reason"])
+        self.assertIn("contract.required_tests", result["reason"])
         self.assertNotIn("ticket", self.store.read(self.run_id))
         self.tester.assert_not_called()
         self.assertEqual(self.invoke(self.begin)["status"], "PASS")
@@ -244,6 +246,137 @@ class GateMcpTests(unittest.TestCase):
                           data=dict(request=self.prompt, requirements=[self.requirement]))
         self.case = dict(self.case, adapter="project", fixture="project", args=["import price\nprint(price.total(7))"],
                          expect={"exit": 0, "stdout": {"op": "json", "value": 9}})
+
+    def test_project_check_can_finish_a_slow_read_without_extending_the_hook_budget(self):
+        from gate import snapshot
+        self.project_prompt()
+        self.tester.side_effect = lambda request, **kwargs: dict(
+            assignment=request["assignment"], gaps=[], questions=[], cases=[self.case])
+        self.price_baseline()
+        self.assertEqual(self.invoke(self.begin)["status"], "PASS")
+        self.assertEqual(self.invoke(dict(action="freeze", run=self.run_id, data={"save_cases": True}))["status"],
+                         "PASS")
+        with self.project_edit():
+            (self.root / "price.py").write_text("def total(amount): return amount + 2\n")
+            (self.root / "test_price.py").write_text("""import unittest, price
+class Price(unittest.TestCase):
+    def test_total(self):
+        self.assertEqual(price.total(7), 9)
+""")
+        self.mock("gate.runner.run", lambda *args, **kwargs: [
+            observation("build", "PASS", "built"),
+            observation("tests", "PASS", {"discovered": ["test_smoke.Smoke.test_import",
+                                                           self.requirement["regression"]]}),
+            observation(self.case["case"], "PASS", "matched"),
+        ])
+        request = dict(action="check", run=self.run_id)
+        read = snapshot._read_tree
+        duration = 2
+
+        def delayed(*args, **kwargs):
+            snapshot._remaining(args[1] - duration)
+            return read(*args, **kwargs)
+
+        with patch.object(snapshot, "_read_tree", side_effect=delayed):
+            result = self.invoke(request)
+            self.assertEqual(result["status"], "PASS", result)
+            with self.assertRaisesRegex(ValueError, "snapshot time budget exceeded"):
+                snapshot.copy_digest(Path(result["candidate_path"]))
+            duration = 8
+            failed = self.invoke(request)
+            self.assertEqual(failed["status"], "BLOCKED")
+            self.assertIn("snapshot time budget exceeded", failed["reason"])
+        self.assertEqual(self.store.read(self.run_id)["attempt"], 1)
+
+    def test_preview_runs_draft_tests_without_authorizing_review_or_pinning_the_fixture(self):
+        self.project_prompt()
+        original = self.root / "test_smoke.py"
+        original.write_text("original")
+        self.tester.side_effect = lambda request, **kwargs: dict(
+            assignment=request["assignment"], gaps=[], questions=[], cases=[self.case])
+        self.price_baseline()
+        preview = dict(action="preview", run=self.run_id)
+        self.assertEqual(self.invoke(self.begin)["status"], "PASS")
+        self.assertEqual(self.invoke(preview)["status"], "BLOCKED")
+        self.assertEqual(self.invoke(dict(action="freeze", run=self.run_id, data={"save_cases": True}))["status"],
+                         "PASS")
+        fixture = self.root / "test_price.py"
+        with self.project_edit():
+            fixture.write_text("draft")
+
+        def run(tree, profile, cases, **kwargs):
+            self.assertNotEqual(tree, self.root)
+            self.assertEqual(cases, [])
+            result = "FAIL" if (tree / fixture.name).read_text() == "draft" else "PASS"
+            return [observation("build", "PASS", "built"),
+                    observation("tests", result, {"discovered": [self.requirement["regression"]]})]
+
+        with patch("gate.runner.run", side_effect=run):
+            with self.project_edit():
+                original.write_text("changed")
+            self.assertEqual(self.invoke(preview)["status"], "BLOCKED")
+            with self.project_edit():
+                original.write_text("original")
+            self.assertEqual(self.invoke(preview)["status"], "FAIL")
+            with self.project_edit():
+                fixture.write_text("corrected")
+            self.assertEqual(self.invoke(preview)["status"], "PASS")
+
+        def changed_during_preview(tree, profile, cases, **kwargs):
+            fixture.write_text("changed during execution")
+            return run(tree, profile, cases, **kwargs)
+
+        with patch("gate.runner.run", side_effect=changed_during_preview):
+            self.assertEqual(self.invoke(preview)["status"], "STALE")
+        with self.project_edit():
+            fixture.write_text("corrected")
+        state = self.store.read(self.run_id)
+        self.assertEqual(state["attempt"], 0)
+        self.assertIsNone(state["result"])
+        self.assertFalse(state.get("protected_files"))
+        self.denied(self.review())
+        self.assertEqual(self.invoke(dict(action="status", run=self.run_id))["next"], "check")
+        self.invoke(dict(action="check", run=self.run_id))
+        self.assertEqual(self.store.read(self.run_id)["attempt"], 1)
+        self.assertEqual(self.invoke(preview)["status"], "BLOCKED")
+
+    def test_preview_detects_unconfirmed_declarations_before_pinning_a_test(self):
+        self.project_prompt()
+        self.tester.side_effect = lambda request, **kwargs: dict(
+            assignment=request["assignment"], gaps=[], questions=[], cases=[self.case])
+        self.mock("gate.runner.run", lambda *args, **kwargs: [
+            observation("build", "PASS", "built"),
+            observation("tests", "PASS", {"discovered": ["test_smoke.Smoke.test_import"]}),
+            observation(self.case["case"], "FAIL", {"missing_symbols": ["total"]}),
+        ])
+        self.assertEqual(self.invoke(self.begin)["status"], "PASS")
+        frozen = self.invoke(dict(action="freeze", run=self.run_id, data={"save_cases": True}))
+        name = self.requirement["regression"]
+        confirmed, = frozen["confirmed_declarations"][name]
+        preview = dict(action="preview", run=self.run_id)
+        fixture = self.root / "test_price.py"
+
+        def run(tree, profile, cases, *, baseline, regressions=()):
+            self.assertEqual(cases, [])
+            symbols = (tree / fixture.name).read_text().split()
+            replay = observation("tests", "FAIL", {"failed": [name], "missing_declarations": {name: symbols}})
+            return [observation("build", "PASS", "built"),
+                    observation("tests", "PASS", {"discovered": [name], "baseline_regression": replay})]
+
+        with patch("gate.runner.run", side_effect=run) as runner:
+            with self.project_edit():
+                fixture.write_text(f"{confirmed} helper")
+            draft = self.invoke(preview)
+            self.assertEqual(draft["status"], "BLOCKED")
+            self.assertEqual(draft["results"][1]["evidence"]["unconfirmed_declarations"], {name: ["helper"]})
+            self.assertEqual(runner.call_args.kwargs["regressions"], [name])
+            with self.project_edit():
+                fixture.write_text(confirmed)
+            self.assertEqual(self.invoke(preview)["status"], "PASS")
+        state = self.store.read(self.run_id)
+        self.assertEqual(state["attempt"], 0)
+        self.assertFalse(state.get("protected_files"))
+        self.denied(self.review())
 
     def test_freeze_saves_only_approved_project_cases_before_editing(self):
         self.project_prompt()
@@ -763,7 +896,7 @@ class GateMcpTests(unittest.TestCase):
         self.assertEqual(rejected["reason"], "client does not import the project package")
         self.assertEqual(self.tester.call_count, 2)
 
-    def test_go_client_import_error_replaces_only_the_bad_probe(self):
+    def go_project_prompt(self):
         self.project_prompt(name="example.org/rates:TestTotal")
         path = self.directory / "profile.json"
         profile, = decode(path.read_bytes())
@@ -773,6 +906,36 @@ class GateMcpTests(unittest.TestCase):
         context = self.send("UserPromptSubmit", prompt=self.prompt)["hookSpecificOutput"]["additionalContext"]
         self.run_id = re.search(r"Quality Gate R=(\w+)", context)[1]
         self.begin["run"] = self.run_id
+
+    def test_go_preview_after_check_does_not_replace_the_review_snapshot(self):
+        self.go_project_prompt()
+        self.case["args"] = ['package main\nimport _ "example.org/rates"\nfunc main() {}']
+        self.tester.side_effect = lambda request, **kwargs: dict(
+            assignment=request["assignment"], cases=[self.case], gaps=[], questions=[])
+        self.price_baseline()
+        self.assertEqual(self.invoke(self.begin)["status"], "PASS")
+        preview = dict(action="preview", run=self.run_id, data={"go_test": "caller:TestQuote"})
+        self.assertEqual(self.invoke(preview)["status"], "BLOCKED")
+        freeze = dict(action="freeze", run=self.run_id, data={"save_cases": True})
+        self.assertEqual(self.invoke(freeze)["status"], "PASS")
+        self.invoke(dict(action="check", run=self.run_id))
+        before = self.store.read(self.run_id)
+        self.assertEqual(before["attempt"], 1)
+        result = observation("tests", "PASS", {"passed": ["example.org/rates/caller:TestQuote"]})
+        with patch("gate.runner.preview_go_test", return_value=result) as probe:
+            response = self.invoke(preview)
+            self.assertEqual(response["status"], "PASS", response)
+            self.assertTrue(response["preview"])
+            self.assertEqual(response["results"], [result])
+            self.assertEqual(probe.call_args.args[-1], "caller:TestQuote")
+            self.assertNotEqual(probe.call_args.args[0], self.root)
+            self.assertEqual(self.store.read(self.run_id), before)
+            invalid = dict(preview, data={"go_test": "caller:TestQuote", "args": ["-run=."]})
+            self.assertEqual(self.invoke(invalid)["status"], "BLOCKED")
+            probe.assert_called_once()
+
+    def test_go_client_import_error_replaces_only_the_bad_probe(self):
+        self.go_project_prompt()
         self.case["args"] = ['package main\nimport _ "example.org/rates/prce"\nfunc main() {}']
         self.tester.side_effect = lambda request, **kwargs: dict(
             assignment=request["assignment"], cases=[self.case], gaps=[], questions=[])
@@ -1102,6 +1265,21 @@ class GateMcpTests(unittest.TestCase):
         self.assertNotEqual(self.invoke(self.begin)["ticket"], first["ticket"])
         self.assertEqual(self.tester.call_count, 2)
 
+    def test_freeze_shows_the_declarations_covered_by_the_independent_client(self):
+        self.project_prompt()
+        self.tester.side_effect = lambda request, **kwargs: dict(
+            assignment=request["assignment"], cases=[self.case], gaps=[], questions=[])
+        baseline = [observation("build", "PASS", "built"), observation("tests", "PASS", {"passed": []}),
+                    observation(self.case["case"], "FAIL", {"missing_symbols": ["total", "total"]})]
+        with patch("gate.runner.run", return_value=baseline):
+            self.assertEqual(self.invoke(self.begin)["status"], "PASS")
+            frozen = self.invoke(dict(action="freeze", run=self.run_id, data={"save_cases": True}))
+        expected = {self.requirement["regression"]: ["total"]}
+        self.assertEqual(frozen["confirmed_declarations"], expected)
+        status = self.invoke(dict(action="status", run=self.run_id))
+        self.assertEqual(status["confirmed_declarations"], expected)
+        self.assertEqual(status["next"], "check")
+
     def test_project_missing_declaration_must_match_the_independent_client(self):
         self.project_prompt()
         self.tester.side_effect = lambda request, **kwargs: dict(
@@ -1428,7 +1606,7 @@ class Price(unittest.TestCase):
         (self.directory / "installation.json").write_bytes(canonical(config))
         path = binding(self.directory, session_key(self.event["session_id"]))
         path.write_bytes(canonical(dict(root=str(self.root), installation=digest(config),
-                                        expires=time.time() + 60, hooks="verified")))
+                                        expires_monotonic=time.monotonic() + 60, hooks="verified")))
         return path
 
     def client_event(self, kind, *, hooks="verified", **fields):
@@ -1788,12 +1966,30 @@ class Price(unittest.TestCase):
     def reported_defects(self):
         self.bind_client()
         self.assertEqual(self.invoke(self.submit_candidate())["status"], "PASS")
-        self.strict_vote("[review]", "timmy_reviewer", "CHANGES\nMissing check\nWrong return")
+        context = self.strict_vote("[review]", "timmy_reviewer", "CHANGES\nMissing check\nWrong return")
+        self.assertIn("Один дефект на строку", context)
+        self.assertIn("без заголовков", context)
+        self.assertIn("Успешные inspection перечисляй только при PASS", context)
         self.strict_vote("[review]", "timmy_architect", "PASS")
         status = self.invoke(dict(action="status", run=self.run_id))["review"]
         self.assertEqual(status["initial"], 0)
         self.assertEqual(len(status.get("findings", [])), 2)
         return status["findings"]
+
+    def test_status_recovers_full_review_text_after_a_truncated_brief(self):
+        self.bind_client()
+        check = self.submit_candidate()
+        self.assertEqual(self.invoke(check)["status"], "PASS")
+        notes = ["Missing check " + "x" * 4500, "Wrong return on empty input"]
+        self.strict_vote("[review]", "timmy_reviewer", "CHANGES\n" + "\n".join(notes))
+        self.strict_vote("[review]", "timmy_architect", "PASS")
+        self.assertEqual(self.invoke(check)["status"], "PASS")
+        status = dict(action="status", run=self.run_id)
+        review = self.invoke(status)["review"]
+        self.assertEqual(review["finding_details"], dict(zip(review["findings"], notes, strict=True)))
+        self.assertEqual(self.invoke(status)["review"], review)
+        self.strict_vote("[review]", "timmy_reviewer", "PASS")
+        self.assertEqual(self.invoke(status)["review"]["initial"], 0)
 
     def test_new_check_carries_an_objection_from_an_incomplete_pair(self):
         self.bind_client()
@@ -1841,9 +2037,28 @@ class Price(unittest.TestCase):
         self.assertIn(f"{report['findings'][0]}: Missing flag", context)
         self.assertIn(f"{report['findings'][1]}: using timmy-posd failed", context)
 
+    def test_malformed_launch_cannot_reserve_a_slot_before_codex_rejects_it(self):
+        self.bind_client()
+        self.assertEqual(self.invoke(self.submit_candidate())["status"], "PASS")
+        args = dict(agent_type="timmy_reviewer", task_name="review_first", message="[review]", fork_turns="none")
+        for field in ("target", "unexpected"):
+            call = self.call({**args, field: "reviewer"}, "collaborationspawn_agent")
+            denial = self.send("PreToolUse", **call)
+            self.denied(denial)
+            self.assertIn(field, denial["hookSpecificOutput"]["permissionDecisionReason"])
+            status = self.invoke(dict(action="status", run=self.run_id))["review"]
+            self.assertEqual(status["roles"]["timmy_reviewer"], "OPEN")
+            self.assertFalse(status["busy"])
+        for phase in ("[review]", "[final-review]"):
+            for role in ("timmy_reviewer", "timmy_architect"):
+                self.strict_vote(phase, role, "PASS")
+        self.confirm(self.send("Stop"))
+        self.assertEqual(receipt(self.directory, self.root, self.run_id)["status"], "PASS")
+
     def test_strict_verdict_needs_a_check_for_each_objection(self):
         first, second = self.reported_defects()
         context = self.strict_vote("[review]", "timmy_reviewer", "PASS")
+        self.assertIn("ID: исправлено", context)
         self.assertIn(f"{first}: Missing check", context)
         self.assertIn(f"{second}: Wrong return", context)
         self.strict_vote("[review]", "timmy_architect", f"PASS\n{first}: verified the CLI")
@@ -1871,6 +2086,154 @@ class Price(unittest.TestCase):
         source.write_text(contents.replace(before, after, 1))
         self.send("PostToolUse", **edit, tool_response={"status": "completed"})
         self.assertEqual(self.invoke(dict(action="check", run=self.run_id))["status"], "PASS")
+
+    def test_strict_review_credits_jointly_verified_fix_even_with_new_findings(self):
+        first, second = self.reported_defects()
+        status = dict(action="status", run=self.run_id)
+        self.edit_and_recheck("main.go", 'flags.Int("id", 0, "report id")',
+                              'flags.Int("id", 0, "report id (7 or 9)")')
+        answers = f"{first}: checked the flag description\n{second}: checked the returned code"
+        self.strict_vote("[review]", "timmy_reviewer", "PASS\n" + answers)
+        self.strict_vote("[review]", "timmy_architect",
+                         "CHANGES\n" + answers.replace(": ", ": исправлено ") + "\nNew problem in parsing")
+        review = self.invoke(status)["review"]
+        self.assertEqual(review["initial"], 0)
+        self.edit_and_recheck("main.go", 'flags.Int("id", 0, "report id (7 or 9)")',
+                              'flags.Int("id", 0, "report id (7 or 9, decimal)")')
+        answers = "\n".join(f"{name}: verified {text}" for name, text in review["finding_details"].items())
+        self.strict_vote("[review]", "timmy_architect", "PASS\n" + answers)
+        self.strict_vote("[review]", "timmy_reviewer",
+                         "CHANGES\n" + answers.replace(": ", ": исправлено ") + "\nMissing error message")
+        review = self.invoke(status)["review"]
+        self.assertEqual(review["rejected_rounds"], 3)
+        self.assertEqual(review["completion"], "WAITING")
+        self.assertCountEqual(review["finding_details"].values(),
+                              ["Missing check", "Wrong return", "New problem in parsing", "Missing error message"])
+        self.assertEqual(self.send("Stop")["decision"], "block")
+        answers = "\n".join(f"{name}: verified {text}" for name, text in review["finding_details"].items())
+        for phase in ("[review]", "[final-review]"):
+            for role in ("timmy_reviewer", "timmy_architect"):
+                self.strict_vote(phase, role, "PASS\n" + answers)
+        self.confirm(self.send("Stop"))
+        self.assertEqual(receipt(self.directory, self.root, self.run_id)["status"], "PASS")
+
+    def test_review_uses_the_same_id_for_plain_and_inline_code_answers(self):
+        first, second = self.reported_defects()
+        status = dict(action="status", run=self.run_id)
+        self.edit_and_recheck("main.go", 'flags.Int("id", 0, "report id")',
+                              'flags.Int("id", 0, "report id (7 or 9)")')
+        self.strict_vote("[review]", "timmy_reviewer",
+                         f"CHANGES\n{first}: исправлено. Проверил описание флага\n{second}: ошибка возврата")
+        self.strict_vote("[review]", "timmy_architect",
+                         f"CHANGES\n`{first}`: исправлено. Проверил описание флага\n`{second}`: пустой ввод падает")
+        review = self.invoke(status)["review"]
+        self.assertEqual(review["findings"], [first, second])
+        self.assertIn("пустой ввод падает", review["finding_details"][second])
+        self.assertEqual(review["initial"], 0)
+        self.edit_and_recheck("main.go", 'flags.Int("id", 0, "report id (7 or 9)")',
+                              'flags.Int("id", 0, "report id (7 or 9, decimal)")')
+        for phase in ("[review]", "[final-review]"):
+            for role in ("timmy_reviewer", "timmy_architect"):
+                self.strict_vote(phase, role, f"PASS\n`{first}`: checked flag\n`{second}`: checked exit")
+        self.confirm(self.send("Stop"))
+        self.assertEqual(receipt(self.directory, self.root, self.run_id)["status"], "PASS")
+
+    def test_strict_review_distinguishes_confirmed_and_partial_fixes(self):
+        first, second = self.reported_defects()
+        status = dict(action="status", run=self.run_id)
+        self.edit_and_recheck("main.go", 'flags.Int("id", 0, "report id")',
+                              'flags.Int("id", 0, "report id (7 or 9)")')
+        self.strict_vote("[review]", "timmy_reviewer",
+                         f"PASS\n{first}: checked the flag description\n{second}: checked the returned code")
+        partial = f"{second}: исправлено частично, пустой ввод ещё падает"
+        self.strict_vote("[review]", "timmy_architect",
+                         f"CHANGES\n{first}: исправлено, как проверено по описанию флага\n{partial}")
+        report = self.invoke(status)["review"]
+        self.assertEqual(report["findings"], [first, second])
+        self.assertEqual(report["finding_details"][first], "Missing check")
+        self.assertEqual(report["finding_details"][second].splitlines(),
+                         ["Wrong return", partial.partition(": ")[2]])
+        self.assertEqual(report["rejected_rounds"], 2)
+        self.assertEqual(report["initial"], 0)
+
+    def test_strict_review_keeps_one_question_for_repeated_objections(self):
+        first, second = self.reported_defects()
+        status = dict(action="status", run=self.run_id)
+        old = 'flags.Int("id", 0, "report id")'
+        for attempt in range(2):
+            new = f'flags.Int("id", 0, "report id {attempt}")'
+            self.edit_and_recheck("main.go", old, new)
+            old = new
+            for role, example in (("timmy_reviewer", "empty input"), ("timmy_architect", "negative id")):
+                context = self.strict_vote("[review]", role,
+                                           f"CHANGES\n{first}: still fails on {example}\n{second}: wrong exit code")
+                if attempt:
+                    self.assertIn("empty input", context)
+                    self.assertIn("negative id", context)
+            report = self.invoke(status)["review"]
+            self.assertEqual(report["findings"], [first, second])
+            details = report["finding_details"]
+            self.assertIn("Missing check", details[first])
+            self.assertIn("empty input", details[first])
+            self.assertIn("negative id", details[first])
+            self.assertEqual(details[first].count("empty input"), 1)
+            self.assertIn("Wrong return", details[second])
+            self.assertIn("wrong exit code", details[second])
+            self.assertEqual(report["initial"], 0)
+        self.assertEqual(report["completion"], "BLOCKED")
+
+    def test_strict_review_counts_each_jointly_verified_fix_once(self):
+        fixed, open_issue = self.reported_defects()
+        status = dict(action="status", run=self.run_id)
+        old = 'flags.Int("id", 0, "report id")'
+        for attempt in range(3):
+            new = f'flags.Int("id", 0, "report id {attempt}")'
+            self.edit_and_recheck("main.go", old, new)
+            old = new
+            confirmed = f"{fixed}: исправлено. Проверил описание флага"
+            unresolved = f"{open_issue}: ошибка возврата на пустом входе"
+            for role in ("timmy_reviewer", "timmy_architect"):
+                self.strict_vote("[review]", role, f"CHANGES\n{confirmed}\n{unresolved}")
+            report = self.invoke(status)["review"]
+            self.assertEqual(report["initial"], 0)
+            self.assertIn(open_issue, report["findings"])
+            self.assertNotIn(confirmed, report["finding_details"].values())
+            self.assertEqual(report["completion"], "BLOCKED" if attempt == 2 else "WAITING")
+
+    def test_strict_review_does_not_credit_a_conflicting_answer(self):
+        fixed, other = self.reported_defects()
+        status = dict(action="status", run=self.run_id)
+        old = 'flags.Int("id", 0, "report id")'
+        for attempt in range(2):
+            new = f'flags.Int("id", 0, "report id {attempt}")'
+            self.edit_and_recheck("main.go", old, new)
+            old = new
+            confirmed = f"{fixed}: исправлено проверкой флага"
+            unresolved = f"{fixed}: при пустом вводе проверка всё ещё отсутствует"
+            self.strict_vote("[review]", "timmy_reviewer", f"CHANGES\n{confirmed}\n{unresolved}")
+            self.strict_vote("[review]", "timmy_architect", f"CHANGES\n{confirmed}\n{other}: ошибка возврата")
+        report = self.invoke(status)["review"]
+        self.assertEqual(report["findings"], [fixed, other])
+        self.assertIn(unresolved.partition(": ")[2], report["finding_details"][fixed].splitlines())
+        self.assertEqual(report["completion"], "BLOCKED")
+
+    def test_strict_new_objections_do_not_earn_credit_without_a_joint_fix_on_a_new_version(self):
+        self.reported_defects()
+        status = dict(action="status", run=self.run_id)
+        for attempt in range(2):
+            previous = self.invoke(status)["review"]
+            answers = "\n".join(f"{name}: исправлено проверкой {text}"
+                                for name, text in previous["finding_details"].items())
+            if attempt:
+                self.edit_and_recheck("main.go", 'flags.Int("id", 0, "report id")',
+                                      'flags.Int("id", 0, "report id (7 or 9)")')
+            self.strict_vote("[review]", "timmy_reviewer", "CHANGES\n" + answers + f"\nIssue {attempt}")
+            peer = "PASS\n" + answers if not attempt else "CHANGES\nStill broken"
+            self.strict_vote("[review]", "timmy_architect", peer)
+        review = self.invoke(status)["review"]
+        self.assertEqual(review["rejected_rounds"], 3)
+        self.assertEqual(review["completion"], "BLOCKED")
+        self.denied(self.review())
 
     def test_strict_unrelated_green_checks_cannot_extend_a_stalled_review(self):
         self.bind_client()
@@ -2216,7 +2579,7 @@ class Price(unittest.TestCase):
         path = self.directory / "installation.json"
         path.write_bytes(canonical(config))
         binding(self.directory, session_key("test")).write_bytes(canonical(
-            dict(root=str(self.root), installation=digest(config), expires=time.time() + 60, hooks="verified")))
+            dict(root=str(self.root), installation=digest(config), expires_monotonic=time.monotonic() + 60, hooks="verified")))
         self.assertEqual(self.invoke(self.submit_candidate())["status"], "PASS")
         self.assertEqual(self.review(), {})
         child = dict(agent_type="timmy_reviewer", agent_id="first", turn_id="first")

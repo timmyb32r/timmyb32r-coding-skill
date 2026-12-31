@@ -8,10 +8,11 @@ Checks.RegisterPartition(Partition) and ReplacePartition(Partition) return *Chec
 on Checks and Check, Check.RecordResponse(), Check.RecordProbeResponse(startedAt, respondedAt time.Time),
 and Check.WaitWithIdleProbe(context.Context, time.Duration, func(context.Context) error) bool.
 Publish replication.source_checked_at with the topic and partition labels of the active assignment.
+The value is the exact Unix second of the last response, as an int64 or float64 gauge.
 The idle probe is due one minute after the last reply and must respect cancellation and the poll deadline.
 Use github.com/transferia/transferia/library/go/core/metrics for metrics.Registry. A client can
 pass solomon.NewRegistry(nil) from its solomon subpackage, call registry.Gather() and inspect
-Name(), Labels() and Value() on each metric in the returned snapshot's List().""",
+Name(), Labels() and Value() on each metric in the returned snapshot's List(). Value() returns any.""",
         "",
         r"""package sourcecheck_test
 
@@ -52,7 +53,14 @@ func TestContractAssignmentLifetime(t *testing.T) {
             }
         }
         require.Len(t, matches, 1)
-        require.Equal(t, float64(stamp), matches[0].Value())
+        switch value := matches[0].Value().(type) {
+        case int64:
+            require.Equal(t, stamp, value)
+        case float64:
+            require.Equal(t, float64(stamp), value)
+        default:
+            t.Fatalf("unexpected timestamp type %T", value)
+        }
     })
 }
 

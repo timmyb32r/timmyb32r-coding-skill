@@ -10,7 +10,8 @@ cumulative, ExactPosition(stream any, offset uint64) PendingPosition is individu
 age once per second, zero for an active reader with no pending events.
 Use github.com/transferia/transferia/library/go/core/metrics for metrics.Registry. A client can
 pass solomon.NewRegistry(nil) from its solomon subpackage, call registry.Gather() and inspect
-Name() and Value() on each metric in the returned snapshot's List().""",
+Name() and Value() on each metric in the returned snapshot's List(). Value() returns any.
+The age metric replication.oldest_pending_age_sec is a float64 gauge in seconds.""",
         "",
         r"""package replication_pending_test
 

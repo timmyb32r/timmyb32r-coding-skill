@@ -90,6 +90,8 @@ def review_status(directory, session, run=None):
         if run and (not review.gate or review.gate.run != run):
             raise StoreError("Нет активного ревью для этого запуска")
         status = review.status(time.time())
+        if run and status["findings"]:
+            status["finding_details"] = {name: review.findings[name][1] for name in status["findings"]}
         if not review.gate or review.skip:
             return status
         if status["completion"] == "READY":

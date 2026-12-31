@@ -28,7 +28,7 @@ class ProjectTests:
 
     def _run(self, files):
         if self.profile["language"] == "go":
-            command = checks.go_command(self.profile["entry"], set(), selected=False, timeout=180)
+            command = checks.go_command(self.profile["entry"], set(), selected=False, timeout=180, short=False)
             env = checks.go_environment()
         else:
             command = ["python3", "-B", "-m", "unittest", "discover", "-v"]

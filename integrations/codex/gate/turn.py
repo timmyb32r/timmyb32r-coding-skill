@@ -5,6 +5,15 @@ from dataclasses import dataclass, field
 MCP = "mcp__timmy__gate"
 
 
+def review_answer(line):
+    """Read the leading ID, including an ID rendered as inline code."""
+    name, _, answer = line.partition(":")
+    name = name.strip()
+    if name.startswith("`review-") and name.endswith("`"):
+        name = name[1:-1]
+    return name, answer.strip()
+
+
 @dataclass
 class Turn:
     """Only identifiers and pending operations persist with the votes."""
@@ -74,7 +83,7 @@ class Turn:
             lines = lines[1:]
         answers = set()
         for line in lines:
-            name, _, reason = line.partition(":")
-            if reason.strip():
-                answers.add(name.strip())
+            name, reason = review_answer(line)
+            if reason:
+                answers.add(name)
         return answers.issuperset(self.inspection.get(role, [])) and answers.issuperset(findings)

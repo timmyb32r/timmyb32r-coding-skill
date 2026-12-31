@@ -8,7 +8,8 @@ upload func(key string, data io.Reader) error) abstract.Sinker.
 Use github.com/transferia/transferia/pkg/abstract. Bind the real snapshot sink to the upload
 callback, with model.ParsingFormatJSON (newline-delimited objects), no compression and a fixed
 operation timestamp. Zero means no limit.
-Use ChangeItem.Size.Read for byte accounting. Each uploaded object key starts with
+Use ChangeItem.Size.Read (uint64) for byte accounting. Use abstract.RawEventSize(readBytes uint64)
+to construct that size. Each uploaded object key starts with
 <layout>/<schema>/<table>/, omitting empty parts. Sink.Push accepts inserts and a final DoneTableLoad event.
 """,
         r"""package sink

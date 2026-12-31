@@ -55,12 +55,19 @@ def _patch_item(raw, kind):
 def _patch_command(item):
     if item["name"] == "apply_patch":
         return item["input"]
-    # A single literal template has exactly one possible tool invocation.
-    # Backslashes and interpolations can change the command before dispatch.
     if item["name"] == "exec":
-        match = re.fullmatch(r"text\(await tools\.apply_patch\(`([^`\\]*)`\)\);?\s*", item["input"])
-        if match and "${" not in match[1]:
-            return match[1]
+        script = item["input"].strip().removesuffix(";").strip()
+        printed = re.fullmatch(r"text\((.*)\)", script, re.DOTALL)
+        if printed:
+            script = printed[1].strip()
+        wrapper = re.fullmatch(r"await\s+tools\.apply_patch\((.*)\)", script, re.DOTALL)
+        if wrapper:
+            literal = wrapper[1].strip()
+            if literal.startswith('"') and literal.endswith('"'):
+                return decode(literal)
+            template = re.fullmatch(r"`((?:[^`\\]|\\[\\`])*)`", literal)
+            if template and "${" not in template[1]:
+                return re.sub(r"\\([\\`])", r"\1", template[1])
     raise ValueError("Ambiguous patch request")
 
 

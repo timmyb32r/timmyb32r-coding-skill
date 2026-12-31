@@ -91,6 +91,99 @@ class DesktopLaunchTests(unittest.TestCase):
                     hooks.complete_pair(FINAL)
                     self.assertEqual(hooks.send("Stop"), {})
 
+    def test_escaped_go_patch_refusal_releases_only_the_exact_command(self):
+        for fault in ("", "different", "interpolation", "unsupported"):
+            with self.subTest(fault=fault):
+                hooks = self.trace()
+                hooks.root["cwd"] = str(hooks.directory.resolve())
+                hooks.send("UserPromptSubmit", prompt="Edit fixture")
+                request, path, refusal = patch_request(hooks.directory, hooks.root, "exec-inner", wrapped=True)
+                lines = path.read_text().splitlines()
+                entry = json.loads(lines[1])
+                command = request["tool_input"]["command"].replace("new", r'`id` + "\n"')
+                literal = command.replace("\\", "\\\\").replace("`", "\\`")
+                if fault == "different":
+                    literal = literal.replace("id", "other")
+                if fault == "interpolation":
+                    command += "\u0024{value}"
+                    literal += "\u0024{value}"
+                if fault == "unsupported":
+                    literal = literal.replace("id", r"\x69d")
+                entry["payload"]["input"] = "text(await tools.apply_patch(`" + literal + "`))"
+                path.write_text(lines[0] + "\n" + json.dumps(entry) + "\n")
+                request["tool_input"]["command"] = command
+                hooks.send("PreToolUse", **request)
+                with path.open("a") as log:
+                    log.write(json.dumps(refusal) + "\n")
+                if fault:
+                    self.assertIn("PostToolUse", hooks.denied_launch(REVIEWER, INITIAL))
+                else:
+                    hooks.complete_pair(INITIAL)
+
+    def test_double_quoted_patch_refusal_requires_the_exact_literal_and_linked_usage(self):
+        for fault in ("", "different", "dynamic", "extra"):
+            with self.subTest(fault=fault):
+                hooks = self.trace()
+                hooks.root["cwd"] = str(hooks.directory.resolve())
+                hooks.send("UserPromptSubmit", prompt="Edit fixture")
+                request, path, refusal = patch_request(hooks.directory, hooks.root, "exec-inner", wrapped=True)
+                lines = path.read_text().splitlines()
+                entry = json.loads(lines[1])
+                command = request["tool_input"]["command"]
+                literal = json.dumps(command)
+                if fault == "different":
+                    literal = json.dumps(command.replace("new", "other"))
+                if fault == "dynamic":
+                    literal = json.dumps(command[:-1]) + ' + "h"'
+                script = "text(await tools.apply_patch(" + literal + "));\n"
+                if fault == "extra":
+                    script += "text(1);"
+                entry["payload"]["input"] = script
+                path.write_text(lines[0] + "\n" + json.dumps(entry) + "\n")
+                hooks.send("PreToolUse", **request)
+                thread, turn = hooks.root["session_id"], hooks.root["turn_id"]
+                usage = dict(type="token_usage_record", ordinal=14, payload=dict(
+                    session_id=thread, thread_id=thread, turn_id=turn, root_turn_id=turn))
+                refusal["ordinal"] += 1
+                with path.open("a") as log:
+                    log.write(json.dumps(usage) + "\n" + json.dumps(refusal) + "\n")
+                if fault:
+                    self.assertIn("PostToolUse", hooks.denied_launch(REVIEWER, INITIAL))
+                else:
+                    hooks.complete_pair(INITIAL)
+                    hooks.complete_pair(FINAL)
+                    self.assertEqual(hooks.send("Stop"), {})
+
+    def test_direct_await_patch_refusal_releases_only_one_literal_call(self):
+        for form in ("direct", "formatted", "two_calls", "dynamic", "extra"):
+            with self.subTest(form=form):
+                hooks = self.trace()
+                hooks.root["cwd"] = str(hooks.directory.resolve())
+                hooks.send("UserPromptSubmit", prompt="Edit fixture")
+                request, path, refusal = patch_request(hooks.directory, hooks.root, "exec-inner", wrapped=True)
+                lines = path.read_text().splitlines()
+                entry = json.loads(lines[1])
+                literal = json.dumps(request["tool_input"]["command"])
+                call = f"await tools.apply_patch({literal})"
+                script = {
+                    "direct": call + ";",
+                    "formatted": f"text(\n  await tools.apply_patch(\n    {literal}\n  )\n);",
+                    "two_calls": call + "; " + call,
+                    "dynamic": "await tools.apply_patch(load('patch'))",
+                    "extra": f"text({call}, 1)",
+                }[form]
+                entry["payload"]["input"] = script
+                path.write_text(lines[0] + "\n" + json.dumps(entry) + "\n")
+                hooks.send("PreToolUse", **request)
+                with path.open("a") as log:
+                    log.write(json.dumps(refusal) + "\n")
+                if form in {"direct", "formatted"}:
+                    hooks.complete_pair(INITIAL)
+                    hooks.complete_pair(FINAL)
+                    self.assertEqual(hooks.send("Stop"), {})
+                else:
+                    self.assertIn("PostToolUse", hooks.denied_launch(REVIEWER, INITIAL))
+
     def test_only_a_single_literal_exec_patch_can_release_its_inner_call(self):
         invalid_ids = {"null_id": None, "numeric_id": 0, "empty_id": "", "blank_id": "  "}
         for fault in ("", "extra", "interpolation", "different", "other_call", "other_turn", "extra_output", "usage",

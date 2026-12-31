@@ -13,6 +13,11 @@ Preserve the declared width of primitive columns in the wire format, for example
 skiff.TypeUint8 for an unsigned byte. Use skiff.TypeVariant8 for nullable values and
 skiff.TypeRepeatedVariant8 for lists. Return values in declared column order, including
 the synthetic index as int64, nulls as nil and lists as []any with native element types.
+Read the table schema with skiff.SingleSchema(format *skiff.Format) (*skiff.Schema, error).
+For a column type, use resolved, err := types.Resolve(kind) from the provider/types package.
+Check the error before passing resolved to table.NewColumn.
+The installed YTsaurus HTTP client expects a skiff.Format value in ReadTableOptions.Format.
+It can issue metadata requests before the table read. Keep these separate from row decoding.
 """,
         r"""package provider
 

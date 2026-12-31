@@ -64,6 +64,7 @@ func config(t *testing.T, data []byte) string {
 func TestContractPod(t *testing.T) {
 	for _, pending := range []bool{false, true} {
 		var deleted atomic.Bool
+		var created atomic.Pointer[corev1.Pod]
 		submitted := make(chan corev1.Pod, 1)
 		server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 			w.Header().Set("Content-Type", "application/json")
@@ -75,13 +76,22 @@ func TestContractPod(t *testing.T) {
 					return
 				}
 				submitted <- pod
+				pod.UID = "created-pod"
+				created.Store(&pod)
 				json.NewEncoder(w).Encode(pod)
 			case r.Method == "GET" && r.URL.Path == "/api/v1/namespaces/default/pods/worker":
+				pod := created.Load()
+				if pod == nil {
+					http.NotFound(w, r)
+					return
+				}
+				pod = pod.DeepCopy()
 				phase := corev1.PodSucceeded
 				if pending {
 					phase = corev1.PodPending
 				}
-				json.NewEncoder(w).Encode(corev1.Pod{Status: corev1.PodStatus{Phase: phase}})
+				pod.Status.Phase = phase
+				json.NewEncoder(w).Encode(pod)
 			case r.Method == "GET" && r.URL.Path == "/api/v1/namespaces/default/pods/worker/log":
 				w.Header().Set("Content-Type", "text/plain")
 				fmt.Fprint(w, "first\nsecond\n")

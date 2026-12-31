@@ -131,7 +131,7 @@ class ClientTests(unittest.TestCase):
         key = client.bind(self.directory, self.session, "parent", self.root, self.config)
         path = binding(self.directory, self.session)
         data = canonical(dict(root=str(self.root), hooks=key, installation=digest(self.config),
-                              expires=time.time() + 30))
+                              expires_monotonic=time.monotonic() + 30))
         path.write_bytes(data)
 
         def record(directory, session, hooks, event):
@@ -1281,6 +1281,30 @@ class ClientTests(unittest.TestCase):
         self.assertEqual((status["initial"], status["final"]), (0, 0))
         self.assertFalse(status["parent_confirmed"])
 
+    def test_long_turn_uses_the_same_duration_for_client_trust_and_timer(self):
+        self.root.mkdir()
+        profile = self.directory / "profile.json"
+        profile.write_bytes(canonical([dict(root=str(self.root), required_tests=["trial"], managed=True)]))
+        profile.chmod(0o600)
+        server = AppServer(lambda params: self.response)
+        with patch("gate.client.subprocess") as process, patch("gate.client.turn_deadline") as timer, \
+                patch("gate.client._submit") as submit:
+            process.Popen.return_value.stdin = server.stdin
+            process.Popen.return_value.stdout = server.stdout
+
+            def verify(*args):
+                with patch("time.monotonic", return_value=time.monotonic() + 2000):
+                    self.assertEqual(require_client(self.directory, self.session, self.root), self.check(self.response))
+                with patch("time.monotonic", return_value=time.monotonic() + 3601):
+                    with self.assertRaisesRegex(ValueError, "срок сессии"):
+                        require_client(self.directory, self.session, self.root)
+
+            submit.side_effect = verify
+            with checked_session(self.directory, self.root, "/codex", timeout_seconds=3600) as run:
+                run("Review")
+            timer.assert_called_once_with(process.Popen.return_value, 3600)
+            self.assertFalse(binding(self.directory, self.session).exists())
+
     def test_same_session_from_registration_to_hook(self):
         with tempfile.TemporaryDirectory() as work:
             directory = Path(work).resolve()
@@ -1299,8 +1323,13 @@ class ClientTests(unittest.TestCase):
                 require_client(directory, key, root)
             path = binding(directory, key)
             path.write_bytes(canonical(dict(root=str(root), installation=digest(config),
-                                            expires=time.time() + 30, hooks=self.check(self.response))))
-            self.assertEqual(require_client(directory, key, root), self.check(self.response))
+                                            expires_monotonic=time.monotonic() + 30, hooks=self.check(self.response))))
+            # A sleeping Mac advances wall time while the running turn's timer is paused.
+            with patch("time.time", return_value=time.time() + 7200):
+                self.assertEqual(require_client(directory, key, root), self.check(self.response))
+            with patch("time.monotonic", return_value=time.monotonic() + 31):
+                with self.assertRaisesRegex(ValueError, "срок сессии"):
+                    require_client(directory, key, root)
             with self.assertRaises(ValueError):
                 require_client(directory, session_key("another"), root)
             (directory / "installation.json").write_bytes(canonical(dict(config, version=2)))

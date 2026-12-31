@@ -46,7 +46,7 @@ def run(tree: Path, profile: dict, cases: list, *, baseline=None, regressions=()
             large = _copy_project(tree, worktree)
             sandbox = _Sandbox(profile["image"], worktree, cleanup,
                                large_go=large and entry is not None and adapter is go_cli)
-            if entry and cases and adapter is go_cli:
+            if entry and adapter is go_cli and (large or cases):
                 sandbox.prepare_go_cache()
             results = _project_checks(sandbox, adapter, profile, entry, baseline, regressions)
             build = results[0]
@@ -86,17 +86,43 @@ def _authorize_clients(profile, checks):
         raise Blocked("invalid project profile or client") from error
 
 
+def preview_go_test(tree, profile, baseline, selector):
+    """Run a single named Go test without entering its result into the review record."""
+    if not project.enabled(profile) or profile["language"] != "go" or not isinstance(selector, str):
+        raise ValueError("expected a Go project and package:TestName")
+    project.validate_profile(profile)
+    package, _, name = selector.partition(":")
+    if not re.fullmatch(r"Test[A-Za-z0-9_]+", name):
+        raise ValueError("expected package:TestName")
+    entry = profile["entry"]
+    builds, tests = go_cli.changed_packages(baseline, tree, entry)
+    if package not in (entry, *builds, *tests):
+        raise ValueError("select the entry package or a changed Go package")
+    try:
+        _adapter(profile)
+        with tempfile.TemporaryDirectory() as work, ExitStack() as cleanup:
+            copy = Path(work) / "project"
+            large = _copy_project(tree, copy)
+            sandbox = _Sandbox(profile["image"], copy, cleanup, large_go=large)
+            return go_cli.tests(sandbox, [], entry=package, selected=name)
+    except Blocked as error:
+        return observation("tests", "BLOCKED", error.evidence)
+
+
 def _project_checks(sandbox, adapter, profile, entry, baseline, regressions):
+    builds, tests_in = (), ()
+    if entry and adapter is go_cli and baseline is not None:
+        builds, tests_in = go_cli.changed_packages(baseline, sandbox.project, entry)
     with ThreadPoolExecutor(max_workers=2) as pool:
-        build = pool.submit(_build, adapter, sandbox, profile["entry"], library=entry is not None)
+        build = pool.submit(_build, adapter, sandbox, profile["entry"], library=entry is not None, additional=builds)
         replay = None
         if regressions and entry and adapter is go_cli:
-            # Check compilation against B before the first run can pin a new, unprovable test.
+            # Resolve baseline failures outside the required regressions before pinning new tests.
             replay = _sensitivity(adapter, sandbox, baseline, regressions, entry=entry)
             original = replay["evidence"].get("baseline_regression", {}).get("evidence", {})
-            if original.get("unattributed_build_errors"):
+            if original.get("unattributed_build_errors") or original.get("unrelated_failures"):
                 return [build.result(), replay]
-        tests = _tests(adapter, sandbox, profile["required_tests"], entry=entry)
+        tests = _tests(adapter, sandbox, profile["required_tests"], entry=entry, additional=tests_in)
         compiled = build.result()
     if regressions and tests["status"] == "PASS":
         if replay is None:
@@ -181,8 +207,10 @@ def _copy_project(tree, project):
     return snapshot.exceeds_default_size(files, size_bytes)
 
 
-def _build(adapter, sandbox, entry, *, library=False):
+def _build(adapter, sandbox, entry, *, library=False, additional=()):
     try:
+        if library and adapter is go_cli:
+            return go_cli.build_project(sandbox, entry, additional=additional)
         if library:
             return adapter.build_project(sandbox, entry)
         return adapter.build(sandbox, entry)
@@ -192,9 +220,11 @@ def _build(adapter, sandbox, entry, *, library=False):
         return observation("build", "BLOCKED", error.evidence)
 
 
-def _tests(adapter, sandbox, required, *, entry=None, replay=False):
+def _tests(adapter, sandbox, required, *, entry=None, replay=False, additional=()):
     try:
-        if entry is not None:
+        if additional:
+            report = go_cli.tests(sandbox, required, entry=entry, additional=additional)
+        elif entry is not None:
             report = adapter.tests(sandbox, required, entry=entry, replay=replay)
         else:
             report = adapter.tests(sandbox, required)
@@ -216,10 +246,22 @@ def _tests(adapter, sandbox, required, *, entry=None, replay=False):
     observed = evidence.get("discovered") or evidence.get("observed_tests")
     if adapter is go_cli and observed:
         try:
-            evidence["observed_dirs"] = go_cli.observed_directories(sandbox, observed, entry=entry)
+            evidence["observed_dirs"] = go_cli.observed_directories(sandbox, observed, entry=entry,
+                                                                     additional=additional)
         except (OSError, Blocked):
             evidence["observed_dirs"] = None
     return report
+
+
+def _exact_mismatch(expected, actual):
+    """Report the first differing byte without copying untrusted output into the review."""
+    for offset, (left, right) in enumerate(zip(expected, actual)):
+        if left != right:
+            break
+    else:
+        offset = min(len(expected), len(actual))
+    prefix = expected[:offset]
+    return {"line": prefix.count(b"\n") + 1, "byte": offset - prefix.rfind(b"\n")}
 
 
 def _case(adapter, sandbox, entry, case, *, additional=()):
@@ -271,6 +313,16 @@ def _case(adapter, sandbox, entry, case, *, additional=()):
                 evidence["output_limit_exceeded"] = True
         return observation(case["case"], "BLOCKED", evidence)
     evidence["reason"] = "matched" if passed else "exit or stdout mismatch"
+    if not passed and result.returncode == case["expect"]["exit"]:
+        rule = case["expect"]["stdout"]
+        if rule["op"] == "exact":
+            evidence["stdout_mismatch"] = _exact_mismatch(rule["value"].encode(), result.stdout)
+        elif rule["op"] == "json":
+            # A matching last line explains the failure but never replaces the full comparison.
+            lines = result.stdout.rstrip().splitlines()
+            if len(lines) > 1 and cases.compare(case["expect"], result.returncode, lines[-1]):
+                evidence.update(extra_stdout_lines=len(lines) - 1,
+                                reason="Unexpected lines before the expected JSON. Keep stdout for the result.")
     return observation(case["case"], "PASS" if passed else "FAIL", evidence)
 
 
@@ -339,6 +391,11 @@ class _Sandbox:
         if self.go_cache and command[:2] == ["go", "build"]:
             mounts.append(f"--volumes-from={self.go_cache}:rw")
             cache = "/go-cache/out"
+        elif self.large_go and command[:2] == ["go", "test"]:
+            # Test code can write to GOCACHE. Never share that cache with another check or a client.
+            test_cache = self._output_volume("/go-test-cache")
+            mounts.append(f"--volumes-from={test_cache}:rw")
+            cache = "/go-test-cache/out"
         name = self._create(command, mounts, cache=cache)
         timeout = _LARGE_GO_TIMEOUT_SECONDS if self.large_go else _TIMEOUT_SECONDS
         result = _capture(["docker", "start", "-a", name], timeout_seconds=timeout)

@@ -23,6 +23,8 @@ type TableOperations interface {
 Use these two adapter helpers to hide your naming and metadata conventions.
 NewContractStage(id abstract.TableID, hosts []string, db *sql.DB) (*common.SnapshotTable, *common.Client)
 configures one logical shard per host in database sample. They share the supplied metadata connection.
+Host names are logical identifiers. They need not resolve over the network. Several shards can
+share one server, so the ready tables for distinct shards must remain distinguishable on that server.
 ContractLoadingTable(partToken, attempt, host string) common.OwnedTable returns a fresh table descriptor
 with a valid UUID for this attempt. Pass your part token to PrepareLoadingTables, which creates one
 such table per host and returns them in shard order. PartTableIdentityHostName maps a command host to

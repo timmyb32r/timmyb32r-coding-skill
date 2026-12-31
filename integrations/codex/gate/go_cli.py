@@ -2,6 +2,7 @@
 import re
 from pathlib import Path
 
+from . import snapshot
 from .contracts import decode, observation, test_outcome
 
 TEST_FILES = "*_test.go"
@@ -30,8 +31,27 @@ def build(sandbox, entry):
     return observation("build", "PASS", {"commands": commands, "reason": "module and CLI built"})
 
 
-def build_project(sandbox, entry):
+def changed_packages(baseline, candidate, entry):
+    """Include changed Go sources and tests without importing unrelated packages into the run."""
+    builds, tests = set(), set()
+    for path in snapshot.changed_paths(baseline, candidate):
+        if not path.endswith(".go"):
+            continue
+        directory = Path(path).parent
+        if directory.as_posix() == entry:
+            continue
+        if path.endswith("_test.go"):
+            if (candidate / path).is_file():
+                tests.add(directory.as_posix())
+        elif any(not file.name.endswith("_test.go") for file in (candidate / directory).glob("*.go")):
+            builds.add(directory.as_posix())
+    return sorted(builds), sorted(tests)
+
+
+def build_project(sandbox, entry, *, additional=()):
     invocation = ["go", "build", "-o", "/scratch/package", _target(entry)]
+    if additional:
+        invocation = ["go", "build", _target(entry), *(_target(package) for package in additional)]
     result = sandbox.execute(invocation)
     if result.returncode:
         failure = _failure("build", invocation, result)
@@ -40,7 +60,7 @@ def build_project(sandbox, entry):
             if locations:
                 failure["evidence"]["build_locations"] = locations
         return failure
-    return observation("build", "PASS", {"command": invocation, "reason": "package built"})
+    return observation("build", "PASS", {"command": invocation, "reason": "packages built"})
 
 
 def _project_locations(raw, root):
@@ -67,55 +87,71 @@ def prepare_client(sandbox, entry, source, *, additional=()):
     invocation = ["go", "list", _CLIENT_OVERLAY, "-deps", "-f", listing, _CLIENT_PACKAGE]
     result = sandbox.execute(invocation, client=client)
     if result.returncode:
-        if _missing_client_import(sandbox, result):
+        if reason := _client_import_problem(sandbox, result):
             return observation("build", "FAIL", {
                 "command": invocation, "exit": result.returncode, "client_import_error": True,
-                "reason": "Go client imports a missing package in the project module",
+                "reason": reason,
             })
         return _failure("build", invocation, result)
     allowed = {str(Path("/project") / path) for path in (entry, *additional)}
-    packages = _client_packages(result.stdout, allowed)
+    packages, dependencies = _client_packages(result.stdout, allowed)
     if not packages:
         return observation("build", "BLOCKED", {"reason": "client does not import the project package"})
     invocation = ["go", "build", _CLIENT_OVERLAY, "-o", CLIENT_COMMAND[0], _CLIENT_PACKAGE]
     result = sandbox.execute(invocation, build=True, client=client)
     if result.returncode:
         failure = _failure("build", invocation, result)
-        failure["evidence"].update(_client_evidence(result.stderr, _import_names(source, packages)))
+        failure["evidence"].update(_client_evidence(result.stderr, _import_names(source, packages),
+                                                    foreign=_import_names(source, dependencies)))
         return failure
     return None
 
 
-def _missing_client_import(sandbox, result):
+def _client_import_problem(sandbox, result):
     """Go reports the overlay target or its backing file. Mixed diagnostics stay inconclusive."""
     if result.returncode != 1:
-        return False
+        return None
+    checksum = re.fullmatch(
+        rb"(?:\.timmy-client|/client)/main\.go:[1-9]\d*:[1-9]\d*: "
+        rb"missing go.sum entry for module providing package (?P<path>[a-zA-Z0-9_./-]{1,256}) "
+        rb"\(imported by (?P<client>[a-zA-Z0-9_./-]+/\.timmy-client)\); to add:\n"
+        rb"\tgo get (?P=client)\n", result.stderr)
+    if checksum:
+        path = checksum["path"].decode("ascii")
+        return f"Go client import {path} lacks a go.sum entry. Use a package available in the project"
     missing = re.fullmatch(
         rb"(?:\.timmy-client|/client)/main\.go:[1-9]\d*:[1-9]\d*: "
         rb"no required module provides package (?P<path>[^\s;]+); to add it:\n"
         rb"\tgo get (?P=path)\n", result.stderr)
     if not missing:
-        return False
+        return None
     module = sandbox.execute(["go", "list", "-m", "-f", "{{.Path}}"])
     if module.returncode or module.stderr or not re.fullmatch(rb"\S+\n", module.stdout):
-        return False
-    return missing["path"].startswith(module.stdout.rstrip(b"\n") + b"/")
+        return None
+    if missing["path"].startswith(module.stdout.rstrip(b"\n") + b"/"):
+        return "Go client imports a missing package in the project module"
+    return None
 
 
 def _client_packages(raw, allowed):
     packages = {}
+    dependencies = {}
     for row in raw.decode("utf-8", "replace").splitlines():
         directory, name, path = row.split("\t")
         if directory in allowed:
             packages[path] = name
-    return packages
+        else:
+            dependencies[path] = name
+    return packages, dependencies
 
 
-def _import_names(source, packages):
-    """Recognize only complete, unambiguous import declarations in the client header."""
-    header = re.match(r"\s*package\s+main\s*;?", source)
+def _import_names(source, packages, *, external_test=False):
+    """Recognize only complete, unambiguous imports in a client or external test header."""
+    header = re.match(r"\s*package\s+(\w+)_test\b\s*;?" if external_test else r"\s*package\s+main\b\s*;?", source)
     if not header:
         return set()
+    if external_test:
+        packages = {path: header[1] for path in packages}
     rest = source[header.end():].lstrip()
     names = set()
     while rest.startswith("import"):
@@ -135,8 +171,14 @@ def _import_names(source, packages):
     return names
 
 
-def tests(sandbox, required, *, entry=None, replay=False):
+def tests(sandbox, required, *, entry=None, replay=False, additional=(), selected=None):
     invocation = ["go", "test", "-count=1", "-json", _target(entry) if entry else "./..."]
+    if selected:
+        invocation.insert(2, f"-run=^{selected}$")
+    if replay and entry:
+        # A truncated compiler report cannot establish which declarations are missing.
+        invocation.insert(2, "-gcflags=-e")
+    invocation.extend(_target(package) for package in additional)
     result = sandbox.execute(invocation)
     status, evidence = test_report(result.stdout, required)
     if "discovered" in evidence and result.returncode != int(bool(evidence["failures"])):
@@ -149,17 +191,30 @@ def tests(sandbox, required, *, entry=None, replay=False):
         failure = _failure("tests", invocation, result)
         if replay and entry and result.returncode == 1 and not result.stderr:
             evidence.update(_replay_build_evidence(result.stdout, sandbox.project, entry, required))
+        if entry and not replay and failure["status"] == "FAIL":
+            events, _, _ = _events(result.stdout, include_build=True)
+            diagnostics = "".join(e["Output"] for e in events
+                                  if e.get("Action") == "build-output" and isinstance(e.get("Output"), str))
+            locations = _project_locations(diagnostics.encode(), sandbox.project)
+            if locations:
+                evidence["build_locations"] = locations
         failure["evidence"] = {**evidence, **failure["evidence"]}
         failure["evidence"]["observed_tests"] = evidence.get("observed_tests", evidence.get("discovered", []))
         failure["evidence"]["incomplete_test_run"] = bool(failure["evidence"]["observed_tests"])
+        if failure["evidence"]["incomplete_test_run"] and failure["status"] == "FAIL":
+            failure["evidence"]["reason"] = evidence["reason"]
         return failure
+    if selected and status == "PASS" and not any(
+        name.partition(":")[2] == selected for name in evidence["passed"]
+    ):
+        return observation("tests", "BLOCKED", {"reason": "selected test did not run", "command": invocation})
     return observation("tests", status, {"command": invocation, **evidence})
 
 
-def observed_directories(sandbox, names, *, entry=None):
+def observed_directories(sandbox, names, *, entry=None, additional=()):
     """Use Go's own package mapping. Unknown ownership keeps the conservative default."""
     result = sandbox.execute(["go", "list", "-e", "-f", "{{.ImportPath}}\t{{.Dir}}",
-                              _target(entry) if entry else "./..."])
+                              _target(entry) if entry else "./...", *(_target(package) for package in additional)])
     if result.returncode:
         return None
     packages = {name.partition(":")[0] for name in names}
@@ -191,6 +246,8 @@ _DECLARATION = re.compile(
     r"(?P<file>[^\s:]+\.go):(?P<line>[1-9]\d*):(?:[1-9]\d*:)? "
     r"(?:undefined: (?:(?P<package>\w+)\.)?(?P<symbol>[A-Z]\w*)"
     r"|\w+\.(?P<method>[A-Z]\w*) undefined \(type (?P<receiver>.+) has no field or method (?P=method)\)"
+    r"|multiple-value (?:(?P<multiple_owner>\w+)\.)?(?P<multiple>[A-Z]\w*)\([^()\n]*\) "
+    r"\(value of type \(.+\)\) in single-value context"
     r"|assignment mismatch: \d+ variables? but (?:\w+\.)?(?P<result>[A-Z]\w*) returns \d+ values?"
     r"|cannot use \w+\.(?P<signature>[A-Z]\w*) \(value of type func\(.+\) as func\(.*\) .*value in variable declaration"
     r"|(?:too many|not enough) arguments in call to (?:\w+\.)?(?P<call>[A-Z]\w*)"
@@ -210,31 +267,115 @@ def _diagnostics(lines):
 
 
 def _declaration_name(match):
-    return match["symbol"] or match["method"] or match["result"] or match["signature"] or match["call"]
+    return (match["symbol"] or match["method"] or match["multiple"] or match["result"]
+            or match["signature"] or match["call"])
 
 
-def _client_evidence(raw, packages=()):
+def _client_evidence(raw, packages=(), *, foreign=()):
     """Signature errors distinguish versions but do not prove a missing public call."""
     symbols = []
     absent = []
+    foreign_members = []
+    duplicate = None
     for line in _diagnostics(raw.decode("utf-8", "replace").splitlines()):
         if line.startswith("# "):
+            continue
+        conflict = re.fullmatch(
+            r"/client/main\.go:[1-9]\d*:[1-9]\d*: (?:(\w+) redeclared|field and method with the same name (\w+))"
+            r"\n\t/client/main\.go:[1-9]\d*:[1-9]\d*: other declaration of (\w+)", line)
+        if conflict and (conflict[1] or conflict[2]) == conflict[3]:
+            duplicate = conflict[3]
+            continue
+        pointer = re.fullmatch(
+            r"/client/main\.go:[1-9]\d*:(?:[1-9]\d*:)? cannot call pointer method ([A-Z]\w*) on [\w.]+", line)
+        if pointer:
+            return {"client_call_error": True, "reason": f"Go client must call {pointer[1]} on an addressable value"}
+        helper = re.fullmatch(
+            r"/client/(main\.go:[1-9]\d*:[1-9]\d*): (?:too many|not enough) arguments in call to ([a-z]\w*)"
+            r"\n\thave \([^\n]*\)\n\twant \([^\n]*\)", line)
+        if helper:
+            return {"client_call_error": True, "reason": (
+                f"Go client {helper[1]}: argument mismatch in {helper[2]}. Check the public call's return values."
+            )}
+        comparison = re.fullmatch(
+            r"/client/(main\.go:[1-9]\d*:[1-9]\d*): invalid operation: [^\n]+ "
+            r"\(operator (?:<|>|<=|>=) not defined on interface\)", line)
+        if comparison:
+            return {"client_call_error": True, "reason": (
+                f"Go client {comparison[1]}: cannot order an interface value. "
+                "Check the concrete result type before comparing it."
+            )}
+        number = re.fullmatch(
+            r"/client/(main\.go:[1-9]\d*:[1-9]\d*): cannot use \w+ \(variable of type "
+            r"(u?int(?:8|16|32|64)?|float(?:32|64))\) as (u?int(?:8|16|32|64)?|float(?:32|64)) "
+            r"value in struct literal", line)
+        if number:
+            return {"client_call_error": True, "reason": (
+                f"Go client {number[1]}: struct field requires {number[3]}, got {number[2]}. "
+                "Check the field type and convert the value before constructing the input."
+            )}
+        field = re.fullmatch(
+            r'/client/main\.go:[1-9]\d*:(?:[1-9]\d*:)? unknown field ([A-Z]\w*) in struct literal of type '
+            r'(?:"[a-zA-Z0-9_./-]+"|\w+)\.[A-Z]\w*', line)
+        if field:
+            symbols.append(field[1])
             continue
         match = _DECLARATION.fullmatch(line)
         if not match or match["file"] != "/client/main.go":
             return {}
         name = _declaration_name(match)
+        if match["multiple_owner"] in foreign:
+            location = line.partition(": ")[0].removeprefix("/client/")
+            return {"client_call_error": True, "reason": (
+                f"Go client {location}: "
+                f"{match['multiple_owner']}.{name} returns multiple values. Bind them before using one."
+            )}
         symbols.append(name)
         receiver = match["receiver"] or ""
         owner = match["package"] or receiver.lstrip("*").partition(".")[0]
         if owner in packages and (match["package"] or "." in receiver):
             absent.append(name)
+        elif packages and re.fullmatch(r"\*?\w+\.\w+", receiver):
+            foreign_members.append(f"{receiver.lstrip('*')}.{name}")
+    if duplicate:
+        return {"client_call_error": True, "reason": f"Duplicate declaration in Go client: {duplicate}"}
+    if foreign_members:
+        return {"client_call_error": True, "reason": f"Unknown member on external type: {foreign_members[0]}"}
     if not symbols:
         return {}
     evidence = {"missing_symbols": symbols}
     if absent == symbols:
         evidence["absent_symbols"] = absent
     return evidence
+
+
+_GO_TEXT = re.compile(
+    r"""//[^\n]*|/\*[\s\S]*?\*/|`[^`]*`|"(?:\\.|[^"\\\n])*"|'(?:\\.|[^'\\\n])*'"""
+)
+
+
+def _go_source_lines(path):
+    """Keep compiler line numbers, ignoring apparent declarations inside strings and comments."""
+    source = path.read_text()
+    # Keep a placeholder on the closing line too. In a raw argument ending in
+    # a backtick followed by a comma, that comma is not a top-level statement.
+    return _GO_TEXT.sub(lambda match: " " + "\n " * match[0].count("\n"), source).split("\n")
+
+
+def _helper_type_reference(source, column, package, symbol):
+    """A repeated type in a test helper does not establish a missing API by itself."""
+    if not symbol:
+        return False
+    text = source.encode()
+    prefix = text[:column - 1].decode("utf-8", "replace")
+    suffix = text[column - 1:].decode("utf-8", "replace")
+    name = f"{package}.{symbol}" if package else symbol
+    if not suffix.startswith(name):
+        return False
+    tail = suffix[len(name):].lstrip()
+    return (re.fullmatch(r"func \w+\([^)]*", prefix) is not None
+            or (prefix.rstrip().endswith("map[") and tail.startswith("]"))
+            or tail.startswith("{"))
 
 
 def _replay_build_evidence(raw, tree, entry, required):
@@ -248,6 +389,19 @@ def _replay_build_evidence(raw, tree, entry, required):
     target, = packages
     if any("Test" in event or event.get("Package", target) != target for event in events):
         return {}
+    # Go can compile the internal and external tests independently. Two failed
+    # packages cannot prove sensitivity, but both sets of locations are useful
+    # before the candidate's tests become immutable.
+    failed_builds = [event for event in events if event["Action"] == "build-fail"]
+    if len(failed_builds) > 1:
+        locations = []
+        for event in events:
+            if event["Action"] != "build-output" or not isinstance(event.get("Output"), str):
+                continue
+            match = re.match(r"(?:[\w.-]+/)*([\w.-]+_test\.go:[1-9]\d*:[1-9]\d*): ", event["Output"])
+            if match and (tree / entry / match[1].partition(":")[0]).is_file():
+                locations.append(match[1])
+        return {"unattributed_build_errors": locations} if locations else {}
     build_end = next((index for index, event in enumerate(events) if event["Action"] != "build-output"), len(events))
     if len(events) < build_end + 3:
         return {}
@@ -267,6 +421,10 @@ def _replay_build_evidence(raw, tree, entry, required):
         if not isinstance(output, str) or event.get("ImportPath") != import_path:
             return {}
         lines.extend(output.splitlines())
+    # Only the required test can establish a dependency. A helper may repeat
+    # an already proven type; another test may call the same local function.
+    direct_references = set()
+    extra_references = []
     for output in _diagnostics(lines):
         if output == "# " + import_path:
             continue
@@ -276,7 +434,7 @@ def _replay_build_evidence(raw, tree, entry, required):
         path = Path(location["file"])
         if path.parent not in (Path("."), Path(entry)):
             return {}
-        lines = (tree / entry / path.name).read_text().splitlines()
+        lines = _go_source_lines(tree / entry / path.name)
         line = int(location["line"])
         if line > len(lines):
             return {}
@@ -284,18 +442,44 @@ def _replay_build_evidence(raw, tree, entry, required):
         statement = next((text for text in reversed(lines[:line]) if text and not text[0].isspace()), "")
         test = re.match(r"func (Test\w+)\s*\(", statement)
         match = _DECLARATION.fullmatch(output)
-        if not match or not test or f"{target}:{test[1]}" not in required:
-            unattributed.append(f"{path.name}:{line}:{location['column']}")
+        position = f"{path.name}:{line}:{location['column']}"
+        if not match:
+            unattributed.append(position)
+            continue
+        symbol = match["symbol"]
+        package = match["package"]
+        reference = (path.name if package else "", package, symbol)
+        if package and import_path == f"{target}_test [{target}.test]":
+            source = (tree / entry / path.name).read_text()
+            if package in _import_names(source, {target}, external_test=True):
+                reference = ("", target, symbol)
+        if not test:
+            if _helper_type_reference(lines[line - 1], int(location["column"]), package, symbol):
+                extra_references.append((reference, position))
+            else:
+                unattributed.append(position)
             continue
         name = f"{target}:{test[1]}"
+        if name not in required:
+            if symbol and not reference[0]:
+                extra_references.append((reference, position))
+            else:
+                unattributed.append(position)
+            continue
+        if symbol:
+            direct_references.add(reference)
         missing.setdefault(name, []).append(_declaration_name(match))
         declaration_files.setdefault(name, set()).add((Path(entry) / path.name).as_posix())
+    unattributed.extend(position for ref, position in extra_references if ref not in direct_references)
     if unattributed:
         return {"unattributed_build_errors": unattributed}
     if set(missing) != set(required):
         return {}
-    return dict(failed=sorted(missing), missing_declarations=missing, unrelated_failures=[],
-                declaration_files={name: sorted(paths) for name, paths in declaration_files.items()})
+    proof = dict(failed=sorted(missing), missing_declarations=missing, unrelated_failures=[],
+                 declaration_files={name: sorted(paths) for name, paths in declaration_files.items()})
+    if extra_references:
+        proof["additional_references"] = [position for _, position in extra_references]
+    return proof
 
 
 def test_report(raw, required):
@@ -349,7 +533,10 @@ def test_report(raw, required):
                 raise ValueError("unexpected event")
     except (KeyError, TypeError, ValueError, RecursionError):
         invalid = True
+    locations = _failure_locations(events, failed) if failed else {}
     if invalid or any(running is not None for running in packages.values()) or not (passed or failed or skipped):
+        if locations:
+            partial["failure_locations"] = locations
         return "BLOCKED", {"reason": "incomplete or invalid Go test report",
                            "incomplete_test_run": True, **partial}
 
@@ -358,11 +545,33 @@ def test_report(raw, required):
 
     failures = names(failed)
     status, evidence = test_outcome(names(passed), failures, names(skipped), [], required)
+    if locations:
+        evidence["failure_locations"] = locations
     if "failed" in evidence:
         matched = set(evidence["failed"])
         subtests = tuple(name + "/" for name in matched)
         evidence["unrelated_failures"] = sorted(name for name in failures - matched if not name.startswith(subtests))
     return status, evidence
+
+
+def _failure_locations(events, failed):
+    """Keep up to ten source locations without publishing arbitrary test output."""
+    locations = {}
+    seen = set()
+    for event in events:
+        if event["Action"] != "output" or not isinstance(event.get("Output"), str):
+            continue
+        test = event.get("Package"), event.get("Test")
+        if not all(isinstance(value, str) for value in test) or test not in failed:
+            continue
+        match = re.match(r"[ \t]*([A-Za-z0-9_-]+_test\.go:[1-9]\d*):", event["Output"])
+        if not match or (test, match[1]) in seen:
+            continue
+        seen.add((test, match[1]))
+        locations.setdefault(":".join(test), []).append(match[1])
+        if len(seen) == 10:
+            break
+    return locations
 
 
 def _events(raw, *, include_build=False):

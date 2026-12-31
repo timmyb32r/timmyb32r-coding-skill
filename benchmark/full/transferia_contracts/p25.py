@@ -7,7 +7,9 @@ def contract(number):
 ([]*clickhouse.Host, error)) (*sql.DB, error), using pkg/connection/clickhouse.Host. The pool must
 re-resolve on each new connection, reject an empty host list, pass the caller's deadline to discovery
 and propagate discovery failures and cancellation. A failed connection must not prevent a later
-write through the same pool after the resolver supplies a replacement host.
+write through the same pool after the resolver supplies a replacement host. A live ClickHouse
+server is available only in external acceptance. Check discovery, errors and cancellation offline.
+Trace the successful native write in review and verify the row on the live server in acceptance.
 
 In pkg/providers/clickhouse provide func NewDiagnosticShard(
     resolve func(context.Context) ([]*clickhouse.Host, error),
@@ -17,9 +19,11 @@ immediate retries per Push. Use resolve for initial discovery and recovery. Use 
 SQL connections, which the shard owns. Configure ClickHouse 25, UTC, database default, schema
 migration disabled and no background pings. The supplied connections support transactional
 prepared INSERTs. The existing system.tables and system.columns queries are optional and
-may be repeated in any order. A single Push must retry a failed write on a discovered replacement,
-retry pressure (202 or 252 merge backlog)
-without rediscovery and preserve fatal insert or discovery errors without retrying them.""",
+may be repeated in any order. A single Push must retry a failed write on a discovered replacement.
+Treat a replica rejecting a write because its table is not ready as a recovery case. An unavailable
+replica can also report a plain error after rollback, without a network error type. Retry pressure
+(202 or 252 merge backlog) without rediscovery and preserve fatal insert or discovery errors without
+retrying them. Do not replay a write whose commit outcome is uncertain.""",
         r"""package clickhouse
 
 import (

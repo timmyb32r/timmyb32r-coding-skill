@@ -22,11 +22,16 @@ TOOL = {
                    "For a project bug, set bugfix=true on the affected requirement. Omit failure unless you have an exact case and "
                    "observed result. The gate requires a failing independent observation on the original. "
                    "For a project, use freeze with data.save_cases=true to save the approved bank before editing. "
-                   "Use the same run for freeze, check and status. Doctor takes no other arguments.",
+                   "For a project, preview runs draft package tests after freeze and before the first check. "
+                   "It replays the required regressions against the original and checks missing declarations. "
+                   "For one Go test in the entry or a changed package, use preview with "
+                   "data.go_test=relative/package:TestName after freeze, including after check. "
+                   "It never authorizes review. Use the same run for freeze, preview, check and status. "
+                   "Doctor takes no other arguments.",
     "inputSchema": {
         "type": "object",
         "properties": {
-            "action": {"enum": ["doctor", "begin", "freeze", "check", "status", "pause"]},
+            "action": {"enum": ["doctor", "begin", "freeze", "preview", "check", "status", "pause"]},
             "run": {"type": "string"},
             "data": {"type": "object"},
         },
@@ -149,12 +154,24 @@ def dispatch(directory, root, arguments):
             return timmy_gate.execute(directory, root, action, None, {})
         run = arguments["run"]
         if action == "status" and arguments.keys() == {"action", "run"}:
-            return timmy_gate.run_status(directory, root, run)
-        if action not in ("begin", "freeze", "check", "pause"):
+            with snapshot.verification_reads():
+                return timmy_gate.run_status(directory, root, run)
+        if action not in ("begin", "freeze", "preview", "check", "pause"):
             raise ValueError("Unknown gate action")
         if state["environment"] != environment_hash(profile):
             raise Conflict("Wrong project or environment")
         claim_mcp_call(directory, state, arguments)
+        if action == "preview":
+            if arguments.keys() - {"action", "run", "data"}:
+                raise ValueError("Unexpected arguments")
+            go_test = None
+            if "data" in arguments:
+                data = arguments["data"]
+                if not isinstance(data, dict) or data.keys() != {"go_test"} or not isinstance(data["go_test"], str):
+                    raise ValueError("Expected only data.go_test for a named Go test")
+                go_test = data["go_test"]
+            with snapshot.verification_reads():
+                return timmy_gate.preview(directory, state, root, profile, go_test=go_test)
         if action == "begin" and arguments.keys() == {"action", "run", "data"}:
             return _begin(directory, root, profile, state, arguments["data"])
         if action == "pause" and arguments.keys() == {"action", "run", "data"}:
@@ -169,7 +186,8 @@ def dispatch(directory, root, arguments):
         if not save_cases and (arguments.keys() != {"action", "run"} or action == "begin"):
             raise ValueError("Unexpected arguments")
         if action == "check":
-            return timmy_gate.execute(directory, root, action, run, {})
+            with snapshot.verification_reads():
+                return timmy_gate.execute(directory, root, action, run, {})
         packet = state.get("tester_packet")
         if not packet:
             raise ValueError("Run begin to obtain an independent packet before freeze")

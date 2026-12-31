@@ -17,6 +17,7 @@ from .tools import observed_tool
 
 STOPS = ("stop", "subagentStop")
 TOOL_HOOKS = ("preToolUse", "postToolUse")
+MAX_TURN_SECONDS = 3600
 
 
 def check_hooks(response, root, expected, source):
@@ -76,7 +77,8 @@ def require_client(directory, session, root, *, required=False):
         raise ValueError("Нет подтверждения hooks/list. Запусти timmy-gate client.")
     saved = decode(path.read_bytes())
     manifest = decode(config.read_bytes())
-    if (saved["root"] != str(root) or saved["expires"] < time.time()
+    remaining = saved["expires_monotonic"] - time.monotonic()
+    if (saved["root"] != str(root) or not 0 < remaining <= MAX_TURN_SECONDS
             or saved["installation"] != digest(manifest)):
         raise ValueError("Изменились профиль или срок сессии")
     verify_files(manifest)
@@ -583,11 +585,13 @@ def _stop_server(process):
 
 
 @contextmanager
-def checked_session(directory, root, binary, *, env=None, permissions=None, observe=None):
+def checked_session(directory, root, binary, *, env=None, permissions=None, observe=None, timeout_seconds=1800):
     """One project and one conversation. Every request must earn its own receipt."""
     from .hook import _profile
     from .session import digest as session_key
 
+    if type(timeout_seconds) is not int or not 0 < timeout_seconds <= MAX_TURN_SECONDS:
+        raise ValueError("Недопустимый лимит времени хода")
     if not Path(binary).is_absolute():
         raise ValueError("Укажи абсолютный путь к Codex")
     config = decode((directory / "installation.json").read_bytes())
@@ -620,9 +624,9 @@ def checked_session(directory, root, binary, *, env=None, permissions=None, obse
             with path.open("xb") as stream:
                 os.fchmod(stream.fileno(), 0o600)
                 stream.write(canonical(dict(root=str(root), hooks=hooks, installation=digest(config),
-                                            expires=time.time() + 1800)))
+                                            expires_monotonic=time.monotonic() + timeout_seconds)))
             try:
-                with turn_deadline(process, 1800):
+                with turn_deadline(process, timeout_seconds):
                     if before_send is not None:
                         before_send()
                     previous = _submit(client, directory, root, session, prompt, answer)

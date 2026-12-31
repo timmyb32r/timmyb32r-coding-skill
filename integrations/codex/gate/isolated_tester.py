@@ -10,6 +10,7 @@ import time
 import tomllib
 from pathlib import Path
 
+from . import cases
 from .contracts import canonical, decode
 
 
@@ -203,7 +204,20 @@ def generate(request: dict, *, record=None) -> dict:
         if not binary.is_absolute():
             raise ValueError("invalid isolated tester configuration")
         binary = binary.resolve(strict=True)
-        prompt = _instructions().encode() + b"\n" + canonical(request)
+        instructions = _instructions()
+        if request["adapter"] == "project":
+            count = len(request["requirements"])
+            if count > 1:
+                share = cases.MAX_PACKET_BYTES // count
+                instructions += (
+                    f"\nКоличество обязательств: {count}. Средний бюджет на обязательство — {share} байт, "
+                    "включая source, код с экранированием, ожидания и пояснения. Оставь место для полей пакета. "
+                    "Если размер превышен, сократи повторяющуюся подготовку, сохранив все проверки."
+                )
+            # Keep the ticket adjacent to the answer format even after a large clarification.
+            ticket = canonical(request["assignment"]).decode()
+            instructions += f'\nСкопируй в ответ точно "assignment": {ticket}. Проверь все символы.'
+        prompt = instructions.encode() + b"\n" + canonical(request)
         if record is not None:
             record["prompt"] = prompt.decode()
         # Resolve the macOS temporary directory symlink before passing the sandbox path.

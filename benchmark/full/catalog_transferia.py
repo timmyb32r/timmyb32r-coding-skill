@@ -72,6 +72,24 @@ def verify_history():
     return replay.TIP
 
 
+def _logging_dependency(repo, base, files):
+    """Use the upstream build fix when the historical runtime calls log.Object."""
+    old = b"go.ytsaurus.tech/library/go/core/log v0.0.4"
+    if old not in files["go.mod"]:
+        return
+    visitor = replay.git(repo, "show", f"{base}:pkg/worker/tasks/task_visitor.go")
+    if b"log.Object(" not in visitor:
+        return
+    new = b"go.ytsaurus.tech/library/go/core/log v0.0.5"
+    sums = replay.git(repo, "show", f"{replay.BUILD_FIX}:go.sum").splitlines()
+    checksums = [line for line in sums if line.startswith((new + b" ", new + b"/go.mod "))]
+    if len(checksums) != 2:
+        raise ValueError("Missing upstream checksums for the logging dependency")
+    files["go.mod"] = files["go.mod"].replace(old, new)
+    if new not in files["go.sum"]:
+        files["go.sum"] = b"\n".join([files["go.sum"].rstrip(b"\n"), *checksums, b""])
+
+
 def _module_files(repo, case):
     # Keep one module graph throughout each session. The standalone tasks
     # use the dependency pair accompanying the requested change.
@@ -90,6 +108,7 @@ def _module_files(repo, case):
             files["go.sum"] = modfile.with_suffix(".sum").read_bytes()
         if case["id"] == "P26":
             revision = replay.BUILD_FIX
+    _logging_dependency(repo, case["base"], files)
     # Go reads the manifests of local replacements even before compilation.
     for path in re.findall(rb"(?m)=> (\./\S+)\s*$", files["go.mod"]):
         relative = Path(path.decode())
@@ -441,13 +460,17 @@ def accept(task, number, spec, files, image, *, reference, clickhouse=None,
            postgres_image=None, kind_vm=None):
     solution = _submission(task, spec, files, reference=reference)
     entry = spec["entry"]
+    details = dict(packages=[entry], skipped=[], partial=False)
     own = False
     if not reference and all(files.get(path) for path in spec["test_files"]):
         required = {test.split(":")[1] for test in spec["required_tests"]}
-        own = checks.go_tests(image, files, entry, required)["passed"]
+        # Match the gate's full package run. A short run can skip an otherwise passing author test.
+        report = checks.go_tests(image, files, entry, required, short=False)
+        own = report["passed"]
+        if report["skipped"]:
+            details["own_skipped"] = report["skipped"]
 
     suite, required = _contract_tests(task, number, spec, solution)
-    details = dict(packages=[entry], skipped=[], partial=False)
     cases = {}
     if requires_postgres(task, number):
         report = _postgres(image, suite, required, postgres_image, details, package=entry)

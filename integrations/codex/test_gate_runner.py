@@ -39,6 +39,43 @@ def _go_jsonl(events):
 
 
 class RunnerTests(unittest.TestCase):
+    def test_exact_client_mismatch_locates_first_byte_without_echoing_output(self):
+        case = {"case": "delivery", "adapter": "project", "args": ["client"],
+                "expect": {"exit": 0, "stdout": {"op": "exact", "value": "да\ntrue true\n"}}}
+        for raw, exit_code, location in (
+            ("да\ntrue false\nprivate".encode(), 0, {"line": 2, "byte": 6}),
+            ("да\ntrue".encode(), 0, {"line": 2, "byte": 5}),
+            ("да\ntrue true\nprivate".encode(), 0, {"line": 3, "byte": 1}),
+            ("да\ntrue true\n".encode(), 0, None),
+            (b"private", 1, None),
+        ):
+            with self.subTest(raw=raw, exit_code=exit_code):
+                output = SimpleNamespace(returncode=exit_code, stdout=raw, stderr=b"")
+                sandbox = SimpleNamespace(execute=lambda *args, **kwargs: output)
+                with patch.object(go_cli, "prepare_client", return_value=None):
+                    result = runner._case(go_cli, sandbox, ".", case)
+                self.assertEqual(result["evidence"].get("stdout_mismatch"), location)
+                self.assertNotIn("private", str(result))
+                self.assertEqual(result["status"], "PASS" if not location and not exit_code else "FAIL")
+
+    def test_json_client_reports_extra_stdout_without_accepting_the_last_line(self):
+        case = dict(case="delivery", adapter="project", args=["client"],
+                    expect={"exit": 0, "stdout": {"op": "json", "value": [True, 7]}})
+        for raw, code, prefix in (
+            (b"INFO private\nDEBUG private\n[true,7]\n", 0, 2),
+            (b"INFO private\n[true,8]\n", 0, None),
+            (b"INFO private\n[true,7]\n", 1, None),
+            (b"[\n  true,\n  7\n]\n", 0, None),
+        ):
+            with self.subTest(raw=raw, code=code):
+                result = SimpleNamespace(returncode=code, stdout=raw, stderr=b"")
+                sandbox = SimpleNamespace(execute=lambda *args, **kwargs: result)
+                with patch.object(go_cli, "prepare_client", return_value=None):
+                    outcome = runner._case(go_cli, sandbox, ".", case)
+                self.assertEqual(outcome["status"], "PASS" if raw.startswith(b"[") else "FAIL")
+                self.assertEqual(outcome["evidence"].get("extra_stdout_lines"), prefix)
+                self.assertNotIn("private", str(outcome))
+
     def test_complete_project_run_identifies_only_the_reader_package(self):
         entry = "pkg/providers/s3/reader"
         package = f"github.com/transferia/transferia/{entry}"
@@ -153,6 +190,39 @@ class RunnerTests(unittest.TestCase):
         self.assertEqual(result[-1]["candidate_status"], "FAIL")
         self.assertEqual(result[-1]["cleanup_error"], "cleanup failed")
         self.assertEqual(result[-1]["status"], "BLOCKED")
+
+    def test_go_failed_test_reports_only_its_source_locations(self):
+        events = [
+            {"Action": "start", "Package": "report"},
+            {"Action": "run", "Package": "report", "Test": "TestTotal"},
+            {"Action": "output", "Package": "report", "Test": "TestTotal",
+             "Output": "    totals_test.go:27: expected 42, got private result\n"},
+            {"Action": "output", "Package": "report", "Test": "TestTotal",
+             "Output": "    /other/private_test.go:9: secret\n"},
+            {"Action": "fail", "Package": "report", "Test": "TestTotal"},
+            {"Action": "run", "Package": "report", "Test": "TestOther"},
+            {"Action": "output", "Package": "report", "Test": "TestOther", "Output": "    other_test.go:2: ok\n"},
+            {"Action": "pass", "Package": "report", "Test": "TestOther"},
+            {"Action": "fail", "Package": "report"},
+        ]
+        raw = b"\n".join(json.dumps(event).encode() for event in events)
+        status, evidence = go_cli.test_report(raw, ["report:TestTotal"])
+        self.assertEqual(status, "FAIL")
+        self.assertEqual(evidence["failure_locations"], {"report:TestTotal": ["totals_test.go:27"]})
+        self.assertNotIn("private", str(evidence))
+        self.assertNotIn("secret", str(evidence))
+
+        # A later test crashes without emitting a terminal event.
+        events.insert(-1, {"Action": "run", "Package": "report", "Test": "TestCrash"})
+        raw = b"\n".join(json.dumps(event).encode() for event in events)
+        output = SimpleNamespace(returncode=1, stdout=raw, stderr=b"")
+        result = go_cli.tests(SimpleNamespace(execute=lambda command: output), ["report:TestTotal"])
+        self.assertEqual(result["status"], "FAIL")
+        proof = result["evidence"]
+        self.assertTrue(proof["incomplete_test_run"])
+        self.assertEqual(proof["failure_locations"], {"report:TestTotal": ["totals_test.go:27"]})
+        self.assertNotIn("discovered", proof)
+        self.assertNotIn("private", str(proof))
 
     def test_incomplete_go_reports_cannot_pass(self):
         start = ("start", "report")
@@ -274,6 +344,141 @@ class RunnerTests(unittest.TestCase):
             self.assertFalse(runner._matches_regressions(go_cli, evidence, set(required)))
             self.assertEqual(evidence["unattributed_build_errors"], ["sum_test.go:5:13"])
 
+    def test_go_replay_keeps_direct_evidence_when_helpers_repeat_known_types(self):
+        target = "example.org/report"
+        required = [f"{target}:TestTotal"]
+        build = f"{target}_test [{target}.test]"
+        with tempfile.TemporaryDirectory() as work:
+            root = Path(work)
+            for kind, allowed in (("price.Row", True), ("other.Row", False), ("price.Other", False)):
+                with self.subTest(kind=kind):
+                    source = ('package report_test\nimport "testing"\nimport "example.org/price"\n'
+                              'func TestTotal(t *testing.T) {\n\tcheck(price.Row{})\n}\n'
+                              f'func check(row {kind}) {{}}\n')
+                    (root / "sum_test.go").write_text(source)
+                    events = [
+                        {"Action": "build-output", "ImportPath": build, "Output": f"# {build}\n"},
+                        {"Action": "build-output", "ImportPath": build,
+                         "Output": f"sum_test.go:7:16: undefined: {kind}\n"},
+                        {"Action": "build-output", "ImportPath": build,
+                         "Output": "sum_test.go:5:14: undefined: price.Row\n"},
+                        {"Action": "build-fail", "ImportPath": build}, {"Action": "start", "Package": target},
+                        {"Action": "fail", "Package": target, "FailedBuild": build},
+                    ]
+                    raw = b"\n".join(json.dumps(event).encode() for event in events)
+                    proof = go_cli._replay_build_evidence(raw, root, ".", required)
+                    self.assertEqual(runner._matches_regressions(go_cli, proof, set(required)), allowed)
+                    if allowed:
+                        self.assertEqual(proof["missing_declarations"], {required[0]: ["Row"]})
+                        self.assertEqual(proof["additional_references"], ["sum_test.go:7:16"])
+                    else:
+                        self.assertEqual(proof["unattributed_build_errors"], ["sum_test.go:7:16"])
+
+    def test_go_helper_cannot_supply_a_new_type_or_a_missing_function_call(self):
+        target = "example.org/report"
+        required = [f"{target}:TestTotal"]
+        build = f"{target} [{target}.test]"
+        with tempfile.TemporaryDirectory() as work:
+            root = Path(work)
+            for helper, allowed in (("var _ = Row{}", True), ("var _ = map[Row]int{}", True),
+                                    ("var _ = Other{}", False), ("Row()", False)):
+                with self.subTest(helper=helper):
+                    source = ('package report\nimport "testing"\nfunc TestTotal(t *testing.T) {\n'
+                              '\t_ = Row{}\n}\nfunc check(rows map[Row]int) {\n\t' + helper + '\n}\n')
+                    (root / "sum_test.go").write_text(source)
+                    events = [{"Action": "build-output", "ImportPath": build, "Output": f"# {build}\n"}]
+                    for line, name in ((4, "Row"), (6, "Row"), (7, "Other" if "Other" in helper else "Row")):
+                        column = source.splitlines()[line - 1].index(name) + 1
+                        events.append({"Action": "build-output", "ImportPath": build,
+                                       "Output": f"sum_test.go:{line}:{column}: undefined: {name}\n"})
+                    events.extend([{"Action": "build-fail", "ImportPath": build},
+                                   {"Action": "start", "Package": target},
+                                   {"Action": "fail", "Package": target, "FailedBuild": build}])
+                    raw = b"\n".join(json.dumps(event).encode() for event in events)
+                    proof = go_cli._replay_build_evidence(raw, root, ".", required)
+                    self.assertEqual(runner._matches_regressions(go_cli, proof, set(required)), allowed)
+                    if allowed:
+                        self.assertEqual(proof["missing_declarations"], {required[0]: ["Row"]})
+                        self.assertEqual(len(proof["additional_references"]), 2)
+
+    def test_go_external_regression_accepts_another_test_only_for_the_same_import(self):
+        target = "example.org/report"
+        required = [f"{target}:TestTotal"]
+        build = f"{target}_test [{target}.test]"
+        for path, alias, symbol, allowed in (
+            (target, "report", "Total", True),
+            (target, "subject", "Total", True),
+            ("example.org/other", "report", "Total", False),
+            (target, "report", "Tax", False),
+        ):
+            with self.subTest(path=path, alias=alias, symbol=symbol), tempfile.TemporaryDirectory() as work:
+                root = Path(work)
+                (root / "sum_test.go").write_text(
+                    'package report_test\nimport "testing"\nimport "example.org/report"\n'
+                    'func TestTotal(t *testing.T) {\n\treport.Total()\n}\n')
+                (root / "retry_test.go").write_text(
+                    f'package report_test\nimport "testing"\nimport {alias} "{path}"\n'
+                    f'func TestRetry(t *testing.T) {{\n\t{alias}.{symbol}()\n}}\n')
+                events = [
+                    {"Action": "build-output", "ImportPath": build, "Output": f"# {build}\n"},
+                    {"Action": "build-output", "ImportPath": build,
+                     "Output": "sum_test.go:5:9: undefined: report.Total\n"},
+                    {"Action": "build-output", "ImportPath": build,
+                     "Output": f"retry_test.go:5:9: undefined: {alias}.{symbol}\n"},
+                    {"Action": "build-fail", "ImportPath": build}, {"Action": "start", "Package": target},
+                    {"Action": "fail", "Package": target, "FailedBuild": build},
+                ]
+                raw = b"\n".join(json.dumps(event).encode() for event in events)
+                proof = go_cli._replay_build_evidence(raw, root, ".", required)
+                if allowed:
+                    self.assertEqual(proof["failed"], required)
+                    self.assertEqual(proof["missing_declarations"], {required[0]: ["Total"]})
+                    self.assertEqual(proof["additional_references"], ["retry_test.go:5:9"])
+                else:
+                    self.assertEqual(proof, {"unattributed_build_errors": ["retry_test.go:5:9"]})
+
+    def test_extra_go_test_cannot_supply_or_substitute_the_required_declaration(self):
+        target = "example.org/report"
+        required = [f"{target}:TestTotal"]
+        build = f"{target} [{target}.test]"
+        for owner, missing in (("TestOther", "Tax"), ("TestOther", "other.Total"), ("helper", "Total")):
+            with self.subTest(owner=owner, missing=missing), tempfile.TemporaryDirectory() as work:
+                root = Path(work)
+                (root / "sum_test.go").write_text(
+                    f'package report\nimport "testing"\nfunc TestTotal(t *testing.T) {{\n\tTotal()\n}}\n'
+                    f'func {owner}(t *testing.T) {{\n\t{missing}()\n}}\n'
+                )
+                events = [
+                    {"Action": "build-output", "ImportPath": build, "Output": f"# {build}\n"},
+                    {"Action": "build-output", "ImportPath": build, "Output": "sum_test.go:4:2: undefined: Total\n"},
+                    {"Action": "build-output", "ImportPath": build, "Output": f"sum_test.go:7:2: undefined: {missing}\n"},
+                    {"Action": "build-fail", "ImportPath": build}, {"Action": "start", "Package": target},
+                    {"Action": "fail", "Package": target, "FailedBuild": build},
+                ]
+                raw = b"\n".join(json.dumps(event).encode() for event in events)
+                proof = go_cli._replay_build_evidence(raw, root, ".", required)
+                self.assertEqual(proof, {"unattributed_build_errors": ["sum_test.go:7:2"]})
+                self.assertFalse(runner._matches_regressions(go_cli, proof, set(required)))
+
+    def test_go_vet_failure_in_another_package_reports_only_local_source_locations(self):
+        events = [
+            {"Action": "build-output", "Output": "caller/quote.go:5:4: invalid format private text\n"},
+            {"Action": "build-output", "Output": "../outside.go:1:4: outside\n"},
+            {"Action": "build-output", "Output": None},
+            {"Action": "build-fail", "ImportPath": "caller"},
+        ]
+        process = SimpleNamespace(returncode=1, stderr=b"",
+                                  stdout=b"\n".join(json.dumps(event).encode() for event in events))
+        with tempfile.TemporaryDirectory() as work:
+            project = Path(work)
+            (project / "caller").mkdir()
+            (project / "caller/quote.go").write_text("package caller\n")
+            sandbox = SimpleNamespace(project=project, execute=lambda command: process)
+            result = go_cli.tests(sandbox, [], entry="pkg", additional=["caller"])
+            self.assertEqual(result["status"], "FAIL")
+            self.assertEqual(result["evidence"]["build_locations"], ["caller/quote.go:5:4"])
+            self.assertNotIn("private text", str(result))
+
     def test_project_build_identifies_local_errors_without_exposing_compiler_output(self):
         with tempfile.TemporaryDirectory() as work:
             project = Path(work)
@@ -299,6 +504,45 @@ class RunnerTests(unittest.TestCase):
                         diagnostic + b"/client/main.go:5:2: invalid operation\n"):
             self.assertEqual(go_cli._client_evidence(invalid), {})
 
+    def test_go_client_rejects_a_numeric_comparison_on_an_interface_value(self):
+        error = (b"# example.org/.timmy-client\n"
+                 b"/client/main.go:11:11: undefined: p.NewMeter\n"
+                 b"/client/main.go:29:12: invalid operation: age > 0 (operator > not defined on interface)\n")
+        proof = go_cli._client_evidence(error, {"p"})
+        self.assertTrue(proof["client_call_error"])
+        self.assertIn("main.go:29:12", proof["reason"])
+        self.assertIn("interface", proof["reason"])
+        self.assertNotIn("missing_symbols", proof)
+        self.assertNotIn("absent_symbols", proof)
+        self.assertEqual(go_cli._client_evidence(error.replace(b"/client/main.go:29", b"report.go:29"), {"p"}), {})
+
+    def test_go_client_number_mismatch_does_not_prove_a_missing_project_symbol(self):
+        project = b"/client/main.go:5:10: undefined: sink.Read\n"
+        mismatch = b"/client/main.go:10:202: cannot use n (variable of type int) as uint64 value in struct literal\n"
+        for raw in (mismatch, project + mismatch):
+            proof = go_cli._client_evidence(raw, {"sink"})
+            self.assertTrue(proof["client_call_error"])
+            self.assertNotIn("missing_symbols", proof)
+            self.assertIn("10:202", proof["reason"])
+            self.assertIn("int", proof["reason"])
+            self.assertIn("uint64", proof["reason"])
+        self.assertEqual(go_cli._client_evidence(mismatch.replace(b"/client/", b"/project/"), {"sink"}), {})
+        self.assertEqual(go_cli._client_evidence(mismatch.replace(b"uint64", b"private"), {"sink"}), {})
+
+    def test_go_client_local_helper_mismatch_identifies_the_call_without_proving_missing_api(self):
+        project = b"/client/main.go:4:2: undefined: report.Read\n"
+        mismatch = (b"/client/main.go:14:13: too many arguments in call to restore\n"
+                    b"\thave ([]byte, error)\n\twant ([]byte)\n")
+        for raw in (mismatch, project + mismatch):
+            proof = go_cli._client_evidence(raw, {"report"})
+            self.assertTrue(proof["client_call_error"])
+            self.assertIn("main.go:14:13", proof["reason"])
+            self.assertIn("restore", proof["reason"])
+            self.assertNotIn("missing_symbols", proof)
+            self.assertNotIn("absent_symbols", proof)
+        for invalid in (mismatch.replace(b"/client/", b"/project/"), mismatch.split(b"\twant")[0]):
+            self.assertEqual(go_cli._client_evidence(invalid, {"report"}), {})
+
     def test_go_missing_call_requires_the_actual_import_binding(self):
         source = 'package main\nimport (price "fmt"; real "example.org/price")\nfunc main() {}'
         names = go_cli._import_names(source, {"example.org/price": "price"})
@@ -319,6 +563,88 @@ class RunnerTests(unittest.TestCase):
         self.assertEqual(go_cli._client_evidence(error.replace(b":28:", b":0:")), {})
         self.assertEqual(go_cli._client_evidence(error.replace(b":28:", b":28:0:")), {})
 
+    def test_go_client_can_add_a_field_to_an_existing_configuration(self):
+        diagnostic = (b"/client/main.go:3: undefined: options.Format\n"
+                      b"/client/main.go:3: unknown field Format in struct literal of type "
+                      b'"example.org/pkg/options".Settings\n')
+        self.assertEqual(go_cli._client_evidence(diagnostic, {"options"}),
+                         {"missing_symbols": ["Format", "Format"]})
+        for invalid in (diagnostic.replace(b"/client/", b"/project/"),
+                        diagnostic.replace(b"unknown field Format", b"unknown field format"),
+                        diagnostic.replace(b"literal of type", b"invalid assignment to")):
+            self.assertEqual(go_cli._client_evidence(invalid, {"options"}), {})
+
+    def test_go_client_cannot_embed_a_field_and_override_it_with_a_method(self):
+        diagnostic = (b"/client/main.go:10:11: field and method with the same name Logger\n"
+                      b"\t/client/main.go:4:19: other declaration of Logger\n"
+                      b"/client/main.go:13:139: undefined: report.New\n")
+        evidence = go_cli._client_evidence(diagnostic, {"report"})
+        self.assertTrue(evidence["client_call_error"])
+        self.assertIn("Logger", evidence["reason"])
+        self.assertNotIn("missing_symbols", evidence)
+        self.assertEqual(go_cli._client_evidence(diagnostic.replace(b"declaration of Logger", b"declaration of Log"),
+                                                 {"report"}), {})
+
+    def test_duplicated_embedded_type_in_go_client_is_a_probe_error(self):
+        diagnostic = (b"/client/main.go:3:24: Conn redeclared\n"
+                      b"\t/client/main.go:3:17: other declaration of Conn\n"
+                      b"/client/main.go:9:42: undefined: report.New\n")
+        evidence = go_cli._client_evidence(diagnostic, {"report"})
+        self.assertTrue(evidence["client_call_error"])
+        self.assertIn("Conn", evidence["reason"])
+        self.assertNotIn("missing_symbols", evidence)
+        self.assertEqual(go_cli._client_evidence(diagnostic.replace(b"/client/", b"/project/"), {"report"}), {})
+        self.assertEqual(go_cli._client_evidence(diagnostic.replace(b"declaration of Conn", b"declaration of Other"),
+                                                 {"report"}), {})
+
+    def test_go_client_reports_mixed_signature_and_result_count_changes(self):
+        diagnostic = (b"/client/main.go:9:46: too many arguments in call to window.New\n"
+                      b"\thave (time.Duration, number)\n\twant (time.Duration)\n"
+                      b"/client/main.go:13:14: multiple-value w.Encode() (value of type ([]byte, error)) "
+                      b"in single-value context\n")
+        self.assertEqual(go_cli._client_evidence(diagnostic, {"window"}), {"missing_symbols": ["New", "Encode"]})
+        for invalid in (diagnostic.replace(b"/client/", b"/project/"),
+                        diagnostic.replace(b"w.Encode()", b"w.encode()"),
+                        diagnostic.replace(b"single-value context", b"unrelated failure")):
+            self.assertEqual(go_cli._client_evidence(invalid, {"window"}), {})
+
+    def test_external_go_function_returns_multiple_values_to_the_client(self):
+        project = b"/client/main.go:4:2: undefined: report.Read\n"
+        mismatch = (b"/client/main.go:14:36: multiple-value types.Resolve(u) "
+                    b"(value of type (abstract.Type, error)) in single-value context\n")
+        for diagnostic in (mismatch, project + mismatch):
+            evidence = go_cli._client_evidence(diagnostic, {"report"}, foreign={"types"})
+            self.assertTrue(evidence["client_call_error"])
+            self.assertIn("types.Resolve", evidence["reason"])
+            self.assertIn("main.go:14:36", evidence["reason"])
+            self.assertNotIn("missing_symbols", evidence)
+        local = mismatch.replace(b"types.", b"report.")
+        self.assertEqual(go_cli._client_evidence(local, {"report"}), {"missing_symbols": ["Resolve"]})
+
+    def test_foreign_go_receiver_cannot_hide_behind_a_missing_project_function(self):
+        project = b"/client/main.go:4:2: undefined: report.Read\n"
+        field = (b"/client/main.go:5:2: format.Rows undefined "
+                 b"(type *sdk.Format has no field or method Rows)\n")
+        for diagnostic in (field, project + field):
+            evidence = go_cli._client_evidence(diagnostic, {"report"})
+            self.assertTrue(evidence["client_call_error"])
+            self.assertIn("sdk.Format.Rows", evidence["reason"])
+            self.assertNotIn("missing_symbols", evidence)
+        local = field.replace(b"sdk.", b"report.")
+        self.assertEqual(go_cli._client_evidence(local, {"report"}),
+                         {"missing_symbols": ["Rows"], "absent_symbols": ["Rows"]})
+        self.assertEqual(go_cli._client_evidence(field.replace(b"/client/", b"/project/"), {"report"}), {})
+
+    def test_go_client_pointer_call_cannot_hide_behind_missing_project_function(self):
+        project = b"/client/main.go:4:2: undefined: report.Read\n"
+        pointer = b"/client/main.go:7: cannot call pointer method Total on sdk.Row\n"
+        for diagnostic in (pointer, project + pointer):
+            evidence = go_cli._client_evidence(diagnostic, {"report"})
+            self.assertTrue(evidence["client_call_error"])
+            self.assertIn("Total", evidence["reason"])
+            self.assertNotIn("missing_symbols", evidence)
+        self.assertEqual(go_cli._client_evidence(pointer.replace(b"/client/", b"/project/")), {})
+
     def test_go_function_assignment_identifies_the_public_signature(self):
         error = (b"/client/main.go:8:58: cannot use price.Total (value of type func(value int) int) "
                  b"as func(int, int) (int, error) value in variable declaration\n")
@@ -326,6 +652,38 @@ class RunnerTests(unittest.TestCase):
         self.assertEqual(go_cli._client_evidence(error.replace(b"price.Total", b"price.total")), {})
         self.assertEqual(go_cli._client_evidence(error.replace(b"func(value int) int", b"string")), {})
         self.assertEqual(go_cli._client_evidence(error.replace(b"variable declaration", b"argument")), {})
+
+    def test_go_replay_attributes_calls_after_multiline_literals_only_to_their_test(self):
+        target = "example.org/report"
+        required = [f"{target}:TestTotal"]
+        build = f"{target} [{target}.test]"
+        for owner, attributed in (("TestTotal", True), ("helper", False)):
+            with self.subTest(owner=owner), tempfile.TemporaryDirectory() as directory:
+                project = Path(directory)
+                source = (
+                    'package report\nimport "testing"\nimport "fmt"\n'
+                    f'func {owner}(t *testing.T) {{\n'
+                    '\t_ = "escaped \\" and backtick `"\n'
+                    '\t_ = fmt.Sprintf(`first %s\n'
+                    'func TestTotal(t *testing.T) {\n'
+                    '}`, "end")\n'
+                    '\t/*\nfunc TestTotal(t *testing.T) {\n*/\n'
+                    '\tTotal()\n}\n'
+                )
+                (project / "sum_test.go").write_text(source)
+                line = source[:source.index("Total()")].count("\n") + 1
+                events = [
+                    {"Action": "build-output", "ImportPath": build, "Output": f"# {build}\n"},
+                    {"Action": "build-output", "ImportPath": build,
+                     "Output": f"sum_test.go:{line}:2: undefined: Total\n"},
+                    {"Action": "build-fail", "ImportPath": build}, {"Action": "start", "Package": target},
+                    {"Action": "fail", "Package": target, "FailedBuild": build},
+                ]
+                process = SimpleNamespace(returncode=1, stderr=b"",
+                                          stdout=b"\n".join(json.dumps(event).encode() for event in events))
+                sandbox = SimpleNamespace(project=project, execute=lambda command: process)
+                proof = go_cli.tests(sandbox, required, entry=".", replay=True)["evidence"]
+                self.assertEqual(runner._matches_regressions(go_cli, proof, set(required)), attributed)
 
     def test_go_missing_declaration_requires_complete_build_failure(self):
         target = "example.org/report"
@@ -516,6 +874,24 @@ class RunnerTests(unittest.TestCase):
         self.assertEqual(evidence["discovered"], evidence["passed"])
         result = SimpleNamespace(returncode=0, stdout=raw, stderr=b"")
         self.assertEqual(go_cli.tests(SimpleNamespace(execute=lambda command: result), required)["status"], "PASS")
+
+    def test_unrelated_baseline_failure_prevents_pinning_a_new_candidate_test(self):
+        required = ["report:TestExport"]
+        replay = {"id": "tests", "status": "BLOCKED", "evidence": {
+            "reason": "regression not demonstrated on baseline",
+            "baseline_regression": {"id": "tests", "status": "FAIL", "evidence": {
+                "failed": required, "unrelated_failures": ["report:TestExtra"],
+            }},
+        }}
+        profile = {"entry": ".", "required_tests": required}
+        with patch("gate.runner._build", return_value={"id": "build", "status": "PASS"}), \
+                patch("gate.runner._sensitivity", return_value=replay), \
+                patch("gate.runner._tests") as candidate:
+            with tempfile.TemporaryDirectory() as work:
+                tree = Path(work)
+                results = runner._project_checks(SimpleNamespace(project=tree), go_cli, profile, ".", tree, required)
+        self.assertEqual(results[1], replay)
+        candidate.assert_not_called()
 
     def test_same_test_name_in_another_package_cannot_prove_sensitivity(self):
         events = []

@@ -10,6 +10,8 @@ import shutil
 import stat
 import subprocess
 import time
+from contextlib import contextmanager
+from contextvars import ContextVar
 from dataclasses import dataclass, field
 from pathlib import Path
 
@@ -34,10 +36,21 @@ class _Limits:
 _DEFAULT = _Limits(1000, 10, 1)
 # Admission checks the live tree and both copies within a single six-second hook.
 _PROJECT = _Limits(10000, 128, 1.5)
+_read_limits = ContextVar("project_read_limits", default=_PROJECT)
+
+
+@contextmanager
+def verification_reads():
+    """The MCP server can wait for disk I/O. Hook admission still has a six-second deadline."""
+    guard = _read_limits.set(_Limits(_PROJECT.files, _PROJECT.mib, 5))
+    try:
+        yield
+    finally:
+        _read_limits.reset(guard)
 
 
 def _limits(profile):
-    return _PROJECT if project.enabled(profile) else _DEFAULT
+    return _read_limits.get() if project.enabled(profile) else _DEFAULT
 
 
 def exceeds_default_size(files, size_bytes):
@@ -100,13 +113,15 @@ def capture(root: Path, destination: Path, *, profile=None) -> str:
 
 def copy_digest(path: Path) -> str:
     # Copies were already bounded on capture. A changed copy cannot match its stored digest.
-    return digest(_entries(_read_tree(path, time.monotonic() + _PROJECT.seconds, _PROJECT)))
+    limits = _read_limits.get()
+    return digest(_entries(_read_tree(path, time.monotonic() + limits.seconds, limits)))
 
 
 def changed_paths(before: Path, after: Path) -> list[str]:
     """Compare two captured worktrees, including both names of a rename."""
-    baseline = _read_tree(before, time.monotonic() + _PROJECT.seconds, _PROJECT)
-    candidate = _read_tree(after, time.monotonic() + _PROJECT.seconds, _PROJECT)
+    limits = _read_limits.get()
+    baseline = _read_tree(before, time.monotonic() + limits.seconds, limits)
+    candidate = _read_tree(after, time.monotonic() + limits.seconds, limits)
     paths = baseline.keys() | candidate.keys()
     return sorted(path for path in paths if path not in baseline or path not in candidate
                   or baseline[path] != candidate[path])

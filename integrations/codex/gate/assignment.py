@@ -11,6 +11,7 @@ class ReviewTurn:
     state: Literal["pending", "observed", "running", "finished", "reopened"] = "pending"
     verdict: str = ""
     early: dict | None = None
+    fixed: list[str] = field(default_factory=list)
 
     @property
     def started(self):
@@ -159,6 +160,7 @@ class Assignment:
     candidates: dict[str, Activity] = field(default_factory=dict)
     client: str = ""
     root: str = ""
+    checked_key: str = ""
 
     @classmethod
     def load(cls, data):

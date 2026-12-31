@@ -54,6 +54,18 @@ class TransferiaGroupBTest(unittest.TestCase):
         self.assertIn('"kind", "delete", "cluster"', guest)
         self.assertIn('"hello-pod\\n"', guest)
 
+    def test_pod_status_response_preserves_the_created_identity(self):
+        from benchmark.full.transferia_contracts import p16
+
+        _, _, tests = p16.contract(1)
+        create, status = tests.split('case r.Method == "GET" && r.URL.Path == "/api/v1/namespaces/default/pods/worker":')
+        status = status.split('case r.Method == "GET"', 1)[0]
+        self.assertIn('pod.UID = "created-pod"', create)
+        self.assertIn("created.Store(&pod)", create)
+        self.assertIn("pod := created.Load()", status)
+        self.assertIn("pod.Status.Phase = phase", status)
+        self.assertIn("Encode(pod)", status)
+
     def test_docker_cancellation_follows_start_in_either_attachment_order(self):
         _, _, tests = p15.contract(1)
         start = tests.split("func (d *daemon) ContainerStart(", 1)[1].split("\n}", 1)[0]
@@ -80,6 +92,9 @@ class TransferiaGroupBTest(unittest.TestCase):
     def test_shard_recovery_is_required_in_addition_to_pool_reconnects(self):
         interface, adapter, _ = p25.contract(1)
         self.assertIn("func NewDiagnosticShard(", interface)
+        self.assertIn("table is not ready", interface)
+        self.assertIn("plain error after rollback", interface)
+        self.assertIn("commit outcome is uncertain", interface)
         package = "pkg/providers/clickhouse"
         files, required = transferia._contract_tests(
             {"id": "P25"}, 1, {"entry": package, "module": "demo"},
@@ -105,6 +120,8 @@ class TransferiaGroupBTest(unittest.TestCase):
 
     def test_snapshot_operations_and_replay_are_part_of_the_public_contract(self):
         interface, adapter, tests = p27.contract(1)
+        self.assertIn("logical identifiers", interface)
+        self.assertIn("share one server", interface)
         for method in ("WaitForStagingDDL", "PrepareLoadingTables", "RenamePartTable", "PartTableIdentityHostName"):
             self.assertIn(method + "(", interface)
             self.assertIn(method + "(", tests)

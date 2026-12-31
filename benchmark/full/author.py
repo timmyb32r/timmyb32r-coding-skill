@@ -61,7 +61,8 @@ def conversation(local, frozen, home, project, arm, participant, profile):
     directory = home / ".cache/timmy-review"
     if arm == "timmy":
         session = client.checked_session(directory, project, local.binary, env=env,
-                                         permissions=runtime.PERMISSIONS, observe=trace)
+                                         permissions=runtime.PERMISSIONS, observe=trace,
+                                         timeout_seconds=runtime.RUN_SECONDS)
     else:
         session = _plain_session(local, project, env, trace, profile)
     with session as submit:

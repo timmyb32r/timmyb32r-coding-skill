@@ -181,8 +181,8 @@ class Hook:
         if not isinstance(call, str) or not call or turn.busy():
             raise ValueError("Нужен уникальный ID и завершение предыдущих операций.")
         action = args["action"]
-        if args.get("run") != turn.run or action not in ("begin", "freeze", "check", "pause"):
-            raise ValueError("Нужен текущий R и действие begin, freeze или check.")
+        if args.get("run") != turn.run or action not in ("begin", "freeze", "preview", "check", "pause"):
+            raise ValueError("Нужен текущий R и действие begin, freeze, preview, check или pause.")
         if action == "begin" and contracts.digest(args["data"]["request"]) != turn.prompt_hash:
             raise ValueError("Передай исходный запрос дословно.")
         store, state = self._state(turn)

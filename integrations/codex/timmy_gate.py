@@ -421,7 +421,9 @@ def planned_regressions(requirements, profile):
             deferred.append({"test": item["regression"], **transfer})
         elif item["kind"] != "retire" and item["proof"] != "inspection":
             if item.get("regression") not in profile["required_tests"]:
-                raise ValueError("missing permanent regression in profile")
+                names = ", ".join(profile["required_tests"])
+                raise ValueError(f"missing permanent regression in profile. Use the exact name from "
+                                 f"contract.required_tests for {item['id']}: {names}")
     return deferred
 
 
@@ -486,7 +488,7 @@ def freeze(store, state, root, profile, data, *, save_cases=False):
         return _publish_bank(store, state, root, profile, content)
     if not reusable:
         store.update(state["run"], revision, {"frozen": frozen})
-    return {"tests": digest(frozen)}
+    return {"tests": digest(frozen), "confirmed_declarations": _confirmed_declarations(frozen)}
 
 
 def _regression_bank(raw):
@@ -561,7 +563,7 @@ def _publish_bank(store, state, root, profile, content=None):
     if current != pending["tree"]:
         raise Conflict("Project changed during bank publication")
     store.update(state["run"], state["revision"], {"frozen": frozen, "pending_bank": None})
-    return {"tests": digest(frozen), "saved_cases": _BANK}
+    return {"tests": digest(frozen), "saved_cases": _BANK, "confirmed_declarations": _confirmed_declarations(frozen)}
 
 
 def permanent_cases(baseline, tree, checks, profile, requirements=()):
@@ -628,15 +630,12 @@ def compare_baseline(before, results, original, protected=()):
                 result["missing_tests"] = sorted(missing)
 
 
-def _confirm_declarations(frozen, before, results):
-    """A missing API must be visible to the independent caller and to the named test."""
-    tests = next(row for row in results if row["id"] == "tests")
-    if tests["status"] != "PASS":
-        return
-    replay = tests["evidence"].get("baseline_regression", {}).get("evidence", {})
-    missing = replay.get("missing_declarations")
-    if not missing:
-        return
+def _confirmed_declarations(frozen, before=None):
+    """Report the same public declarations at registration and during baseline replay."""
+    if before is None:
+        before = frozen.get("baseline_results")
+        if before is None:
+            return {}
     original = {row["id"]: row for row in before}
     confirmed = {}
     for item in frozen["requirements"]:
@@ -647,17 +646,82 @@ def _confirm_declarations(frozen, before, results):
             row = original[case]
             if row["status"] == "FAIL":
                 symbols.update(row["evidence"].get("missing_symbols", ()))
-    unconfirmed = {name: sorted(set(symbols) - confirmed.get(name, set())) for name, symbols in missing.items()
-                   if not set(symbols) <= confirmed.get(name, set())}
+    return {name: sorted(symbols) for name, symbols in confirmed.items()}
+
+
+def _confirm_declarations(frozen, before, results):
+    """A missing API must be visible to the independent caller and to the named test."""
+    tests = next(row for row in results if row["id"] == "tests")
+    if tests["status"] != "PASS":
+        return
+    replay = tests["evidence"].get("baseline_regression", {}).get("evidence", {})
+    missing = replay.get("missing_declarations")
+    if not missing:
+        return
+    confirmed = _confirmed_declarations(frozen, before)
+    unconfirmed = {}
+    for name, symbols in missing.items():
+        extra = set(symbols).difference(confirmed.get(name, ()))
+        if extra:
+            unconfirmed[name] = sorted(extra)
     if unconfirmed:
         tests["status"] = "BLOCKED"
         tests["evidence"].update(reason="missing API not confirmed by an independent case",
                                  unconfirmed_declarations=unconfirmed)
 
 
+def _candidate_tests(state, profile, baseline, tree):
+    from gate import go_cli, python_cli
+
+    pattern = {"go": go_cli.TEST_FILES, "python": python_cli.TEST_FILES}[profile["language"]]
+    protected = snapshot.test_files(baseline, pattern)
+    protected.update(state.get("protected_files", {}))
+    files = snapshot.test_files(tree, pattern)
+    for name, fingerprint in protected.items():
+        if files.get(name) != fingerprint:
+            raise ValueError(f"existing test changed ({name}), review and approve the new baseline")
+    return files
+
+
+def _regression_names(frozen):
+    return [item["regression"] for item in frozen["requirements"]
+            if (item["kind"] in ("add", "change") or item.get("bugfix"))
+            and item["stage"] == "now" and item["proof"] != "inspection"]
+
+
+def preview(directory, state, root, profile, *, go_test=None):
+    """Run draft tests on a private copy without committing a check or a review snapshot."""
+    from gate import runner
+
+    if not project.enabled(profile) or not state.get("frozen") or state["pause"]:
+        raise ValueError("preview requires a frozen project")
+    if state["attempt"] and go_test is None:
+        raise ValueError("draft preview is only available before the first check")
+    with tempfile.TemporaryDirectory(dir=directory) as work:
+        tree = Path(work) / "draft"
+        candidate = snapshot.capture(root, tree, profile=profile)
+        baseline = _verified_baseline(state)
+        _candidate_tests(state, profile, baseline, tree)
+        frozen = state["frozen"]
+        if go_test is None:
+            results = runner.run(tree, profile, [], baseline=baseline, regressions=_regression_names(frozen))
+            _confirm_declarations(frozen, frozen["baseline_results"], results)
+        else:
+            results = [runner.preview_go_test(tree, profile, baseline, go_test)]
+        if (snapshot.fingerprint(root, profile=profile) != candidate
+                or environment_hash(profile_for(directory, root)) != state["environment"]
+                or Store(directory, create=False).read(state["run"])["revision"] != state["revision"]):
+            raise Conflict("preview inputs changed during execution")
+    expected = ["build", "tests"] if go_test is None else ["tests"]
+    if [row["id"] for row in results] != expected:
+        raise ValueError("incomplete preview")
+    statuses = {row["status"] for row in results}
+    status = "BLOCKED" if "BLOCKED" in statuses else "FAIL" if "FAIL" in statuses else "PASS"
+    return {"status": status, "preview": True, "results": results, "next": "check"}
+
+
 def check(store, state, root, profile):
     from gate.runner import run
-    from gate import go_cli, python_cli
 
     if not state.get("frozen"):
         raise ValueError("freeze before check")
@@ -678,16 +742,8 @@ def check(store, state, root, profile):
         raise Conflict("candidate changed before execution")
     copy = snapshot.copy_digest(tree)
     paths = snapshot.changed_paths(baseline, tree)
-    test_files = {"go": go_cli.TEST_FILES, "python": python_cli.TEST_FILES}[profile["language"]]
-    protected = snapshot.test_files(baseline, test_files)
-    protected.update(state.get("protected_files", {}))
-    files = snapshot.test_files(tree, test_files)
-    for name, fingerprint in protected.items():
-        if files.get(name) != fingerprint:
-            raise ValueError(f"existing test changed ({name}), review and approve the new baseline")
-    regressions = [item["regression"] for item in frozen["requirements"]
-                   if (item["kind"] in ("add", "change") or item.get("bugfix"))
-                   and item["stage"] == "now" and item["proof"] != "inspection"]
+    files = _candidate_tests(state, profile, baseline, tree)
+    regressions = _regression_names(frozen)
     extra = permanent_cases(baseline, tree, checks, profile, frozen["requirements"])
     required.extend(c["case"] for c in extra)
     results = run(tree, profile, checks + extra, baseline=baseline, regressions=regressions)
@@ -808,7 +864,9 @@ def execute(directory, root, action, run_id, data, *, save_cases=False):
                 raise Conflict("candidate or review material changed")
             return state["result"]
         if state.get("frozen"):
-            return {"status": "BLOCKED", "next": "check", "cases": state["frozen"]["packet"]["cases"]}
+            frozen = state["frozen"]
+            return {"status": "BLOCKED", "next": "check", "cases": frozen["packet"]["cases"],
+                    "confirmed_declarations": _confirmed_declarations(frozen)}
         # Show only this run's public inputs. Other registry entries and local
         # configuration are not part of the task given to the author.
         fields = ("language", "adapter", "fixture", "public_interface", "allowed_args",

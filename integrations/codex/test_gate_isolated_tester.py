@@ -67,6 +67,31 @@ class TesterTests(unittest.TestCase):
         self.assertNotEqual(*homes)
         self.assertFalse(any(path.exists() for path in homes))
 
+    def test_project_tester_receives_its_ticket_in_the_answer_format(self):
+        request = dict(REQUEST, adapter="project", fixture="project", assignment="0123456789abcdef" * 2)
+        packet = dict(PACKET, assignment=request["assignment"])
+        message = {"type": "agent_message", "text": canonical(packet).decode()}
+        with patch("subprocess.run", return_value=subprocess.CompletedProcess([], 0, trace(message))) as run:
+            self.assertEqual(isolated_tester.generate(request), packet)
+        instructions, data = run.call_args.kwargs["input"].rsplit(b"\n", 1)
+        self.assertIn(f'"assignment": "{request["assignment"]}"'.encode(), instructions)
+        self.assertIn("раздельные объекты для коннектора и физического соединения".encode(), instructions)
+        self.assertIn("присвой их отдельным переменным".encode(), instructions)
+        self.assertIn("проверь границы каждого диапазона".encode(), instructions)
+        self.assertIn("ограничения отдельного примера опиши в reason".encode(), instructions)
+        self.assertEqual(decode(data), request)
+
+    def test_project_tester_gets_a_byte_budget_for_multiple_sources(self):
+        request = dict(REQUEST, adapter="project", fixture="project",
+                       requirements=[{"source": f"Обязательство {i}"} for i in range(7)])
+        with patch("subprocess.run", return_value=subprocess.CompletedProcess([], 0, trace(self.message))) as run:
+            isolated_tester.generate(request)
+        instructions, data = run.call_args.kwargs["input"].rsplit(b"\n", 1)
+        self.assertIn("Количество обязательств: 7".encode(), instructions)
+        self.assertIn("2340 байт".encode(), instructions)
+        self.assertIn("включая source".encode(), instructions)
+        self.assertEqual(decode(data), request)
+
     def test_project_tester_has_time_for_multiple_clients_but_requires_a_complete_turn(self):
         request = dict(REQUEST, adapter="project", fixture="project")
         incomplete = trace(self.message).rsplit(b"\n", 1)[0]

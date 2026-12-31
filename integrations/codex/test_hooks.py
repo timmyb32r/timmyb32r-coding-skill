@@ -196,7 +196,10 @@ class HookTests(ReviewHookTestCase):
         for role in ROLES:
             instructions = self.launch(self.new_agent(role))["hookSpecificOutput"]["additionalContext"]
             self.assertIn("Quality Gate", instructions)
-            self.assertIn("Quality Gate", tomllib.loads((HERE / f"{role}.toml").read_text())["developer_instructions"])
+            profile = tomllib.loads((HERE / f"{role}.toml").read_text())["developer_instructions"]
+            self.assertIn("Quality Gate", profile)
+            self.assertIn("по одной команде чтения", profile)
+            self.assertIn("review.finding_details", profile)
 
     def test_registered_events_and_profile(self):
         registration = json.loads((HERE / "hooks.json").read_text())["hooks"]

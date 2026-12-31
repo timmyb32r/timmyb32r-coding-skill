@@ -148,20 +148,33 @@ def _prepare(output, plan, start):
     ready = []
     problems = {}
     stages = 0
+
+    def finish(task, job):
+        nonlocal stages
+        try:
+            stages += job.result()
+        except (catalog.Blocked, OSError, subprocess.SubprocessError) as error:
+            problems[task["id"]] = str(error)
+        else:
+            ready.append(task["id"])
+            start(task)
+
     with ThreadPoolExecutor(max_workers=2) as pool:
         jobs = {pool.submit(_reference, output, task): task for task in plan["tasks"]}
+        interrupted = []
         for done in as_completed(jobs):
             task = jobs[done]
-            try:
-                stages += done.result()
-            except (catalog.Blocked, OSError, subprocess.SubprocessError) as error:
-                problems[task["id"]] = str(error)
+            if isinstance(done.exception(), catalog.StandUnavailable):
+                interrupted.append(task)
             else:
-                ready.append(task["id"])
-                start(task)
+                finish(task, done)
             count = len(ready) + len(problems)
-            if count % 20 == 0:
+            if count and count % 20 == 0:
                 print(f"Эталоны {count}/{len(jobs)} · проверено этапов {stages}", flush=True)
+        # Try once at lower load, after the other reference checks have finished.
+        for task in interrupted:
+            print(f"Повтор внешней проверки эталона · {task['id']}", flush=True)
+            finish(task, pool.submit(_reference, output, task))
     path = output / "references.json"
     artifacts.write_json(path, dict(ready=sorted(ready), problems=problems, stages=stages))
     return dict(status="pending" if problems else "passed",

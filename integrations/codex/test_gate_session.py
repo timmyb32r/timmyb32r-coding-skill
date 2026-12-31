@@ -419,7 +419,7 @@ class ManagedParticipantTests(unittest.TestCase):
         (trace.directory / "installation.json").write_bytes(contracts.canonical(manifest))
         client.binding(trace.directory, self.key).write_bytes(contracts.canonical(
             dict(root=str(trace.root), installation=contracts.digest(manifest),
-                 expires=time.time() + 60, hooks="verified")))
+                 expires_monotonic=time.monotonic() + 60, hooks="verified")))
         self.record = lambda **event: record_client_event(trace.directory, self.key, "verified", event)
 
     def test_tester_completion_requires_launch_and_current_marker(self):

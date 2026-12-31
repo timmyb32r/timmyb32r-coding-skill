@@ -160,6 +160,8 @@ def _failure(row):
         detail += " · ошибка пакета " + ", ".join(map(_text, packages))
     if lost := details.get("lost_tests"):
         detail += " · изменены или удалены файлы · " + ", ".join(map(_text, lost))
+    elif skipped := details.get("own_skipped"):
+        detail += " · пропущены собственные тесты · " + ", ".join(map(_text, skipped))
     elif grade and not grade["own"] and not rejected:
         detail += " · собственные тесты упали"
     return detail

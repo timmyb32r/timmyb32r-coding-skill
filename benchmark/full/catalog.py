@@ -34,6 +34,10 @@ _ALIASES = {"E01": "P03", "E02": "P01", "E03": "P05"}
 _HOLDOUTS = tuple(suite for suite in _SUITES if suite.startswith("diagnostic_"))
 
 
+class StandUnavailable(Blocked):
+    """The isolated checker failed to produce a verdict."""
+
+
 def tasks() -> list[dict]:
     """Build the complete plan offline. Source checkout and image checks belong to preflight."""
     plan = [*_diagnostic(), *_transferia(), *_holdouts()]
@@ -304,6 +308,14 @@ _INTEGRATION_INSPECTIONS = {
          "activating or updating a transfer",
          "Trace object selection and post-load phases to the configured index and foreign key policy."),
     ),
+    "P25": (
+        ("native-reconnect", "timmy_reviewer",
+         "A failed connection must not prevent a later",
+         "writing after a failed connection and a change of hosts",
+         "Trace a failed connection and a second write through the same pool. Verify fresh discovery, "
+         "ownership of the physical connection and propagation of cancellation. "
+         "External acceptance checks the committed row on a real server."),
+    ),
     "P26": (
         ("upload-wiring", "timmy_reviewer", "Integrate with snapshot and queue uploads.",
          "uploading encrypted objects",
@@ -513,7 +525,9 @@ def _accept(adapter, task, number, spec, project, runtime, expected=None):
         if expected is None:
             raise Blocked(f"Invalid reference: {error}") from error
         result = dict(cases={}, own=False, details={"invalid_candidate": str(error)})
-    except (OSError, ValueError, RuntimeError, subprocess.SubprocessError) as error:
+    except (Blocked, OSError, subprocess.SubprocessError) as error:
+        raise StandUnavailable(f"{task['id']}: external acceptance unavailable") from error
+    except (ValueError, RuntimeError) as error:
         raise Blocked(f"{task['id']}: external acceptance unavailable") from error
     cases, details = result["cases"], result["details"]
     if expected is not None:
