@@ -24,8 +24,8 @@ TOOL = {
                    "For a project, use freeze with data.save_cases=true to save the approved bank before editing. "
                    "For a project, preview runs draft package tests after freeze and before the first check. "
                    "It replays the required regressions against the original and checks missing declarations. "
-                   "For one Go test in the entry or a changed package, use preview with "
-                   "data.go_test=relative/package:TestName after freeze, including after check. "
+                   "For up to 16 Go tests in one entry or changed package, use preview with "
+                   "data.go_test=relative/package:TestName,TestOther after freeze, including after check. "
                    "It never authorizes review. Use the same run for freeze, preview, check and status. "
                    "Doctor takes no other arguments.",
     "inputSchema": {
@@ -168,7 +168,7 @@ def dispatch(directory, root, arguments):
             if "data" in arguments:
                 data = arguments["data"]
                 if not isinstance(data, dict) or data.keys() != {"go_test"} or not isinstance(data["go_test"], str):
-                    raise ValueError("Expected only data.go_test for a named Go test")
+                    raise ValueError("Expected only data.go_test for named Go tests")
                 go_test = data["go_test"]
             with snapshot.verification_reads():
                 return timmy_gate.preview(directory, state, root, profile, go_test=go_test)

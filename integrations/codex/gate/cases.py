@@ -63,6 +63,36 @@ def compare(expect, exit_code, stdout):
         return False
 
 
+def json_mismatch_path(rule, stdout):
+    """Locate a difference in ordered JSON without publishing actual keys or values."""
+    if _unordered(rule) or len(stdout) > 65536:
+        return None
+    try:
+        return _first_difference(rule["value"], decode(stdout))
+    except (ValueError, TypeError, RecursionError, OverflowError):
+        return None
+
+
+def _first_difference(expected, actual):
+    if type(expected) is not type(actual):
+        return []
+    if isinstance(expected, dict):
+        for key in sorted(expected):
+            if key not in actual:
+                return [key]
+            nested = _first_difference(expected[key], actual[key])
+            if nested is not None:
+                return [key, *nested]
+        return [] if len(expected) != len(actual) else None
+    if isinstance(expected, list):
+        for index, (left, right) in enumerate(zip(expected, actual)):
+            nested = _first_difference(left, right)
+            if nested is not None:
+                return [index, *nested]
+        return [min(len(expected), len(actual))] if len(expected) != len(actual) else None
+    return None if canonical(expected) == canonical(actual) else []
+
+
 def calibrate(expect):
     code = expect["exit"]
     rule = expect["stdout"]

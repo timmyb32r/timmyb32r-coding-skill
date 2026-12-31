@@ -6,9 +6,11 @@ MCP = "mcp__timmy__gate"
 
 
 def review_answer(line):
-    """Read the leading ID, including an ID rendered as inline code."""
+    """Read an ID in plain text, inline code or a Markdown list item."""
     name, _, answer = line.partition(":")
     name = name.strip()
+    if name.startswith(("- ", "* ", "+ ")):
+        name = name[2:].lstrip()
     if name.startswith("`review-") and name.endswith("`"):
         name = name[1:-1]
     return name, answer.strip()

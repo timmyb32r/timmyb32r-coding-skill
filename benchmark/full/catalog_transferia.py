@@ -72,6 +72,17 @@ def verify_history():
     return replay.TIP
 
 
+def _add_upstream_checksums(repo, files, dependency):
+    sums = replay.git(repo, "show", f"{replay.BUILD_FIX}:go.sum").splitlines()
+    checksums = [line for line in sums if line.startswith((dependency + b" ", dependency + b"/go.mod "))]
+    if len(checksums) != 2:
+        raise ValueError(f"Missing upstream checksums for {dependency.decode()}")
+    existing = files["go.sum"].splitlines()
+    missing = [line for line in checksums if line not in existing]
+    if missing:
+        files["go.sum"] = b"\n".join([files["go.sum"].rstrip(b"\n"), *missing, b""])
+
+
 def _logging_dependency(repo, base, files):
     """Use the upstream build fix when the historical runtime calls log.Object."""
     old = b"go.ytsaurus.tech/library/go/core/log v0.0.4"
@@ -81,13 +92,25 @@ def _logging_dependency(repo, base, files):
     if b"log.Object(" not in visitor:
         return
     new = b"go.ytsaurus.tech/library/go/core/log v0.0.5"
-    sums = replay.git(repo, "show", f"{replay.BUILD_FIX}:go.sum").splitlines()
-    checksums = [line for line in sums if line.startswith((new + b" ", new + b"/go.mod "))]
-    if len(checksums) != 2:
-        raise ValueError("Missing upstream checksums for the logging dependency")
+    _add_upstream_checksums(repo, files, new)
     files["go.mod"] = files["go.mod"].replace(old, new)
-    if new not in files["go.sum"]:
-        files["go.sum"] = b"\n".join([files["go.sum"].rstrip(b"\n"), *checksums, b""])
+
+
+def _archive_dependency(repo, files):
+    """Docker 28.2.2 imports archive.Compression, removed in go-archive 0.2.0."""
+    manifest = files["go.mod"]
+    docker = b"replace github.com/docker/docker => github.com/docker/docker v28.2.2+incompatible"
+    archive = b"github.com/moby/go-archive"
+    if (docker not in manifest.splitlines() or archive + b" v0.2.0" not in manifest
+            or b"replace " + archive in manifest):
+        return
+    upstream = replay.git(repo, "show", f"{replay.BUILD_FIX}:go.mod")
+    dependency = archive + b" v0.1.0"
+    replacement = b"replace " + archive + b" => " + dependency
+    if replacement not in upstream.splitlines():
+        raise ValueError("Missing upstream archive replacement")
+    _add_upstream_checksums(repo, files, dependency)
+    files["go.mod"] = b"\n".join([manifest.rstrip(b"\n"), replacement, b""])
 
 
 def _module_files(repo, case):
@@ -109,6 +132,7 @@ def _module_files(repo, case):
         if case["id"] == "P26":
             revision = replay.BUILD_FIX
     _logging_dependency(repo, case["base"], files)
+    _archive_dependency(repo, files)
     # Go reads the manifests of local replacements even before compilation.
     for path in re.findall(rb"(?m)=> (\./\S+)\s*$", files["go.mod"]):
         relative = Path(path.decode())

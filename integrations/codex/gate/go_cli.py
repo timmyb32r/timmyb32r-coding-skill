@@ -55,10 +55,9 @@ def build_project(sandbox, entry, *, additional=()):
     result = sandbox.execute(invocation)
     if result.returncode:
         failure = _failure("build", invocation, result)
-        if failure["status"] == "FAIL":
-            locations = _project_locations(result.stderr, sandbox.project)
-            if locations:
-                failure["evidence"]["build_locations"] = locations
+        locations = _project_locations(result.stderr, sandbox.project)
+        if locations:
+            failure["evidence"]["build_locations"] = locations
         return failure
     return observation("build", "PASS", {"command": invocation, "reason": "packages built"})
 
@@ -174,7 +173,8 @@ def _import_names(source, packages, *, external_test=False):
 def tests(sandbox, required, *, entry=None, replay=False, additional=(), selected=None):
     invocation = ["go", "test", "-count=1", "-json", _target(entry) if entry else "./..."]
     if selected:
-        invocation.insert(2, f"-run=^{selected}$")
+        pattern = selected[0] if len(selected) == 1 else "(" + "|".join(selected) + ")"
+        invocation.insert(2, f"-run=^{pattern}$")
     if replay and entry:
         # A truncated compiler report cannot establish which declarations are missing.
         invocation.insert(2, "-gcflags=-e")
@@ -204,10 +204,12 @@ def tests(sandbox, required, *, entry=None, replay=False, additional=(), selecte
         if failure["evidence"]["incomplete_test_run"] and failure["status"] == "FAIL":
             failure["evidence"]["reason"] = evidence["reason"]
         return failure
-    if selected and status == "PASS" and not any(
-        name.partition(":")[2] == selected for name in evidence["passed"]
-    ):
-        return observation("tests", "BLOCKED", {"reason": "selected test did not run", "command": invocation})
+    if selected and status == "PASS":
+        passed = {name.partition(":")[2] for name in evidence["passed"]}
+        missing = sorted(set(selected) - passed)
+        if missing:
+            return observation("tests", "BLOCKED", {"reason": "selected test did not run",
+                                                    "missing_tests": missing, "command": invocation})
     return observation("tests", status, {"command": invocation, **evidence})
 
 

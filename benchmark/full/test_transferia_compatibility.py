@@ -12,6 +12,27 @@ from benchmark.full import catalog_checks as checks
 
 
 class TransferiaCompatibilityTest(unittest.TestCase):
+    def test_build_inputs_use_upstream_archive_replacement_for_the_incompatible_pair(self):
+        docker = b"replace github.com/docker/docker => github.com/docker/docker v28.2.2+incompatible\n"
+        archive = b"require github.com/moby/go-archive v0.2.0\n"
+        fix = b"replace github.com/moby/go-archive => github.com/moby/go-archive v0.1.0\n"
+        checksums = b"github.com/moby/go-archive v0.1.0 h1:one\ngithub.com/moby/go-archive v0.1.0/go.mod h1:two\n"
+        source = {
+            "head:go.mod": b"module demo\n" + docker + archive,
+            "head:go.sum": b"other v1.0.0 h1:old\n",
+            transferia.replay.BUILD_FIX + ":go.mod": docker + archive + fix,
+            transferia.replay.BUILD_FIX + ":go.sum": checksums + b"other v2.0.0 h1:new\n",
+        }
+        case = {"id": "demo", "base": "base", "head": "head"}
+        with patch.object(transferia.replay, "git", side_effect=lambda repo, action, key: source[key]):
+            files = transferia._module_files(Path("."), case)
+            self.assertEqual(files["go.mod"].splitlines(), (source["head:go.mod"] + fix).splitlines())
+            self.assertEqual(files["go.sum"].splitlines(), (source["head:go.sum"] + checksums).splitlines())
+            for existing in (files["go.mod"], docker, archive, docker + archive + fix.replace(b"v0.1.0", b"v0.1.1")):
+                source["head:go.mod"] = existing
+                self.assertEqual(transferia._module_files(Path("."), case),
+                                 {"go.mod": existing, "go.sum": source["head:go.sum"]})
+
     def test_build_inputs_use_upstream_log_object_support_only_when_needed(self):
         module = b"go.ytsaurus.tech/library/go/core/log"
         manifest = b"module demo\nrequire " + module + b" v0.0.4\n"

@@ -31,7 +31,7 @@ class Blocked(Exception):
         self.evidence = {"reason": reason, "output_limit_exceeded": output_limit_exceeded}
 
 
-def run(tree: Path, profile: dict, cases: list, *, baseline=None, regressions=()) -> list[dict]:
+def run(tree: Path, profile: dict, cases: list, *, baseline=None, regressions=(), replay_paths=None) -> list[dict]:
     """Run a validated plan. The caller owns the sealed tree and case authorization."""
     checks = ["build", "tests", *(case["case"] for case in cases)]
     results = []
@@ -48,7 +48,7 @@ def run(tree: Path, profile: dict, cases: list, *, baseline=None, regressions=()
                                large_go=large and entry is not None and adapter is go_cli)
             if entry and adapter is go_cli and (large or cases):
                 sandbox.prepare_go_cache()
-            results = _project_checks(sandbox, adapter, profile, entry, baseline, regressions)
+            results = _project_checks(sandbox, adapter, profile, entry, baseline, regressions, replay_paths)
             build = results[0]
             for case in cases:
                 if build["status"] != "PASS":
@@ -87,13 +87,15 @@ def _authorize_clients(profile, checks):
 
 
 def preview_go_test(tree, profile, baseline, selector):
-    """Run a single named Go test without entering its result into the review record."""
+    """Run named tests from one package without changing the review record."""
     if not project.enabled(profile) or profile["language"] != "go" or not isinstance(selector, str):
         raise ValueError("expected a Go project and package:TestName")
     project.validate_profile(profile)
-    package, _, name = selector.partition(":")
-    if not re.fullmatch(r"Test[A-Za-z0-9_]+", name):
-        raise ValueError("expected package:TestName")
+    package, _, names = selector.partition(":")
+    selected = names.split(",")
+    if (len(selected) > 16 or len(set(selected)) != len(selected)
+            or any(not re.fullmatch(r"Test[A-Za-z0-9_]+", name) for name in selected)):
+        raise ValueError("expected package:TestName with up to 16 distinct test names")
     entry = profile["entry"]
     builds, tests = go_cli.changed_packages(baseline, tree, entry)
     if package not in (entry, *builds, *tests):
@@ -104,12 +106,12 @@ def preview_go_test(tree, profile, baseline, selector):
             copy = Path(work) / "project"
             large = _copy_project(tree, copy)
             sandbox = _Sandbox(profile["image"], copy, cleanup, large_go=large)
-            return go_cli.tests(sandbox, [], entry=package, selected=name)
+            return go_cli.tests(sandbox, [], entry=package, selected=selected)
     except Blocked as error:
         return observation("tests", "BLOCKED", error.evidence)
 
 
-def _project_checks(sandbox, adapter, profile, entry, baseline, regressions):
+def _project_checks(sandbox, adapter, profile, entry, baseline, regressions, replay_paths=None):
     builds, tests_in = (), ()
     if entry and adapter is go_cli and baseline is not None:
         builds, tests_in = go_cli.changed_packages(baseline, sandbox.project, entry)
@@ -118,7 +120,7 @@ def _project_checks(sandbox, adapter, profile, entry, baseline, regressions):
         replay = None
         if regressions and entry and adapter is go_cli:
             # Resolve baseline failures outside the required regressions before pinning new tests.
-            replay = _sensitivity(adapter, sandbox, baseline, regressions, entry=entry)
+            replay = _sensitivity(adapter, sandbox, baseline, regressions, entry=entry, replay_paths=replay_paths)
             original = replay["evidence"].get("baseline_regression", {}).get("evidence", {})
             if original.get("unattributed_build_errors") or original.get("unrelated_failures"):
                 return [build.result(), replay]
@@ -132,15 +134,18 @@ def _project_checks(sandbox, adapter, profile, entry, baseline, regressions):
     return [compiled, tests]
 
 
-def _sensitivity(adapter, sandbox, baseline, regressions, *, entry=None):
-    """Run the candidate test files against the original implementation."""
+def _sensitivity(adapter, sandbox, baseline, regressions, *, entry=None, replay_paths=None):
+    """Replay the proven suite on B. The candidate always runs the entire current suite."""
     try:
         combined = sandbox.project.parent / "baseline"
         large = _copy_project(baseline, combined)
         for path in snapshot.test_paths(combined, adapter.TEST_FILES):
             path.unlink()
         for path in snapshot.test_paths(sandbox.project, adapter.TEST_FILES):
-            target = combined / path.relative_to(sandbox.project)
+            relative = path.relative_to(sandbox.project)
+            if replay_paths is not None and relative.as_posix() not in replay_paths:
+                continue
+            target = combined / relative
             target.parent.mkdir(parents=True, exist_ok=True)
             shutil.copyfile(path, target)
             shutil.copymode(path, target)
@@ -323,6 +328,8 @@ def _case(adapter, sandbox, entry, case, *, additional=()):
             if len(lines) > 1 and cases.compare(case["expect"], result.returncode, lines[-1]):
                 evidence.update(extra_stdout_lines=len(lines) - 1,
                                 reason="Unexpected lines before the expected JSON. Keep stdout for the result.")
+            elif (path := cases.json_mismatch_path(rule, result.stdout)) is not None:
+                evidence["json_mismatch_path"] = path
     return observation(case["case"], "PASS" if passed else "FAIL", evidence)
 
 

@@ -746,8 +746,13 @@ def check(store, state, root, profile):
     regressions = _regression_names(frozen)
     extra = permanent_cases(baseline, tree, checks, profile, frozen["requirements"])
     required.extend(c["case"] for c in extra)
-    results = run(tree, profile, checks + extra, baseline=baseline, regressions=regressions)
-    replay_key = digest([state["baseline"], environment, files, regressions])
+    replay_files = files
+    options = {}
+    if profile["language"] == "go" and regressions and state.get("replay_paths"):
+        replay_files = {path: files[path] for path in state["replay_paths"]}
+        options["replay_paths"] = replay_files.keys()
+    results = run(tree, profile, checks + extra, baseline=baseline, regressions=regressions, **options)
+    replay_key = digest([state["baseline"], environment, replay_files, regressions])
     for row in results:
         if row["id"] != "tests" or not isinstance(row["evidence"], dict):
             continue
@@ -795,6 +800,8 @@ def check(store, state, root, profile):
                               requirements=digest(frozen["requirements"]), tests=digest(checks)),
                   required=required, results=results, paths=paths, stage="now", deferred=frozen["deferred"],
                   inspection=[c for c in frozen["requirements"] if c.get("proof") == "inspection"])
+    if profile["language"] == "go" and regressions:
+        result["replay_paths"] = sorted(replay_files)
     _verified_baseline(state)
     completed = store.finish(state["run"], attempt["revision"], attempt["attempt"], key, result)
     return completed["result"]

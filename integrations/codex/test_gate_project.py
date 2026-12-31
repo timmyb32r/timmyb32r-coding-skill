@@ -563,6 +563,7 @@ func main() {
             (tree / "caller/quote_test.go").write_text("""package caller
 import "testing"
 func TestQuote(t *testing.T) { if price != 9 { t.Fatal(price) } }
+func TestPrice(t *testing.T) { if price < 1 { t.Fatal(price) } }
 func TestQuoteLive(t *testing.T) { t.Fatal("requires a service") }
 func TestSkipped(t *testing.T) { t.Skip("offline") }
 """)
@@ -583,6 +584,17 @@ func TestSkipped(t *testing.T) { t.Skip("offline") }
         self.assertEqual(result["evidence"]["passed"], ["example.org/rates/caller:TestQuote"])
         self.assertEqual(preview("caller:TestMissing")["status"], "BLOCKED")
         self.assertEqual(preview("caller:TestSkipped")["status"], "BLOCKED")
+        pair = preview("caller:TestQuote,TestPrice")
+        self.assertEqual(pair["status"], "PASS", pair)
+        self.assertEqual(pair["evidence"]["passed"], ["example.org/rates/caller:TestPrice",
+                                                     "example.org/rates/caller:TestQuote"])
+        self.assertEqual(preview("caller:TestQuote,TestMissing")["status"], "BLOCKED")
+        self.assertEqual(preview("caller:TestQuote,TestSkipped")["status"], "BLOCKED")
+        self.assertEqual(preview("caller:TestQuote,TestQuoteLive")["status"], "FAIL")
+        for invalid in ("caller:TestQuote,", "caller:TestQuote,Test.*", "caller:TestQuote,TestQuote",
+                        "caller:TestQuote,../other:TestPrice"):
+            with self.assertRaises(ValueError):
+                preview(invalid)
 
     @unittest.skipUnless(GO_IMAGE, "requires TIMMY_GATE_GO_IMAGE")
     def test_go_runs_new_tests_in_a_second_package(self):

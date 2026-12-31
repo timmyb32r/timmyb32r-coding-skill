@@ -58,6 +58,27 @@ class RunnerTests(unittest.TestCase):
                 self.assertNotIn("private", str(result))
                 self.assertEqual(result["status"], "PASS" if not location and not exit_code else "FAIL")
 
+    def test_json_diagnostic_reports_the_first_difference_without_exposing_values(self):
+        expected = {"items": [["one", 7], ["two", True]]}
+        case = dict(case="list", adapter="project", args=["client"],
+                    expect={"exit": 0, "stdout": {"op": "json", "value": expected}})
+        for raw, path in (
+            (b'{"items":[["one",7],["private",true]]}', ["items", 1, 0]),
+            (b'{"items":[["one",7],["two",1]]}', ["items", 1, 1]),
+            (b'{"items":[["one",7]]}', ["items", 1]),
+            (b'{"items":[["one",7],["two",true]],"private":1}', []),
+            (b'{"items":1,"items":2}', None),
+            (b'{"items":[["one",7],["two",true]]}', None),
+        ):
+            with self.subTest(raw=raw):
+                result = SimpleNamespace(returncode=0, stdout=raw, stderr=b"")
+                sandbox = SimpleNamespace(execute=lambda *args, **kwargs: result)
+                with patch.object(go_cli, "prepare_client", return_value=None):
+                    outcome = runner._case(go_cli, sandbox, ".", case)
+                self.assertEqual(outcome["evidence"].get("json_mismatch_path"), path)
+                self.assertNotIn("private", str(outcome))
+                self.assertEqual(outcome["status"], "PASS" if raw == b'{"items":[["one",7],["two",true]]}' else "FAIL")
+
     def test_json_client_reports_extra_stdout_without_accepting_the_last_line(self):
         case = dict(case="delivery", adapter="project", args=["client"],
                     expect={"exit": 0, "stdout": {"op": "json", "value": [True, 7]}})
@@ -493,6 +514,19 @@ class RunnerTests(unittest.TestCase):
             self.assertEqual(result["status"], "FAIL")
             self.assertEqual(result["evidence"]["build_locations"], ["price.go:2:4", "price.go:3:8"])
             self.assertNotIn("privateValue", str(result))
+
+    def test_missing_dependency_keeps_the_local_import_location_without_compiler_output(self):
+        with tempfile.TemporaryDirectory() as work:
+            project = Path(work)
+            (project / "price.go").write_text("package price\n")
+            failure = SimpleNamespace(returncode=1, stdout=b"", stderr=(
+                b"price.go:4:2: no required module provides package example.org/private\n"
+                b"/external/other.go:5:4: unrelated\n"))
+            sandbox = SimpleNamespace(project=project, execute=lambda command: failure)
+            result = go_cli.build_project(sandbox, ".")
+            self.assertEqual(result["status"], "BLOCKED")
+            self.assertEqual(result["evidence"]["build_locations"], ["price.go:4:2"])
+            self.assertNotIn("private", str(result))
 
     def test_go_signature_requires_complete_diagnostic_from_client(self):
         diagnostic = (b"/client/main.go:4:2: not enough arguments in call to price.Total\n"

@@ -907,6 +907,60 @@ class Price(unittest.TestCase):
         self.run_id = re.search(r"Quality Gate R=(\w+)", context)[1]
         self.begin["run"] = self.run_id
 
+    @unittest.skipUnless(os.environ.get("TIMMY_GATE_GO_IMAGE"), "requires TIMMY_GATE_GO_IMAGE")
+    def test_go_review_can_add_a_test_for_another_new_api_after_regression_proof(self):
+        for path in self.root.glob("*.go"):
+            path.unlink()
+        (self.root / "go.mod").write_text("module example.org/rates\n\ngo 1.24\n")
+        source = self.root / "price.go"
+        source.write_text("package rates\n")
+        (self.root / "smoke_test.go").write_text('package rates\nimport "testing"\nfunc TestSmoke(t *testing.T) {}\n')
+        profile_path = self.directory / "profile.json"
+        profile, = decode(profile_path.read_bytes())
+        profile["image"] = os.environ["TIMMY_GATE_GO_IMAGE"]
+        profile_path.write_bytes(canonical([profile]))
+        self.go_project_prompt()
+        self.case["args"] = ["""package main
+import ("fmt"; "example.org/rates")
+func main() { fmt.Print(rates.Total(7)) }
+"""]
+        self.tester.side_effect = lambda request, **kwargs: dict(
+            assignment=request["assignment"], cases=[self.case], gaps=[], questions=[])
+        self.mock("gate.runner.run", run_project)
+        self.assertEqual(self.invoke(self.begin)["status"], "PASS")
+        freeze = dict(action="freeze", run=self.run_id, data={"save_cases": True})
+        initial = self.invoke(freeze)
+        self.assertEqual(initial["status"], "PASS", initial)
+        check = dict(action="check", run=self.run_id)
+        regression = self.root / "total_test.go"
+        with self.project_edit():
+            source.write_text("package rates\nfunc Total(n int) int { return n + 2 }\n")
+            regression.write_text("""package rates
+import "testing"
+func TestTotal(t *testing.T) { if Total(7) != 9 { t.Fatal("wrong total") } }
+""")
+        first = self.invoke(check)
+        self.assertEqual(first["status"], "PASS", first)
+        with self.project_edit():
+            source.write_text(source.read_text() + "func Quote() int { return 0 }\n")
+            (self.root / "quote_test.go").write_text("""package rates
+import "testing"
+func TestQuote(t *testing.T) { if Quote() != 9 { t.Fatal("wrong quote") } }
+""")
+        failed = self.invoke(check)
+        self.assertEqual(failed["status"], "FAIL", failed)
+        with self.project_edit():
+            source.write_text(source.read_text().replace("return 0", "return Total(7)"))
+        passed = self.invoke(check)
+        self.assertEqual(passed["status"], "PASS", passed)
+        evidence = passed["results"][1]["evidence"]
+        self.assertIn("example.org/rates:TestQuote", evidence["passed"])
+        self.assertEqual(evidence["baseline_regression"]["evidence"]["failed"], ["example.org/rates:TestTotal"])
+        self.assertEqual(passed["replay_key"], first["replay_key"])
+        with self.project_edit():
+            regression.unlink()
+        self.assertEqual(self.invoke(check)["status"], "BLOCKED")
+
     def test_go_preview_after_check_does_not_replace_the_review_snapshot(self):
         self.go_project_prompt()
         self.case["args"] = ['package main\nimport _ "example.org/rates"\nfunc main() {}']
@@ -2135,6 +2189,33 @@ class Price(unittest.TestCase):
         for phase in ("[review]", "[final-review]"):
             for role in ("timmy_reviewer", "timmy_architect"):
                 self.strict_vote(phase, role, f"PASS\n`{first}`: checked flag\n`{second}`: checked exit")
+        self.confirm(self.send("Stop"))
+        self.assertEqual(receipt(self.directory, self.root, self.run_id)["status"], "PASS")
+
+    def test_strict_review_counts_corrections_in_markdown_lists(self):
+        fixed, open_issue = self.reported_defects()
+        status = dict(action="status", run=self.run_id)
+        old = 'flags.Int("id", 0, "report id")'
+        for attempt in range(3):
+            new = f'flags.Int("id", 0, "report id {attempt}")'
+            self.edit_and_recheck("main.go", old, new)
+            old = new
+            self.strict_vote("[review]", "timmy_reviewer",
+                             f"CHANGES\n- {fixed}: исправлено. Проверил описание флага\n- {open_issue}: ошибка возврата")
+            self.strict_vote("[review]", "timmy_architect",
+                             f"CHANGES\n* `{fixed}`: исправлено. Проверил описание флага\n* `{open_issue}`: пустой ввод падает")
+            review = self.invoke(status)["review"]
+            self.assertEqual(review["findings"], [fixed, open_issue])
+            self.assertEqual(review["completion"], "BLOCKED" if attempt == 2 else "WAITING")
+
+    def test_strict_review_accepts_pass_answers_in_markdown_lists(self):
+        fixed, other = self.reported_defects()
+        self.edit_and_recheck("main.go", 'flags.Int("id", 0, "report id")',
+                              'flags.Int("id", 0, "report id (7 or 9)")')
+        answers = f"PASS\n- {fixed}: checked the flag description\n+ `{other}`: checked the exit code"
+        for phase in ("[review]", "[final-review]"):
+            for role in ("timmy_reviewer", "timmy_architect"):
+                self.strict_vote(phase, role, answers)
         self.confirm(self.send("Stop"))
         self.assertEqual(receipt(self.directory, self.root, self.run_id)["status"], "PASS")
 

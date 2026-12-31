@@ -44,7 +44,7 @@ _INITIAL = {
 }
 _RESERVED = _INITIAL.keys() | {
     "run", "session", "root", "baseline", "previous_frozen", "previous_requirements", "failures",
-    "protected_tests", "protected_files", "baseline_history",
+    "protected_tests", "protected_files", "baseline_history", "replay_paths",
 }
 
 
@@ -310,6 +310,10 @@ class Store:
                         if replay and "replay_key" in result:
                             history = state["baseline_history"].setdefault(result["replay_key"], {})
                             remember_baseline(history, [replay])
+                            if result["status"] == "PASS" and replay["status"] == "FAIL" and result.get("replay_paths"):
+                                state["replay_paths"] = result["replay_paths"]
+                                state.setdefault("protected_files", {}).update(
+                                    {path: result["test_files"][path] for path in state["replay_paths"]})
                         evidence = row["evidence"]
                         observed = evidence.get("discovered", []) + evidence.get("observed_tests", [])
                         if observed:
