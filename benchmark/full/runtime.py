@@ -211,18 +211,17 @@ def _timmy_instructions(profile):
         "For a bug fix on an existing public call, set bugfix=true on the affected item in data.requirements. "
         "If no original observation is supplied, let the gate bind "
         "the tester's actual failed case. Do not invent a case identifier or observed result. "
+        "Use a verbatim passage from the public contract for each process requirement. When a "
+        "behavior requires an unavailable service, test the observable part offline and trace "
+        "the full production path in both reviews. "
         "Before editing, compare two designs on one real call and a likely next change. "
         "Find every production caller of the changed behavior. Trace the production caller through "
         "the new decision to the published result. Keep the decision in one place across entry points. "
         "Keep the caller's dependencies, options and error handling. Check which state survives a failure "
         "and whether retry repeats a visible effect. Verify the risky boundary with a test that uses "
         "the actual types and entry point. Inspect the result of a second call when state is shared. "
-        "When a result retains mutable input, trace its lifetime through the real caller. "
-        "If the caller reuses a buffer or map, check an earlier result after that reuse. "
-        "Make ownership explicit at the boundary and copy only data that must outlive the input. "
-        "For stateful writes, trace a lost acknowledgement and the same input again. When a primary key changes, "
-        "check which row owns the old and new identity, including omitted values. For batched writes, compare "
-        "column order across consecutive rows and verify how the actual sink binds each value. "
+        "State who owns mutable input and results. Check that later operations preserve earlier "
+        "results where the contract requires it. "
         "For a new entry point, register add, even when it exposes an old bug. Use bugfix only for "
         "a reproducible wrong result on the original public call. "
         "For freeze send data with only save_cases=true. The gate writes timmy_regressions.json. "
@@ -246,17 +245,9 @@ def _timmy_instructions(profile):
         "checks through MCP. Launch each reviewer in its own tool call with a unique task_name. "
         "Use only agent_type, task_name, fork_turns and message for each reviewer. "
         "Start the second reviewer as soon as the first launch returns and before waiting for either "
-        "verdict. Pass the approved paths, check results, and instructions to the reviewers."
+        "verdict. Pass the approved paths, check results, and instructions to the reviewers. "
+        "Include the whole request in the review handoff."
     )
-    if profile.get("inspections"):
-        instructions += (
-            " Before begin, match each public behavior to an offline call or to contract.inspections. "
-            "The gate adds contract.inspections automatically. Do not register these again as process "
-            "cases. If an inspection covers a live service, trace that production path in review. "
-            "Register the corresponding offline behavior, not a call that needs the live service. "
-            "Use a verbatim passage from the public contract for each process requirement. "
-            "Keep the approved inspections in both reviews and request an answer for each assigned ID."
-        )
     if profile["language"] == "go":
         instructions += (
             " To verify an existing test in a changed package, call preview with data.go_test set "

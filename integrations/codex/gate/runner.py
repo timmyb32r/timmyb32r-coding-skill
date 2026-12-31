@@ -410,7 +410,7 @@ class _Sandbox:
 
     def _create(self, command, mounts, *, cache="/scratch/cache"):
         name = "timmy-gate-" + uuid.uuid4().hex
-        # A cold build of Transferia's ClickHouse schema exceeded the small cache and 45 s.
+        # A cold build of a large Go module can exceed the default cache and time budget.
         memory, scratch = ("3g", "2g") if self.large_go else ("1g", "512m")
         options = [
             "--name", name, "--pull=never", "--network=none", "--read-only",

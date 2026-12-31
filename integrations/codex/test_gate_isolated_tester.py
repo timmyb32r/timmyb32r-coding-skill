@@ -75,9 +75,11 @@ class TesterTests(unittest.TestCase):
             self.assertEqual(isolated_tester.generate(request), packet)
         instructions, data = run.call_args.kwargs["input"].rsplit(b"\n", 1)
         self.assertIn(f'"assignment": "{request["assignment"]}"'.encode(), instructions)
-        self.assertIn("раздельные объекты для коннектора и физического соединения".encode(), instructions)
+        self.assertIn("наблюдай эффекты для каждого владельца".encode(), instructions)
         self.assertIn("присвой их отдельным переменным".encode(), instructions)
-        self.assertIn("проверь границы каждого диапазона".encode(), instructions)
+        self.assertIn("Сверь границы входов".encode(), instructions)
+        self.assertNotIn(b"database/sql", instructions)
+        self.assertNotIn(b"io.ReaderAt", instructions)
         self.assertIn("ограничения отдельного примера опиши в reason".encode(), instructions)
         self.assertEqual(decode(data), request)
 

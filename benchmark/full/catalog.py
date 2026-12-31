@@ -259,101 +259,6 @@ def _stage(task, number):
     return adapter, spec
 
 
-# A client can exercise a component directly. Only the production call sites show whether it is wired in.
-_INTEGRATION_INSPECTIONS = {
-    "P02": (
-        ("sink-wiring", "timmy_reviewer", "Wire the middleware into sink construction",
-         "constructing an asynchronous queue-to-S3 sink",
-         "Trace the sink constructor to the same deduplication middleware as DiagnosticDedup."),
-    ),
-    "P09": (
-        ("stream-wiring", "timmy_reviewer",
-         "Integrate with the existing parser and pusher interfaces, migrate existing format readers to the shared stream contract",
-         "reading a file through an existing format reader",
-         "Trace the format readers to the shared stream and follow decoded records to the pusher. "
-         "Verify early termination on a failed push."),
-    ),
-    "P10": (
-        ("snapshot-finalization", "timmy_reviewer", "coordinate finalization with rotation and load completion",
-         "a file is rotated or its table load ends",
-         "Trace serialization, closing and upload. Verify error propagation for each stage, including "
-         "a serializer close failure that the public upload callback cannot trigger."),
-    ),
-    "P11": (
-        ("decoder-reuse", "timmy_architect", "Reuse schema-dependent conversion work across rows",
-         "reading several rows with the same schema",
-         "Trace conversion setup and the row loop. Verify which work is shared and how reader state is isolated."),
-    ),
-    "P12": (
-        ("insert-execution", "timmy_reviewer", "Reduce PostgreSQL sink overhead for large inserts",
-         "sending a batch to PostgreSQL",
-         "Trace the sink and DiagnosticInsertPlan to the same statement builder. Verify error propagation "
-         "and ownership of the caller's connection pool. A live database is available only in external acceptance."),
-    ),
-    "P16": (
-        ("workload-backend", "timmy_architect", "Add Kubernetes as an execution backend alongside Docker",
-         "launching a dbt or Airbyte workload",
-         "Trace each workload to backend selection and verify that both backends use the same launch settings."),
-    ),
-    "P19": (
-        ("startup", "timmy_reviewer", "Add a structured diagnostic record of transfer settings at startup.",
-         "snapshot and replication start",
-         "Trace both startup paths to a structured record and verify opt-in on real settings."),
-        ("sanitizer", "timmy_architect", "Use the same sanitization rules in snapshot and replication startup.",
-         "either startup path logs settings",
-         "Trace both paths and DiagnosticSanitize to the same sanitizer."),
-    ),
-    "P24": (
-        ("activation", "timmy_reviewer", "Integrate with transfer activation and updates",
-         "activating or updating a transfer",
-         "Trace object selection and post-load phases to the configured index and foreign key policy."),
-    ),
-    "P25": (
-        ("native-reconnect", "timmy_reviewer",
-         "A failed connection must not prevent a later",
-         "writing after a failed connection and a change of hosts",
-         "Trace a failed connection and a second write through the same pool. Verify fresh discovery, "
-         "ownership of the physical connection and propagation of cancellation. "
-         "External acceptance checks the committed row on a real server."),
-    ),
-    "P26": (
-        ("upload-wiring", "timmy_reviewer", "Integrate with snapshot and queue uploads.",
-         "uploading encrypted objects",
-         "Trace both upload paths to the stream writer and check that unconfigured endpoints remain unchanged."),
-    ),
-    "P28": (
-        ("source-observation", "timmy_reviewer",
-         "Connect source-specific observations for Kafka, Event Hub, YDB and PostgreSQL.",
-         "an active source responds or its assignment changes",
-         "Trace each provider's response and assignment lifecycle to the shared source check. "
-         "Verify that a removed assignment cannot advance the metric."),
-    ),
-    "P29": (
-        ("pending-lifecycle", "timmy_reviewer",
-         "Wire observation and confirmation to the relevant provider lifecycles, including MongoDB and Kafka.",
-         "a provider delivers work, confirms it or closes a reader",
-         "Trace MongoDB and Kafka through registration, delivery and confirmation. Verify reader cleanup "
-         "and isolation between replication attempts."),
-    ),
-    "P30": (
-        ("routing", "timmy_architect", "Persist and restore a validated range plan",
-         "restarting with a saved snapshot plan",
-         "Trace validation and recovery of the plan through routing and completion at terminal watermarks."),
-    ),
-    "E02": (
-        ("schema-wiring", "timmy_reviewer", "Integrate with distribution detection, cluster replacement and engine handling.",
-         "ClickHouse schema code reads or rewrites a DDL statement",
-         "Trace detection, cluster replacement and engine handling through the matcher. "
-         "Check that quoted content and nested expressions retain their meaning."),
-    ),
-    "E03": (
-        ("kafka-source", "timmy_reviewer", "connect the Kafka partition source to it",
-         "reading a Kafka partition",
-         "Trace the production source through the parse queue, acknowledgement and shutdown."),
-    ),
-}
-
-
 def prepare(task: dict, number: int, project: Path) -> dict:
     """Create the initial workspace once. Later stages only issue the next public contract."""
     adapter, spec = _stage(task, number)
@@ -367,12 +272,6 @@ def prepare(task: dict, number: int, project: Path) -> dict:
                    public_interface=spec["requirement"], allowed_args=[])
     if "client_entries" in spec:
         profile["client_entries"] = spec["client_entries"]
-    if adapter is transferia and task["id"] in _INTEGRATION_INSPECTIONS:
-        profile["inspections"] = [
-            dict(id=name, kind="add", proof="inspection", role=role, stage="now",
-                 source=source, when=when, expect=expect)
-            for name, role, source, when, expect in _INTEGRATION_INSPECTIONS[task["id"]]
-        ]
     return {"prompt": spec["prompt"], "profile": profile}
 
 
