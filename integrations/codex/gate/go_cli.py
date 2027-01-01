@@ -3,7 +3,7 @@ import re
 from pathlib import Path
 
 from . import snapshot
-from .contracts import decode, observation, test_outcome
+from .contracts import decode, digest, observation, test_outcome
 
 TEST_FILES = "*_test.go"
 _BINARY = "/binary/out/report"
@@ -100,8 +100,8 @@ def prepare_client(sandbox, entry, source, *, additional=()):
     result = sandbox.execute(invocation, build=True, client=client)
     if result.returncode:
         failure = _failure("build", invocation, result)
-        failure["evidence"].update(_client_evidence(result.stderr, _import_names(source, packages),
-                                                    foreign=_import_names(source, dependencies)))
+        failure["evidence"].update(_client_evidence(result.stderr, _imports(source, packages),
+                                                    foreign=_imports(source, dependencies), source=source))
         return failure
     return None
 
@@ -144,34 +144,34 @@ def _client_packages(raw, allowed):
     return packages, dependencies
 
 
-def _import_names(source, packages, *, external_test=False):
+def _imports(source, packages, *, external_test=False):
     """Recognize only complete, unambiguous imports in a client or external test header."""
     header = re.match(r"\s*package\s+(\w+)_test\b\s*;?" if external_test else r"\s*package\s+main\b\s*;?", source)
     if not header:
-        return set()
+        return {}
     if external_test:
         packages = {path: header[1] for path in packages}
     rest = source[header.end():].lstrip()
-    names = set()
+    imports = {}
     while rest.startswith("import"):
         block = re.match(r'import\s*(?:\(([^()]*)\)|([^\n;]+))\s*;?', rest)
         if not block:
-            return set()
+            return {}
         for spec in re.split(r"[\n;]", block[1] or block[2] or ""):
             if not spec.strip():
                 continue
             match = re.fullmatch(r'(?:(\w+|[.])\s+)?"([^"\\]+)"', spec.strip())
             if not match:
-                return set()
+                return {}
             alias, path = match.groups()
             if path in packages and alias not in ("_", "."):
-                names.add(alias or packages[path])
+                imports[alias or packages[path]] = path
         rest = rest[block.end():].lstrip()
-    return names
+    return imports
 
 
 def tests(sandbox, required, *, entry=None, replay=False, additional=(), selected=None):
-    invocation = ["go", "test", "-count=1", "-json", _target(entry) if entry else "./..."]
+    invocation = test_command(entry)
     if selected:
         pattern = selected[0] if len(selected) == 1 else "(" + "|".join(selected) + ")"
         invocation.insert(2, f"-run=^{pattern}$")
@@ -213,7 +213,11 @@ def tests(sandbox, required, *, entry=None, replay=False, additional=(), selecte
     return observation("tests", status, {"command": invocation, **evidence})
 
 
-def observed_directories(sandbox, names, *, entry=None, additional=()):
+def test_command(entry):
+    return ["go", "test", "-count=1", "-json", _target(entry) if entry else "./..."]
+
+
+def package_directories(sandbox, names, *, entry=None, additional=()):
     """Use Go's own package mapping. Unknown ownership keeps the conservative default."""
     result = sandbox.execute(["go", "list", "-e", "-f", "{{.ImportPath}}\t{{.Dir}}",
                               _target(entry) if entry else "./...", *(_target(package) for package in additional)])
@@ -228,7 +232,7 @@ def observed_directories(sandbox, names, *, entry=None, additional=()):
         elif directory.startswith("/project/"):
             paths[package] = directory.removeprefix("/project/")
     if packages <= paths.keys():
-        return sorted({paths[name] for name in packages})
+        return {name: paths[name] for name in sorted(packages)}
     return None
 
 
@@ -245,15 +249,19 @@ def _failure(check, invocation, result):
 
 
 _DECLARATION = re.compile(
-    r"(?P<file>[^\s:]+\.go):(?P<line>[1-9]\d*):(?:[1-9]\d*:)? "
+    r"(?P<file>[^\s:]+\.go):(?P<line>[1-9]\d*):(?:(?P<column>[1-9]\d*):)? "
     r"(?:undefined: (?:(?P<package>\w+)\.)?(?P<symbol>[A-Z]\w*)"
-    r"|\w+\.(?P<method>[A-Z]\w*) undefined \(type (?P<receiver>.+) has no field or method (?P=method)\)"
+    r"|\w+\.(?P<method>[A-Z]\w*) undefined \(type \*?(?:(?P<receiver_owner>\w+)\.)?(?P<receiver>\w+) "
+    r"has no field or method (?P=method)\)"
     r"|multiple-value (?:(?P<multiple_owner>\w+)\.)?(?P<multiple>[A-Z]\w*)\([^()\n]*\) "
     r"\(value of type \(.+\)\) in single-value context"
-    r"|assignment mismatch: \d+ variables? but (?:\w+\.)?(?P<result>[A-Z]\w*) returns \d+ values?"
-    r"|cannot use \w+\.(?P<signature>[A-Z]\w*) \(value of type func\(.+\) as func\(.*\) .*value in variable declaration"
-    r"|(?:too many|not enough) arguments in call to (?:\w+\.)?(?P<call>[A-Z]\w*)"
-    r"\n\thave \([^\n]*\)\n\twant \([^\n]*\))"
+    r"|assignment mismatch: \d+ variables? but (?:(?P<result_owner>\w+)\.)?(?P<result>[A-Z]\w*) returns \d+ values?"
+    r"|cannot use (?P<signature_owner>\w+)\.(?P<signature>[A-Z]\w*) "
+    r"\(value of type func\(.+\) as func\(.*\) .*value in variable declaration"
+    r'|unknown field (?P<field>[A-Z]\w*) in struct literal of type '
+    r'(?P<field_owner>"[a-zA-Z0-9_./-]+"|\w+)\.(?P<field_type>[A-Z]\w*)'
+    r"|(?:too many|not enough) arguments in call to (?:(?P<call_owner>\w+)\.)?(?P<call>[A-Z]\w*)"
+    r"\n\thave \((?P<have>[^\n]*)\)\n\twant \([^\n]*\))"
 )
 
 
@@ -268,16 +276,48 @@ def _diagnostics(lines):
     return messages
 
 
-def _declaration_name(match):
-    return (match["symbol"] or match["method"] or match["multiple"] or match["result"]
-            or match["signature"] or match["call"])
+def _declaration(match, lines):
+    """Keep the qualifier until both callers have checked the actual import."""
+    name = (match["symbol"] or match["method"] or match["multiple"] or match["result"]
+            or match["signature"] or match["call"] or match["field"])
+    owner = (match["package"] or match["receiver_owner"] or match["multiple_owner"] or match["result_owner"]
+             or match["signature_owner"] or match["call_owner"] or match["field_owner"])
+    if not match["call"] and not match["field"]:
+        return owner, name
+    if not lines or not match["column"] or int(match["line"]) > len(lines):
+        return None, None
+    row = int(match["line"]) - 1
+    column = int(match["column"]) - 1
+    text = lines[row].encode()
+    before = b"\n".join([*(line.encode() for line in lines[:row]), text[:column]]).rstrip()
+    remaining = b"\n".join([text[column:], *(line.encode() for line in lines[row + 1:])])
+    if match["field"]:
+        # Go prints the declared package name even when the literal uses an alias.
+        literal = re.search(rb"(\w+)\." + match["field_type"].encode() + rb"\s*\{$", before)
+        if not literal or not remaining.startswith(name.encode()):
+            return None, None
+        return literal[1].decode(), name
+    # The same diagnostic can result from changing either signature.
+    if "," in match["have"] and re.match(rb"(?:\w+\.)?\w+\s*\(", remaining):
+        return None, None
+    return owner, name
 
 
-def _client_evidence(raw, packages=(), *, foreign=()):
+def _declaration_key(package, match, name):
+    if match["method"]:
+        return f"{package}:method:{match['receiver']}.{name}"
+    if match["field"]:
+        return f"{package}:field:{match['field_type']}.{name}"
+    return f"{package}:{name}"
+
+
+def _client_evidence(raw, packages=None, *, foreign=(), source=None):
     """Signature errors distinguish versions but do not prove a missing public call."""
+    packages = packages or {}
+    lines = source.splitlines() if source is not None else []
     symbols = []
+    keys = []
     absent = []
-    foreign_members = []
     duplicate = None
     for line in _diagnostics(raw.decode("utf-8", "replace").splitlines()):
         if line.startswith("# "):
@@ -316,36 +356,30 @@ def _client_evidence(raw, packages=(), *, foreign=()):
                 f"Go client {number[1]}: struct field requires {number[3]}, got {number[2]}. "
                 "Check the field type and convert the value before constructing the input."
             )}
-        field = re.fullmatch(
-            r'/client/main\.go:[1-9]\d*:(?:[1-9]\d*:)? unknown field ([A-Z]\w*) in struct literal of type '
-            r'(?:"[a-zA-Z0-9_./-]+"|\w+)\.[A-Z]\w*', line)
-        if field:
-            symbols.append(field[1])
-            continue
         match = _DECLARATION.fullmatch(line)
         if not match or match["file"] != "/client/main.go":
             return {}
-        name = _declaration_name(match)
-        if match["multiple_owner"] in foreign:
+        owner, name = _declaration(match, lines)
+        if owner in foreign:
             location = line.partition(": ")[0].removeprefix("/client/")
+            member = f"{match['receiver']}." if match["receiver"] else ""
             return {"client_call_error": True, "reason": (
-                f"Go client {location}: "
-                f"{match['multiple_owner']}.{name} returns multiple values. Bind them before using one."
+                f"Go client {location}: invalid reference to {owner}.{member}{name} in a dependency."
             )}
+        if not name or (owner not in packages and (owner or not match["symbol"])):
+            return {}
         symbols.append(name)
-        receiver = match["receiver"] or ""
-        owner = match["package"] or receiver.lstrip("*").partition(".")[0]
-        if owner in packages and (match["package"] or "." in receiver):
+        if owner:
+            keys.append(_declaration_key(packages[owner], match, name))
+        if owner and (match["symbol"] or match["method"]):
             absent.append(name)
-        elif packages and re.fullmatch(r"\*?\w+\.\w+", receiver):
-            foreign_members.append(f"{receiver.lstrip('*')}.{name}")
     if duplicate:
         return {"client_call_error": True, "reason": f"Duplicate declaration in Go client: {duplicate}"}
-    if foreign_members:
-        return {"client_call_error": True, "reason": f"Unknown member on external type: {foreign_members[0]}"}
     if not symbols:
         return {}
     evidence = {"missing_symbols": symbols}
+    if keys:
+        evidence["declaration_keys"] = keys
     if absent == symbols:
         evidence["absent_symbols"] = absent
     return evidence
@@ -415,6 +449,7 @@ def _replay_build_evidence(raw, tree, entry, required):
             or any("Package" not in event for event in events[build_end + 1:])):
         return {}
     missing = {}
+    keys = {}
     declaration_files = {}
     unattributed = []
     lines = []
@@ -451,9 +486,12 @@ def _replay_build_evidence(raw, tree, entry, required):
         symbol = match["symbol"]
         package = match["package"]
         reference = (path.name if package else "", package, symbol)
-        if package and import_path == f"{target}_test [{target}.test]":
+        external = import_path == f"{target}_test [{target}.test]"
+        imports = {}
+        if external:
             source = (tree / entry / path.name).read_text()
-            if package in _import_names(source, {target}, external_test=True):
+            imports = _imports(source, {target}, external_test=True)
+            if package in imports:
                 reference = ("", target, symbol)
         if not test:
             if _helper_type_reference(lines[line - 1], int(location["column"]), package, symbol):
@@ -470,14 +508,19 @@ def _replay_build_evidence(raw, tree, entry, required):
             continue
         if symbol:
             direct_references.add(reference)
-        missing.setdefault(name, []).append(_declaration_name(match))
+        owner, declaration = _declaration(match, lines)
+        if not declaration or (owner not in imports and (owner or external)):
+            unattributed.append(position)
+            continue
+        missing.setdefault(name, []).append(declaration)
+        keys.setdefault(name, []).append(_declaration_key(target, match, declaration))
         declaration_files.setdefault(name, set()).add((Path(entry) / path.name).as_posix())
     unattributed.extend(position for ref, position in extra_references if ref not in direct_references)
     if unattributed:
         return {"unattributed_build_errors": unattributed}
     if set(missing) != set(required):
         return {}
-    proof = dict(failed=sorted(missing), missing_declarations=missing, unrelated_failures=[],
+    proof = dict(failed=sorted(missing), missing_declarations=missing, declaration_keys=keys, unrelated_failures=[],
                  declaration_files={name: sorted(paths) for name, paths in declaration_files.items()})
     if extra_references:
         proof["additional_references"] = [position for _, position in extra_references]
@@ -547,6 +590,8 @@ def test_report(raw, required):
 
     failures = names(failed)
     status, evidence = test_outcome(names(passed), failures, names(skipped), [], required)
+    if failed or skipped:
+        evidence["diagnostics"] = _diagnostics_by_test(events, failed | skipped)
     if locations:
         evidence["failure_locations"] = locations
     if "failed" in evidence:
@@ -554,6 +599,48 @@ def test_report(raw, required):
         subtests = tuple(name + "/" for name in matched)
         evidence["unrelated_failures"] = sorted(name for name in failures - matched if not name.startswith(subtests))
     return status, evidence
+
+
+def _diagnostics_by_test(events, problems):
+    """Keep the exact diagnostic identity without exposing user output or elapsed time."""
+    messages = {}
+    for event in events:
+        test = event["Package"], event.get("Test")
+        output = event.get("Output")
+        if event["Action"] != "output" or test not in problems or not isinstance(output, str):
+            continue
+        if event.get("OutputType") != "error":
+            continue
+        messages.setdefault(":".join(test), []).append(output)
+    return {name: digest(lines) for name, lines in messages.items()}
+
+
+def compare_tests(candidate, original, package):
+    """Compare only complete named outcomes. An absent original suite has no verdict."""
+    comparison = {}
+    for kind in ("failures", "skipped"):
+        for name in candidate.get(kind, ()):
+            if name.partition(":")[0] != package:
+                continue
+            if original.get("incomplete_test_run") or "discovered" not in original:
+                outcome = "unknown"
+            elif name not in original["discovered"]:
+                outcome = "new_test"
+            elif name in original["passed"]:
+                outcome = "regression" if kind == "failures" else "new_skip"
+            elif name not in original[kind]:
+                outcome = "changed_outcome"
+            else:
+                cause = candidate.get("diagnostics", {}).get(name)
+                previous = original.get("diagnostics", {}).get(name)
+                if not cause or not previous:
+                    outcome = "unknown"
+                elif cause != previous:
+                    outcome = "different_failure" if kind == "failures" else "different_skip"
+                else:
+                    outcome = "same_failure" if kind == "failures" else "same_skip"
+            comparison[name] = outcome
+    return comparison
 
 
 def _failure_locations(events, failed):

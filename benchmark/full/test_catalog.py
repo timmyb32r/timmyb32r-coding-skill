@@ -14,7 +14,7 @@ from unittest.mock import Mock, patch
 from benchmark.full import catalog
 from benchmark.full import catalog_checks as checks
 from benchmark.full import catalog_transferia as transferia
-from benchmark.full import report, workflow
+from benchmark.full import records, report, workflow
 from integrations.codex.gate import project
 
 
@@ -193,8 +193,9 @@ class ProjectTest(unittest.TestCase):
 
         def evaluate(arm, folder, after):
             receipt = dict(result={"status": "SUBMITTED"}, usage={}, phases=[])
+            candidate = dict(receipt=receipt, snapshot=records.snapshot(self.output, after))
             return workflow._evaluate(self.output, task, arm, 1, self.output / folder, None, None,
-                                      stage, receipt, before, after)
+                                      {"request": stage}, candidate, before, after)
 
         with patch.object(catalog, "image", return_value="offline"), \
                 patch.object(checks, "run", return_value=complete), \
@@ -213,7 +214,8 @@ class ProjectTest(unittest.TestCase):
                     markdown = (self.output / "report.md").read_text()
                     line = next(line for line in markdown.splitlines() if line.startswith("| Timmy | 1 |"))
                     self.assertIn("Сдача отклонена · " + reason.replace("_", r"\_"), line)
-                    self.assertIn("| — | Не зачтены | 3 |", line)
+                    self.assertIn("| неизвестно | Не зачтены | Получен |", line)
+                    self.assertIn("| 3 |", line)
                     self.assertNotIn("собственные тесты упали", markdown)
                     self.assertNotIn("Повторите проверку", markdown)
                     for case in reference["cases"]:

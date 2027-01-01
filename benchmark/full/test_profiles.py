@@ -144,6 +144,18 @@ class ProfilesTest(unittest.TestCase):
         self.assertEqual(manifest["vanilla"]["developer_instructions"], "")
         self.assertEqual(_files(self.root / "vanilla"), {})
 
+    def test_frozen_timmy_instructions_cover_contract_and_repeat_before_review(self):
+        files, _ = profiles._load("timmy", self.root)
+        skill = files["skills/timmy-code-style/SKILL.md"].split("## Index")[0]
+        self.assertLess(skill.index("До регистрации требований"), skill.index("До правки начни"))
+        self.assertIn("Отдели допущения", skill)
+        self.assertIn("проверь у получателя", skill)
+        self.assertIn("одно преобразование результата", skill)
+        review = files["skills/timmy-code-style/references/review.md"]
+        self.assertIn("Сгруппируй подтверждённые дефекты", review)
+        self.assertIn("Гипотезу оставь вопросом", review)
+        self.assertIn("финальную пару", review)
+
     def test_timmy_handoff_uses_hashes_of_the_installed_skills(self):
         from benchmark.full import runtime
 

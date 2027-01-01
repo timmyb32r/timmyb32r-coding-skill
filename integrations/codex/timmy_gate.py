@@ -169,11 +169,16 @@ def begin(store, state, root, data):
         raise Conflict("tree changed during begin")
     prior = (parent.get("frozen") or parent.get("previous_frozen")) if previous else None
     if previous:
+        retained_sources = set()
         for item in parent.get("requirements", []):
             if canonical(item) not in [canonical(c) for c in requirements]:
                 revised = next((c for c in requirements if c["id"] == item["id"]), None)
                 if not revised or revised["kind"] not in ("change", "retire"):
                     raise ValueError("initial requirement missing after pause")
+            elif item.get("proof") == "process":
+                retained_sources.add(item["source"])
+        fields["retained_cases"] = [case for case in parent.get("retained_cases", [])
+                                    if case["source"] in retained_sources]
     original = parent["baseline"] if previous else state["baseline"]
     if previous and fields["start_tree"] != original and (not prior or canonical(prior["requirements"]) != canonical(requirements)):
         raise ValueError("BLOCKED: new tests after editing require an isolated tester with access only to B")
@@ -199,7 +204,8 @@ def begin(store, state, root, data):
     return {"ticket": fields["ticket"], "reuse_packet": "packet_hash" in fields}
 
 
-def replace_assignment(store, state, root, data, requirements, profile, *, missing_calls=(), rejected_cases=()):
+def replace_assignment(store, state, root, data, requirements, profile, *, missing_calls=(), rejected_cases=(),
+                       retained_cases=()):
     if (data["replace_ticket"] != state["ticket"] or not (state.get("packet_hash") or state.get("failed_ticket") == state["ticket"])
             or not data["reason"].strip() or data.get("continue_from") != state["continue_from"]):
         raise ValueError("expected current ticket, response and reason")
@@ -213,9 +219,13 @@ def replace_assignment(store, state, root, data, requirements, profile, *, missi
     if missing_calls:
         replacement["missing_calls"] = missing_calls
     previous = state.get("replaced", []) + [replacement]
+    retained = {case["case"]: case for case in state.get("retained_cases", [])}
+    for case in retained_cases:
+        retained.setdefault(case["case"], case)
     ticket = secrets.token_hex(16)
     store.update(state["run"], state["revision"], dict(ticket=ticket, packet_hash=None, tester_packet=None,
-                 packet_agent=None, requirements=requirements, replaced=previous, frozen=None, failed_ticket=None))
+                 packet_agent=None, requirements=requirements, replaced=previous, retained_cases=list(retained.values()),
+                 frozen=None, failed_ticket=None))
     return {"ticket": ticket, "reuse_packet": False}
 
 
@@ -278,13 +288,17 @@ def _public_rejections(checks, rejected, rows):
     return feedback
 
 
+def _distinguishes_baseline(evidence):
+    return bool(evidence.get("missing_symbols") or
+                ("observed" in evidence and not evidence.get("client_call_error")))
+
+
 def _project_rejection(frozen, history, observed):
     """Only a measured disagreement or a known client error warrants a new probe."""
     covers = frozen["covers"]
     invalid = sorted(name for name, row in history.items()
                      if name not in ("build", "tests") and row["status"] == "FAIL"
-                     and not row["evidence"].get("missing_symbols")
-                     and ("observed" not in row["evidence"] or row["evidence"].get("client_call_error")))
+                     and not _distinguishes_baseline(row["evidence"]))
     if invalid:
         return "independent case failed before observing the baseline: " + ", ".join(invalid), invalid
 
@@ -315,6 +329,20 @@ def _project_rejection(frozen, history, observed):
         if reason == "client does not import the project package" or evidence.get("output_limit_exceeded"):
             return f"{name}: {reason}", [name]
     return None, []
+
+
+def _retained_clients(frozen, observed, rejected):
+    retained = set()
+    for item in process_requirements(frozen["requirements"], frozen["covers"]):
+        ids = frozen["covers"][item["id"]]
+        retained.update(name for name in ids if observed[name]["status"] == "PASS")
+        failures = [name for name in ids if observed[name]["status"] == "FAIL"]
+        if item.get("bugfix"):
+            if _bug_reproduced(item, ids, observed):
+                retained.update(failures)
+        elif item["kind"] in ("add", "change"):
+            retained.update(name for name in failures if _distinguishes_baseline(observed[name]["evidence"]))
+    return [case for case in frozen["packet"]["cases"] if case["case"] in retained and case["case"] not in rejected]
 
 
 def _replace_rejected_packet(store, state, profile, frozen, history, observed):
@@ -352,13 +380,16 @@ def _replace_rejected_packet(store, state, profile, frozen, history, observed):
                 reason = ("Missing public call on baseline. For " + ", ".join(missing)
                           + " change only kind from keep to add, preserving all other fields")
         feedback = _public_rejections(frozen["packet"]["cases"], rejected, {**observed, **history})
-    _retry_packet(store, state, profile, requirements, reason, missing_calls=missing, rejected_cases=feedback)
+    retained = _retained_clients(frozen, observed, rejected)
+    _retry_packet(store, state, profile, requirements, reason, missing_calls=missing,
+                  rejected_cases=feedback, retained_cases=retained)
 
 
-def _retry_packet(store, state, profile, requirements, reason, *, missing_calls=(), rejected_cases=()):
+def _retry_packet(store, state, profile, requirements, reason, *, missing_calls=(), rejected_cases=(),
+                  retained_cases=()):
     replacement = {"replace_ticket": state["ticket"], "reason": reason, "continue_from": state["continue_from"]}
     replace_assignment(store, state, Path(state["root"]), replacement, requirements, profile,
-                       missing_calls=missing_calls, rejected_cases=rejected_cases)
+                       missing_calls=missing_calls, rejected_cases=rejected_cases, retained_cases=retained_cases)
     raise ValueError(reason + ". Repeat begin for a fresh packet.")
 
 
@@ -616,7 +647,13 @@ def compare_baseline(before, results, original, protected=()):
             result.setdefault("candidate_status", result["status"])
             result["status"] = "BLOCKED"
             result["baseline_conflict"] = True
+        if result["id"] == "tests" and isinstance(result["evidence"], dict):
+            _compare_go_tests(old["evidence"], result["evidence"])
         if old["status"] == result["status"] == "FAIL" and baseline_identity(old) == baseline_identity(result):
+            if result["id"] == "tests" and isinstance(result["evidence"], dict):
+                diagnostics = result["evidence"].get("diagnostics")
+                if diagnostics is not None and not diagnostics:
+                    continue
             result["also_failed_on_baseline"] = True
         if result["id"] == "tests" and result["status"] == "PASS":
             if "discovered" not in old["evidence"] or "discovered" not in result["evidence"]:
@@ -630,7 +667,17 @@ def compare_baseline(before, results, original, protected=()):
                 result["missing_tests"] = sorted(missing)
 
 
-def _confirmed_declarations(frozen, before=None):
+def _compare_go_tests(original, candidate):
+    from gate import go_cli
+
+    if "diagnostics" not in candidate or not isinstance(original, dict):
+        return
+    comparisons = candidate.setdefault("test_comparison", {})
+    for package in original.get("package_dirs", {}):
+        comparisons.update(go_cli.compare_tests(candidate, original, package))
+
+
+def _confirmed_declarations(frozen, before=None, *, field="missing_symbols"):
     """Report the same public declarations at registration and during baseline replay."""
     if before is None:
         before = frozen.get("baseline_results")
@@ -645,11 +692,11 @@ def _confirmed_declarations(frozen, before=None):
         for case in frozen["covers"][item["id"]]:
             row = original[case]
             if row["status"] == "FAIL":
-                symbols.update(row["evidence"].get("missing_symbols", ()))
+                symbols.update(row["evidence"].get(field, ()))
     return {name: sorted(symbols) for name, symbols in confirmed.items()}
 
 
-def _confirm_declarations(frozen, before, results):
+def _confirm_declarations(frozen, before, results, profile):
     """A missing API must be visible to the independent caller and to the named test."""
     tests = next(row for row in results if row["id"] == "tests")
     if tests["status"] != "PASS":
@@ -658,10 +705,13 @@ def _confirm_declarations(frozen, before, results):
     missing = replay.get("missing_declarations")
     if not missing:
         return
-    confirmed = _confirmed_declarations(frozen, before)
+    go = profile.get("language") == "go"
+    confirmed = _confirmed_declarations(frozen, before, field="declaration_keys" if go else "missing_symbols")
     unconfirmed = {}
     for name, symbols in missing.items():
-        extra = set(symbols).difference(confirmed.get(name, ()))
+        # A Go name alone cannot identify an import or a member of a particular type.
+        keys = replay.get("declaration_keys", {}).get(name, []) if go else symbols
+        extra = set(keys).difference(confirmed.get(name, ())) if len(keys) == len(symbols) else set(symbols)
         if extra:
             unconfirmed[name] = sorted(extra)
     if unconfirmed:
@@ -705,7 +755,7 @@ def preview(directory, state, root, profile, *, go_test=None):
         frozen = state["frozen"]
         if go_test is None:
             results = runner.run(tree, profile, [], baseline=baseline, regressions=_regression_names(frozen))
-            _confirm_declarations(frozen, frozen["baseline_results"], results)
+            _confirm_declarations(frozen, frozen["baseline_results"], results, profile)
         else:
             results = [runner.preview_go_test(tree, profile, baseline, go_test)]
         if (snapshot.fingerprint(root, profile=profile) != candidate
@@ -748,6 +798,8 @@ def check(store, state, root, profile):
     required.extend(c["case"] for c in extra)
     replay_files = files
     options = {}
+    if profile["language"] == "go":
+        options["baseline_history"] = state.get("baseline_history", {})
     if profile["language"] == "go" and regressions and state.get("replay_paths"):
         replay_files = {path: files[path] for path in state["replay_paths"]}
         options["replay_paths"] = replay_files.keys()
@@ -775,7 +827,7 @@ def check(store, state, root, profile):
         previous = frozen.get("baseline_results")
     compare_baseline(before, results, previous, state.get("protected_tests", ()))
     if project.enabled(profile):
-        _confirm_declarations(frozen, before, results)
+        _confirm_declarations(frozen, before, results, profile)
     if snapshot.copy_digest(tree) != copy:
         raise Conflict("review snapshot changed during execution")
     if (snapshot.fingerprint(root, profile=profile) != candidate

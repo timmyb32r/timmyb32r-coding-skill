@@ -5,6 +5,7 @@ import fcntl
 import hashlib
 import os
 from pathlib import Path
+import re
 import tempfile
 import time
 import uuid
@@ -12,6 +13,9 @@ import uuid
 from benchmark.try01.benchmark_checkpoint import write_json_exclusive
 
 from . import artifacts
+
+
+_ATTEMPT = re.compile(r"(author|judge)(?:-[1-9][0-9]*)?\.(?:json|intent|partial)")
 
 
 class Interrupted(RuntimeError):
@@ -94,25 +98,72 @@ def once(path, inputs, operation):
     return accept(path, inputs, result)
 
 
+def _intent(path, inputs_digest):
+    # The last four components identify the task, participant, stage and attempt.
+    return {"operation": list(path.parts[-4:]), "inputs": inputs_digest}
+
+
 def reserve(path, inputs):
     """A billable call needs an intent before submission. An uncertain reply is never replayed."""
     intent = path.with_suffix(".intent")
     if intent.exists():
         raise Interrupted(f"Нет подтверждённого ответа для {path}")
-    write_json_exclusive(intent, {"inputs": artifacts.digest(inputs)})
+    write_json_exclusive(intent, _intent(path, artifacts.digest(inputs)))
+
+
+def accept_submission(path, inputs, value):
+    """Only the live client may seal a full reply for its reserved operation."""
+    intent = _intent(path, artifacts.digest(inputs))
+    if artifacts.read_json(path.with_suffix(".intent")) != intent:
+        raise Interrupted(f"Изменилась запись о вызове {path}")
+    return accept(path, intent, value)
+
+
+def submissions(folder, name, inputs=None):
+    """Verify the entire attempt sequence, including orphaned replies and gaps."""
+    attempts = set()
+    for path in folder.glob(f"{name}*"):
+        if (match := _ATTEMPT.fullmatch(path.name)) and match[1] == name:
+            if path.suffix == ".partial":
+                raise Interrupted(f"Вызов остался без подтверждения {path}")
+            attempts.add(path.with_suffix(".json"))
+    replies = []
+    expected = artifacts.digest(inputs) if inputs is not None else None
+    for number in range(len(attempts)):
+        path = folder / (f"{name}-{number}.json" if number else f"{name}.json")
+        try:
+            if path not in attempts or (replies and replies[-1].get("quota") != "rejected"):
+                raise ValueError("Нарушена последовательность попыток")
+            intent = artifacts.read_json(path.with_suffix(".intent"))
+            if expected is None:
+                expected = intent["inputs"]
+            if not isinstance(expected, str) or not re.fullmatch(r"[a-f0-9]{64}", expected):
+                raise ValueError("Недопустимый отпечаток входов")
+            if intent != _intent(path, expected):
+                raise ValueError("Изменилась запись о вызове")
+            value = retrieve(path, intent)
+            if not isinstance(value, dict) or value.get("quota") not in (None, "rejected"):
+                raise ValueError("Вызов прерван")
+            replies.append(value)
+        except (OSError, ValueError, TypeError, KeyError) as error:
+            raise Interrupted(f"Нет подтверждённого ответа для {path}") from error
+    if name == "author" and (folder / "grade.json").exists() and (
+            not replies or replies[-1].get("quota") == "rejected"):
+        raise Interrupted(f"Нет подтверждённой сдачи для оценки {folder}")
+    return replies
 
 
 def verify_submissions(output):
     """Resolve the whole previous run before admitting any new paid work."""
-    for intent in (output / "runs").rglob("*.intent"):
-        path = intent.with_suffix(".json")
-        if not path.is_file():
-            raise Interrupted(f"Нет подтверждённого ответа для {path}")
-        receipt = artifacts.read_json(path)
-        value = receipt["result"]
-        if (receipt["inputs"] != artifacts.read_json(intent)["inputs"]
-                or receipt["sha256"] != artifacts.digest(value) or value.get("quota") == "interrupted"):
-            raise Interrupted(f"Не подтверждён результат вызова {path}")
+    calls = set()
+    for path in (output / "runs").rglob("*"):
+        if match := _ATTEMPT.fullmatch(path.name):
+            calls.add((path.parent, match[1]))
+        elif path.name == "grade.json":
+            calls.add((path.parent, "author"))
+    for folder, name in sorted(calls):
+        submissions(folder, name)
+    return {folder for folder, _ in calls}
 
 
 def snapshot(path: Path, files: dict[str, bytes]):

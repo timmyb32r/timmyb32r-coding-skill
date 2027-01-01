@@ -134,9 +134,10 @@ def baseline_identity(row):
         return status
     if row["id"] == "tests":
         return status, tuple(evidence.get(key) for key in ("discovered", "passed", "failures", "skipped", "errors",
-                                                             "missing_declarations"))
+                                                             "missing_declarations", "declaration_keys", "diagnostics"))
     if row["id"] == "build" or status == "PASS":
         return status
     observed = evidence.get("observed", {})
     return (status, observed.get("exit"), observed.get("stdout_sha256"),
-            evidence.get("missing_symbols"), evidence.get("absent_symbols"), evidence.get("client_call_error"))
+            evidence.get("missing_symbols"), evidence.get("declaration_keys"), evidence.get("absent_symbols"),
+            evidence.get("client_call_error"))

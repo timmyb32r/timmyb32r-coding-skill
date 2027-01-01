@@ -16,7 +16,7 @@ _ROLE = {
 }
 
 
-def render(output, tasks, chains, summary):
+def render(output, tasks, chains, summary, pending):
     profiles = summary["arms"]
     lines = ["# Полный бенчмарк" if summary["complete"] else "# Промежуточный отчёт", "",
              "У каждого участника один проход по всем задачам. Зачёт требует успешной сдачи "
@@ -56,7 +56,7 @@ def render(output, tasks, chains, summary):
     if summary["comparisons"]:
         lines.extend(_comparison(output, summary["comparisons"], profiles, chains))
     lines.extend(_observations(profiles))
-    lines.extend(_details(output, tasks, chains, profiles))
+    lines.extend(_details(output, tasks, chains, profiles, pending))
     lines += ["", "## Вспомогательные регрессии", "", "Учитываются отдельно от зачёта задач.", ""]
     for name, result in summary["diagnostics"].items():
         status = _STATUS.get(result["status"], result["status"])
@@ -205,31 +205,51 @@ def _observations(profiles):
     return lines
 
 
-def _details(output, tasks, chains, profiles):
+def _stage_observations(row):
+    if row["status"] == "skipped":
+        return ["не запускалось"] * 6
+    observed = row.get("observations", {})
+    response = {"PASS": "Получен", "SUBMITTED": "Получен", "BLOCKED": "Заблокирован",
+                "PAUSED": "Вопрос", "rejected": "Отклонён", "uncertain": "Исход неопределён"}
+    deadline = {True: "Истёк", False: "Соблюдён"}
+    verdict = {"PASS": "Пройден", "FAIL": "Ошибка", "BLOCKED": "Заблокирован", "CHANGES": "Нужны правки"}
+    return [response.get(observed.get("response"), "неизвестно"),
+            *(verdict.get(observed.get(field), "неизвестно") for field in ("check", "review", "final", "stop")),
+            deadline.get(observed.get("deadline"), "неизвестно")]
+
+
+def _details(output, tasks, chains, profiles, pending):
     lines = ["", "## Результаты по этапам"]
     for task in tasks:
         lines += ["", f"### {_text(task['id'])} · {_text(task['suite'])} · {_text(task['language'])}", "",
-                  "| Профиль | Этап | Результат | Внешние | Свои | Дизайн | Материалы |",
-                  "| --- | ---: | --- | ---: | --- | ---: | --- |"]
+                  "| Профиль | Этап | Результат | Внешние | Свои | Ответ | Check | Ревью | "
+                  "Финальное ревью | Подтверждение сдачи | Дедлайн | Дизайн | Материалы |",
+                  "| --- | ---: | --- | ---: | --- | --- | --- | --- | --- | --- | --- | ---: | --- |"]
         for arm, chain in chains[task["id"]].items():
             for row in chain:
+                if row["status"] == "pending":
+                    row = {**row, **pending[task["id"], arm, row["number"]]}
                 grade, design = row.get("grade"), row.get("design")
                 details = grade["details"] if grade else {}
                 rejected = "invalid_candidate" in details
                 cases = grade["cases"] if grade and not rejected else {}
-                external = f"{sum(cases.values())}/{len(cases)}" if cases else "—"
+                unknown = "не запускалось" if row["status"] == "skipped" else "неизвестно"
+                external = f"{sum(cases.values())}/{len(cases)}" if cases else unknown
                 if details.get("build_failures"):
                     external = "Ошибка сборки"
-                own = ("Да" if grade["own"] else "Ошибка") if grade else "—"
+                own = ("Да" if grade["own"] else "Ошибка") if grade else unknown
                 if rejected:
                     own = "Не зачтены"
                 elif details.get("lost_tests"):
                     own = "Пройдены (без зачёта)" if details.get("own_tests_passed") else "Не зачтены"
-                score = design["score"] if design else "—"
+                judge_status = {"uncertain": "Исход судьи неопределён", "received": "Ответ судьи получен",
+                                "rejected": "Запрос судьи отклонён"}
+                score = design["score"] if design else judge_status.get(row.get("judge"), "—")
                 status = _STATUS[row["status"]] if row["status"] in ("passed", "pending") else _failure(row)
                 links = _links(output, row.get("artifacts", {})) or "—"
+                observed = " | ".join(map(_text, _stage_observations(row)))
                 lines.append(f"| {_text(profiles[arm]['name'])} | {row['number']} | {status} | "
-                             f"{external} | {own} | {score} | {links} |")
+                             f"{external} | {own} | {observed} | {score} | {links} |")
     return lines
 
 

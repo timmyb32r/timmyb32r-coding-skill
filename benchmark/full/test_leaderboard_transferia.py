@@ -96,6 +96,9 @@ class TransferiaLeaderboardTest(unittest.TestCase):
                     self.assertEqual(self.judge.call_count, int(phase == "judge"))
                     self.assertFalse((root / "complete.json").exists())
                     self.assertFalse(artifacts.read_json(root / "summary.json")["complete"])
+                    markdown = (root / "report.md").read_text()
+                    self.assertIn("Получен", markdown)
+                    self.assertIn("1/1", markdown)
 
                 self.authors.side_effect = _conversation
                 self.judge.side_effect = original

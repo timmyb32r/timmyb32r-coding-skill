@@ -191,11 +191,11 @@ def _publish(output, plan, checks, problems, *, selected=None):
                                               artifacts={"Список": path.name})
     active = selected or plan
     rows = [row for row in workflow.rows(output, plan) if row["arm"] in active["arms"]]
-    return report.build(output, active, rows, checks)
+    return report.build(output, active, rows, checks, source_plan=plan)
 
 
 def _compare(output, plan, local, checks, *, selected=None):
-    records.verify_submissions(output)
+    workflow.verify_submissions(output, plan)
     control = output / ".pause"
     budget = quota.Budget(local, current_window=selected is not None, pause=control if control.exists() else None)
     active = selected or plan
@@ -242,6 +242,8 @@ def _compare(output, plan, local, checks, *, selected=None):
 
 def _run_chain(output, plan, task, arm, local, budget):
     budget.require_active()
+    if plan["checkout"] != _checkout():
+        raise records.Interrupted("Исходники изменились. Восстанови версию из плана до продолжения.")
     try:
         workflow.run_chain(output, plan, task, arm, local, budget)
     except catalog.Blocked:

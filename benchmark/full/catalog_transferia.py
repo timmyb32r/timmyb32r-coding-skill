@@ -14,6 +14,8 @@ from benchmark.full import catalog_transferia_probes as probes
 
 
 _P16_TEST = "TestIntegration_RunPod"
+_STAND = Path(__file__).with_name("stand")
+STORAGE_FILES = (_STAND / "offline_storage.go.txt", _STAND / "offline_storage_probe.go.txt")
 
 # These pre-change files either call retired APIs or require a live S3 service.
 # Independent acceptance uses the public behavior contract.
@@ -275,6 +277,28 @@ def _offline_tests(source, names):
     return source
 
 
+def _add_offline_storage(files):
+    """Provision one loopback server per Go test process from the public recipe."""
+    try:
+        packages = go_suite.storage_packages(files)
+    except ValueError as cause:
+        raise checks.Blocked(str(cause)) from cause
+    for directory, package in packages.items():
+        path = (Path(directory) / "offline_storage_test.go").as_posix()
+        if path in files:
+            raise checks.Blocked(f"Duplicate storage fixture: {path}")
+        files[path] = STORAGE_FILES[0].read_bytes().replace(b"package storage", b"package " + package, 1)
+
+
+def check_starter(files, entry, image):
+    """Verify the published suite before releasing a project to any participant."""
+    report = checks.go_tests(image, files, entry, set(), short=False, timeout=180)
+    if not report["passed"]:
+        problems = [f"{name} ({result})" for name, result in report["observed"].items() if result != "pass"]
+        detail = ", ".join(sorted(problems)) or "build or test execution failed"
+        raise checks.Blocked(f"Original tests unavailable in {entry}: {detail}")
+
+
 def starter(task, spec):
     case, _ = _step(task, 1)
     files = _source(repository(), case["base"], case, spec)
@@ -299,6 +323,7 @@ def starter(task, spec):
             if files[path].count(call) != 1:
                 raise checks.Blocked(f"Unexpected S3 integration fixture {name}")
             files[path] = files[path].replace(call, b"")
+    _add_offline_storage(files)
     return files
 
 

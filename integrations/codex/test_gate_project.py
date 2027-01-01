@@ -37,6 +37,72 @@ func main() {
 
 
 class ProjectCases(unittest.TestCase):
+    def test_extra_go_package_cache_requires_identical_input_and_environment(self):
+        name = "example.org/shop/inventory:TestStock"
+        profile = dict(PROFILE, language="go", entry="price", required_tests=[])
+        original = {"id": "tests", "status": "PASS", "evidence": {"discovered": [name], "passed": [name]}}
+        history = {}
+        sandbox = Mock(large_go=False)
+        with tempfile.TemporaryDirectory() as work, patch.object(runner, "_original_package",
+                                                                   return_value=original) as execute:
+            baseline = Path(work)
+            directory = baseline / "inventory"
+
+            def compare():
+                evidence = {"package_dirs": {"example.org/shop/inventory": "inventory"}, "skipped": [name]}
+                runner._compare_extra_packages(sandbox, profile, baseline, ["inventory"], evidence, history)
+                return evidence
+
+            self.assertEqual(compare()["package_baselines"]["inventory"], {"absence": "no_package"})
+            directory.mkdir()
+            (directory / "stock.go").write_text("package inventory\n")
+            self.assertEqual(compare()["package_baselines"]["inventory"], {"absence": "no_tests"})
+            execute.assert_not_called()
+            (directory / "stock_test.go").write_text("package inventory\n")
+            evidence = compare()
+            self.assertEqual(evidence["test_comparison"], {name: "new_skip"})
+            control = evidence["package_baselines"]["inventory"]
+            history[control["key"]] = {"tests": control["result"]}
+            self.assertEqual(compare(), evidence)
+            execute.assert_called_once()
+            profile["image"] = "sha256:" + "b" * 64
+            compare()
+            self.assertEqual(execute.call_count, 2)
+            profile["image"] = PROFILE["image"]
+            (directory / "stock.go").write_text("package inventory\nconst Stock = 7\n")
+            compare()
+            self.assertEqual(execute.call_count, 3)
+
+    def test_go_diagnostic_comparison_requires_a_named_cause(self):
+        name = "report:TestStock"
+        events = [{"Package": "report", "Action": "start"},
+                  {"Package": "report", "Action": "run", "Test": "TestStock"},
+                  {"Package": "report", "Action": "fail", "Test": "TestStock"},
+                  {"Package": "report", "Action": "fail"}]
+        _, proof = go_cli.test_report(b"\n".join(map(canonical, events)), [])
+        self.assertEqual(go_cli.compare_tests(proof, proof, "report"), {name: "unknown"})
+
+    def test_go_logs_do_not_identify_a_failure(self):
+        def report(child):
+            events = [{"Package": "report", "Action": "start"}]
+            for name in ("TestDirect", "TestParent"):
+                events.extend([
+                    {"Package": "report", "Action": "run", "Test": name},
+                    {"Package": "report", "Action": "output", "Test": name, "Output": "    report_test.go:5: started\n"},
+                ])
+                if name == "TestParent":
+                    events.extend([
+                        {"Package": "report", "Action": "run", "Test": "TestParent/" + child},
+                        {"Package": "report", "Action": "fail", "Test": "TestParent/" + child},
+                    ])
+                events.append({"Package": "report", "Action": "fail", "Test": name})
+            events.append({"Package": "report", "Action": "fail"})
+            return go_cli.test_report(b"\n".join(map(canonical, events)), [])[1]
+
+        comparison = go_cli.compare_tests(report("west"), report("east"), "report")
+        self.assertEqual(comparison, {"report:TestDirect": "unknown", "report:TestParent": "unknown",
+                                      "report:TestParent/west": "new_test"})
+
     def test_go_client_import_error_requires_an_exclusive_local_diagnostic(self):
         source = GO_CLIENT["args"][0].replace("pkg/price", "pkg/prce")
         diagnostic = (b"/client/main.go:4:5: no required module provides package example.org/rates/pkg/prce; to add it:\n"
@@ -470,6 +536,60 @@ class Price(unittest.TestCase):
                 self.assertNotIn("failed", proof)
 
     @unittest.skipUnless(GO_IMAGE, "requires TIMMY_GATE_GO_IMAGE")
+    def test_go_nested_call_uses_the_declaration_from_the_imported_package(self):
+        target = "example.org/codec"
+        name = f"{target}:TestRoundTrip"
+        profile = dict(PROFILE, language="go", entry=".", image=GO_IMAGE, required_tests=[name],
+                       public_interface=f"{target}.Decode(value string) int")
+        for tree in (self.before, self.after):
+            (tree / "go.mod").write_text(f"module {target}\n\ngo 1.24\n")
+            (tree / "wire").mkdir()
+            (tree / "wire/wire.go").write_text("""package wire
+func Read() (string, error) { return "", nil }
+func Encode() string { return "7" }
+""")
+            (tree / "smoke_test.go").write_text('package codec\nimport "testing"\nfunc TestSmoke(t *testing.T) {}\n')
+        (self.after / "wire/wire.go").write_text("""package wire
+func Read() string { return "7" }
+func Encode() string { return "7" }
+""")
+        (self.before / "codec.go").write_text("""package codec
+func Decode() int { return 0 }
+func Read() (string, error) { return "", nil }
+func Encode() string { return "7" }
+""")
+        (self.after / "codec.go").write_text("""package codec
+func Decode(value string) int { return len(value) }
+func Read() string { return "7" }
+func Encode() string { return "7" }
+""")
+        for argument, expected in (("lib.Read()", None), ("api.Read()", None),
+                                   ("api.Encode()", "Decode"), ("lib.Encode()", "Decode"),
+                                   ("\n    lib.Read(),\n", None), ("\n    api.Read(),\n", None)):
+            with self.subTest(argument=argument):
+                imports = f'import api "{target}"\n'
+                if argument.strip().startswith("lib."):
+                    imports += f'import lib "{target}/wire"\n'
+                call = f"api.Decode({argument})"
+                probe = client(f'package main\nimport "fmt"\n{imports}func main() {{ fmt.Print({call}) }}\n')
+                before = runner.run(self.before, dict(profile, required_tests=[]), [probe])[-1]
+                self.assertEqual(before["status"], "FAIL", before)
+                (self.after / "codec_test.go").write_text(
+                    f'package codec_test\nimport "testing"\n{imports}func TestRoundTrip(t *testing.T) {{\n'
+                    f'    if {call} != 1 {{ t.Fatal("wrong size") }}\n}}\n')
+                results = runner.run(self.after, profile, [], baseline=self.before, regressions=[name])
+                proof = results[1]["evidence"]["baseline_regression"]["evidence"]
+                with self.subTest(path="client"):
+                    self.assertEqual(before["evidence"].get("missing_symbols"), [expected] if expected else None)
+                if expected:
+                    self.assertEqual(proof["missing_declarations"], {name: [expected]})
+                    self.assertEqual(proof["declaration_keys"], {name: [f"{target}:{expected}"]})
+                    self.assertEqual(before["evidence"]["declaration_keys"], [f"{target}:{expected}"])
+                else:
+                    self.assertEqual(results[1]["status"], "BLOCKED", results)
+                    self.assertNotIn("missing_declarations", proof)
+
+    @unittest.skipUnless(GO_IMAGE, "requires TIMMY_GATE_GO_IMAGE")
     def test_changed_go_signature_is_observed_by_test_and_independent_client(self):
         name = "example.org/rates/pkg/price:TestTotal"
         profile = dict(PROFILE, language="go", entry="pkg/price", image=GO_IMAGE, required_tests=[name],
@@ -523,10 +643,14 @@ func main() {
     price.Print(real.Total(7), price.Total(7))
 }
 '''])
-        for row in runner.run(self.before, profile, [bad, aliased])[-2:]:
+        unqualified, foreign = runner.run(self.before, profile, [bad, aliased])[-2:]
+        for row in (unqualified, foreign):
             self.assertEqual(row["status"], "FAIL", row)
-            self.assertEqual(row["evidence"]["missing_symbols"], ["Total"])
             self.assertNotIn("absent_symbols", row["evidence"])
+        self.assertEqual(unqualified["evidence"]["missing_symbols"], ["Total"])
+        self.assertTrue(foreign["evidence"]["client_call_error"])
+        self.assertIn("price.Total", foreign["evidence"]["reason"])
+        self.assertNotIn("missing_symbols", foreign["evidence"])
 
     @unittest.skipUnless(GO_IMAGE, "requires TIMMY_GATE_GO_IMAGE")
     def test_go_build_checks_changed_production_callers_outside_entry(self):
@@ -597,6 +721,59 @@ func TestSkipped(t *testing.T) { t.Skip("offline") }
                 preview(invalid)
 
     @unittest.skipUnless(GO_IMAGE, "requires TIMMY_GATE_GO_IMAGE")
+    def test_extra_package_compares_original_tests_without_the_new_test(self):
+        profile = dict(PROFILE, language="go", entry="price", image=GO_IMAGE,
+                       required_tests=["example.org/shop/price:TestPrice"])
+        for tree in (self.before, self.after):
+            (tree / "go.mod").write_text("module example.org/shop\n\ngo 1.24\n")
+            (tree / "price").mkdir()
+            (tree / "price/price_test.go").write_text(
+                'package price\nimport "testing"\nfunc TestPrice(t *testing.T) {}\n')
+            (tree / "inventory").mkdir()
+            (tree / "inventory/stock.go").write_text('package inventory\nconst file = "stock.txt"\n')
+            (tree / "inventory/stock_test.go").write_text("""package inventory
+import ("os"; "testing")
+func TestStock(t *testing.T) {
+    t.Log("started")
+    t.Run("read", func(t *testing.T) {
+        data, err := os.ReadFile(file)
+        if err != nil { t.Fatal(err) }
+        if string(data) != "7" { t.Fatal("wrong quantity") }
+    })
+}
+""")
+        (self.after / "inventory/local_test.go").write_text(
+            'package inventory\nimport "testing"\nfunc TestLocal(t *testing.T) {}\n')
+        stock = "example.org/shop/inventory:TestStock/read"
+        local = "example.org/shop/inventory:TestLocal"
+
+        def check():
+            return runner.run(self.after, profile, [], baseline=self.before)[1]
+
+        report = check()
+        self.assertEqual(report["status"], "FAIL", report)
+        proof = report["evidence"]
+        self.assertCountEqual(proof["observed_dirs"], ["price", "inventory"])
+        self.assertIn(local, proof["passed"])
+        original = proof["package_baselines"]["inventory"]["result"]
+        self.assertEqual(original["status"], "FAIL")
+        self.assertIn(stock, original["evidence"]["failures"])
+        self.assertNotIn(local, original["evidence"]["discovered"])
+        self.assertEqual(proof["test_comparison"][stock], "same_failure")
+
+        (self.after / "inventory/stock.txt").write_text("8")
+        proof = check()["evidence"]
+        self.assertEqual(proof["test_comparison"][stock], "different_failure")
+        self.assertEqual(proof["test_comparison"][stock.rpartition("/")[0]], "unknown")
+        (self.before / "inventory/stock.txt").write_text("7")
+        self.assertEqual(check()["evidence"]["test_comparison"][stock], "regression")
+        (self.after / "inventory/stock.txt").write_text("7")
+        report = check()
+        self.assertEqual(report["status"], "PASS", report)
+        self.assertIn(stock, report["evidence"]["passed"])
+        self.assertNotIn("package_baselines", report["evidence"])
+
+    @unittest.skipUnless(GO_IMAGE, "requires TIMMY_GATE_GO_IMAGE")
     def test_go_runs_new_tests_in_a_second_package(self):
         profile = dict(PROFILE, language="go", entry="pkg/price", image=GO_IMAGE,
                        required_tests=["example.org/rates/pkg/price:TestTotal"])
@@ -618,6 +795,11 @@ func TestSkipped(t *testing.T) { t.Skip("offline") }
         report = runner.run(self.after, profile, [], baseline=self.before)[1]
         self.assertEqual(report["status"], "PASS", report)
         self.assertIn("example.org/rates/caller:TestQuote", report["evidence"]["passed"])
+        test.write_text(test.read_text().replace('t.Log("ok")', 't.Skip("missing input")'))
+        report = runner.run(self.after, profile, [], baseline=self.before)[1]
+        self.assertEqual(report["status"], "BLOCKED", report)
+        self.assertEqual(report["evidence"]["package_baselines"]["caller"], {"absence": "no_tests"})
+        self.assertEqual(report["evidence"]["test_comparison"], {"example.org/rates/caller:TestQuote": "new_test"})
 
     @unittest.skipUnless(GO_IMAGE, "requires TIMMY_GATE_GO_IMAGE")
     def test_go_library_and_missing_declaration_on_original(self):

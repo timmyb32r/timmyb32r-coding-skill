@@ -72,7 +72,7 @@ def _artifacts(output, path):
             for name, file in names.items() if (path / file).is_file()}
 
 
-def _judge(folder, local, budget, requirement, before, after):
+def _judge(folder, local, budget, requirement, before, after, submission):
     prompt = judge.packet(requirement, before, after)
     artifacts.write_text(folder / "judge.txt", prompt)
 
@@ -84,27 +84,28 @@ def _judge(folder, local, budget, requirement, before, after):
                 raise
             return {"quota": "rejected", "reason": str(error)}
 
-    return _request(folder, "judge", prompt, budget, evaluate)
+    return _request(folder, "judge", [submission, prompt], budget, evaluate)
 
 
-def _evaluate(output, task, arm, number, folder, local, budget, stage, receipt, before, after):
+def _evaluate(output, task, arm, number, folder, local, budget, inputs, candidate, before, after):
+    receipt = candidate["receipt"]
     result = receipt["result"]
     status = "blocked" if result["status"] == "BLOCKED" else "failed"
     row = dict(task=task["id"], arm=arm, number=number, status=status,
                reason=result.get("reason", ""), usage=receipt["usage"], phases=receipt["phases"],
                design=None, grade=None)
+    row["observations"] = _observations(receipt)
     if after and (before != after or status != "blocked"):
         changed = sorted(name for name in set(before) | set(after) if before.get(name) != after.get(name))
         artifacts.write_json(folder / "changes.json", {name: {
             "before": before.get(name, b"").decode("utf-8", "replace"),
             "after": after.get(name, b"").decode("utf-8", "replace"),
         } for name in changed if name != "timmy_regressions.json"})
-        grade = records.once(folder / "grade.json", [task, number, records.snapshot(output, after)],
+        submission = [inputs, candidate["snapshot"]]
+        grade = records.once(folder / "grade.json", submission,
                              lambda: _external_grade(output, task, number, after))
-        lost = _protected_tests(before, after, task["language"])
-        if lost:
-            details = {**grade["details"], "lost_tests": lost, "own_tests_passed": grade["own"]}
-            grade = {**grade, "own": False, "details": details}
+        grade = _preserve_tests(grade, task, before, after)
+        lost = grade["details"].get("lost_tests")
         row["grade"] = grade
         if row["status"] != "blocked":
             if grade["passed"] and grade["own"]:
@@ -116,44 +117,152 @@ def _evaluate(output, task, arm, number, folder, local, budget, stage, receipt, 
                 row["reason"] = "Нарушено требование сохранить тесты и тестовые данные"
             else:
                 row["reason"] = "Провалены собственные тесты или изменены прежние тесты"
-        design = _judge(folder, local, budget, stage["prompt"], before, after)
+        design = _judge(folder, local, budget, inputs["request"]["prompt"], before, after, submission)
         row["design"] = design["design"]
         row["usage"]["judge"] = design["usage"]
     row["artifacts"] = _artifacts(output, folder)
     return row
 
 
+def _preserve_tests(grade, task, before, after):
+    lost = _protected_tests(before, after, task["language"])
+    if lost:
+        details = {**grade["details"], "lost_tests": lost, "own_tests_passed": grade["own"]}
+        return {**grade, "own": False, "details": details}
+    return grade
+
+
 def _folder(output, task, arm, number):
     return output / "runs" / task["id"] / arm / str(number)
 
 
-def _request(folder, name, inputs, budget, submit, *, prepare=None):
+def _observations(receipt):
+    return {"response": receipt.get("response", receipt["result"]["status"]), "deadline": receipt.get("deadline"),
+            **receipt.get("gate", {})}
+
+
+def _saved_candidate(output, folder, identity):
+    """Verify the saved input and snapshot against the frozen position before reuse."""
+    stage = records.retrieve(folder / "input.json", identity)
+    if stage["plan"] + [stage["stage"]] != identity:
+        raise ValueError("Чужой этап")
+    replies = records.submissions(folder, "author", stage)
+    if not replies or replies[-1].get("quota") == "rejected":
+        return stage, replies, None
+    after = records.load_snapshot(output, replies[-1]["snapshot"])
+    return stage, replies, after
+
+
+def verify_submissions(output, plan):
+    """Validate all previously dispatched calls before opening the queue, including finished chains."""
+    folders = records.verify_submissions(output)
+    digest = artifacts.digest(plan)
+    for task in plan["tasks"]:
+        for arm in plan["arms"]:
+            for number in range(1, task["stages"] + 1):
+                folder = _folder(output, task, arm, number)
+                if folder not in folders and not (folder / "result.json").exists():
+                    continue
+                identity = [digest, task["id"], arm, number]
+                try:
+                    _verify_stage(output, folder, task, identity)
+                except (OSError, ValueError, TypeError, KeyError) as error:
+                    raise records.Interrupted(f"Не подтверждён результат вызова {folder}") from error
+                folders.discard(folder)
+    if folders:
+        raise records.Interrupted("В журнале есть вызовы вне плана")
+
+
+def _verify_stage(output, folder, task, identity):
+    result = records.retrieve(folder / "result.json", identity) if (folder / "result.json").exists() else {}
+    grade_path = folder / "grade.json"
+    if result.get("status") == "skipped" and not (folder / "input.json").exists():
+        return
+    stage, replies, after = _saved_candidate(output, folder, identity)
+    if after is None:
+        if result or records.submissions(folder, "judge"):
+            raise ValueError("Нет сдачи для оценки")
+        return
+    candidate = replies[-1]
+    if result and result["observations"] != _observations(candidate["receipt"]):
+        raise ValueError("Результат не соответствует ответу автора")
+    before = records.load_snapshot(output, stage["baseline"])
+    submission = [stage, candidate["snapshot"]]
+    if grade_path.exists() or result.get("grade"):
+        grade = records.retrieve(grade_path, submission)
+        if result and _preserve_tests(grade, task, before, after) != result["grade"]:
+            raise ValueError("Результат не соответствует проверке")
+    prompt = judge.packet(stage["request"]["prompt"], before, after)
+    assessment = records.submissions(folder, "judge", [submission, prompt])
+    if result.get("design") and (not assessment or assessment[-1].get("design") != result["design"]):
+        raise ValueError("Нет подтверждения оценки")
+
+
+def pending(output, task, arm, number, digest):
+    """Read only verified evidence. A request without a reply remains uncertain."""
+    folder = _folder(output, task, arm, number)
+    if not folder.exists():
+        return {}
+    try:
+        stage, replies, after = _saved_candidate(output, folder, [digest, task["id"], arm, number])
+        if not replies:
+            return {}
+        candidate = replies[-1]
+        if candidate.get("quota") == "rejected":
+            return {"observations": {"response": "rejected"}}
+        pending = {"observations": _observations(candidate["receipt"])}
+    except (OSError, ValueError, TypeError, KeyError, records.Interrupted):
+        return {"observations": {"response": "uncertain"}}
+    if (folder / "grade.json").exists():
+        try:
+            before = records.load_snapshot(output, stage["baseline"])
+            submission = [stage, candidate["snapshot"]]
+            grade = records.retrieve(folder / "grade.json", submission)
+            pending["grade"] = _preserve_tests(grade, task, before, after)
+            prompt = judge.packet(stage["request"]["prompt"], before, after)
+            assessments = records.submissions(folder, "judge", [submission, prompt])
+            if assessments:
+                pending["judge"] = "rejected" if assessments[-1].get("quota") else "received"
+        except records.Interrupted:
+            pending["judge"] = "uncertain"
+        except (OSError, ValueError, TypeError, KeyError):
+            return pending
+    return pending
+
+
+def _request(folder, name, inputs, budget, submit, *, prepare=None, on_interruption=None):
     """Keep distinct receipts for quota refusals. Only an explicit rejection may be repeated."""
-    attempt = 0
+    try:
+        replies = records.submissions(folder, name, inputs)
+    except records.Interrupted:
+        if budget.current_window:
+            budget.rejected()
+        raise
+    if replies and replies[-1].get("quota") != "rejected":
+        return replies[-1]
+    attempt = len(replies)
     while True:
         path = folder / (f"{name}.json" if not attempt else f"{name}-{attempt}.json")
-        if path.exists():
-            value = records.retrieve(path, inputs)
-        else:
-            if path.with_suffix(".intent").exists():
+        budget.require_active()
+        if prepare is not None:
+            budget.wait()
+            prepare()
+
+        def reserve():
+            budget.wait(reserve=lambda: records.reserve(path, inputs))
+
+        try:
+            value = records.accept_submission(path, inputs, submit(reserve))
+        except Exception:
+            intent = path.with_suffix(".intent")
+            if intent.exists():
                 if budget.current_window:
                     budget.rejected()
-                raise records.Interrupted(f"Нет подтверждённого ответа для {path}")
-            budget.require_active()
-            if prepare is not None:
-                budget.wait()
-                prepare()
-            def reserve():
-                budget.wait(reserve=lambda: records.reserve(path, inputs))
-
-            try:
-                value = records.accept(path, inputs, submit(reserve))
-            except Exception:
-                if budget.current_window and path.with_suffix(".intent").exists():
-                    budget.rejected()
-                raise
-            if value.get("quota") in {"rejected", "interrupted"}:
-                budget.rejected()
+                if on_interruption and not path.exists():
+                    on_interruption(intent)
+            raise
+        if value.get("quota") in {"rejected", "interrupted"}:
+            budget.rejected()
         if value.get("quota") != "rejected":
             return value
         attempt += 1
@@ -200,7 +309,18 @@ def run_chain(output, plan, task, arm, local, budget):
                     submitted["quota"] = "interrupted"
                 return submitted
 
-            candidate = _request(folder, "author", inputs, budget, submit, prepare=prepare)
+            def preserve_interruption(intent):
+                # The workspace is temporary. Keep the last readable files for diagnosis only.
+                # Neither the grading path nor the replay path reads a partial snapshot.
+                try:
+                    files = catalog_checks.files(project)
+                    records.accept(intent.with_suffix(".partial"), artifacts.read_json(intent),
+                                   records.snapshot(output, files))
+                except (OSError, ValueError) as error:
+                    print(f"Не удалось сохранить промежуточный снимок {intent}: {error}", flush=True)
+
+            candidate = _request(folder, "author", inputs, budget, submit, prepare=prepare,
+                                 on_interruption=preserve_interruption)
             after = records.load_snapshot(output, candidate["snapshot"])
             if session is None:
                 project = root / f"restored-{number}"
@@ -213,8 +333,8 @@ def run_chain(output, plan, task, arm, local, budget):
                 raise records.Interrupted(f"Квота исчерпана во время вызова {task['id']} / {arm} / {number}")
             previous = records.once(
                 folder / "result.json", identity + [number],
-                lambda: _evaluate(output, task, arm, number, folder, local, budget, stage,
-                                  candidate["receipt"], before, after))
+                lambda: _evaluate(output, task, arm, number, folder, local, budget, inputs,
+                                  candidate, before, after))
             print(f"{task['id']} · {arm} · {number}/{task['stages']} · {previous['status']}", flush=True)
 
 

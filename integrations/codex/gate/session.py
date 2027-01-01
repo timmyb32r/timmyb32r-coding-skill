@@ -815,6 +815,11 @@ class ReviewSession:
         roles = {role: pair[role].status if role in pair else "OPEN" for role in ROLES}
         closed = self.refusal(now)
         reason = closed or self.missing()
+        if self.gate and reason == MISSING_POST:
+            pending = [key[:12] for key, op in self.operations.items()
+                       if op.run == self.gate.run and op.phase == "PENDING"]
+            if pending:
+                reason += " Ожидается результат вызова " + ", ".join(sorted(pending)) + "."
         completion = "BLOCKED" if closed else "WAITING"
         if self.gate and self.gate.loss_reason:
             completion, reason = "BLOCKED", self.gate.loss_reason

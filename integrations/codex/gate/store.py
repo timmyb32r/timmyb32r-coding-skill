@@ -315,6 +315,10 @@ class Store:
                                 state.setdefault("protected_files", {}).update(
                                     {path: result["test_files"][path] for path in state["replay_paths"]})
                         evidence = row["evidence"]
+                        for control in evidence.get("package_baselines", {}).values():
+                            if "key" in control:
+                                history = state["baseline_history"].setdefault(control["key"], {})
+                                remember_baseline(history, [control["result"]])
                         observed = evidence.get("discovered", []) + evidence.get("observed_tests", [])
                         if observed:
                             state["protected_tests"] = sorted(set(state.get("protected_tests", ())) | set(observed))

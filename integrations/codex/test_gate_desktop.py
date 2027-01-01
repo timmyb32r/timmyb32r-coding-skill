@@ -323,6 +323,34 @@ class DesktopLaunchTests(unittest.TestCase):
         self.assertEqual(hooks.send("Stop"), {})
         self.assertEqual(review_status(hooks.directory, digest(parent["agent_id"]))["completion"], "PASS")
 
+    def test_next_parent_call_reconciles_only_the_indexed_exit(self):
+        hooks = self.trace()
+        parent = dict(agent_id=hooks.root["session_id"], turn_id=hooks.root["turn_id"])
+        call = dict(tool_name="exec_command", tool_use_id="build", tool_input={"cmd": "make check"})
+        hooks.send("PreToolUse", **call)
+        self.index_command(hooks, dict(call, **parent), status="failed", exitCode=1)
+        hooks.send("PreToolUse", tool_name="view_image", tool_use_id="inspect", tool_input={"path": "result"})
+        state = review_status(hooks.directory, digest(parent["agent_id"]))
+        self.assertFalse(state["busy"])
+        self.assertEqual((state["initial"], state["final"]), (0, 0))
+        hooks.complete_pair(INITIAL, identified=True)
+        hooks.complete_pair(FINAL, identified=True)
+        self.assertEqual(hooks.send("Stop"), {})
+        self.assertEqual(review_status(hooks.directory, digest(parent["agent_id"]))["completion"], "PASS")
+
+    def test_parent_read_does_not_release_unknown_or_running_commands(self):
+        hooks = self.trace()
+        parent = dict(agent_id=hooks.root["session_id"], turn_id=hooks.root["turn_id"])
+        call = dict(tool_name="exec_command", tool_use_id="build", tool_input={"cmd": "make check"})
+        hooks.send("PreToolUse", **call)
+        self.index_command(hooks, {**call, **parent, "turn_id": "other"})
+        hooks.send("PreToolUse", tool_name="view_image", tool_use_id="inspect", tool_input={"path": "result"})
+        self.assertTrue(review_status(hooks.directory, digest(parent["agent_id"]))["busy"])
+        hooks.send("PostToolUse", **call, tool_response={"session_id": 9})
+        self.index_command(hooks, dict(call, **parent))
+        hooks.send("PreToolUse", tool_name="view_image", tool_use_id="again", tool_input={"path": "result"})
+        self.assertIn("PostToolUse", hooks.denied_launch(REVIEWER, INITIAL))
+
     def test_completed_worker_and_previous_parent_recover_before_both_reviews(self):
         hooks = self.trace()
         worker, (job,) = self.worker_commands(hooks)

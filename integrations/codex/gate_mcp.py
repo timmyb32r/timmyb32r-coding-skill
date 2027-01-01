@@ -84,6 +84,9 @@ def _begin(directory, root, profile, state, data):
         "public_interface": profile["public_interface"],
     }
     record = None
+    if state.get("packet_limit"):
+        return state["packet_limit"]
+    retained = []
     if project.enabled(profile):
         inputs.update(language=profile["language"], entry=profile["entry"], max_client_bytes=project.MAX_CLIENT_BYTES,
                       requirements=_process_requirements(state["requirements"]))
@@ -95,6 +98,9 @@ def _begin(directory, root, profile, state, data):
         if state.get("replaced"):
             rejected = state["replaced"][-1]
             clarification.update(rejected_case_reason=rejected["reason"], rejected_cases=rejected["rejected_cases"])
+        retained = state.get("retained_cases", [])
+        if retained:
+            clarification["retained_cases"] = retained
         if clarification:
             inputs["clarification"] = clarification
         record = {"status": "BLOCKED", "packet_hash": None}
@@ -106,10 +112,17 @@ def _begin(directory, root, profile, state, data):
         if packet["assignment"] != state["ticket"]:
             raise ValueError("wrong assignment or oversized packet")
         size = len(canonical(packet))
+        if record is not None:
+            record["packet_bytes"] = size
+            record["case_bytes"] = [len(canonical(case)) for case in packet.get("cases", [])]
         if size > cases.MAX_PACKET_BYTES and record is None:
             raise ValueError("wrong assignment or oversized packet")
         if size > cases.MAX_PACKET_BYTES:
             clarification = {"packet_bytes": size, "max_packet_bytes": cases.MAX_PACKET_BYTES}
+            if state.get("oversized_once"):
+                blocked = dict(status="BLOCKED", reason="Повторное превышение размера пакета.", **clarification)
+                store.update(run, state["revision"], {"packet_limit": blocked, "clarification": clarification})
+                return blocked
             reason = "Пакет слишком велик. Повтори begin с теми же данными."
         elif packet.get("questions") or packet.get("gaps"):
             clarification = {"questions": packet.get("questions", []), "gaps": packet.get("gaps", [])}
@@ -118,9 +131,16 @@ def _begin(directory, root, profile, state, data):
             clarification = None
         if clarification:
             if record is not None:
-                store.update(run, state["revision"], {"clarification": clarification, "tester_interface": interface})
+                fields = {"clarification": clarification, "tester_interface": interface}
+                if "packet_bytes" in clarification:
+                    fields["oversized_once"] = True
+                store.update(run, state["revision"], fields)
             return {"status": "BLOCKED", "reason": reason, **clarification}
-        cases.validate(packet, state["ticket"], state["requirements"], profile)
+        checks = cases.validate(packet, state["ticket"], state["requirements"], profile)
+        if retained:
+            current = {canonical(case) for case in checks}
+            if any(canonical(case) not in current for case in retained):
+                raise ValueError("Keep the previously verified clients from clarification.retained_cases unchanged")
         if snapshot.fingerprint(root, profile=profile) != state["start_tree"]:
             raise Conflict("Project changed during independent testing")
         from gate.client import require_client

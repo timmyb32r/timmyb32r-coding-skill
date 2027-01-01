@@ -14,7 +14,7 @@ from hashlib import sha256
 from pathlib import Path
 
 from . import cases, go_cli, project, python_cli, snapshot
-from .contracts import canonical, observation
+from .contracts import canonical, digest, environment_hash, observation
 
 _MAX_OUTPUT = 1024 * 1024
 _MAX_CLI_OUTPUT = 64 * 1024
@@ -31,7 +31,8 @@ class Blocked(Exception):
         self.evidence = {"reason": reason, "output_limit_exceeded": output_limit_exceeded}
 
 
-def run(tree: Path, profile: dict, cases: list, *, baseline=None, regressions=(), replay_paths=None) -> list[dict]:
+def run(tree: Path, profile: dict, cases: list, *, baseline=None, regressions=(), replay_paths=None,
+        baseline_history=None) -> list[dict]:
     """Run a validated plan. The caller owns the sealed tree and case authorization."""
     checks = ["build", "tests", *(case["case"] for case in cases)]
     results = []
@@ -48,7 +49,8 @@ def run(tree: Path, profile: dict, cases: list, *, baseline=None, regressions=()
                                large_go=large and entry is not None and adapter is go_cli)
             if entry and adapter is go_cli and (large or cases):
                 sandbox.prepare_go_cache()
-            results = _project_checks(sandbox, adapter, profile, entry, baseline, regressions, replay_paths)
+            results = _project_checks(sandbox, adapter, profile, entry, baseline, regressions, replay_paths,
+                                      baseline_history)
             build = results[0]
             for case in cases:
                 if build["status"] != "PASS":
@@ -111,7 +113,8 @@ def preview_go_test(tree, profile, baseline, selector):
         return observation("tests", "BLOCKED", error.evidence)
 
 
-def _project_checks(sandbox, adapter, profile, entry, baseline, regressions, replay_paths=None):
+def _project_checks(sandbox, adapter, profile, entry, baseline, regressions, replay_paths=None,
+                    baseline_history=None):
     builds, tests_in = (), ()
     if entry and adapter is go_cli and baseline is not None:
         builds, tests_in = go_cli.changed_packages(baseline, sandbox.project, entry)
@@ -126,12 +129,55 @@ def _project_checks(sandbox, adapter, profile, entry, baseline, regressions, rep
                 return [build.result(), replay]
         tests = _tests(adapter, sandbox, profile["required_tests"], entry=entry, additional=tests_in)
         compiled = build.result()
+    if tests_in and tests["status"] != "PASS":
+        _compare_extra_packages(sandbox, profile, baseline, tests_in, tests["evidence"], baseline_history or {})
     if regressions and tests["status"] == "PASS":
         if replay is None:
             replay = _sensitivity(adapter, sandbox, baseline, regressions, entry=entry)
         tests["evidence"].update(replay["evidence"])
         tests["status"] = replay["status"]
     return [compiled, tests]
+
+
+def _compare_extra_packages(sandbox, profile, baseline, additional, evidence, history):
+    """Run only affected original packages. Never copy candidate tests into this control."""
+    problems = evidence.get("failures", []) + evidence.get("skipped", [])
+    packages = evidence.get("package_dirs", {})
+    if not problems:
+        return
+    comparisons = evidence.setdefault("test_comparison", {})
+    for name in problems:
+        if name.partition(":")[0] not in packages:
+            comparisons[name] = "unknown"
+    affected = {name.partition(":")[0] for name in problems}
+    extra = {name: packages[name] for name in sorted(affected) if packages.get(name) in additional}
+    if not extra:
+        return
+    scope = [snapshot.copy_digest(baseline), environment_hash(profile), sandbox.large_go]
+    controls = evidence["package_baselines"] = {}
+    for package, directory in extra.items():
+        files = list((baseline / directory).glob("*.go"))
+        if not files or not any(path.match(go_cli.TEST_FILES) for path in files):
+            controls[directory] = {"absence": "no_tests" if files else "no_package"}
+            comparisons.update({name: "new_test" for name in problems if name.partition(":")[0] == package})
+            continue
+        key = digest([scope, go_cli.test_command(directory)])
+        original = history.get(key, {}).get("tests")
+        if original is None:
+            original = _original_package(sandbox, baseline, directory)
+        controls[directory] = {"key": key, "result": original}
+        comparisons.update(go_cli.compare_tests(evidence, original["evidence"], package))
+
+
+def _original_package(sandbox, baseline, directory):
+    try:
+        with tempfile.TemporaryDirectory() as work, ExitStack() as cleanup:
+            source = Path(work) / "project"
+            _copy_project(baseline, source)
+            original = _Sandbox(sandbox.image, source, cleanup, large_go=sandbox.large_go)
+            return _tests(go_cli, original, [], entry=directory)
+    except (OSError, Blocked):
+        return observation("tests", "BLOCKED", {"reason": "original package unavailable"})
 
 
 def _sensitivity(adapter, sandbox, baseline, regressions, *, entry=None, replay_paths=None):
@@ -241,7 +287,7 @@ def _tests(adapter, sandbox, required, *, entry=None, replay=False, additional=(
         _, partial = adapter.test_report(error.stdout, required)
         observed = partial.get("observed_tests", partial.get("discovered", []))
         for field in ("passed", "discovered", "count", "failed", "failure_count", "unrelated_failures",
-                      "required", "missing_declarations"):
+                      "required", "missing_declarations", "declaration_keys"):
             partial.pop(field, None)
         report = observation("tests", "BLOCKED", {
             **partial, **error.evidence, "observed_tests": observed,
@@ -251,8 +297,10 @@ def _tests(adapter, sandbox, required, *, entry=None, replay=False, additional=(
     observed = evidence.get("discovered") or evidence.get("observed_tests")
     if adapter is go_cli and observed:
         try:
-            evidence["observed_dirs"] = go_cli.observed_directories(sandbox, observed, entry=entry,
-                                                                     additional=additional)
+            directories = go_cli.package_directories(sandbox, observed, entry=entry, additional=additional)
+            if directories is not None:
+                evidence["package_dirs"] = directories
+            evidence["observed_dirs"] = sorted(set(directories.values())) if directories is not None else None
         except (OSError, Blocked):
             evidence["observed_dirs"] = None
     return report

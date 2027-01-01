@@ -808,7 +808,12 @@ class Export(unittest.TestCase):
         def go(failed, skipped):
             events = [dict(Package="report", Action="start")]
             for name, action in ((failed, "fail"), (skipped, "skip")):
-                events.extend(dict(Package="report", Test=name, Action=step) for step in ("run", action))
+                events.append(dict(Package="report", Test=name, Action="run"))
+                message = dict(Package="report", Test=name, Action="output", Output="stock_test.go:9: missing\n")
+                if action == "fail":
+                    message["OutputType"] = "error"
+                events.append(message)
+                events.append(dict(Package="report", Test=name, Action=action))
             events.append(dict(Package="report", Action="fail"))
             return go_cli.test_report(b"\n".join(map(canonical, events)), [])
 

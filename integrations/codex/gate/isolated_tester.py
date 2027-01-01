@@ -209,10 +209,15 @@ def generate(request: dict, *, record=None) -> dict:
             count = len(request["requirements"])
             if count > 1:
                 share = cases.MAX_PACKET_BYTES // count
+                envelope = dict(assignment=request["assignment"], cases=[], gaps=[], questions=[])
+                sources = sum(len(canonical(item["source"])) for item in request["requirements"])
+                available = cases.MAX_PACKET_BYTES - len(canonical(envelope)) - sources
                 instructions += (
                     f"\nКоличество обязательств: {count}. Средний бюджет на обязательство — {share} байт, "
                     "включая source, код с экранированием, ожидания и пояснения. Оставь место для полей пакета. "
-                    "Если размер превышен, сократи повторяющуюся подготовку, сохранив все проверки."
+                    f"После оболочки и цитат остаётся {available} байт на все случаи. "
+                    "Считай UTF-8 после экранирования JSON. Объедини вызовы одного обязательства "
+                    "в одном клиенте с общей подготовкой, сохрани все проверки."
                 )
             # Keep the ticket adjacent to the answer format even after a large clarification.
             ticket = canonical(request["assignment"]).decode()

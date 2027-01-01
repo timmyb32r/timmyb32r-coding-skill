@@ -654,6 +654,17 @@ class Price(unittest.TestCase):
         self.assertEqual(frozen["status"], "PASS")
         self.assertEqual(frozen["cases"], [self.case])
 
+    def test_oversized_packets_stop_after_two_rejections(self):
+        self.project_prompt()
+        self.tester.side_effect = lambda request, **kwargs: dict(
+            assignment=request["assignment"], cases=[self.case], gaps=["я" * 8192], questions=[])
+        for _ in range(3):
+            result = self.invoke(self.begin)
+            self.assertEqual(result["status"], "BLOCKED")
+            self.assertGreater(result["packet_bytes"], 16384)
+        self.assertEqual(self.tester.call_count, 2)
+        self.assertNotIn("packet_hash", self.store.read(self.run_id))
+
     def test_wrong_assignment_cannot_supply_size_feedback(self):
         self.project_prompt()
         self.tester.side_effect = lambda request, **kwargs: dict(
@@ -961,6 +972,39 @@ func TestQuote(t *testing.T) { if Quote() != 9 { t.Fatal("wrong quote") } }
             regression.unlink()
         self.assertEqual(self.invoke(check)["status"], "BLOCKED")
 
+    def test_go_declarations_require_the_same_package_for_preview_and_check(self):
+        self.go_project_prompt()
+        name = self.requirement["regression"]
+        self.case["args"] = ['package main\nimport "example.org/rates/tax"\nfunc main(){ tax.Total(7) }']
+        self.tester.side_effect = lambda request, **kwargs: dict(
+            assignment=request["assignment"], cases=[self.case], gaps=[], questions=[])
+        key = "example.org/rates/tax:Total"
+        original = observation(self.case["case"], "FAIL", {"missing_symbols": ["Total"], "declaration_keys": [key]})
+        replay = {"failed": [name], "missing_declarations": {name: ["Total"]}}
+
+        def run(tree, profile, cases, *, baseline=None, regressions=()):
+            proof = {"discovered": [name], "passed": [name]}
+            if baseline:
+                proof["baseline_regression"] = observation("tests", "FAIL", replay)
+            rows = [observation("build", "PASS", "built"), observation("tests", "PASS", proof)]
+            if cases:
+                rows.append(observation(self.case["case"], "PASS", "ok") if baseline else original)
+            return rows
+
+        self.mock("gate.runner.run", run)
+        self.assertEqual(self.invoke(self.begin)["status"], "PASS")
+        freeze = self.invoke(dict(action="freeze", run=self.run_id, data={"save_cases": True}))
+        self.assertEqual(freeze["status"], "PASS", freeze)
+        self.assertEqual(freeze["confirmed_declarations"], {name: ["Total"]})
+        preview = dict(action="preview", run=self.run_id)
+        self.assertEqual(self.invoke(preview)["status"], "BLOCKED")
+        replay["declaration_keys"] = {name: ["example.org/rates:Total"]}
+        self.assertEqual(self.invoke(preview)["status"], "BLOCKED")
+        replay["declaration_keys"] = {name: [key]}
+        self.assertEqual(self.invoke(preview)["status"], "PASS")
+        replay["declaration_keys"] = {name: ["example.org/rates:Total"]}
+        self.assertEqual(self.invoke(dict(action="check", run=self.run_id))["status"], "BLOCKED")
+
     def test_go_preview_after_check_does_not_replace_the_review_snapshot(self):
         self.go_project_prompt()
         self.case["args"] = ['package main\nimport _ "example.org/rates"\nfunc main() {}']
@@ -1013,6 +1057,96 @@ func TestQuote(t *testing.T) { if Quote() != 9 { t.Fatal("wrong quote") } }
         rejected, = self.tester.call_args.args[0]["clarification"]["rejected_cases"]
         self.assertEqual(rejected["reason"], "Go client imports a missing package in the project module")
         self.assertEqual(rejected["args"], self.case["args"])
+
+    def test_replacement_must_preserve_an_independent_working_client(self):
+        for kind, outcome, edit in (
+            ("add", "PASS", "args"),
+            ("add", "FAIL", "expect"),
+            ("add", "FAIL", "remove"),
+            ("change", "FAIL", "expect"),
+        ):
+            with self.subTest(kind=kind, outcome=outcome, edit=edit):
+                self.assert_working_client_preserved(kind, outcome, edit)
+        for pause in (False, True):
+            with self.subTest(bank_conflict=True, pause=pause):
+                self.assert_working_client_survives_bank_conflict(pause)
+
+    def assert_working_client_survives_bank_conflict(self, pause):
+        self.project_prompt()
+        good = dict(self.case, case="good")
+        previous = dict(good, case="old", args=["import price\nprint(price.total(0))"])
+        bank = self.root / "timmy_regressions.json"
+        bank.write_bytes(canonical([previous]))
+        bad = dict(good, case="bad", args=["import price, math\nprint(math.unknown(price.total(7)))"])
+        fixed = dict(bad, args=["import price, math\nprint(math.floor(price.total(7)))"])
+        packets = iter([[good, bad], [good, dict(fixed, case="previous-0")], [fixed]])
+        self.tester.side_effect = lambda request, **kwargs: dict(
+            assignment=request["assignment"], cases=next(packets), gaps=[], questions=[])
+        self.assertEqual(self.invoke(self.begin)["status"], "PASS")
+        freeze = dict(action="freeze", run=self.run_id)
+        with patch("gate.runner.run", return_value=[
+            observation("build", "PASS", "built"), observation("tests", "PASS", {"passed": []}),
+            observation("good", "FAIL", {"observed": {"exit": 0, "stdout_sha256": sha256(b"7").hexdigest()}}),
+            observation("bad", "FAIL", {"client_call_error": True, "reason": "unknown declaration math.unknown"}),
+        ]):
+            self.assertIn("bad", self.invoke(freeze)["reason"])
+        if pause:
+            question = "Which currency?"
+            data = dict(requirement="C1", question=question)
+            self.assertEqual(self.invoke(dict(action="pause", run=self.run_id, data=data))["status"], "PAUSED")
+            self.assertEqual(self.send("Stop", last_assistant_message=question), {})
+            self.event["turn_id"] = "next"
+            context = self.send("UserPromptSubmit", prompt=self.prompt)["hookSpecificOutput"]["additionalContext"]
+            successor = re.search(r"Quality Gate R=(\w+)", context)[1]
+            self.begin.update(run=successor, data=dict(self.begin["data"], continue_from=self.run_id))
+            freeze["run"] = successor
+        self.assertEqual(self.invoke(self.begin)["status"], "PASS")
+        self.assertEqual(self.tester.call_args.args[0]["clarification"]["retained_cases"], [good])
+        self.assertIn("reserved historical case name: previous-0", self.invoke(freeze)["reason"])
+        result = self.invoke(self.begin)
+        self.assertEqual(result["status"], "BLOCKED", result)
+        self.assertIn("retained_cases", result["reason"])
+        self.assertEqual(self.tester.call_args.args[0]["clarification"]["retained_cases"], [good])
+        self.assertFalse(self.store.read(freeze["run"]).get("packet_hash"))
+        self.assertEqual(decode(bank.read_bytes()), [previous])
+
+    def assert_working_client_preserved(self, kind, outcome, edit):
+        self.go_project_prompt()
+        source = """package main
+import ("fmt"; "example.org/rates")
+func main() { fmt.Print(rates.Total(7)) }
+"""
+        good = dict(self.case, case="good", args=[source])
+        old_expect = {"exit": 0, "stdout": {"op": "json", "value": 7}}
+        if kind == "change":
+            previous = dict(good, case="previous", expect=old_expect)
+            (self.root / "timmy_regressions.json").write_bytes(canonical([previous]))
+            self.requirement.update(kind=kind, basis=self.prompt, replaces=[sha256(canonical(previous)).hexdigest()])
+        bad = dict(good, case="bad", args=[source.replace("fmt.Print", "fmt.Unknown")])
+        fixed = dict(bad, args=[source.replace("fmt.Print", "fmt.Println")])
+        replacement = [fixed]
+        if edit == "args":
+            replacement.append(dict(good, args=[source.replace("7", "8")]))
+        elif edit == "expect":
+            replacement.append(dict(good, expect=old_expect))
+        self.tester.side_effect = lambda request, **kwargs: dict(
+            assignment=request["assignment"], cases=[good, bad] if "clarification" not in request else replacement,
+            gaps=[], questions=[])
+        self.assertEqual(self.invoke(self.begin)["status"], "PASS")
+        value = "9" if outcome == "PASS" else "7"
+        with patch("gate.runner.run", return_value=[
+            observation("build", "PASS", "built"), observation("tests", "PASS", {"passed": []}),
+            observation("good", outcome, {"observed": {"exit": 0, "stdout_sha256": sha256(value.encode()).hexdigest()}}),
+            observation("bad", "FAIL", {"client_call_error": True, "reason": "unknown declaration fmt.Unknown"}),
+        ]):
+            self.assertEqual(self.invoke(dict(action="freeze", run=self.run_id))["status"], "BLOCKED")
+        result = self.invoke(self.begin)
+        self.assertEqual(result["status"], "BLOCKED", result)
+        self.assertIn("retained_cases", result["reason"])
+        clarification = self.tester.call_args.args[0]["clarification"]
+        self.assertEqual(clarification["retained_cases"], [good])
+        self.assertEqual([case["case"] for case in clarification["rejected_cases"]], ["bad"])
+        self.assertFalse(self.store.read(self.run_id).get("packet_hash"))
 
     def test_project_replacement_explains_the_failed_baseline_to_the_new_tester(self):
         self.project_prompt()
@@ -1629,6 +1763,17 @@ class Price(unittest.TestCase):
         self.assertEqual(self.invoke(self.submit_candidate())["status"], "PASS")
         self.assertEqual(self.review(), {})
 
+    def test_lost_write_identifies_pending_call_and_requires_new_check(self):
+        self.assertEqual(self.invoke(self.submit_candidate())["status"], "PASS")
+        command = self.call({"command": "*** Begin Patch\n*** End Patch"}, "apply_patch")
+        self.assertEqual(self.send("PreToolUse", **command), {})
+        (self.root / "note.txt").write_text("new version")
+        status = self.invoke(dict(action="status", run=self.run_id))["review"]
+        self.assertTrue(status["busy"])
+        self.assertIn(digest(command["tool_use_id"])[:12], status["reason"])
+        self.denied(self.review())
+        self.assertEqual(self.send("Stop")["decision"], "block")
+
     def test_missing_post_prevents_admission_even_after_a_pass(self):
         result = self.invoke(self.submit_candidate(), complete=False)
         self.assertEqual(result["status"], "PASS")
@@ -2081,15 +2226,22 @@ class Price(unittest.TestCase):
         self.bind_client()
         self.assertEqual(self.invoke(self.submit_candidate())["status"], "PASS")
         message = ("CHANGES\nusing timmy-code-style sha256=123456abcdef\nusing timmy-posd sha256=unknown\n"
-                   "using timmy-ui sha256=abcdef123456\nMissing flag\nusing timmy-posd failed")
+                   "using timmy-ui sha256=abcdef123456\n"
+                   "`using timmy-code-style sha256=abcdef123456`\n"
+                   "- `using timmy-posd sha256=123456abcdef`\n"
+                   "* using timmy-ui sha256=unknown\n"
+                   "Missing flag\nusing timmy-posd failed\n"
+                   "`using timmy-code-style sha256=abcdef123456`: wrong version")
         self.strict_vote("[review]", "timmy_reviewer", message)
         self.strict_vote("[review]", "timmy_architect", "PASS")
         report = self.invoke(dict(action="status", run=self.run_id))["review"]
-        self.assertEqual(len(report["findings"]), 2)
+        self.assertEqual(len(report["findings"]), 3)
         context = self.strict_vote("[review]", "timmy_reviewer", "PASS")
-        self.assertNotIn("sha256=", context)
+        self.assertEqual(context.count("sha256="), 1)
         self.assertIn(f"{report['findings'][0]}: Missing flag", context)
         self.assertIn(f"{report['findings'][1]}: using timmy-posd failed", context)
+        self.assertIn(f"{report['findings'][2]}: `using timmy-code-style sha256=abcdef123456`: wrong version",
+                      context)
 
     def test_malformed_launch_cannot_reserve_a_slot_before_codex_rejects_it(self):
         self.bind_client()

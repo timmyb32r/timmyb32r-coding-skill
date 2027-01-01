@@ -7,21 +7,31 @@ from math import isfinite
 from pathlib import Path
 from statistics import mean
 
-from .artifacts import canonical, write_text
+from .artifacts import canonical, digest, write_text
 from .report_markdown import render
+from . import workflow
 
 
 _STATUSES = ("passed", "failed", "blocked", "skipped")
 _METRICS = ("calls", "input_tokens", "output_tokens", "seconds")
 
 
-def build(output: Path, plan: dict, rows: list[dict], diagnostics: dict) -> dict:
+def build(output: Path, plan: dict, rows: list[dict], diagnostics: dict, *, source_plan=None, pending_rows=None) -> dict:
     """Write report.md and summary.json from one run. The caller owns the output directory.
 
     An absent stage, required review or pending diagnostic keeps the report provisional.
     Reject conflicting receipts before replacing either file. A retry rereads the same
     inputs and publishes the JSON last. Neither submissions nor tests run here.
     """
+    summary, markdown = preview(output, plan, rows, diagnostics, source_plan=source_plan, pending_rows=pending_rows)
+    data = canonical(summary)
+    write_text(output / "report.md", markdown)
+    write_text(output / "summary.json", data + "\n")
+    return summary
+
+
+def preview(output: Path, plan: dict, rows, diagnostics: dict, *, source_plan=None, pending_rows=None):
+    """Read accepted stages and in-flight evidence without publishing or resuming work."""
     tasks, arms = plan["tasks"], plan["arms"]
     chains, missing = _collect(tasks, arms, rows)
     for name, diagnostic in diagnostics.items():
@@ -48,11 +58,22 @@ def build(output: Path, plan: dict, rows: list[dict], diagnostics: dict) -> dict
         "comparisons": _comparisons(results, arms),
         "diagnostics": diagnostics,
     }
-    markdown = render(output, tasks, chains, summary)
-    data = canonical(summary)
-    write_text(output / "report.md", markdown)
-    write_text(output / "summary.json", data + "\n")
-    return summary
+    pending = {}
+    source = digest(source_plan or plan)
+    by_id = {task["id"]: task for task in tasks}
+    for position in missing:
+        if position.get("field") == "row":
+            task, arm, number = position["task"], position["arm"], position["number"]
+            key = task, arm, number
+            if pending_rows is None:
+                pending[key] = workflow.pending(output, by_id[task], arm, number, source)
+            else:
+                pending[key] = pending_rows.get(key, {})
+    summary["pending_observations"] = [
+        dict(task=task, arm=arm, number=number, **evidence)
+        for (task, arm, number), evidence in pending.items() if evidence
+    ]
+    return summary, render(output, tasks, chains, summary, pending)
 
 
 def _collect(tasks, arms, rows):
@@ -101,7 +122,7 @@ def _validate(row, chain, cases):
         raise ValueError(f"Unknown stage status: {status}")
     grade, design = row.get("grade"), row.get("design")
     if status == "skipped":
-        if not chain or chain[-1]["status"] not in ("blocked", "skipped", "pending") or grade or design:
+        if not chain or chain[-1]["status"] not in ("blocked", "skipped") or grade or design:
             raise ValueError("Skipped stage without a blocked predecessor")
     if status == "passed" and not grade:
         raise ValueError("Passed stage without a grade")

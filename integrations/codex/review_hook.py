@@ -23,7 +23,7 @@ from gate.persistence import review_status, update_session
 from gate.progress import review_checks
 from gate.session import DISPUTE_MESSAGE, ROLES, UNVERIFIED, Observation, StopDecision, digest
 from gate.tools import ToolEffect, patch_in_project, shell_command, tool_effect, tool_name
-from gate.turn import MCP, review_answer
+from gate.turn import MCP, review_answer, review_line
 
 
 # A dispatch rejected by Codex's argument parser can have no PostToolUse.
@@ -77,7 +77,7 @@ def _findings(role, message, marker, previous=()):
     fixed = []
     disputed = {}
     for line in map(str.strip, message.splitlines()[1:]):
-        if not line or line == marker or re.fullmatch(activation, line):
+        if not line or line == marker or re.fullmatch(activation, review_line(line)):
             continue
         name, answer = review_answer(line)
         if name in previous and re.fullmatch(
@@ -230,8 +230,14 @@ class Hooks:
         if unanswered or pending:
             session.settle()
         launching = event["hook_event_name"] == "PreToolUse" and tool_name(event["tool_name"]) in ("spawn_agent", "Agent")
-        if not session.gate and (launching or event["hook_event_name"] == "Stop"):
+        if session.gate:
+            return
+        if launching or event["hook_event_name"] == "Stop":
             self.resolve_completions(thread, event["turn_id"])
+        elif event["hook_event_name"] == "PreToolUse" and session.writing:
+            # Desktop may have indexed the exit before delivering PostToolUse. Reconcile
+            # the parent's previous commands before registering another authorization.
+            self.resolve_parent_exits(thread, event["turn_id"])
 
     def patch_proof(self, event):
         proof = patch_request(event)
@@ -303,7 +309,7 @@ class Hooks:
                 self.resolve_exits(agent, turn, owner)
         if owners:
             actor = contracts.digest([None, ""])
-            self.resolve_exits(thread, current_turn, _operation_owner(actor, session.turn, "Bash"))
+            self.resolve_parent_exits(thread, current_turn)
             for turn in completed_parent_turns(thread):
                 owner = _operation_owner(actor, digest(turn), "Bash")
                 if digest(turn) != session.turn and owner in owners:
@@ -496,6 +502,10 @@ class Hooks:
             session.outcome.clear()
         observation["delivery"] = contracts.digest(event)
         return self.pending(agent, observation)
+
+    def resolve_parent_exits(self, thread, turn):
+        actor = contracts.digest([None, ""])
+        self.resolve_exits(thread, turn, _operation_owner(actor, digest(turn), "Bash"))
 
     def resolve_exits(self, agent, turn, owner):
         pending = {call: op for call, op in self.session.operations.items()

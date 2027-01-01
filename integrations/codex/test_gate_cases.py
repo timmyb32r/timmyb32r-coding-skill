@@ -1,6 +1,7 @@
 import unittest
 
-from gate.cases import calibrate, compare, validate
+from gate.cases import MAX_PACKET_BYTES, calibrate, compare, validate
+from gate.contracts import canonical
 
 
 class Cases(unittest.TestCase):
@@ -48,6 +49,21 @@ class Cases(unittest.TestCase):
                 expect = {"exit": 0, "stdout": {"op": op, "value": value, "unordered": flag}}
                 with self.assertRaises(ValueError):
                     calibrate(expect)
+
+    def test_packet_limit_counts_escaped_utf8_and_requires_all_sources(self):
+        case = dict(case="date", source="date", adapter="cli", fixture="ids",
+                    args=["read"], expect={"exit": 0, "stdout": {"op": "empty"}}, reason='день\n"')
+        requirements = [dict(source="date", proof="process", kind="add")]
+        profile = dict(adapter="cli", fixture="ids", allowed_args=[["read"]])
+        packet = dict(cases=[case], assignment="id", gaps=[], questions=[])
+        case["reason"] += "a" * (MAX_PACKET_BYTES - len(canonical(packet)))
+        self.assertEqual(len(canonical(packet)), MAX_PACKET_BYTES)
+        self.assertEqual(validate(packet, "id", requirements, profile), [case])
+        with self.assertRaisesRegex(ValueError, "coverage"):
+            validate(packet, "id", requirements + [dict(requirements[0], source="zone")], profile)
+        case["reason"] += "a"
+        with self.assertRaisesRegex(ValueError, "oversized"):
+            validate(packet, "id", requirements, profile)
 
     def test_independent_inputs(self):
         case = dict(case="invalid", source="request#1", adapter="cli", fixture="ids",

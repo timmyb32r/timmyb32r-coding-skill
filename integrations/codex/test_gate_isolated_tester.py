@@ -78,6 +78,7 @@ class TesterTests(unittest.TestCase):
         self.assertIn("наблюдай эффекты для каждого владельца".encode(), instructions)
         self.assertIn("присвой их отдельным переменным".encode(), instructions)
         self.assertIn("Сверь границы входов".encode(), instructions)
+        self.assertIn("Проверь число результатов, порядок, повторения и пустой вывод".encode(), instructions)
         self.assertNotIn(b"database/sql", instructions)
         self.assertNotIn(b"io.ReaderAt", instructions)
         self.assertIn("ограничения отдельного примера опиши в reason".encode(), instructions)

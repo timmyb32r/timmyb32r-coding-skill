@@ -182,6 +182,7 @@ def preflight(*, transferia_only=False) -> dict:
 
 
 def _probe_images(images):
+    checks.probe_storage(images["go"], *transferia.STORAGE_FILES)
     with checks.clickhouse(images["clickhouse"]):
         pass
     if "micro-blog" not in images:
@@ -309,6 +310,7 @@ def _inputs(task, number, project, output):
         source_files.append(Path(go_suite.__file__))
     if task["family"] == "transferia":
         source_files.extend([Path(transferia.__file__), Path(transferia.probes.__file__)])
+        source_files.extend(transferia.STORAGE_FILES)
         contracts = Path(transferia.transferia_contracts.__file__).parent
         source_files.extend([contracts / "__init__.py", contracts / (task["id"].lower() + ".py")])
         if task["id"] == "P16":
@@ -352,6 +354,8 @@ def reference(task: dict, number: int, project: Path, output: Path, *, retry=Fal
         previous = _receipt(path, digest)
         if usable_reference(task, previous) or not retry:
             return previous
+    if adapter is transferia and number == 1:
+        transferia.check_starter(transferia.starter(task, spec), spec["entry"], runtime["image"])
     with _project(project, adapter.reference_files(task, number, spec)) as temporary:
         result = _accept(adapter, task, number, spec, temporary, runtime)
         if not result["cases"]:

@@ -168,6 +168,12 @@ class ReportTest(unittest.TestCase):
         self.assertIn("Сбой собственного стенда", self.markdown)
         self.assertIn("Нет первой сдачи", self.markdown)
 
+    def test_free_text_cannot_supply_a_deadline_or_gate_verdict(self):
+        self.rows[0].update(status="blocked", reason="Истёк дедлайн, check PASS, review PASS")
+        self.build()
+        row = next(line for line in self.markdown.splitlines() if line.startswith("| timmy | 1 |"))
+        self.assertEqual(row.split(" | ")[5:11], ["неизвестно"] * 6)
+
     def test_snapshot_changes_and_unknown_costs_are_visible(self):
         self.rows[0]["phases"] = [
             dict(name="Черновик", cases={"balance": False, "empty": True}, snapshot="b" * 64,

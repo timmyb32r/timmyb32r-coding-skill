@@ -5,15 +5,20 @@ from dataclasses import dataclass, field
 MCP = "mcp__timmy__gate"
 
 
+def review_line(line):
+    """Unwrap a single Markdown list item or inline code span."""
+    text = line.strip()
+    if text.startswith(("- ", "* ", "+ ")):
+        text = text[2:].lstrip()
+    if text.startswith("`") and text.endswith("`"):
+        return text[1:-1]
+    return text
+
+
 def review_answer(line):
     """Read an ID in plain text, inline code or a Markdown list item."""
     name, _, answer = line.partition(":")
-    name = name.strip()
-    if name.startswith(("- ", "* ", "+ ")):
-        name = name[2:].lstrip()
-    if name.startswith("`review-") and name.endswith("`"):
-        name = name[1:-1]
-    return name, answer.strip()
+    return review_line(name), answer.strip()
 
 
 @dataclass

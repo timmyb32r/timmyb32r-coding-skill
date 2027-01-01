@@ -1,8 +1,11 @@
 """Verify that the public baseline and the external checks stay separate."""
 
+from concurrent.futures import ThreadPoolExecutor
 import json
+import os
 from pathlib import Path
 import subprocess
+import tempfile
 import unittest
 from unittest.mock import patch
 
@@ -12,6 +15,54 @@ from benchmark.full import catalog_checks as checks
 
 
 class TransferiaCompatibilityTest(unittest.TestCase):
+    def test_storage_requires_an_installed_recipe_and_preserves_original_tests(self):
+        source = {
+            "go.mod": b"module example.org/project\n",
+            "uploads/upload_test.go": b"""package uploads_test
+import recipe "example.org/project/pkg/providers/s3/v1/recipe"
+func TestUpload(t *testing.T) { recipe.PrepareS3(t, "data", nil) }
+""",
+            "parser/parser_test.go": b"package parser\nfunc TestParser(t *testing.T) {}\n",
+        }
+        with self.assertRaisesRegex(checks.Blocked, "Missing offline storage recipe"):
+            transferia._add_offline_storage(source)
+        source["pkg/providers/s3/v1/recipe/recipe.go"] = b"""package recipe
+import "os"
+func PrepareS3() string { return os.Getenv("S3MDS_PORT") }
+"""
+        files = source.copy()
+        transferia._add_offline_storage(files)
+        self.assertEqual({name: files[name] for name in source}, source)
+        self.assertEqual(set(files) - set(source), {"uploads/offline_storage_test.go"})
+        self.assertTrue(files["uploads/offline_storage_test.go"].startswith(b"package uploads\n"))
+        with self.assertRaisesRegex(checks.Blocked, "Duplicate storage fixture"):
+            transferia._add_offline_storage(files)
+
+    def test_original_resource_failure_or_skip_blocks_preparation(self):
+        with patch.object(checks, "go_tests") as execute:
+            for outcome in ("fail", "skip"):
+                execute.return_value = {"passed": False, "observed": {"TestRead": outcome}}
+                with self.assertRaisesRegex(checks.Blocked, "inventory: TestRead"):
+                    transferia.check_starter({}, "inventory", "image")
+            execute.return_value = {"passed": True, "observed": {"TestRead": "pass"}}
+            transferia.check_starter({}, "inventory", "image")
+            execute.assert_called_with("image", {}, "inventory", set(), short=False, timeout=180)
+
+    @unittest.skipUnless(os.environ.get("TIMMY_GATE_GO_IMAGE"), "requires TIMMY_GATE_GO_IMAGE")
+    def test_offline_storage_round_trip_isolated_and_loss_detected(self):
+        image = os.environ["TIMMY_GATE_GO_IMAGE"]
+        server, probe = transferia.STORAGE_FILES
+        with ThreadPoolExecutor(max_workers=2) as pool:
+            jobs = [pool.submit(checks.probe_storage, image, server, probe) for _ in range(2)]
+            for job in jobs:
+                job.result()
+        with tempfile.TemporaryDirectory() as work:
+            mutant = Path(work) / "server.go"
+            mutant.write_bytes(server.read_bytes().replace(b"objects[key] = data", b"objects[key] = data[:0]"))
+            with self.assertRaisesRegex(checks.Blocked, "failed the independent round trip"):
+                checks.probe_storage(image, mutant, probe)
+            checks.probe_storage(image, server, probe)
+
     def test_build_inputs_use_upstream_archive_replacement_for_the_incompatible_pair(self):
         docker = b"replace github.com/docker/docker => github.com/docker/docker v28.2.2+incompatible\n"
         archive = b"require github.com/moby/go-archive v0.2.0\n"

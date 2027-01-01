@@ -6,7 +6,7 @@ import subprocess
 import signal
 import tempfile
 import unittest
-from unittest.mock import Mock, patch
+from unittest.mock import MagicMock, Mock, patch
 
 from . import artifacts, author, catalog, evidence, judge, quota, records, report, run, runtime, workflow
 
@@ -32,8 +32,9 @@ class RunTest(unittest.TestCase):
         self.root = Path(self.stack.enter_context(tempfile.TemporaryDirectory()))
         self.output = records.current(self.root)
         self.task = dict(id="calendar", stages=2, suite="chain", family="holdout", language="python")
-        self.plan = dict(tasks=[self.task], arms={"timmy": {"name": "Timmy", "sha256": "a"},
+        self.plan = dict(tasks=[self.task], checkout={"source": "a"}, arms={"timmy": {"name": "Timmy", "sha256": "a"},
                                                   "vanilla": {"name": "Vanilla", "sha256": "b"}})
+        self.stack.enter_context(patch.object(run, "_checkout", return_value=self.plan["checkout"]))
         self.stack.enter_context(patch.object(quota, "read_limits", return_value=[{"usedPercent": 1}]))
         self.budget = quota.Budget(None)
         self.stack.enter_context(patch.object(self.budget, "rejected"))
@@ -159,6 +160,7 @@ class RunTest(unittest.TestCase):
         self.assertEqual([row["status"] for row in rows], ["blocked", "skipped", "blocked", "skipped"])
         for row in rows[::2]:
             self.assertIn(str(runtime.RUN_SECONDS), row["reason"])
+            self.assertIs(row["observations"]["deadline"], True)
             self.assertTrue(row["grade"]["passed"])
             receipt = artifacts.read_json(self.output / row["artifacts"]["Сдача и события"])["result"]["receipt"]
             self.assertEqual(receipt["events"][0]["method"], "turn/started")
@@ -405,8 +407,9 @@ class RunTest(unittest.TestCase):
             raw = dict(passed=passed, cases={"accept_price": passed}, own=passed, details={})
             self.grade.return_value = raw
             folder = self.output / arm
+            candidate = dict(receipt=_receipt("SUBMITTED"), snapshot=records.snapshot(self.output, changed))
             rows.append(workflow._evaluate(self.output, self.task, arm, 1, folder, None, self.budget,
-                                           {"prompt": "Update"}, _receipt("SUBMITTED"), before, changed))
+                                           {"request": {"prompt": "Update"}}, candidate, before, changed))
             self.assertEqual(artifacts.read_json(folder / "grade.json")["result"], raw)
 
         result = report.build(self.output, self.plan, rows, {})
@@ -441,6 +444,154 @@ class RunTest(unittest.TestCase):
         self.assertEqual(self.inputs, [("vanilla", 1, "initial"), ("vanilla", 2, "vanilla-1")])
         self.assertEqual(self.grades, [(1, "vanilla-1"), (2, "vanilla-2")])
         self.assertEqual(self.judge.call_count, 2)
+
+    def test_calendar_report_explains_each_stage_without_replacing_saved_files(self):
+        self.grade.side_effect = None
+        self.grade.return_value = dict(passed=False, own=True, cases={"accept": False}, details={})
+        self.chain("timmy")
+        self.grade.return_value = dict(passed=True, own=True, cases={"accept": True}, details={})
+        self.chain("vanilla")
+        report.build(self.output, self.plan, workflow.rows(self.output, self.plan), {})
+        before = {path: path.read_bytes() for path in self.output.rglob("*") if path.is_file()}
+        summary, markdown = report.preview(self.output, self.plan, workflow.rows(self.output, self.plan), {})
+        self.assertEqual(summary["ranking"], [["vanilla"], ["timmy"]])
+        self.assertEqual(summary["arms"]["timmy"]["by_status"], {"blocked": 1, "skipped": 1})
+        self.assertEqual(summary["arms"]["vanilla"]["passed"], 1)
+        self.assertIn("Заблокирован", markdown)
+        self.assertIn("0/1", markdown)
+        self.assertIn("не запускалось", markdown)
+        self.assertEqual(before, {path: path.read_bytes() for path in self.output.rglob("*") if path.is_file()})
+
+    def test_pending_author_is_uncertain_even_with_files_in_the_workspace(self):
+        @contextmanager
+        def lost(*args):
+            def submit(*args, before_send):
+                before_send()
+                raise OSError("lost")
+            yield Mock(run=submit)
+
+        with patch.object(author, "conversation", lost), self.assertRaises(OSError):
+            self.chain("vanilla")
+        before = {path: path.read_bytes() for path in self.output.rglob("*") if path.is_file()}
+        summary, markdown = report.preview(self.output, self.plan, workflow.rows(self.output, self.plan), {})
+        self.assertFalse(summary["complete"])
+        self.assertIn("Исход неопределён", markdown)
+        self.assertEqual(summary["pending_observations"], [
+            dict(task="calendar", arm="vanilla", number=1, observations={"response": "uncertain"})])
+        self.assertEqual(before, {path: path.read_bytes() for path in self.output.rglob("*") if path.is_file()})
+        self.assertEqual(self.judge.call_count, 0)
+        self.assertEqual(self.grade.call_count, 0)
+
+    def test_interrupted_turn_keeps_unconfirmed_edits_without_grading_or_resending(self):
+        calls = []
+
+        @contextmanager
+        def lost(local, frozen, home, project, arm, participant, profile):
+            def submit(*args, before_send):
+                before_send()
+                calls.append(arm)
+                (project / "api.py").write_text("unfinished")
+                raise ValueError("Профиль изменён.")
+            yield Mock(run=submit)
+
+        with patch.object(author, "conversation", lost):
+            with self.assertRaisesRegex(ValueError, "Профиль изменён"):
+                self.chain("timmy")
+            with self.assertRaises(records.Interrupted):
+                self.chain("timmy")
+        folder = workflow._folder(self.output, self.task, "timmy", 1)
+        intent = artifacts.read_json(folder / "author.intent")
+        partial = records.retrieve(folder / "author.partial", intent)
+        self.assertEqual(records.load_snapshot(self.output, partial)["api.py"], b"unfinished")
+        self.assertFalse((folder / "author.json").exists())
+        (folder / "author.intent").unlink()
+        with patch.object(author, "conversation", lost), self.assertRaises(records.Interrupted):
+            self.chain("timmy")
+        with self.assertRaises(records.Interrupted):
+            workflow.verify_submissions(self.output, self.plan)
+        self.assertEqual(calls, ["timmy"])
+        self.grade.assert_not_called()
+        self.judge.assert_not_called()
+
+    def test_changed_checkout_stops_new_author_before_reservation(self):
+        with patch.object(run, "_checkout", return_value={"source": "changed"}):
+            with self.assertRaises(records.Interrupted):
+                run._run_chain(self.output, self.plan, self.task, "timmy", None, self.budget)
+        self.assertEqual(self.sessions, [])
+        self.assertEqual(list(self.output.rglob("*.intent")), [])
+
+    def test_unfinished_grade_must_match_submission_before_admission(self):
+        with patch.object(workflow, "_judge", side_effect=OSError("interrupted")), self.assertRaises(OSError):
+            self.chain("vanilla")
+        folder = workflow._folder(self.output, self.task, "vanilla", 1)
+        path = folder / "grade.json"
+        original = path.read_bytes()
+        grade = artifacts.read_json(path)
+        grade["result"]["own"] = False
+        artifacts.write_json(path, grade)
+        with self.assertRaises(records.Interrupted):
+            run._compare(self.output, self.plan, None, {}, selected=self.plan)
+        path.write_bytes(original)
+        (folder / "author.json").unlink()
+        (folder / "author.intent").unlink()
+        with self.assertRaises(records.Interrupted):
+            self.chain("vanilla")
+        with self.assertRaises(records.Interrupted):
+            run._compare(self.output, self.plan, None, {}, selected=self.plan)
+        self.assertEqual(self.inputs, [("vanilla", 1, "initial")])
+        self.judge.assert_not_called()
+
+    def test_completed_stage_stops_the_queue_if_its_saved_response_is_missing(self):
+        self.chain("vanilla")
+        folder = workflow._folder(self.output, self.task, "vanilla", 1)
+        (folder / "author.json").unlink()
+        (folder / "author.intent").unlink()
+        with self.assertRaises(records.Interrupted):
+            run._compare(self.output, self.plan, None, {}, selected=self.plan)
+        self.assertEqual(self.sessions, ["vanilla"])
+        self.assertEqual(self.judge.call_count, 2)
+
+    def test_completed_stage_with_changed_grade_does_not_open_another_project(self):
+        self.chain("vanilla")
+        path = workflow._folder(self.output, self.task, "vanilla", 1) / "grade.json"
+        grade = artifacts.read_json(path)
+        grade["result"]["own"] = False
+        artifacts.write_json(path, grade)
+        with self.assertRaises(records.Interrupted):
+            run._compare(self.output, self.plan, None, {}, selected=self.plan)
+        self.assertEqual(self.sessions, ["vanilla"])
+        self.assertEqual(self.judge.call_count, 2)
+
+    def test_unknown_author_response_and_unbound_receipts_never_trigger_another_call(self):
+        for damage in ("missing", "no intent", "wrong attempt", "wrong project", "broken"):
+            with self.subTest(damage=damage), tempfile.TemporaryDirectory() as work:
+                root = Path(work)
+                folder = root / "runs/calendar/vanilla/1"
+                path = folder / "author.json"
+                intent = path.with_suffix(".intent")
+                submit = Mock(return_value={"receipt": _receipt("SUBMITTED"), "snapshot": {}})
+                if damage == "missing":
+                    submit.side_effect = OSError("lost")
+                    with self.assertRaises(OSError):
+                        workflow._request(folder, "author", ["request"], self.budget, _send(submit))
+                else:
+                    workflow._request(folder, "author", ["request"], self.budget, _send(submit))
+                if damage == "no intent":
+                    intent.unlink()
+                if damage == "broken":
+                    path.write_text("{")
+                if damage in ("wrong attempt", "wrong project"):
+                    destination = folder if damage == "wrong attempt" else root / "runs/notes/vanilla/1"
+                    destination.mkdir(parents=True, exist_ok=True)
+                    name = "author-1" if damage == "wrong attempt" else "author"
+                    path.rename(destination / (name + ".json"))
+                    intent.rename(destination / (name + ".intent"))
+                    folder = destination
+                with self.assertRaises(records.Interrupted):
+                    records.verify_submissions(root)
+                with self.assertRaises(records.Interrupted):
+                    workflow._request(folder, "author", ["request"], self.budget, _send(submit))
+                self.assertEqual(submit.call_count, 1)
 
     def test_driver_repairs_a_transient_checker_failure_using_the_sealed_candidate(self):
         grade = self.grade.side_effect
@@ -495,7 +646,7 @@ class RunTest(unittest.TestCase):
         self.judge.side_effect = self.original_judge
         local = Mock(binary="codex")
         with patch.dict("os.environ", CODEX_HOME=str(self.root)), self.assertRaisesRegex(RuntimeError, "Sign in"):
-            workflow._judge(self.output, local, self.budget, "test", {}, {})
+            workflow._judge(self.output, local, self.budget, "test", {}, {}, [])
         self.assertFalse((self.output / "judge.intent").exists())
 
     def test_reservation_rechecks_available_quota_after_session_setup(self):
@@ -620,7 +771,7 @@ class RunTest(unittest.TestCase):
                 path = root / "runs/task/timmy/1/author.json"
                 records.reserve(path, ["request"])
                 if outcome != "missing":
-                    records.accept(path, ["request"], {"quota": outcome})
+                    records.accept_submission(path, ["request"], {"quota": outcome})
                 if outcome == "rejected":
                     records.verify_submissions(root)
                 else:
@@ -674,12 +825,45 @@ class RunTest(unittest.TestCase):
         with patch.dict("os.environ", CODEX_HOME=str(self.root)), \
                 patch.object(judge.model.subprocess, "run", return_value=result) as invoke:
             with self.assertRaisesRegex(RuntimeError, "without a confirmed result"):
-                workflow._judge(self.output, local, self.budget, "test", {}, {})
+                workflow._judge(self.output, local, self.budget, "test", {}, {}, [])
             self.assertTrue((self.output / "judge.intent").is_file())
             self.assertFalse((self.output / "judge.json").exists())
             with self.assertRaises(records.Interrupted):
-                workflow._judge(self.output, local, quota.Budget(None, current_window=True), "test", {}, {})
+                workflow._judge(self.output, local, quota.Budget(None, current_window=True), "test", {}, {}, [])
             invoke.assert_called_once()
+
+    def test_pending_report_distinguishes_judge_attempts_without_scoring(self):
+        with patch.object(workflow, "_judge", side_effect=OSError("before send")), self.assertRaises(OSError):
+            self.chain("vanilla")
+        folder = workflow._folder(self.output, self.task, "vanilla", 1)
+
+        def preview():
+            saved = {path: path.read_bytes() for path in self.output.rglob("*") if path.is_file()}
+            summary, markdown = report.preview(self.output, self.plan, workflow.rows(self.output, self.plan), {})
+            self.assertEqual(saved, {path: path.read_bytes() for path in self.output.rglob("*") if path.is_file()})
+            self.assertEqual(summary["arms"]["vanilla"]["passed"], 0)
+            self.assertEqual(summary["ranking"], [])
+            return summary["pending_observations"][0].get("judge"), markdown
+
+        self.assertIsNone(preview()[0])
+        stop = self.judge.side_effect
+        def lost(*args, before_send):
+            before_send()
+            raise OSError("lost")
+
+        self.judge.side_effect = lost
+        with self.assertRaises(OSError):
+            self.chain("vanilla")
+        status, markdown = preview()
+        self.assertEqual(status, "uncertain")
+        self.assertIn("Исход судьи неопределён", markdown)
+        (folder / "judge.intent").unlink()
+        self.judge.side_effect = stop
+        with patch.object(workflow, "_artifacts", side_effect=OSError("before publication")), self.assertRaises(OSError):
+            self.chain("vanilla")
+        status, markdown = preview()
+        self.assertEqual(status, "received")
+        self.assertIn("Ответ судьи получен", markdown)
 
     def test_judge_quota_does_not_repeat_the_author_or_accepted_checks(self):
         grade = self.judge.return_value
@@ -995,3 +1179,69 @@ class LocalTests(unittest.TestCase):
         self.assertEqual(after["cases"], {"total": True})
         self.assertEqual(before["signals"], ["total"])
         self.assertFalse(after["signals"])
+
+    def test_only_a_complete_check_on_the_accepted_attempt_confirms_review_and_stop(self):
+        trace = evidence.Trace()
+        check = dict(run="r", key="k", attempt=2, inputs={"candidate": "current"}, status="PASS",
+                     required=["build", "tests"], results=[
+                         dict(id="build", status="PASS", evidence={"ok": True}),
+                         dict(id="tests", status="PASS", evidence={"ok": True})])
+        receipt = dict(run="r", key="k", attempt=2, candidate="current", status="PASS", stop="accepted",
+                       reviewers=list("abcd"), checks=artifacts.digest(check))
+        trace.checks.extend([check, dict(check, attempt=3, results=check["results"][:1])])
+        observed = trace.gate(receipt)
+        self.assertEqual([observed[field] for field in ("check", "review", "final", "stop")], ["PASS"] * 4)
+        for field, value in (("run", "old"), ("key", "old"), ("attempt", 1), ("candidate", "old"),
+                             ("checks", "different"), ("reviewers", list("abcc"))):
+            with self.subTest(field=field):
+                observed = trace.gate({**receipt, field: value})
+                self.assertNotEqual(observed.get("stop"), "PASS")
+                self.assertNotEqual(observed.get("final"), "PASS")
+                if field != "reviewers":
+                    self.assertNotEqual(observed.get("check"), "PASS")
+
+    def test_blocked_author_keeps_a_red_check_only_on_the_current_project(self):
+        trace = evidence.Trace()
+        check = dict(run="r", key="k", attempt=2, inputs={"candidate": "first"}, status="FAIL",
+                     required=["build", "tests"], results=[
+                         dict(id="build", status="PASS", evidence={"ok": True}),
+                         dict(id="tests", status="FAIL", evidence={"failed": ["balance"]})])
+        trace.checks.append(check)
+        root = Path("offline-root")
+        state = dict(run="r", key="k", attempt=2, root=str(root), session="s", result=check)
+        session = author.Author("timmy", root, None, trace)
+        with patch.object(author, "Store") as store, patch.object(author, "registry", return_value=[
+                {"root": str(root)}]), patch.object(author.snapshot, "fingerprint") as fingerprint:
+            store.return_value.read.return_value = state
+            fingerprint.return_value = "first"
+            self.assertEqual(session._gate({"status": "BLOCKED", "run": "r"})["check"], "FAIL")
+            fingerprint.return_value = "second"
+            self.assertEqual(session._gate({"status": "BLOCKED", "run": "r"}), {})
+
+    def test_blocked_author_only_reports_votes_bound_to_the_same_check(self):
+        from integrations.codex.gate.session import Observation
+        from integrations.codex.gate.turn import Turn
+
+        state = dict(run="r", revision=8, key="key", attempt=2, result={"status": "PASS"}, session="s")
+        for phase in (author.INITIAL, author.FINAL):
+            with self.subTest(phase=phase):
+                turn = Turn("r", "project", admission=author.review_binding(state))
+                review = author.ReviewSession(gate=turn, turn="parent", skip=False)
+                store = MagicMock()
+                for current in (author.INITIAL, author.FINAL):
+                    for role in ("timmy_reviewer", "timmy_architect"):
+                        child = current + role
+                        review.launch(role, "", "", 0)
+                        review.apply(Observation("start", role, child, "turn"))
+                        verdict = "CHANGES" if current == phase and role == "timmy_architect" else "PASS"
+                        review.apply(Observation("finish", role, child, "turn", verdict))
+                    review.settle()
+                    if current == phase:
+                        break
+                store.read_review.return_value = review.dump()
+                expected = {"review": "CHANGES"} if phase == author.INITIAL else {"review": "PASS", "final": "CHANGES"}
+                self.assertEqual(author._review_votes(store, state), expected)
+                self.assertEqual(author._review_votes(store, {**state, "attempt": 3}), {})
+                review.launch("timmy_reviewer", "", "", 0)
+                store.read_review.return_value = review.dump()
+                self.assertNotIn("CHANGES", author._review_votes(store, state).values())

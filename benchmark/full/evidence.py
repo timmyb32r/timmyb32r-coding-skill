@@ -206,6 +206,31 @@ class Trace:
             phases.append(_observation(f"Quality Gate · {check['attempt']}", "Quality Gate", version, results))
         return phases
 
+    def gate(self, receipt):
+        """Only the last complete check of this run can substantiate its receipt."""
+        for check in reversed(self.checks):
+            if not receipt.get("run") or check.get("run") != receipt["run"]:
+                continue
+            required = check.get("required")
+            results = check["results"]
+            if not required or sorted(required) != sorted(row["id"] for row in results):
+                continue
+            if any(not row.get("evidence") for row in results):
+                continue
+            if (not check.get("key") or not check.get("attempt") or not receipt.get("candidate")
+                    or check["key"] != receipt.get("key") or check["attempt"] != receipt.get("attempt")
+                    or check["inputs"]["candidate"] != receipt["candidate"]
+                    or artifacts.digest(check) != receipt.get("checks")):
+                return {}
+            observed = dict(check=check["status"], run=check["run"], attempt=check["attempt"],
+                            key=check["key"], candidate=receipt["candidate"])
+            reviewers = receipt.get("reviewers", ())
+            if (receipt.get("status") == check["status"] == "PASS" and receipt.get("stop")
+                    and len(reviewers) == len(set(reviewers)) == 4):
+                observed.update(review="PASS", final="PASS", stop="PASS")
+            return observed
+        return {}
+
 
 def _observation(name, source, version, results):
     outcomes = {row["id"]: row["status"] == "PASS" for row in results}

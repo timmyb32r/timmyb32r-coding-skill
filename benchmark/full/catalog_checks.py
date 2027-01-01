@@ -121,6 +121,14 @@ def preserve(submission, required):
         raise InvalidCandidate("Protected starter files changed: " + ", ".join(changed[:10]))
 
 
+def probe_storage(image, server, probe):
+    """Check the offline service independently of the participant and the reference."""
+    files = {"go.mod": b"module example.org/storage\n\ngo 1.24\n",
+             "server_test.go": server.read_bytes(), "probe_test.go": probe.read_bytes()}
+    if not go_tests(image, files, ".", {"TestStorage"}, short=False)["passed"]:
+        raise Blocked("Offline storage failed the independent round trip")
+
+
 def go_smoke(package, entry):
     module = "../" * len(Path(entry).parts) + "go.mod"
     return f"""package {package}
