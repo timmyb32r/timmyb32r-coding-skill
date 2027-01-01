@@ -918,8 +918,7 @@ class Price(unittest.TestCase):
         self.run_id = re.search(r"Quality Gate R=(\w+)", context)[1]
         self.begin["run"] = self.run_id
 
-    @unittest.skipUnless(os.environ.get("TIMMY_GATE_GO_IMAGE"), "requires TIMMY_GATE_GO_IMAGE")
-    def test_go_review_can_add_a_test_for_another_new_api_after_regression_proof(self):
+    def setup_go_rates_project(self):
         for path in self.root.glob("*.go"):
             path.unlink()
         (self.root / "go.mod").write_text("module example.org/rates\n\ngo 1.24\n")
@@ -931,13 +930,18 @@ class Price(unittest.TestCase):
         profile["image"] = os.environ["TIMMY_GATE_GO_IMAGE"]
         profile_path.write_bytes(canonical([profile]))
         self.go_project_prompt()
+        self.tester.side_effect = lambda request, **kwargs: dict(
+            assignment=request["assignment"], cases=[self.case], gaps=[], questions=[])
+        self.mock("gate.runner.run", run_project)
+        return source
+
+    @unittest.skipUnless(os.environ.get("TIMMY_GATE_GO_IMAGE"), "requires TIMMY_GATE_GO_IMAGE")
+    def test_go_review_can_add_a_test_for_another_new_api_after_regression_proof(self):
+        source = self.setup_go_rates_project()
         self.case["args"] = ["""package main
 import ("fmt"; "example.org/rates")
 func main() { fmt.Print(rates.Total(7)) }
 """]
-        self.tester.side_effect = lambda request, **kwargs: dict(
-            assignment=request["assignment"], cases=[self.case], gaps=[], questions=[])
-        self.mock("gate.runner.run", run_project)
         self.assertEqual(self.invoke(self.begin)["status"], "PASS")
         freeze = dict(action="freeze", run=self.run_id, data={"save_cases": True})
         initial = self.invoke(freeze)
@@ -1031,6 +1035,32 @@ func TestQuote(t *testing.T) { if Quote() != 9 { t.Fatal("wrong quote") } }
             invalid = dict(preview, data={"go_test": "caller:TestQuote", "args": ["-run=."]})
             self.assertEqual(self.invoke(invalid)["status"], "BLOCKED")
             probe.assert_called_once()
+
+    @unittest.skipUnless(os.environ.get("TIMMY_GATE_GO_IMAGE"), "requires TIMMY_GATE_GO_IMAGE")
+    def test_go_client_field_shadowing_is_repairable_before_freeze(self):
+        self.setup_go_rates_project()
+        source = """package main
+import ("fmt"; "example.org/rates")
+type Amount interface { Amount() int }
+type cart struct{ Amount }
+func charge(a Amount) int { return rates.Total(a.Amount()) }
+func main() { fmt.Print(charge(&cart{})) }
+"""
+        self.case["args"] = [source]
+        freeze = dict(action="freeze", run=self.run_id, data={"save_cases": True})
+        self.assertEqual(self.invoke(self.begin)["status"], "PASS")
+        self.assertEqual(self.invoke(freeze)["status"], "BLOCKED")
+        bank = self.root / "timmy_regressions.json"
+        self.assertFalse(bank.exists())
+        self.case["args"] = [source.replace("struct{ Amount }", "struct{}\nfunc (*cart) Amount() int { return 7 }")]
+        self.assertEqual(self.invoke(self.begin)["status"], "PASS")
+        rejected, = self.tester.call_args.args[0]["clarification"]["rejected_cases"]
+        self.assertTrue(rejected.get("client_call_error"), rejected)
+        self.assertIn("field Amount", rejected["reason"])
+        self.assertNotIn("cart", rejected["reason"])
+        self.assertNotIn("missing_symbols", rejected)
+        self.assertEqual(self.invoke(freeze)["status"], "PASS")
+        self.assertEqual(decode(bank.read_bytes()), [self.case])
 
     def test_go_client_import_error_replaces_only_the_bad_probe(self):
         self.go_project_prompt()

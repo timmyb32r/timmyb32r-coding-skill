@@ -131,6 +131,7 @@ def _project_checks(sandbox, adapter, profile, entry, baseline, regressions, rep
         compiled = build.result()
     if tests_in and tests["status"] != "PASS":
         _compare_extra_packages(sandbox, profile, baseline, tests_in, tests["evidence"], baseline_history or {})
+        tests = go_cli.active_tests(tests, baseline, sandbox.project, profile["required_tests"])
     if regressions and tests["status"] == "PASS":
         if replay is None:
             replay = _sensitivity(adapter, sandbox, baseline, regressions, entry=entry)

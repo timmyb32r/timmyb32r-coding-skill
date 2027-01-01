@@ -721,6 +721,44 @@ func TestSkipped(t *testing.T) { t.Skip("offline") }
                 preview(invalid)
 
     @unittest.skipUnless(GO_IMAGE, "requires TIMMY_GATE_GO_IMAGE")
+    def test_extra_package_only_discounts_unconditionally_disabled_originals(self):
+        required = "example.org/shop:TestCart"
+        profile = dict(PROFILE, language="go", entry=".", image=GO_IMAGE, required_tests=[required])
+        for root in (self.before, self.after):
+            (root / "go.mod").write_text("module example.org/shop\n\ngo 1.24\n")
+            (root / "cart.go").write_text("package shop\n")
+            (root / "cart_test.go").write_text('package shop\nimport "testing"\nfunc TestCart(t *testing.T) {}\n')
+            (root / "stock").mkdir()
+            (root / "stock/stock.go").write_text("package stock\n")
+            (root / "stock/stock_test.go").write_text("""package stock
+import "testing"
+func TestArchive(test *testing.T) {
+    // Requires an external service.
+    test.Skip()
+    test.Fatal("inactive")
+}
+func TestActive(t *testing.T) {}
+""")
+        added = self.after / "stock/local_test.go"
+
+        def check(body):
+            added.write_text('package stock\nimport "testing"\nfunc TestLocal(t *testing.T) {' + body + '}\n')
+            return runner.run(self.after, profile, [], baseline=self.before)[1]
+
+        result = check("")
+        self.assertEqual(result["status"], "PASS", result)
+        evidence = result["evidence"]
+        self.assertEqual(evidence["inactive"], ["example.org/shop/stock:TestArchive"])
+        self.assertCountEqual(evidence["passed"], [required, "example.org/shop/stock:TestActive",
+                                                   "example.org/shop/stock:TestLocal"])
+        self.assertEqual(check("t.Skip()")["status"], "BLOCKED")
+        self.assertEqual(check('t.Fatal("broken")')["status"], "FAIL")
+        for root in (self.before, self.after):
+            path = root / "stock/stock_test.go"
+            path.write_text(path.read_text().replace("test.Skip()", "if true { test.Skip() }"))
+        self.assertEqual(check("")["status"], "BLOCKED")
+
+    @unittest.skipUnless(GO_IMAGE, "requires TIMMY_GATE_GO_IMAGE")
     def test_extra_package_compares_original_tests_without_the_new_test(self):
         profile = dict(PROFILE, language="go", entry="price", image=GO_IMAGE,
                        required_tests=["example.org/shop/price:TestPrice"])

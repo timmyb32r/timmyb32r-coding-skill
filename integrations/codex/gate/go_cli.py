@@ -328,6 +328,14 @@ def _client_evidence(raw, packages=None, *, foreign=(), source=None):
         if conflict and (conflict[1] or conflict[2]) == conflict[3]:
             duplicate = conflict[3]
             continue
+        shadow = re.fullmatch(
+            r"/client/(main\.go:[1-9]\d*:[1-9]\d*): cannot use [^\n]+ does not implement [\w.]+ "
+            r"\(\*?\w+\.([A-Za-z_]\w{0,127}) is a field, not a method\)", line)
+        if shadow:
+            return {"client_call_error": True, "reason": (
+                f"Go client {shadow[1]}: field {shadow[2]} hides the required method. "
+                "Give the embedded type a distinct name and implement the method on the test double."
+            )}
         pointer = re.fullmatch(
             r"/client/main\.go:[1-9]\d*:(?:[1-9]\d*:)? cannot call pointer method ([A-Z]\w*) on [\w.]+", line)
         if pointer:
@@ -396,6 +404,50 @@ def _go_source_lines(path):
     # Keep a placeholder on the closing line too. In a raw argument ending in
     # a backtick followed by a comma, that comma is not a top-level statement.
     return _GO_TEXT.sub(lambda match: " " + "\n " * match[0].count("\n"), source).split("\n")
+
+
+def _disabled_tests(directory):
+    """Require one unambiguous declaration whose first statement disables the test."""
+    disabled = {}
+    seen = set()
+    for path in directory.glob(TEST_FILES):
+        source = "\n".join(_go_source_lines(path))
+        for match in re.finditer(r"\bfunc\s+(Test\w+)\s*\(", source):
+            name = match[1]
+            if name in seen:
+                disabled.pop(name, None)
+            elif re.match(r"\s*(\w+)\s+\*testing\.T\s*\)\s*\{\s*\1\.Skip\(\s*\)", source[match.end():]):
+                disabled[name] = path.name
+            seen.add(name)
+    return disabled
+
+
+def active_tests(report, baseline, project, required):
+    """An extra package may ship disabled tests. Keep them visible without credit."""
+    proof = report["evidence"]
+    if report["status"] != "BLOCKED" or proof.get("reason") != "test skipped" or "discovered" not in proof:
+        return report
+    inactive = set()
+    for directory, control in proof.get("package_baselines", {}).items():
+        old = control.get("result", {}).get("evidence", {})
+        if (old.get("reason") != "test skipped" or old.get("failures") or "discovered" not in old
+                or not set(old["passed"]) <= set(proof["passed"])):
+            return report
+        original = _disabled_tests(baseline / directory)
+        current = _disabled_tests(project / directory)
+        for test in old["skipped"]:
+            name = test.partition(":")[2]
+            path = original.get(name)
+            if (not path or current.get(name) != path
+                    or (baseline / directory / path).read_bytes() != (project / directory / path).read_bytes()):
+                return report
+            inactive.add(test)
+    if not inactive or inactive != set(proof["skipped"]):
+        return report
+    status, active = test_outcome(proof["passed"], proof["failures"], [], proof["errors"], required)
+    comparison = dict.fromkeys(inactive, "inactive")
+    return observation("tests", status, {**proof, **active, "discovered": proof["discovered"],
+                                         "inactive": sorted(inactive), "test_comparison": comparison})
 
 
 def _helper_type_reference(source, column, package, symbol):
