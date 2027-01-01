@@ -253,6 +253,11 @@ def _timmy_instructions(profile):
     )
     if profile["language"] == "go":
         instructions += (
+            " Read each affected go.mod before editing. Use the go directive for language features "
+            "and APIs in production and test files. For cancellation, trace each wait through shutdown. "
+            "Who releases a blocked send after the consumer exits? Signal cancellation before joining "
+            "workers. Test cancellation during work with a bounded wait for both return and cleanup. "
+            "Run preview for new tests in each changed package before check, including after fixes. "
             " To verify tests in a changed package, call preview with data.go_test set "
             "to the project-relative package and exact test names, e.g. caller:TestQuote. "
             "Group up to 16 tests from the same package in one build, e.g. caller:TestQuote,TestTax. This works "

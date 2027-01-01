@@ -132,6 +132,13 @@ class TransferiaGateTest(unittest.TestCase):
         self.assertIn("Include the whole request in the review handoff", instructions)
         self.assertIn("separate test file", instructions)
 
+    def test_go_author_checks_module_version_and_cancellation_before_full_run(self):
+        instructions = runtime._timmy_instructions({"language": "go"})
+        for cue in ("go.mod", "go directive", "cancel", "blocked send", "preview", "before check"):
+            self.assertIn(cue, instructions)
+        self.assertNotIn("go.mod", runtime._timmy_instructions({"language": "python"}))
+        self.assertEqual(runtime.RUN_SECONDS, 5400)
+
     def test_go_author_receives_the_regression_replay_constraint(self):
         task = next(item for item in catalog.tasks() if item["id"] == "P19")
         with tempfile.TemporaryDirectory() as work:

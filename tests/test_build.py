@@ -88,6 +88,13 @@ class BuildTests(unittest.TestCase):
                 key = f"OUSTERHOUT{number:02}"
                 self.assertEqual(cards[key].language, language, key)
 
+    def test_go_profile_covers_module_version_and_cancellation_through_shutdown(self):
+        references = self.root / "skills/timmy-code-style/references"
+        self.assertIn("(quality.md#go)", (references / "go.md").read_text())
+        profile = (references / "quality.md").read_text().split("## Go\n", 1)[1].split("## ", 1)[0]
+        for cue in ("go.mod", "директиву", "отмен", "отправку", "завершени", "preview"):
+            self.assertIn(cue, profile)
+
     def test_testing_and_feedback_rules_reach_both_author_and_reviewer(self):
         skill = self.root / "skills/timmy-code-style"
         entry = (skill / "SKILL.md").read_text(encoding="utf-8")

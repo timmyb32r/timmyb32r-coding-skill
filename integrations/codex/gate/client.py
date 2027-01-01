@@ -17,7 +17,7 @@ from .tools import observed_tool
 
 STOPS = ("stop", "subagentStop")
 TOOL_HOOKS = ("preToolUse", "postToolUse")
-MAX_TURN_SECONDS = 3600
+MAX_TURN_SECONDS = 5400
 
 
 def check_hooks(response, root, expected, source):

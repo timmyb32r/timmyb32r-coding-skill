@@ -680,6 +680,66 @@ func main() {
         self.assertIn("./caller", results[0]["evidence"]["command"])
 
     @unittest.skipUnless(GO_IMAGE, "requires TIMMY_GATE_GO_IMAGE")
+    def test_preview_checks_module_version_and_shutdown_with_abandoned_receiver(self):
+        profile = dict(PROFILE, language="go", entry=".", image=GO_IMAGE, required_tests=[])
+        for root in (self.before, self.after):
+            (root / "go.mod").write_text("module example.org/dispatch\n\ngo 1.25\n")
+            (root / "dispatch.go").write_text("package dispatch\n")
+        path = self.after / "dispatch_test.go"
+        source = """package dispatch
+
+import (
+    "context"
+    "testing"
+    "time"
+)
+
+type Count struct{ Total int }
+type Report struct{ Count }
+
+func TestShutdown(t *testing.T) {
+    ctx, cancel := context.WithCancel(t.Context())
+    defer cancel()
+    started := make(chan struct{})
+    done := make(chan struct{})
+    replies := make(chan Report)
+    go func() {
+        defer close(done)
+        close(started)
+        select {
+        case replies <- Report{Count: Count{Total: 3}}:
+        case <-ctx.Done():
+        }
+    }()
+    <-started
+    cancel()
+    select {
+    case <-done:
+    case <-time.After(time.Second):
+        t.Fatal("sender did not stop")
+    }
+}
+"""
+
+        def preview(code):
+            path.write_text(code)
+            return runner.preview_go_test(self.after, profile, self.before, ".:TestShutdown")
+
+        promoted = source.replace("Count: Count{Total: 3}", "Total: 3")
+        incompatible = preview(promoted)
+        self.assertNotEqual(incompatible["status"], "PASS")
+        locations = incompatible["evidence"]["build_locations"]
+        self.assertTrue(any(line.startswith("dispatch_test.go:") for line in locations))
+        (self.after / "go.mod").write_text("module example.org/dispatch\n\ngo 1.27\n")
+        self.assertEqual(preview(promoted)["status"], "PASS")
+        (self.after / "go.mod").write_text("module example.org/dispatch\n\ngo 1.25\n")
+        blocked = preview(source.replace("case <-ctx.Done():", "case <-context.WithoutCancel(ctx).Done():"))
+        self.assertEqual(blocked["status"], "FAIL", blocked)
+        self.assertIn("example.org/dispatch:TestShutdown", blocked["evidence"]["failures"])
+        clean = preview(source)
+        self.assertEqual(clean["status"], "PASS", clean)
+
+    @unittest.skipUnless(GO_IMAGE, "requires TIMMY_GATE_GO_IMAGE")
     def test_preview_runs_an_exact_test_in_a_changed_go_package(self):
         profile = dict(PROFILE, language="go", entry="pkg/price", image=GO_IMAGE,
                        required_tests=["example.org/rates/pkg/price:TestTotal"])

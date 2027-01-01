@@ -1293,16 +1293,16 @@ class ClientTests(unittest.TestCase):
             process.Popen.return_value.stdout = server.stdout
 
             def verify(*args):
-                with patch("time.monotonic", return_value=time.monotonic() + 2000):
+                with patch("time.monotonic", return_value=time.monotonic() + 5399):
                     self.assertEqual(require_client(self.directory, self.session, self.root), self.check(self.response))
-                with patch("time.monotonic", return_value=time.monotonic() + 3601):
+                with patch("time.monotonic", return_value=time.monotonic() + 5401):
                     with self.assertRaisesRegex(ValueError, "срок сессии"):
                         require_client(self.directory, self.session, self.root)
 
             submit.side_effect = verify
-            with checked_session(self.directory, self.root, "/codex", timeout_seconds=3600) as run:
+            with checked_session(self.directory, self.root, "/codex", timeout_seconds=5400) as run:
                 run("Review")
-            timer.assert_called_once_with(process.Popen.return_value, 3600)
+            timer.assert_called_once_with(process.Popen.return_value, 5400)
             self.assertFalse(binding(self.directory, self.session).exists())
 
     def test_same_session_from_registration_to_hook(self):
