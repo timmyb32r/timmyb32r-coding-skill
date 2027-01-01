@@ -42,6 +42,8 @@ def _check_settings():
     sources = Path(os.environ["TIMMY_DIAGNOSTIC_SOURCES"])
     cache = sources / "checks"
     return dict(PYTHON=str(cache / "environment/bin/python3"),
+                TIMMY_TRANSFERIA_GO_IMAGE=catalog.transferia.image(),
+                TIMMY_TRANSFERIA_SOURCE=str(catalog.transferia.repository()),
                 TIMMY_GATE_GO_IMAGE=catalog.checks.image_id(os.environ["TIMMY_FULL_GO_IMAGE"]),
                 TIMMY_GATE_PYTHON_IMAGE=catalog.checks.image_id(os.environ["TIMMY_FULL_PYTHON_IMAGE"]),
                 TRY01_TEST_GO="1", TRY01_TEST_SCB=str(cache / "try01"),

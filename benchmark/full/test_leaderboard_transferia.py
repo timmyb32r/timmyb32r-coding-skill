@@ -188,6 +188,7 @@ class TransferiaEntryTest(unittest.TestCase):
         with tempfile.TemporaryDirectory() as root, patch.dict(os.environ, TIMMY_BENCHMARK_HOME=root), \
                 patch.object(__main__, "print"), \
                 patch.object(runtime.Runtime, "local", return_value=local), \
+                patch.object(catalog.checks, "image_id", return_value="sha256:" + "a" * 64), \
                 patch.object(run, "evaluate", return_value=0) as evaluate:
             for selection in ("timmy ousterhout", "vanilla matt"):
                 command = subprocess.check_output(
@@ -199,5 +200,6 @@ class TransferiaEntryTest(unittest.TestCase):
                 argv[-1] = selection
                 with patch.object(sys, "argv", argv[3:]):
                     self.assertEqual(__main__.main(), 0)
+                self.assertEqual(os.environ["TIMMY_TRANSFERIA_GO_IMAGE"], "sha256:" + "a" * 64)
                 evaluate.assert_called_with(Path(root) / "leaderboard-transferia", local,
                                             transferia=True, skills=selection.split())

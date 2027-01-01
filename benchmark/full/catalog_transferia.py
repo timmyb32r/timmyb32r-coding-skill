@@ -63,6 +63,23 @@ _CLICKHOUSE_INTEGRATIONS = {
 }
 
 
+def image():
+    return checks.image_id(os.environ.get("TIMMY_TRANSFERIA_GO_IMAGE", "timmy-transferia-go:1.27.1-kafka-3.9.1"))
+
+
+def broker_probe():
+    """Use the pinned client's dependencies, without any task or submission files."""
+    repo = repository()
+    files = {name: replay.git(repo, "show", f"{replay.TIP}:{name}") for name in ("go.mod", "go.sum")}
+    files["broker_test.go"] = (_STAND / "kafka/probe_test.go.txt").read_bytes()
+    return files
+
+
+def probe_broker(image):
+    if not checks.go_tests(image, broker_probe(), ".", {"TestBroker"}, short=False)["passed"]:
+        raise checks.Blocked("Kafka round trip failed. Build the Transferia image with make transferia-image")
+
+
 def repository():
     return Path(os.environ["TIMMY_TRANSFERIA_SOURCE"]).resolve(strict=True)
 

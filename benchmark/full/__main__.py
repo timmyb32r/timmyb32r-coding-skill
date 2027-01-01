@@ -31,7 +31,7 @@ def main():
     if (sources / "kind").is_dir():
         os.environ.setdefault("TIMMY_FULL_KIND_ROOT", str(sources / "kind"))
 
-    from . import records, run, runtime
+    from . import catalog, records, run, runtime
 
     runs = root / ("leaderboard-transferia" if args.transferia else "runs")
     if args.pause:
@@ -46,6 +46,7 @@ def main():
         print(f"Отчёт {output / 'report.md'}", flush=True)
         local = runtime.Runtime.local(output)
         os.environ.setdefault("DOCKER_HOST", local.docker)
+        os.environ["TIMMY_TRANSFERIA_GO_IMAGE"] = catalog.transferia.image()
         skills = args.skills.split() if args.skills is not None else None
         return run.evaluate(output, local, transferia=args.transferia, skills=skills)
 

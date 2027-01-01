@@ -31,6 +31,11 @@ check: all check-generated check-try01 check-try03 check-try04 check-try05 check
 benchmark: check-python
 	$(PYTHON) -B -m benchmark.full
 
+.PHONY: transferia-image
+transferia-image:
+	docker build --network=none --build-arg GO_IMAGE="$${TIMMY_FULL_GO_IMAGE:-timmy-full-go:1.27.1}" \
+		-t "$${TIMMY_TRANSFERIA_GO_IMAGE:-timmy-transferia-go:1.27.1-kafka-3.9.1}" benchmark/full/stand/kafka
+
 leaderboard-transferia: export SKILLS ?= timmy ousterhout
 leaderboard-transferia: check-python
 	$(PYTHON) -B -m benchmark.full --transferia --skills "$$SKILLS"

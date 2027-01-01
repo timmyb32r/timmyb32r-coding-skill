@@ -1,0 +1,43 @@
+package broker_test
+
+import (
+	"context"
+	"os"
+	"testing"
+	"time"
+
+	"github.com/twmb/franz-go/pkg/kgo"
+)
+
+func TestBroker(t *testing.T) {
+	address := os.Getenv("KAFKA_RECIPE_BROKER_LIST")
+	if address == "" {
+		t.Fatal("missing local broker")
+	}
+	const topic = "receipts"
+	client, err := kgo.NewClient(
+		kgo.SeedBrokers(address),
+		kgo.AllowAutoTopicCreation(),
+		kgo.ConsumeTopics(topic),
+		kgo.ConsumeResetOffset(kgo.NewOffset().AtStart()),
+	)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer client.Close()
+	ctx, cancel := context.WithTimeout(t.Context(), 20*time.Second)
+	defer cancel()
+	value := t.TempDir()
+	record := &kgo.Record{Topic: topic, Value: []byte(value)}
+	if err := client.ProduceSync(ctx, record).FirstErr(); err != nil {
+		t.Fatal(err)
+	}
+	fetches := client.PollRecords(ctx, 1)
+	if err := fetches.Err(); err != nil {
+		t.Fatal(err)
+	}
+	records := fetches.Records()
+	if len(records) != 1 || records[0].Offset != 0 || string(records[0].Value) != value {
+		t.Fatal("expected our message at offset zero on a fresh broker")
+	}
+}

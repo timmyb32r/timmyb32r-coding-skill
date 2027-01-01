@@ -20,6 +20,7 @@ _MAX_OUTPUT = 1024 * 1024
 _MAX_CLI_OUTPUT = 64 * 1024
 _TIMEOUT_SECONDS = 45
 _LARGE_GO_TIMEOUT_SECONDS = 180
+_LARGE_GO_TEST_TIMEOUT_SECONDS = 300
 
 
 class Blocked(Exception):
@@ -444,16 +445,18 @@ class _Sandbox:
         if built:
             mounts.append(f"--volumes-from={self.binary}:ro")
         cache = "/scratch/cache"
+        timeout = _LARGE_GO_TIMEOUT_SECONDS if self.large_go else _TIMEOUT_SECONDS
         if self.go_cache and command[:2] == ["go", "build"]:
             mounts.append(f"--volumes-from={self.go_cache}:rw")
             cache = "/go-cache/out"
         elif self.large_go and command[:2] == ["go", "test"]:
+            # The same command pays for both a cold build and the integration tests.
+            timeout = _LARGE_GO_TEST_TIMEOUT_SECONDS
             # Test code can write to GOCACHE. Never share that cache with another check or a client.
             test_cache = self._output_volume("/go-test-cache")
             mounts.append(f"--volumes-from={test_cache}:rw")
             cache = "/go-test-cache/out"
         name = self._create(command, mounts, cache=cache)
-        timeout = _LARGE_GO_TIMEOUT_SECONDS if self.large_go else _TIMEOUT_SECONDS
         result = _capture(["docker", "start", "-a", name], timeout_seconds=timeout)
         try:
             state = _control("inspect", "--format",

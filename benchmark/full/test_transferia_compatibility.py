@@ -9,12 +9,51 @@ import tempfile
 import unittest
 from unittest.mock import patch
 
-from benchmark.full import catalog, transferia_contracts
+from benchmark.full import catalog, public_tests, transferia_contracts
 from benchmark.full import catalog_transferia as transferia
 from benchmark.full import catalog_checks as checks
 
 
 class TransferiaCompatibilityTest(unittest.TestCase):
+    def test_all_transferia_stages_share_one_image_without_changing_other_go_projects(self):
+        variables = {"TIMMY_FULL_GO_IMAGE": "ordinary", "TIMMY_TRANSFERIA_GO_IMAGE": "with-broker"}
+        with patch.dict(os.environ, variables), patch.object(checks, "image_id", side_effect=lambda name: name):
+            tasks = [task for task in catalog.tasks() if task["family"] == "transferia"]
+            self.assertEqual(len(tasks), 31)
+            self.assertEqual({catalog.image(task) for task in tasks}, {"with-broker"})
+            self.assertEqual(catalog.image({"family": "diagnostic", "language": "go"}), "ordinary")
+
+    @unittest.skipUnless(all(os.environ.get(key) for key in (
+        "TIMMY_TRANSFERIA_GO_IMAGE", "TIMMY_TRANSFERIA_SOURCE", "TIMMY_GATE_GO_IMAGE",
+    )), "requires Transferia source, broker image and plain Go image")
+    def test_broker_is_isolated_across_gate_and_public_tests_and_required_at_preflight(self):
+        files = transferia.broker_probe()
+        module = files["go.mod"].splitlines()[0].split()[1].decode()
+        required = module + ":TestBroker"
+        image = transferia.image()
+        profile = dict(adapter="project", fixture="project", transport="mcp", language="go",
+                       entry=".", image=image, required_tests=[required], allowed_args=[],
+                       public_interface="Read a receipt from the local message broker.")
+        with tempfile.TemporaryDirectory() as work, ThreadPoolExecutor(max_workers=2) as pool:
+            root = Path(work)
+            for name, content in files.items():
+                (root / name).write_bytes(content)
+            (root / "broker.go").write_text("package broker\n")
+            gate = pool.submit(checks.runner.run, root, profile, [])
+            public = public_tests.ProjectTests(root, profile)
+            reply = public({"tool": "run_project_tests", "arguments": {}})
+            self.assertTrue(reply["success"], reply)
+            self.assertIn("PASS: TestBroker", reply["contentItems"][0]["text"])
+            build, tests = gate.result()
+            self.assertEqual(build["status"], "PASS", build)
+            self.assertEqual(tests["status"], "PASS", tests)
+            self.assertIn(required, tests["evidence"]["passed"])
+        transferia.probe_broker(image)
+        with self.assertRaisesRegex(checks.Blocked, "Kafka round trip"):
+            catalog._probe_images({"transferia-go": os.environ["TIMMY_GATE_GO_IMAGE"]})
+        with self.assertRaisesRegex(checks.Blocked, "exit 125"):
+            checks.run(image, files, ["go", "test", "."], env={"TMPDIR": "/no-write-access"})
+
     def test_storage_requires_an_installed_recipe_and_preserves_original_tests(self):
         source = {
             "go.mod": b"module example.org/project\n",

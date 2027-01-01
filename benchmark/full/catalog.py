@@ -164,6 +164,7 @@ def preflight(*, transferia_only=False) -> dict:
             images = slop.pin_images(include_all=True)
             images["micro-blog"] = checks.image_id(os.environ["TIMMY_FULL_PYTHON_IMAGE"])
         images["go"] = checks.image_id(os.environ["TIMMY_FULL_GO_IMAGE"])
+        images["transferia-go"] = transferia.image()
         images["clickhouse"] = checks.clickhouse_image()
         if os.environ.get("TIMMY_FULL_POSTGRES_IMAGE"):
             from benchmark.full import postgres
@@ -182,7 +183,8 @@ def preflight(*, transferia_only=False) -> dict:
 
 
 def _probe_images(images):
-    checks.probe_storage(images["go"], *transferia.STORAGE_FILES)
+    transferia.probe_broker(images["transferia-go"])
+    checks.probe_storage(images["transferia-go"], *transferia.STORAGE_FILES)
     with checks.clickhouse(images["clickhouse"]):
         pass
     if "micro-blog" not in images:
@@ -206,6 +208,8 @@ def _probe_images(images):
 
 
 def image(task: dict) -> str:
+    if task.get("family") == "transferia":
+        return transferia.image()
     if task["language"] == "go":
         name = os.environ.get("TIMMY_FULL_GO_IMAGE")
         if not name:

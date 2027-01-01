@@ -208,7 +208,8 @@ print(result.stdout.decode().strip())
 
     def test_only_large_go_projects_get_a_larger_build_budget(self):
         profile = dict(PROFILE, language="go", entry=".", required_tests=["example.org/rates:TestTotal"])
-        for size, memory, scratch, timeout in ((1, "1g", "512m", 45), (10 * 1024 * 1024 + 1, "3g", "2g", 180)):
+        for size, memory, scratch, budgets in ((1, "1g", "512m", [45, 45]),
+                                                (10 * 1024 * 1024 + 1, "3g", "2g", [180, 300])):
             with self.subTest(size=size), tempfile.TemporaryDirectory() as work, \
                     patch("gate.runner._control", return_value="exited 0 false ") as docker, \
                     patch("gate.runner._capture", return_value=CompletedProcess([], 0, b"", b"")) as capture:
@@ -222,7 +223,7 @@ print(result.stdout.decode().strip())
                 self.assertIn(f"--tmpfs=/scratch:rw,exec,nosuid,nodev,size={scratch}", options)
                 self.assertIn("--network=none", options)
                 self.assertIn("--read-only", options)
-                self.assertEqual(capture.call_args.kwargs["timeout_seconds"], timeout)
+                self.assertCountEqual([call.kwargs["timeout_seconds"] for call in capture.call_args_list], budgets)
 
     def test_private_umask_keeps_container_project_traversable(self):
         copied = []
@@ -338,18 +339,20 @@ print(result.stdout.decode().strip())
 
         with tempfile.TemporaryDirectory() as work, ExitStack() as cleanup, \
                 patch("gate.runner._control", return_value="exited 0 false "), \
-                patch("gate.runner._capture", return_value=CompletedProcess([], 0, b"", b"")):
+                patch("gate.runner._capture", return_value=CompletedProcess([], 0, b"", b"")) as capture:
             sandbox = runner._Sandbox("image", Path(work) / "project", cleanup, large_go=True, source="source",
                                       go_cache="compiler")
             with patch.object(sandbox, "_output_volume", side_effect=["test-1", "test-2"]) as allocate, \
                     patch.object(sandbox, "_create", return_value="sandbox") as create:
                 for number in (1, 2):
                     sandbox.execute(["go", "test", "./pkg"])
+                    self.assertEqual(capture.call_args.kwargs["timeout_seconds"], 300)
                     mounts = create.call_args.args[1]
                     self.assertIn(f"--volumes-from=test-{number}:rw", mounts)
                     self.assertNotIn("--volumes-from=compiler:rw", mounts)
                     self.assertEqual(create.call_args.kwargs["cache"], "/go-test-cache/out")
                 sandbox.execute(["go", "build", "./pkg"])
+                self.assertEqual(capture.call_args.kwargs["timeout_seconds"], 180)
                 self.assertIn("--volumes-from=compiler:rw", create.call_args.args[1])
                 self.assertEqual(allocate.call_count, 2)
 
