@@ -193,7 +193,8 @@ extends = ":workspace"
 def _timmy_instructions(profile):
     instructions = (
         "Use $timmy-code-style and $timmy-posd for every task. Follow the strict Quality Gate and both "
-        "review pairs. Use the actual request verbatim for begin. Register the public behavior under test, "
+        "review pairs. Omit data.request in begin. The managed gate uses the original user prompt. "
+        "Register the public behavior under test, "
         "one requirement per distinct source quotation. Group cases sharing a quotation. Name the requested "
         "regression test for each new behavior. Preservation of existing files, running the tests and the "
         "review process are verified by the gate itself, outside the tester's client contract. "
@@ -206,7 +207,7 @@ def _timmy_instructions(profile):
         "Show how to construct a valid input, implement any required callback or test double, and read "
         "the result. Look up existing public fields and methods before sending them. For external "
         "types, give the verified constructor and accessor, including imports. The tester cannot "
-        "read the project. If it asks for clarification, repeat begin with the original request and "
+        "read the project. If it asks for clarification, repeat begin with "
         "unchanged requirements, updating only data.interface. "
         "For a bug fix on an existing public call, set bugfix=true on the affected item in data.requirements. "
         "If no original observation is supplied, let the gate bind "

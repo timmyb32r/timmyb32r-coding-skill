@@ -1,6 +1,6 @@
 # Quality Gate
 
-Начни до правок. При вопросе без правок пропусти сборку, тестировщика и автоматическое ревью.
+Начни до правок. Вопрос без правок — без сборки, тестировщика и авторевью.
 
 ## Выбери режим
 
@@ -17,11 +17,11 @@
 ## Подключённый проект Codex
 
 1. Начни со `status`. В MCP передавай `action` и `run`. В CLI из корня проекта выполни команду статуса из хука дословно. Далее — `timmy-gate <действие> --run <R>`, данные через stdin. Сверь `contract`, `next`, `review.stage`. При `next=wait` жди события из `review.reason` без повторов.
-2. При `next=begin` передай объект с массивом `requirements`. В MCP добавь в `data` точный `request`, для проекта — строку `interface` с публичными вызовами. При `questions` или `gaps` уточни только `interface` и повтори `begin`. Для выбора пользователя вызови `pause`.
+2. При `next=begin` передай объект с массивом `requirements`. В MCP опусти `request` по указанию хука, иначе передай дословно. Для проекта добавь `interface` с публичными вызовами. При `questions` или `gaps` уточни только `interface` и повтори `begin`. Для выбора пользователя вызови `pause`.
    - Для каждого требования укажи уникальный `id`, источник `source`, `kind` (`add`, `keep`, `change`, `retire`), условие `when` и этап `stage`. Для `change` и `retire` добавь `basis` и хеши прежних сценариев `replaces`. Для `retire` укажи `stage=now` и только эти поля.
    - Для текущих проверок укажи `stage=now`, ожидаемое `expect`, `proof` (`process` или `project`) и тест `regression` из `contract.required_tests`. Для `add`, `change` и исправления нужны `proof=process` и отдельный источник. Для бага укажи `bugfix=true` и `failure` с `case` и `observed`. В проекте без точного сбоя опусти `failure`.
    - Для переноса укажи `expect`, `proof=project`, имя теста `regression` и его `stage` из `contract.deferred`. Вопросы из `contract.inspections` гейт добавит сам.
 3. В CLI при `next=replace_ticket` передай `data` из `status` в `begin`. При `next=spawn_tester` запусти `timmy_tester` с `fork_turns=none` и `task_name=tester_<ticket>`. Передай требования, разрешённые входы и `ticket` как `assignment`. В `freeze` передай `data` из `status` после паузы либо `packet` и `requirements`. При утрате пакета повтори `begin` с требованиями, `continue_from` при наличии, `replace_ticket` со старым билетом и `reason`. В MCP сервер запускает тестировщика. В `freeze` передай `run`, для `adapter=project` добавь `data={"save_cases":true}`. До успеха не правь проект.
-4. Без `saved_cases` добавь `cases` в `timmy_regressions.json`. В MCP правит только родитель через `apply_patch`. Сохрани тесты, новые пиши отдельно. В Go `preview` по имени — выборка, `check` — весь пакет. Если тестам нужен недоступный сервис, пиши офлайн-тест в пакете потребителя. Запусти `check`. Сверь исходник, сценарии, тесты и пропуски.
+4. Без `saved_cases` добавь `cases` в `timmy_regressions.json`. В MCP правит только родитель через `apply_patch`. Сохрани тесты, новые пиши отдельно. В Go `preview` по имени — выборка, `check` — весь пакет. Если тестам нужен недоступный сервис, пиши офлайн-тест в пакете потребителя. Запусти `check`. Сверь исходник, сценарии и пропуски.
 5. Только при `check=PASS` передай обеим парам `run`, `attempt`, `key`, требования, снимки `baseline_path` и `candidate_path`, результаты, вопросы `inspection` и ограничения. По каждому назначенному ID нужен ответ ревьюера с основанием. После изменений повтори `check` и ревью.
 6. При `FAIL` исправь причину. При `STALE` проверь изменившиеся входы. При `BLOCKED` сверь причину и следующий шаг. Не заменяй доказательства локальной проверкой. При `DISPUTED` назови спор и риск. После двух финальных голосов заверши ход без записей. Для `READY` и `PENDING` проверь итог извне после `Stop` через `timmy-gate receipt --run "$R"`.

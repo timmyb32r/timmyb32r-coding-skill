@@ -116,6 +116,7 @@ class TransferiaGateTest(unittest.TestCase):
         self.assertIn("before waiting for either verdict", instructions)
         self.assertIn("read the result", instructions)
         self.assertIn("updating only data.interface", instructions)
+        self.assertIn("Omit data.request in begin", instructions)
         self.assertIn("production caller", instructions)
         self.assertIn("state survives a failure", instructions)
         self.assertIn("retry repeats a visible effect", instructions)

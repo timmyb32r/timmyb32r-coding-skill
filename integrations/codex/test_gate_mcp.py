@@ -23,7 +23,7 @@ from test_gate_end_to_end import CASES, FIXTURE, REQUIREMENTS
 
 
 class GateMcpTests(unittest.TestCase):
-    def setUp(self, *, transport="mcp"):
+    def setUp(self, *, transport="mcp", managed=False):
         workspace = tempfile.TemporaryDirectory()
         self.addCleanup(workspace.cleanup)
         base = Path(workspace.name).resolve()
@@ -41,6 +41,8 @@ class GateMcpTests(unittest.TestCase):
             public_interface="report export --id 9",
         )
         path = self.directory / "profile.json"
+        if managed:
+            profile["managed"] = True
         path.write_bytes(canonical([profile]))
         path.chmod(0o600)
         self.event = dict(session_id="test", turn_id="parent", cwd=str(self.root))
@@ -139,6 +141,24 @@ class GateMcpTests(unittest.TestCase):
         result = dispatch(self.directory, self.directory.parent, self.begin)
         self.assertEqual(result["status"], "PASS")
         self.assertEqual(self.store.read(self.run_id)["root"], str(self.root))
+
+    def test_managed_begin_uses_the_original_prompt_without_transcription(self):
+        self.setUp(managed=True)
+        with patch("gate.client.require_client", return_value="verified"):
+            self.prompt = "Keep the default JSON output for the requested ID.\n\n  Include a final newline.\n"
+            context = self.send("UserPromptSubmit", prompt=self.prompt, turn_id="new")["hookSpecificOutput"]
+            run = re.search(r"Quality Gate R=(\w+)", context["additionalContext"])[1]
+            self.event["turn_id"] = "new"
+            args = dict(action="begin", run=run, data=dict(requirements=[self.requirement]))
+            wrong = dict(args, data=dict(args["data"], request=self.prompt.strip()))
+            self.denied(self.send("PreToolUse", **self.call(wrong)))
+            self.assertEqual(self.invoke(args)["status"], "PASS")
+            self.assertEqual(self.tester.call_args.args[0]["prompt"], self.prompt)
+
+    def test_unmanaged_begin_requires_the_original_prompt(self):
+        del self.begin["data"]["request"]
+        self.denied(self.send("PreToolUse", **self.call(self.begin)))
+        self.tester.assert_not_called()
 
     def test_only_parent_can_authorize_the_exact_request(self):
         call = self.call(self.begin)

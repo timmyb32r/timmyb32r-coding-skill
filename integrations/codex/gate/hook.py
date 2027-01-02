@@ -112,17 +112,21 @@ class Hook:
         store = self.store
         root = profile["root"]
         run = store.create(self.session, root)
-        store.update(run, 0, {"environment": contracts.environment_hash(profile)})
         prompt_hash = contracts.digest(prompt) if profile.get("transport") == "mcp" else ""
+        fields = {"environment": contracts.environment_hash(profile)}
+        if prompt_hash and profile.get("managed"):
+            fields["original_request"] = prompt
+        store.update(run, 0, fields)
         return Turn(run, root, prompt_hash=prompt_hash, managed=profile.get("managed", False))
 
     def instruction(self, turn):
         paused = self.store.paused(self.session, turn.root)
         resume = f" Для продолжения добавь в JSON поле continue_from={paused[0]}." if len(paused) == 1 else ""
         if turn.prompt_hash:
+            request = "без request" if turn.managed else "с буквальным request"
             return (f"Quality Gate R={turn.run}. Для правок вызови mcp__timmy__gate с action=status, run=R. "
-                    "Сверь contract и next. Для action=begin передай run=R и data с буквальным "
-                    "запросом request и массивом requirements. Для проекта передай сигнатуры в data.interface. "
+                    f"Сверь contract и next. Для action=begin передай run=R и data с массивом requirements {request}. "
+                    "Для проекта передай сигнатуры в data.interface. "
                     "При вопросах тестировщика уточни interface и повтори begin с прежними требованиями. Исполнитель сам "
                     "запустит независимого тестировщика. Для проекта вызови freeze с тем же run и "
                     "data={\"save_cases\":true}. Гейт сохранит утверждённые сценарии. Правь через "
@@ -183,13 +187,16 @@ class Hook:
         action = args["action"]
         if args.get("run") != turn.run or action not in ("begin", "freeze", "preview", "check", "pause"):
             raise ValueError("Нужен текущий R и действие begin, freeze, preview, check или pause.")
-        if action == "begin" and contracts.digest(args["data"]["request"]) != turn.prompt_hash:
-            raise ValueError("Передай исходный запрос дословно.")
         store, state = self._state(turn)
         if state["pause"]:
             raise ValueError("Задача приостановлена.")
         if action == "begin":
-            store.require_continuation(state, args["data"].get("continue_from"))
+            data = args["data"]
+            original = state.get("original_request") if turn.managed else None
+            if (contracts.digest(data.get("request", original)) != turn.prompt_hash
+                    or (turn.managed and contracts.digest(original) != turn.prompt_hash)):
+                raise ValueError("Передай исходный запрос дословно.")
+            store.require_continuation(state, data.get("continue_from"))
         if not state["baseline"]:
             if action != "begin":
                 raise ValueError("Сначала выполни begin.")

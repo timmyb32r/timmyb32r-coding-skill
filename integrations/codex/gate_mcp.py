@@ -14,7 +14,8 @@ from gate.persistence import claim_mcp_call
 
 TOOL = {
     "name": "gate",
-    "description": "Start with status for the assigned run and its contract. For begin send the exact user request and requirements in data. "
+    "description": "Start with status for the assigned run and its contract. For begin send data.requirements. "
+                   "In a managed session omit data.request. Otherwise send the exact user request in data.request. "
                    "For a project, add data.interface with the public call signatures. If the tester asks for "
                    "details, repeat begin with the same request and requirements and clarify only interface. "
                    "When a request changes a prior case, use its key from status.contract.previous_cases in "
@@ -50,13 +51,13 @@ def _process_requirements(requirements):
 
 def _begin(directory, root, profile, state, data):
     allowed = {"request", "requirements", "continue_from", "interface"}
-    if not {"request", "requirements"} <= data.keys():
-        raise ValueError("Expected the original request and requirements")
+    if "requirements" not in data:
+        raise ValueError("Expected requirements")
     if "bugfix" in data:
         raise ValueError("Put bugfix on the affected requirement in data.requirements, not on data")
     if data.keys() - allowed:
         raise ValueError("Only request, requirements, continue_from and interface are allowed in data")
-    request = data["request"]
+    request = state["original_request"] if profile.get("managed") else data["request"]
     if not isinstance(request, str) or not request.strip():
         raise ValueError("Empty request")
     interface = data.get("interface", state.get("tester_interface"))
