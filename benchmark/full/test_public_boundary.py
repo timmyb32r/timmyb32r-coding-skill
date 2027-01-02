@@ -22,6 +22,30 @@ def import_with_option(document, *, preserve_currency):
 
 
 class PublicBoundary(unittest.TestCase):
+    def test_prior_guarantee_and_changed_order_have_independent_observations(self):
+        def observe(register):
+            events = []
+            register(events.append)
+            return sorted(events), events
+
+        def original(send):
+            send("notice")
+            send("receipt")
+
+        def revised(send):
+            send("receipt")
+            send("notice")
+
+        def missing_event(send):
+            send("receipt")
+
+        before, after = observe(original), observe(revised)
+        self.assertEqual(before[0], after[0])
+        self.assertEqual(before[0], ["notice", "receipt"])
+        self.assertNotEqual(before[1], after[1])
+        self.assertEqual(after[1], ["receipt", "notice"])
+        self.assertNotEqual(observe(missing_event)[0], before[0])
+
     def setUp(self):
         self.documents = [
             {"region": "west", "currency": "USD", "amount": 7},

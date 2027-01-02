@@ -177,6 +177,31 @@ class BehaviorControls(unittest.TestCase):
         self.check(client, Pass, [(1, 0), (0, 1)], (SeparateScanner, [(0, 0), (0, 1)]))
 
 
+class DeliveryControls(unittest.TestCase):
+    def test_slow_consumer_retains_each_change_with_bounded_pending_work(self):
+        def send(offer):
+            pending = []
+            peak = 0
+            for value in (2, 1, 4, 3, 5):
+                offer(pending, value)
+                peak = max(peak, len(pending))
+            return peak, sum(pending)
+
+        def merge_at_capacity(pending, value):
+            if len(pending) == 2:
+                pending[-1] += value
+            else:
+                pending.append(value)
+
+        def discard_at_capacity(pending, value):
+            if len(pending) < 2:
+                pending.append(value)
+
+        self.assertEqual(send(merge_at_capacity), (2, 15))
+        self.assertEqual(send(list.append), (5, 15))
+        self.assertEqual(send(discard_at_capacity), (2, 3))
+
+
 # Printing. Each two-byte record is an order ID and a page ID. A new order
 # or the end of input closes the preceding order. The receiver survives restarts.
 

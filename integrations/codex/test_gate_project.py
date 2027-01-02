@@ -8,7 +8,7 @@ from unittest.mock import Mock, patch
 
 import test_gate_mcp
 from gate import cases, go_cli, python_cli, runner
-from gate.contracts import canonical
+from gate.contracts import baseline_identity, canonical
 from timmy_gate import permanent_cases
 
 GO_IMAGE = os.environ.get("TIMMY_GATE_GO_IMAGE")
@@ -386,6 +386,41 @@ class ProjectIntegration(unittest.TestCase):
         self.after = Path(work.name) / "after"
         self.before.mkdir()
         self.after.mkdir()
+
+    @unittest.skipUnless(GO_IMAGE, "requires TIMMY_GATE_GO_IMAGE")
+    def test_stable_failure_reports_values_across_independent_processes(self):
+        name = "example.org/dispatch:TestDelivery"
+        profile = dict(PROFILE, language="go", entry=".", image=GO_IMAGE, required_tests=[name])
+        for root, quantity in ((self.before, 2), (self.after, 3)):
+            (root / "go.mod").write_text("module example.org/dispatch\n\ngo 1.24\n")
+            (root / "delivery.go").write_text(f"""package dispatch
+type Parcel struct {{ Quantity int }}
+func Delivery() *Parcel {{ return &Parcel{{Quantity: {quantity}}} }}
+""")
+        test = self.after / "delivery_test.go"
+        test.write_text("""package dispatch
+import "testing"
+func TestDelivery(t *testing.T) {
+    parcel := Delivery()
+    if parcel == nil { t.Fatal("missing parcel") }
+    if parcel.Quantity != 3 { t.Fatalf("quantity = %d, want 3", parcel.Quantity) }
+}
+""")
+
+        def replay():
+            _, tests = runner.run(self.after, profile, [], baseline=self.before, regressions=[name])
+            self.assertEqual(tests["status"], "PASS", tests)
+            original = tests["evidence"]["baseline_regression"]
+            self.assertEqual(original["status"], "FAIL", original)
+            self.assertEqual(original["evidence"]["failed"], [name])
+            self.assertIn(name, original["evidence"]["diagnostics"])
+            return baseline_identity(original)
+
+        first = replay()
+        self.assertEqual(first, replay())
+        (self.before / "delivery.go").write_text("package dispatch\ntype Parcel struct { Quantity int }\n"
+                                                "func Delivery() *Parcel { return &Parcel{Quantity: 1} }\n")
+        self.assertNotEqual(first, replay())
 
     @unittest.skipUnless(PYTHON_IMAGE, "requires TIMMY_GATE_PYTHON_IMAGE")
     def test_python_package_import_and_fresh_scratch_per_client(self):
