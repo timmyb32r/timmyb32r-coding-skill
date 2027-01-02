@@ -4,6 +4,7 @@ from hashlib import sha256
 import json
 import os
 from pathlib import Path
+import re
 
 from . import artifacts, catalog, catalog_checks as checks, runtime
 
@@ -29,6 +30,10 @@ class PilotCatalog:
         if "protocol.json" not in self.files:
             raise ValueError("Missing sealed pilot protocol")
         self.protocol = json.loads(self.files["protocol.json"])
+        if any(name.startswith("rules/") for name in self.files):
+            raise ValueError("Pilot editions must come from trusted checkouts")
+        if any(not re.fullmatch(r"[a-zA-Z0-9][a-zA-Z0-9_-]*", name) for name in self.protocol["projects"]):
+            raise ValueError("Invalid pilot project name")
         self.tasks = [dict(id=name, stages=stages, family="pilot", suite="pilot", language="go")
                       for name, stages in self.protocol["projects"].items()]
         if [task["stages"] for task in self.tasks] != [1, 1, 1, 1, 3, 3]:
@@ -80,24 +85,35 @@ class PilotCatalog:
         files[implementation] = self.files[f"{task['id']}/{number}/{variant}.go"]
         return files
 
-    def external(self, task, number, files):
+    def external(self, task, number, files, *, evidence=False):
         suite = {name: data for name, data in files.items() if not name.endswith("_test.go")}
         for n in range(1, number + 1):
             suite[f"client_{n}_test.go"] = self.files[f"{task['id']}/{n}/acceptance.go"]
         required = {f"TestClient{n}" for n in range(1, number + 1)}
-        return checks.go_tests(self.image(task), suite, ".", required, short=False)
+        return checks.go_tests(self.image(task), suite, ".", required, short=False, evidence=evidence)
 
     def verify_stage(self, task, number):
         reference = self.solution(task, number, "reference")
+        alternative = self.solution(task, number, "alternative")
+        if reference == alternative:
+            raise ValueError("The two correct solutions must differ")
         smoke = checks.go_tests(self.image(task), reference, ".", {"TestPublic"}, short=False)
         correct = self.external(task, number, reference)
-        wrong = self.external(task, number, self.solution(task, number, "negative"))
-        if not smoke["passed"] or not correct["passed"] or smoke["skipped"] or correct["skipped"]:
+        second = self.external(task, number, alternative)
+        if any(not result["passed"] or result["skipped"] for result in (smoke, correct, second)):
             raise ValueError(f"Reference failed: {task['id']}/{number}")
-        if (wrong["build_failed"] or wrong["skipped"] or wrong["passed"]
-                or wrong["observed"].get(f"TestClient{number}") != "fail"):
-            raise ValueError(f"Negative control failed: {task['id']}/{number}")
-        return dict(smoke=smoke, reference=correct, negative=wrong)
+        wrong = self.external(task, number, self.solution(task, number, "negative"), evidence=True)
+        stage = f"{task['id']}/{number}"
+        expected = self.protocol["negative_controls"][stage]
+        proof = wrong["evidence"]
+        failures = proof.get("failures", [])
+        if (wrong["build_failed"] or wrong["skipped"] or wrong["exit_code"] != 1
+                or proof.get("incomplete_test_run") or len(failures) != 1
+                or not failures[0].endswith(f":TestClient{number}")
+                or proof.get("failure_locations", {}).get(failures[0]) != [expected]
+                or any(not passed for name, passed in wrong["cases"].items() if name != f"TestClient{number}")):
+            raise ValueError(f"Negative control failed: {stage}")
+        return dict(smoke=smoke, reference=correct, alternative=second, negative=wrong)
 
     def grade(self, task, number, project, output):
         files = checks.files(project)

@@ -739,22 +739,39 @@ def _regression_names(frozen):
             and item["stage"] == "now" and item["proof"] != "inspection"]
 
 
+def _run_project_tests(tree, profile, baseline, state, files, cases):
+    from gate import runner
+
+    regressions = _regression_names(state["frozen"])
+    replay_files = files
+    options = {}
+    if profile["language"] == "go":
+        options["baseline_history"] = state.get("baseline_history", {})
+        if regressions and state.get("replay_paths"):
+            replay_files = {path: files[path] for path in state["replay_paths"]}
+            options["replay_paths"] = replay_files.keys()
+    results = runner.run(tree, profile, cases, baseline=baseline, regressions=regressions, **options)
+    replay_key = digest([state["baseline"], environment_hash(profile), replay_files, regressions])
+    replay_paths = sorted(replay_files) if profile["language"] == "go" and regressions else []
+    return results, replay_key, replay_paths
+
+
 def preview(directory, state, root, profile, *, go_test=None):
     """Run draft tests on a private copy without committing a check or a review snapshot."""
     from gate import runner
 
     if not project.enabled(profile) or not state.get("frozen") or state["pause"]:
         raise ValueError("preview requires a frozen project")
-    if state["attempt"] and go_test is None:
+    if state["attempt"] and profile["language"] != "go":
         raise ValueError("draft preview is only available before the first check")
     with tempfile.TemporaryDirectory(dir=directory) as work:
         tree = Path(work) / "draft"
         candidate = snapshot.capture(root, tree, profile=profile)
         baseline = _verified_baseline(state)
-        _candidate_tests(state, profile, baseline, tree)
+        files = _candidate_tests(state, profile, baseline, tree)
         frozen = state["frozen"]
         if go_test is None:
-            results = runner.run(tree, profile, [], baseline=baseline, regressions=_regression_names(frozen))
+            results, _, _ = _run_project_tests(tree, profile, baseline, state, files, [])
             _confirm_declarations(frozen, frozen["baseline_results"], results, profile)
         else:
             results = [runner.preview_go_test(tree, profile, baseline, go_test)]
@@ -767,7 +784,8 @@ def preview(directory, state, root, profile, *, go_test=None):
         raise ValueError("incomplete preview")
     statuses = {row["status"] for row in results}
     status = "BLOCKED" if "BLOCKED" in statuses else "FAIL" if "FAIL" in statuses else "PASS"
-    return {"status": status, "preview": True, "results": results, "next": "check"}
+    scope = "packages" if go_test is None else "selected"
+    return {"status": status, "preview": True, "scope": scope, "results": results, "next": "check"}
 
 
 def check(store, state, root, profile):
@@ -793,18 +811,9 @@ def check(store, state, root, profile):
     copy = snapshot.copy_digest(tree)
     paths = snapshot.changed_paths(baseline, tree)
     files = _candidate_tests(state, profile, baseline, tree)
-    regressions = _regression_names(frozen)
     extra = permanent_cases(baseline, tree, checks, profile, frozen["requirements"])
     required.extend(c["case"] for c in extra)
-    replay_files = files
-    options = {}
-    if profile["language"] == "go":
-        options["baseline_history"] = state.get("baseline_history", {})
-    if profile["language"] == "go" and regressions and state.get("replay_paths"):
-        replay_files = {path: files[path] for path in state["replay_paths"]}
-        options["replay_paths"] = replay_files.keys()
-    results = run(tree, profile, checks + extra, baseline=baseline, regressions=regressions, **options)
-    replay_key = digest([state["baseline"], environment, replay_files, regressions])
+    results, replay_key, replay_paths = _run_project_tests(tree, profile, baseline, state, files, checks + extra)
     for row in results:
         if row["id"] != "tests" or not isinstance(row["evidence"], dict):
             continue
@@ -852,8 +861,8 @@ def check(store, state, root, profile):
                               requirements=digest(frozen["requirements"]), tests=digest(checks)),
                   required=required, results=results, paths=paths, stage="now", deferred=frozen["deferred"],
                   inspection=[c for c in frozen["requirements"] if c.get("proof") == "inspection"])
-    if profile["language"] == "go" and regressions:
-        result["replay_paths"] = sorted(replay_files)
+    if replay_paths:
+        result["replay_paths"] = replay_paths
     _verified_baseline(state)
     completed = store.finish(state["run"], attempt["revision"], attempt["attempt"], key, result)
     return completed["result"]

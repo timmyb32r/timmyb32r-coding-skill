@@ -220,17 +220,18 @@ def go_environment():
     }
 
 
-def go_tests(image, files, package, required, *, selected=False, skip=(), timeout=90, database=None, short=True):
+def go_tests(image, files, package, required, *, selected=False, skip=(), timeout=90, database=None, short=True,
+             evidence=False):
     """Return actual test names and failures, including skipped and incomplete runs."""
     command = go_command(package, required, selected=selected, skip=skip, timeout=timeout, short=short)
     env = go_environment()
     if database:
         env["RECIPE_CLICKHOUSE_NATIVE_PORT"] = "9000"
     result = run(image, files, command, timeout=timeout + 180, env=env, database=database)
-    return _go_result(result, required)
+    return _go_result(result, required, evidence=evidence)
 
 
-def _go_result(result, required):
+def _go_result(result, required, *, evidence=False):
     events, _, invalid = go_cli._events(result.stdout, include_build=True)
     if result.returncode and not any(event.get("Test") for event in events) and any(
             marker in result.stdout + result.stderr for marker in (
@@ -243,12 +244,12 @@ def _go_result(result, required):
             observed[event["Test"]] = event["Action"]
     module = next((event["Package"] for event in events if event.get("Test")), "")
     named = [f"{module}:{name}" for name in required]
-    status, evidence = go_cli.test_report(result.stdout, named)
-    if result.returncode == 0 and (invalid or evidence.get("incomplete_test_run") or status == "FAIL"):
+    status, proof = go_cli.test_report(result.stdout, named)
+    if result.returncode == 0 and (invalid or proof.get("incomplete_test_run") or status == "FAIL"):
         raise Blocked("Incomplete Go test evidence")
     if result.returncode and status == "PASS":
         raise Blocked("Inconsistent Go package status")
-    return {
+    report = {
         "passed": status == "PASS" and result.returncode == 0,
         "exit_code": result.returncode,
         "build_failed": any(event["Action"] == "build-fail" or event.get("FailedBuild")
@@ -257,6 +258,9 @@ def _go_result(result, required):
         "observed": observed,
         "skipped": sorted(name for name, action in observed.items() if action == "skip"),
     }
+    if evidence:
+        report["evidence"] = proof
+    return report
 
 
 def leaf_cases(report):

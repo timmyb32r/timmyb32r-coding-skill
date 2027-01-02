@@ -976,16 +976,29 @@ func TestTotal(t *testing.T) { if Total(7) != 9 { t.Fatal("wrong total") } }
 """)
         first = self.invoke(check)
         self.assertEqual(first["status"], "PASS", first)
+        preview = dict(action="preview", run=self.run_id)
+        before = self.store.read(self.run_id)
         with self.project_edit():
             source.write_text(source.read_text() + "func Quote() int { return 0 }\n")
             (self.root / "quote_test.go").write_text("""package rates
 import "testing"
 func TestQuote(t *testing.T) { if Quote() != 9 { t.Fatal("wrong quote") } }
 """)
+        draft = self.invoke(preview)
+        self.assertEqual(draft["status"], "FAIL", draft)
+        self.assertEqual(draft["scope"], "packages")
+        self.assertIn("example.org/rates:TestQuote", draft["results"][1]["evidence"]["failures"])
+        self.assertEqual(self.store.read(self.run_id), before)
         failed = self.invoke(check)
         self.assertEqual(failed["status"], "FAIL", failed)
         with self.project_edit():
             source.write_text(source.read_text().replace("return 0", "return Total(7)"))
+        before = self.store.read(self.run_id)
+        draft = self.invoke(preview)
+        self.assertEqual(draft["status"], "PASS", draft)
+        self.assertEqual(self.store.read(self.run_id), before)
+        self.assertEqual(draft["results"][1]["evidence"]["baseline_regression"]["evidence"]["failed"],
+                         ["example.org/rates:TestTotal"])
         passed = self.invoke(check)
         self.assertEqual(passed["status"], "PASS", passed)
         evidence = passed["results"][1]["evidence"]
@@ -994,6 +1007,7 @@ func TestQuote(t *testing.T) { if Quote() != 9 { t.Fatal("wrong quote") } }
         self.assertEqual(passed["replay_key"], first["replay_key"])
         with self.project_edit():
             regression.unlink()
+        self.assertEqual(self.invoke(preview)["status"], "BLOCKED")
         self.assertEqual(self.invoke(check)["status"], "BLOCKED")
 
     def test_go_declarations_require_the_same_package_for_preview_and_check(self):
@@ -1006,7 +1020,7 @@ func TestQuote(t *testing.T) { if Quote() != 9 { t.Fatal("wrong quote") } }
         original = observation(self.case["case"], "FAIL", {"missing_symbols": ["Total"], "declaration_keys": [key]})
         replay = {"failed": [name], "missing_declarations": {name: ["Total"]}}
 
-        def run(tree, profile, cases, *, baseline=None, regressions=()):
+        def run(tree, profile, cases, *, baseline=None, regressions=(), baseline_history=None):
             proof = {"discovered": [name], "passed": [name]}
             if baseline:
                 proof["baseline_regression"] = observation("tests", "FAIL", replay)
@@ -1048,6 +1062,7 @@ func TestQuote(t *testing.T) { if Quote() != 9 { t.Fatal("wrong quote") } }
             response = self.invoke(preview)
             self.assertEqual(response["status"], "PASS", response)
             self.assertTrue(response["preview"])
+            self.assertEqual(response["scope"], "selected")
             self.assertEqual(response["results"], [result])
             self.assertEqual(probe.call_args.args[-1], "caller:TestQuote")
             self.assertNotEqual(probe.call_args.args[0], self.root)
@@ -2253,6 +2268,29 @@ class Price(unittest.TestCase):
         status = self.invoke(dict(action="status", run=self.run_id))["review"]
         self.assertEqual(status["initial"], 0)
         self.assertEqual(self.send("Stop")["decision"], "block")
+
+    def test_new_version_requires_both_fresh_pairs_after_a_split_verdict(self):
+        self.bind_client()
+        request = self.submit_candidate()
+        first = self.invoke(request)
+        self.assertEqual(first["status"], "PASS")
+        self.strict_vote("[review]", "timmy_reviewer", "CHANGES\nMissing check")
+        self.strict_vote("[review]", "timmy_architect", "PASS")
+        status = dict(action="status", run=self.run_id)
+        finding, = self.invoke(status)["review"]["findings"]
+        self.assertEqual(self.send("Stop")["decision"], "block")
+        with self.project_edit():
+            (self.root / "fix.txt").write_text("new version")
+        second = self.invoke(request)
+        self.assertEqual(second["status"], "PASS")
+        self.assertNotEqual(first["key"], second["key"])
+        self.assertEqual(self.invoke(status)["review"]["initial"], 0)
+        for phase in ("[review]", "[final-review]"):
+            self.strict_vote(phase, "timmy_reviewer", f"PASS\n{finding}: verified the fix")
+            self.assertEqual(self.send("Stop")["decision"], "block")
+            self.strict_vote(phase, "timmy_architect", f"PASS\n{finding}: verified the fix")
+        self.confirm(self.send("Stop"))
+        self.assertEqual(receipt(self.directory, self.root, self.run_id)["status"], "PASS")
 
     def test_cancelling_the_second_role_preserves_the_objection(self):
         self.bind_client()

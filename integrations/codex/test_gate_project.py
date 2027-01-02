@@ -6,6 +6,7 @@ from pathlib import Path
 from subprocess import CompletedProcess
 from unittest.mock import Mock, patch
 
+import test_gate_mcp
 from gate import cases, go_cli, python_cli, runner
 from gate.contracts import canonical
 from timmy_gate import permanent_cases
@@ -1209,6 +1210,309 @@ func TestTotal(t *testing.T) {
         broken["expect"] = {"exit": 1, "stdout": {"op": "empty"}}
         results = runner.run(self.after, profile, [broken], baseline=self.before, regressions=[name])
         self.assertEqual([row["status"] for row in results], ["PASS", "BLOCKED", "FAIL"], results)
+
+
+@unittest.skipUnless(GO_IMAGE, "requires TIMMY_GATE_GO_IMAGE")
+class GoPackagePreview(unittest.TestCase):
+    def setUp(self):
+        self.gate = test_gate_mcp.GateMcpTests()
+        self.addCleanup(self.gate.doCleanups)
+        self.gate.setUp()
+        self.root = self.gate.root
+        self.courier = self.root / "courier"
+        self.courier.mkdir()
+        self.delivery = self.courier / "delivery.go"
+        self.delivery.write_text("""package courier
+import "io"
+
+func Deliver(service io.WriteCloser, next func() bool) error {
+    defer service.Close()
+    _, err := service.Write([]byte("box"))
+    if !next() {
+        return nil
+    }
+    return err
+}
+""")
+        self.live = self.courier / "live_test.go"
+        self.live.write_text("""package courier
+import (
+    "net"
+    "os"
+    "testing"
+)
+
+func TestLive(t *testing.T) {
+    address := os.Getenv("COURIER_ADDRESS")
+    if address == "" {
+        t.Skip("courier unavailable")
+    }
+    conn, err := net.Dial("tcp", address)
+    if err != nil {
+        t.Fatal(err)
+    }
+    if err := Deliver(conn, func() bool { return false }); err != nil {
+        t.Fatal(err)
+    }
+}
+""")
+        self.rate = self.root / "price.go"
+
+    def prepare_archive(self):
+        self.archive = self.root / "archive"
+        self.archive.mkdir()
+        (self.archive / "archive.go").write_text('package archive\nconst Mode = ""\n')
+        (self.archive / "archive_test.go").write_text("""package archive
+import "testing"
+
+func TestDisabled(t *testing.T) {
+    t.Skip()
+}
+
+func TestActive(t *testing.T) {
+    switch Mode {
+    case "remove":
+        return
+    case "skip":
+        t.Skip("missing archive")
+    case "fail":
+        t.Fatal("wrong archive")
+    }
+    t.Run("ready", func(t *testing.T) {})
+}
+""")
+
+    def start_delivery_project(self):
+        source = self.gate.setup_go_rates_project()
+        self.gate.case["args"] = ["""package main
+import ("fmt"; "example.org/rates")
+func main() { fmt.Print(rates.Total(7)) }
+"""]
+        response = self.gate.invoke(self.gate.begin)
+        self.assertEqual(response["status"], "PASS", response)
+        response = self.gate.invoke(dict(action="freeze", run=self.gate.run_id, data={"save_cases": True}))
+        self.assertEqual(response["status"], "PASS", response)
+        with self.gate.project_edit():
+            source.write_text("""package rates
+import (
+    "io"
+    "example.org/rates/courier"
+)
+
+func Total(n int) int { return n + 2 }
+
+func Dispatch(service io.WriteCloser, next func() bool) <-chan error {
+    result := make(chan error, 1)
+    go func() {
+        defer close(result)
+        result <- courier.Deliver(service, next)
+    }()
+    return result
+}
+""")
+            (self.root / "total_test.go").write_text("""package rates
+import "testing"
+func TestTotal(t *testing.T) {
+    if Total(7) == 0 {
+        t.Skip("missing rate")
+    }
+    if Total(7) != 9 {
+        t.Fatal("wrong total")
+    }
+}
+""")
+        self.check("PASS")
+
+    def check(self, status):
+        response = self.gate.invoke(dict(action="check", run=self.gate.run_id))
+        self.assertEqual(response["status"], status, response)
+        return response["results"][1]["evidence"]
+
+    def preview(self, status):
+        response = self.gate.invoke(dict(action="preview", run=self.gate.run_id))
+        self.assertEqual(response["status"], status, response)
+        self.assertEqual(response.get("scope"), "packages", response)
+        build, tests = response["results"]
+        self.assertEqual(build["status"], "PASS", response)
+        self.assertEqual(tests["status"], status, response)
+        return tests["evidence"]
+
+    def add_provider_test(self):
+        test = self.courier / "local_test.go"
+        with self.gate.project_edit():
+            test.write_text("""package courier
+import ("io"; "testing")
+func TestLocal(t *testing.T) {
+    if err := Deliver(noopCloser{io.Discard}, func() bool { return false }); err != nil {
+        t.Fatal(err)
+    }
+}
+type noopCloser struct{ io.Writer }
+func (noopCloser) Close() error { return nil }
+""")
+        return test
+
+    def test_selected_delivery_passes_but_package_preview_and_check_show_live_skip(self):
+        self.start_delivery_project()
+        self.add_provider_test()
+        selected = self.gate.invoke(dict(action="preview", run=self.gate.run_id, data={"go_test": "courier:TestLocal"}))
+        self.assertEqual(selected["status"], "PASS", selected)
+        self.assertEqual(selected["results"][0]["evidence"]["passed"], ["example.org/rates/courier:TestLocal"])
+        before = self.gate.store.read(self.gate.run_id)
+        draft = self.preview("BLOCKED")
+        self.assertEqual(selected["scope"], "selected")
+        self.assertEqual(self.gate.store.read(self.gate.run_id), before)
+        checked = self.check("BLOCKED")
+        live = "example.org/rates/courier:TestLive"
+        for proof in (draft, checked):
+            self.assertEqual(proof["reason"], "test skipped")
+            self.assertEqual(proof["skipped"], [live])
+            self.assertIn("example.org/rates/courier:TestLocal", proof["passed"])
+            original = proof["package_baselines"]["courier"]["result"]
+            self.assertEqual(original["status"], "BLOCKED")
+            self.assertEqual(original["evidence"]["skipped"], [live])
+            self.assertNotIn("example.org/rates/courier:TestLocal", original["evidence"]["discovered"])
+            self.assertNotIn(live, proof.get("inactive", []))
+
+    def test_delivery_refusal_survives_empty_input_through_consumer(self):
+        self.start_delivery_project()
+        original = self.live.read_bytes()
+        draft = self.add_provider_test()
+        self.assertIn("example.org/rates/courier:TestLive", self.preview("BLOCKED")["skipped"])
+        with self.gate.project_edit():
+            draft.unlink()
+            test = self.root / "dispatch_test.go"
+            test.write_text("""package rates_test
+import (
+    "errors"
+    "testing"
+    "time"
+
+    "example.org/rates"
+)
+
+var refused = errors.New("courier refused delivery")
+
+type courier struct{ closed bool }
+func (c *courier) Write([]byte) (int, error) { return 0, refused }
+func (c *courier) Close() error {
+    c.closed = true
+    return nil
+}
+
+func TestRefusal(t *testing.T) {
+    service := &courier{}
+    nextCalled := false
+    result := rates.Dispatch(service, func() bool {
+        nextCalled = true
+        return false
+    })
+    select {
+    case err := <-result:
+        if !nextCalled || !service.closed {
+            t.Fatal("input not read or service still open")
+        }
+        if !errors.Is(err, refused) {
+            t.Fatal("lost courier error")
+        }
+    case <-time.After(2 * time.Second):
+        t.Fatal("delivery did not finish")
+    }
+}
+""")
+        failure = self.preview("FAIL")
+        self.assertEqual(failure["failures"], ["example.org/rates:TestRefusal"])
+        lines = test.read_text().splitlines()
+        lost_error = lines.index('            t.Fatal("lost courier error")') + 1
+        self.assertEqual(failure["failure_locations"]["example.org/rates:TestRefusal"],
+                         [f"dispatch_test.go:{lost_error}"])
+        with self.gate.project_edit():
+            self.delivery.write_text(self.delivery.read_text().replace("return nil", "return err"))
+        for proof in (self.preview("PASS"), self.check("PASS")):
+            self.assertIn("example.org/rates:TestRefusal", proof["passed"])
+            self.assertIn("example.org/rates:TestTotal", proof["passed"])
+        self.assertEqual(self.live.read_bytes(), original)
+
+    def test_required_live_service_cannot_be_replaced_by_a_local_copy(self):
+        self.start_delivery_project()
+        with self.gate.project_edit():
+            (self.courier / "contract_test.go").write_text("""package courier
+import "testing"
+func TestContract(t *testing.T) {
+    TestLive(t)
+}
+""")
+        proof = self.preview("BLOCKED")
+        self.assertIn("example.org/rates/courier:TestContract", proof["skipped"])
+        self.assertIn("example.org/rates/courier:TestLive", proof["skipped"])
+        with self.gate.project_edit():
+            (self.root / "copy_test.go").write_text("""package rates
+import ("io"; "testing")
+func TestCopy(t *testing.T) {
+    _, err := io.Discard.Write([]byte("box"))
+    if err != nil { t.Fatal(err) }
+}
+""")
+        proof = self.check("BLOCKED")
+        self.assertIn("example.org/rates:TestCopy", proof["passed"])
+        self.assertIn("example.org/rates/courier:TestContract", proof["skipped"])
+
+    def test_active_tests_and_required_tests_cannot_disappear_or_be_discounted(self):
+        self.prepare_archive()
+        self.start_delivery_project()
+        local = self.archive / "local_test.go"
+        with self.gate.project_edit():
+            local.write_text('package archive\nimport "testing"\nfunc TestLocal(t *testing.T) {}\n')
+        proof = self.preview("PASS")
+        inactive = "example.org/rates/archive:TestDisabled"
+        self.assertEqual(proof["inactive"], [inactive])
+        self.assertNotIn(inactive, proof["passed"])
+        active = "example.org/rates/archive:TestActive"
+        for mode, status, outcome in (("skip", "BLOCKED", "skipped"), ("fail", "FAIL", "failures")):
+            with self.subTest(mode=mode):
+                with self.gate.project_edit():
+                    (self.archive / "archive.go").write_text(f'package archive\nconst Mode = "{mode}"\n')
+                proof = self.preview(status)
+                self.assertIn(active, proof[outcome])
+                self.assertIn(active, proof["package_baselines"]["archive"]["result"]["evidence"]["passed"])
+        with self.gate.project_edit():
+            (self.archive / "archive.go").write_text('package archive\nconst Mode = "remove"\n')
+        proof = self.preview("BLOCKED")
+        original = proof["package_baselines"]["archive"]["result"]["evidence"]
+        self.assertIn(active + "/ready", original["passed"])
+        self.assertNotIn(active + "/ready", proof["discovered"])
+        with self.gate.project_edit():
+            (self.archive / "archive.go").write_text('package archive\nconst Mode = ""\n')
+            local.write_text('package archive\nimport "testing"\nfunc TestLocal(t *testing.T) { t.Skip() }\n')
+        proof = self.preview("BLOCKED")
+        self.assertIn("example.org/rates/archive:TestLocal", proof["skipped"])
+        with self.gate.project_edit():
+            local.unlink()
+            self.rate.write_text(self.rate.read_text().replace("return n + 2", "return 0"))
+        proof = self.preview("BLOCKED")
+        self.assertIn("example.org/rates:TestTotal", proof["skipped"])
+        with self.gate.project_edit():
+            (self.root / "smoke_test.go").unlink()
+        response = self.gate.invoke(dict(action="preview", run=self.gate.run_id))
+        self.assertEqual(response["status"], "BLOCKED", response)
+        self.assertIn("smoke_test.go", response["reason"])
+
+    def test_unavailable_original_cannot_confirm_a_skip(self):
+        self.prepare_archive()
+        source = self.archive / "archive.go"
+        source.write_text('package archive\nimport _ "example.org/missing"\nconst Mode = ""\n')
+        self.start_delivery_project()
+        with self.gate.project_edit():
+            source.write_text('package archive\nconst Mode = ""\n')
+            (self.archive / "local_test.go").write_text('package archive\nimport "testing"\nfunc TestLocal(t *testing.T) {}\n')
+        proof = self.preview("BLOCKED")
+        original = proof["package_baselines"]["archive"]["result"]
+        self.assertEqual(original["status"], "BLOCKED")
+        self.assertEqual(original["evidence"]["reason"], "Go dependency or resource unavailable")
+        disabled = "example.org/rates/archive:TestDisabled"
+        self.assertIn(disabled, proof["skipped"])
+        self.assertEqual(proof["test_comparison"][disabled], "unknown")
+        self.assertNotIn(disabled, proof.get("inactive", []))
 
 
 if __name__ == "__main__":

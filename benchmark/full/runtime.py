@@ -216,6 +216,13 @@ def _timmy_instructions(profile):
         "behavior requires an unavailable service, test the observable part offline and trace "
         "the full production path in both reviews. "
         "Before editing, compare two designs on one real call and a likely next change. "
+        "Trace the input before its first conversion. Distinguish the promised boundary from optional callers. "
+        "If a new setting is exposed to an existing caller, test that path with distinct inputs. "
+        "For a state transition give only necessary preconditions. Observe the first response after the event "
+        "without extra calls. Check sustained traffic and an idle boundary separately. "
+        "For a multi-step effect, trace what is durable, what can repeat and who reports a failure. "
+        "Test failure inside one operation and in the next independent operation after recovery. "
+        "For disputed formats, compare the result against a versioned sample from an independent producer. "
         "Find every production caller of the changed behavior. Trace the production caller through "
         "the new decision to the published result. Keep the decision in one place across entry points. "
         "Keep the caller's dependencies, options and error handling. Check which state survives a failure "
@@ -258,13 +265,14 @@ def _timmy_instructions(profile):
             "and APIs in production and test files. For cancellation, trace each wait through shutdown. "
             "Who releases a blocked send after the consumer exits? Signal cancellation before joining "
             "workers. Test cancellation during work with a bounded wait for both return and cleanup. "
-            "Run preview for new tests in each changed package before check, including after fixes. "
+            "Run preview without data before check pins a new test package, including after review. "
+            "Inspect all packages and any skipped tests against the baseline. Named preview covers only the selection. "
             "Inspect existing tests before adding a test. Check the whole directory for t.Skip, "
             "t.SkipNow and external prerequisites, even in a package ending in _test. If an optional "
             "service is unavailable, exercise the public API from its real consumer package with "
             "local inputs. Keep required integration coverage. For a private path, exercise its "
             "observable effect at the public boundary where possible. "
-            " To verify tests in a changed package, call preview with data.go_test set "
+            " To diagnose specific tests in a changed package, call preview with data.go_test set "
             "to the project-relative package and exact test names, e.g. caller:TestQuote. "
             "Group up to 16 tests from the same package in one build, e.g. caller:TestQuote,TestTax. This works "
             "after freeze and after check. Report the result separately from the required check. "
@@ -307,9 +315,16 @@ def provision(runtime, frozen, home, project, arm, participant, profile):
     approval = ""
     if arm == "timmy":
         approval = _install_gate(runtime, frozen, home, project, profile)
-        instructions = _timmy_instructions(profile)
-        instructions += ("\nAfter reading both skills, report these verified hashes and include them in "
-                         "the review handoff. No shell command is needed.\n" + _skill_hashes(frozen, home))
+        hashes = _skill_hashes(frozen, home)
+        instructions = participant["developer_instructions"]
+        if instructions:
+            if profile["language"] != "go" or not instructions.endswith("\n" + hashes):
+                raise ValueError("Инструкции пилота не соответствуют установленным навыкам")
+            profiles.verify_timmy_installation(frozen, home, runtime.python)
+        else:
+            instructions = _timmy_instructions(profile)
+            instructions += ("\nAfter reading both skills, report these verified hashes and include them in "
+                             "the review handoff. No shell command is needed.\n" + hashes)
     artifacts.write_text(codex / "config.toml",
                          _config(runtime, home, project, arm, participant, instructions, approval))
     # The login stays in its original store, inaccessible to author tools.

@@ -5,6 +5,7 @@ from hashlib import sha256
 import json
 from pathlib import Path
 import re
+import shlex
 import stat
 import tempfile
 import tomllib
@@ -100,7 +101,7 @@ def _load(arm, directory):
     return files, None
 
 
-def _profile(arm, files, revision):
+def _profile(arm, files, revision, *, instructions=""):
     hashes = {path: sha256(content.encode()).hexdigest() for path, content in files.items()}
     profile = dict(name=_NAMES[arm], revision=revision, developer_instructions="", config="")
     if arm in _REMOTE:
@@ -117,6 +118,8 @@ def _profile(arm, files, revision):
     elif arm == "timmy":
         profile["source"] = "skills/, integrations/codex/, install.sh"
         profile["revision"] = digest(hashes)
+        if instructions:
+            profile.update(developer_instructions=instructions, files=hashes)
     elif arm == "ousterhout":
         if hashes != {"ousterhout.md": _OUSTERHOUT} or revision != _OUSTERHOUT:
             raise ValueError("Changed CS 190 profile from try08")
@@ -128,6 +131,30 @@ def _profile(arm, files, revision):
         profile["source"] = "Codex"
     profile["sha256"] = digest(dict(arm=arm, profile=profile, files=hashes))
     return profile
+
+
+def verify_timmy_installation(frozen, home, python):
+    """Compare the live installation to the frozen edition, including the rewritten hooks."""
+    source = frozen / "integrations/codex"
+    codex = home / ".codex"
+    scripts = home / ".local/share/timmy-review/live"
+    roles = {path.name: _read(path) for path in source.glob("timmy_*.toml")}
+    installed = _tree(scripts)
+    expected = {name: _read(source / name) for name in ("gate_mcp.py", "review_hook.py", "timmy_gate.py",
+                                                        "timmy_tester.toml")}
+    expected.update({f"gate/{name}": text for name, text in _tree(source / "gate").items()})
+    if (installed != expected or _tree(codex / "agents") != roles
+            or _tree(home / ".agents/skills") != _tree(frozen / "skills")):
+        raise ValueError("Installed Timmy files differ from the frozen edition")
+    hooks = read_json(source / "hooks.json")
+    for entries in hooks["hooks"].values():
+        for entry in entries:
+            for handler in entry["hooks"]:
+                command = handler["command"].replace("python3 ", shlex.quote(str(python)) + " ", 1)
+                handler["command"] = command.replace("/timmy-review/review_hook.py",
+                                                     "/timmy-review/live/review_hook.py")
+    if read_json(codex / "hooks.json") != hooks:
+        raise ValueError("Installed hooks differ from the frozen edition")
 
 
 def _body(text, name):
@@ -231,7 +258,8 @@ def _manifest(root):
 def _verify(root, arm, saved):
     files = _tree(root)
     if (not isinstance(saved, dict) or not isinstance(saved.get("revision"), str)
-            or saved != _profile(arm, files, saved["revision"])):
+            or not isinstance(saved.get("developer_instructions"), str)
+            or saved != _profile(arm, files, saved["revision"], instructions=saved["developer_instructions"])):
         raise ValueError(f"Changed profile: {arm}")
     return files
 

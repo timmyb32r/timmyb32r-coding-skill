@@ -23,11 +23,13 @@ TOOL = {
                    "For a project bug, set bugfix=true on the affected requirement. Omit failure unless you have an exact case and "
                    "observed result. The gate requires a failing independent observation on the original. "
                    "For a project, use freeze with data.save_cases=true to save the approved bank before editing. "
-                   "For a project, preview runs draft package tests after freeze and before the first check. "
+                   "After freeze, preview without data runs draft package tests. For Go it also works after "
+                   "check. Run it before checking a new test package to identify skips and compare the baseline. "
                    "It replays the required regressions against the original and checks missing declarations. "
                    "For up to 16 Go tests in one entry or changed package, use preview with "
                    "data.go_test=relative/package:TestName,TestOther after freeze, including after check. "
-                   "It never authorizes review. Use the same run for freeze, preview, check and status. "
+                   "The response scope is packages for the full test set or selected for named tests. "
+                   "Preview never authorizes review. Use the same run for freeze, preview, check and status. "
                    "Doctor takes no other arguments.",
     "inputSchema": {
         "type": "object",
