@@ -729,7 +729,34 @@ func TestQuote(t *testing.T) {
                          (self.before / "prices/live_test.go").read_bytes())
 
     @unittest.skipUnless(GO_IMAGE, "requires TIMMY_GATE_GO_IMAGE")
-    def test_preview_checks_module_version_and_shutdown_with_abandoned_receiver(self):
+    def test_preview_respects_module_language_version_in_test_files(self):
+        profile = dict(PROFILE, language="go", entry=".", image=GO_IMAGE, required_tests=[])
+        for root in (self.before, self.after):
+            (root / "go.mod").write_text("module example.org/dispatch\n\ngo 1.25\n")
+            (root / "dispatch.go").write_text("package dispatch\n")
+        path = self.after / "dispatch_test.go"
+
+        def preview(literal):
+            path.write_text(f"""package dispatch
+import "testing"
+type Count struct{{ Total int }}
+type Report struct{{ Count }}
+func TestReport(t *testing.T) {{
+    report := {literal}
+    if report.Total != 3 {{ t.Fatal(report) }}
+}}
+""")
+            return runner.preview_go_test(self.after, profile, self.before, ".:TestReport")
+
+        incompatible = preview("Report{Total: 3}")
+        self.assertNotEqual(incompatible["status"], "PASS")
+        locations = incompatible["evidence"]["build_locations"]
+        self.assertTrue(any(line.startswith("dispatch_test.go:") for line in locations))
+        clean = preview("Report{Count: Count{Total: 3}}")
+        self.assertEqual(clean["status"], "PASS", clean)
+
+    @unittest.skipUnless(GO_IMAGE, "requires TIMMY_GATE_GO_IMAGE")
+    def test_preview_checks_shutdown_with_abandoned_receiver(self):
         profile = dict(PROFILE, language="go", entry=".", image=GO_IMAGE, required_tests=[])
         for root in (self.before, self.after):
             (root / "go.mod").write_text("module example.org/dispatch\n\ngo 1.25\n")
@@ -743,20 +770,17 @@ import (
     "time"
 )
 
-type Count struct{ Total int }
-type Report struct{ Count }
-
 func TestShutdown(t *testing.T) {
     ctx, cancel := context.WithCancel(t.Context())
     defer cancel()
     started := make(chan struct{})
     done := make(chan struct{})
-    replies := make(chan Report)
+    replies := make(chan int)
     go func() {
         defer close(done)
         close(started)
         select {
-        case replies <- Report{Count: Count{Total: 3}}:
+        case replies <- 3:
         case <-ctx.Done():
         }
     }()
@@ -774,14 +798,6 @@ func TestShutdown(t *testing.T) {
             path.write_text(code)
             return runner.preview_go_test(self.after, profile, self.before, ".:TestShutdown")
 
-        promoted = source.replace("Count: Count{Total: 3}", "Total: 3")
-        incompatible = preview(promoted)
-        self.assertNotEqual(incompatible["status"], "PASS")
-        locations = incompatible["evidence"]["build_locations"]
-        self.assertTrue(any(line.startswith("dispatch_test.go:") for line in locations))
-        (self.after / "go.mod").write_text("module example.org/dispatch\n\ngo 1.27\n")
-        self.assertEqual(preview(promoted)["status"], "PASS")
-        (self.after / "go.mod").write_text("module example.org/dispatch\n\ngo 1.25\n")
         blocked = preview(source.replace("case <-ctx.Done():", "case <-context.WithoutCancel(ctx).Done():"))
         self.assertEqual(blocked["status"], "FAIL", blocked)
         self.assertIn("example.org/dispatch:TestShutdown", blocked["evidence"]["failures"])
