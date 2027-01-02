@@ -680,6 +680,55 @@ func main() {
         self.assertIn("./caller", results[0]["evidence"]["command"])
 
     @unittest.skipUnless(GO_IMAGE, "requires TIMMY_GATE_GO_IMAGE")
+    def test_public_regression_in_consumer_keeps_optional_provider_tests_intact(self):
+        profile = dict(PROFILE, language="go", entry="checkout", image=GO_IMAGE,
+                       required_tests=["example.org/shop/checkout:TestCart"])
+        for root in (self.before, self.after):
+            (root / "go.mod").write_text("module example.org/shop\n\ngo 1.24\n")
+            (root / "checkout").mkdir()
+            (root / "prices").mkdir()
+            (root / "checkout/cart.go").write_text("""package checkout
+import "example.org/shop/prices"
+func Cart() int { return prices.Total(7) }
+""")
+            (root / "checkout/cart_test.go").write_text("""package checkout
+import "testing"
+func TestCart(t *testing.T) { if Cart() != 9 { t.Fatal("wrong total") } }
+""")
+            (root / "prices/total.go").write_text("package prices\nfunc Total(n int) int { return n+2 }\n")
+            (root / "prices/live_test.go").write_text("""package prices
+import (
+    "os"
+    "testing"
+)
+func TestLive(t *testing.T) {
+    if os.Getenv("SHOP_ENDPOINT") == "" { t.SkipNow() }
+}
+""")
+        contract = """package checkout_test
+import (
+    "testing"
+
+    "example.org/shop/prices"
+)
+func TestQuote(t *testing.T) {
+    if prices.Total(0) != 2 { t.Fatal("wrong quote") }
+}
+"""
+        misplaced = self.after / "prices/quote_test.go"
+        misplaced.write_text(contract.replace("checkout_test", "prices_test"))
+        test = runner.run(self.after, profile, [], baseline=self.before)[1]
+        self.assertEqual(test["status"], "BLOCKED", test)
+        self.assertEqual(test["evidence"]["skipped"], ["example.org/shop/prices:TestLive"])
+        misplaced.unlink()
+        (self.after / "checkout/quote_test.go").write_text(contract)
+        test = runner.run(self.after, profile, [], baseline=self.before)[1]
+        self.assertEqual(test["status"], "PASS", test)
+        self.assertIn("example.org/shop/checkout:TestQuote", test["evidence"]["passed"])
+        self.assertEqual((self.after / "prices/live_test.go").read_bytes(),
+                         (self.before / "prices/live_test.go").read_bytes())
+
+    @unittest.skipUnless(GO_IMAGE, "requires TIMMY_GATE_GO_IMAGE")
     def test_preview_checks_module_version_and_shutdown_with_abandoned_receiver(self):
         profile = dict(PROFILE, language="go", entry=".", image=GO_IMAGE, required_tests=[])
         for root in (self.before, self.after):

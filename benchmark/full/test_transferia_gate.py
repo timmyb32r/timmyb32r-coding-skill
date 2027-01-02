@@ -140,6 +140,11 @@ class TransferiaGateTest(unittest.TestCase):
         self.assertNotIn("go.mod", runtime._timmy_instructions({"language": "python"}))
         self.assertEqual(runtime.RUN_SECONDS, 5400)
 
+    def test_go_author_checks_full_test_directory_before_adding_public_tests(self):
+        instructions = runtime._timmy_instructions({"language": "go"})
+        for cue in ("before adding a test", "t.Skip", "consumer", "whole directory"):
+            self.assertIn(cue, instructions)
+
     def test_go_author_receives_the_regression_replay_constraint(self):
         task = next(item for item in catalog.tasks() if item["id"] == "P19")
         with tempfile.TemporaryDirectory() as work:
