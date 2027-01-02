@@ -218,7 +218,7 @@ class StoreTests(unittest.TestCase):
         target = self.store.create("s", "/project")
         with self.assertRaises(Conflict):
             self.store.continue_from(self.run_id, "s", "/project", "S", run=target)
-        self.store.update(target, 0, {"environment": "profile"})
+        self.store.update(target, 0, {"environment": "profile", "original_request": "Keep JSON.\n"})
         self.store.bind_baseline(target, 1, "S")
         successor = self.store.continue_from(self.run_id, "s", "/project", "S", run=target)
         self.assertEqual(target, successor)
@@ -226,6 +226,7 @@ class StoreTests(unittest.TestCase):
         state = self.store.read(successor)
         self.assertEqual(state["baseline"], "B")
         self.assertEqual(state["environment"], "profile")
+        self.assertEqual(state["original_request"], "Keep JSON.\n")
         self.assertEqual(state["previous_frozen"], fields["frozen"])
         self.assertEqual(state["failures"], {"K": "FAIL"})
         self.assertEqual(state["continue_from"], self.run_id)
@@ -245,7 +246,8 @@ class StoreTests(unittest.TestCase):
         target = self.store.create("s", "/project")
         fresh = self.store.bind_baseline(target, 0, "S")
         args = (self.run_id, "s", "/project", "S")
-        for bad in ({"baseline": "other"}, {"failures": {}}, {"ticket": object()}):
+        for bad in ({"baseline": "other"}, {"failures": {}}, {"ticket": object()},
+                    {"original_request": "replacement"}):
             with self.assertRaises(StoreError):
                 self.store.continue_from(*args, run=target, fields=bad)
             self.assertEqual(self.store.read(self.run_id), paused)

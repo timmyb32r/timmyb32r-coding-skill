@@ -42,6 +42,7 @@ _INITIAL = {
     "continue_from": None,
     "continued_by": None,
 }
+_HOOK_FIELDS = {"environment", "original_request"}
 _RESERVED = _INITIAL.keys() | {
     "run", "session", "root", "baseline", "previous_frozen", "previous_requirements", "failures",
     "protected_tests", "protected_files", "baseline_history", "replay_paths",
@@ -404,7 +405,7 @@ class Store:
         """Claim a pause and publish the successor's application fields together."""
         if fields is None:
             fields = {}
-        if not isinstance(fields, dict) or (_RESERVED | {"environment"}).intersection(fields):
+        if not isinstance(fields, dict) or (_RESERVED | _HOOK_FIELDS).intersection(fields):
             raise StoreError("Expected continuation application fields only")
         # A continuation can change both the active review and its run.
         with self._session_lock(session), self._transaction(write=True) as db:
@@ -448,8 +449,9 @@ class Store:
             expected = self._new_run(session, root, tree, run)
             expected["revision"] = 1
             if "environment" in target:
-                child["environment"] = target["environment"]
-                expected.update(environment=target["environment"], revision=2)
+                binding = {name: target[name] for name in _HOOK_FIELDS if name in target}
+                child.update(binding)
+                expected.update(binding, revision=2)
             if target != expected:
                 raise Conflict("Expected a fresh run at the paused tree")
             child["revision"] = target["revision"]
